@@ -417,7 +417,7 @@ def test_output_compaction_skips_threads_active_since_the_cutoff(tmp_path):
     assert redacted == 0
 
 
-def test_registry_compaction_is_opt_in_and_survives_a_failed_sweep(monkeypatch):
+def test_registry_compaction_respects_zero_and_survives_a_failed_sweep(monkeypatch):
     from types import SimpleNamespace
 
     from relay.daemon_registry import config as registry_config
@@ -498,3 +498,154 @@ def test_daemon_reported_files_reach_the_artifact_index(tmp_path):
 
     [artifact] = store.list_artifact_summaries(owner_user_id="alice")
     assert artifact["id"] == "gen" and artifact["bytes"] == 8
+
+
+def test_output_compaction_removes_activity_from_completed_log(tmp_path):
+    from datetime import datetime, timedelta
+
+    store = session_store(tmp_path)
+    log = '\n'.join([
+        '{"type":"item.completed","item":{"type":"command_execution","command":"secret","aggregated_output":"secret"}}',
+        '{"type":"item.completed","item":{"type":"reasoning","text":"secret"}}',
+        '{"type":"item.completed","item":{"type":"agent_message","text":"final answer"}}',
+    ])
+    sid = completed_run_session(store, agent_log="[Codex Exit 0]\nstderr:\nsecret\nstdout:\n" + log)
+    cutoff = datetime.now(UTC) + timedelta(seconds=1)
+    assert store.compact_completed_run_output(older_than=cutoff) == 3
+    after = store.get_session(sid)
+    assert "secret" not in str(after)
+    assert "final answer" in after["agentRuns"][0]["agentLog"]
+    assert store.compact_completed_run_output(older_than=cutoff) == 0
+    assert store.compact_completed_run_output(older_than=cutoff) == 0
+
+
+def test_retention_sweep_reads_admin_changes_and_uses_completion_time(tmp_path):
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace
+
+    from sqlalchemy import update
+
+    from relay.daemon_registry.registry import DaemonNodeRegistry
+    from relay.persistence.org.settings import DatabaseOrgSettingsStore
+
+    store = session_store(tmp_path)
+    settings = DatabaseOrgSettingsStore(f"sqlite:///{tmp_path}/sessions.db")
+    sid = completed_run_session(store, agent_log='{"type":"reasoning","text":"private"}\n{"type":"agent_message","text":"reply"}')
+    with store.engine.begin() as conn:
+        conn.execute(update(store.events).where(store.events.c.type == "agent.completed")
+                     .values(timestamp=datetime.now(UTC) - timedelta(days=8)))
+    registry = SimpleNamespace(store=store)
+    for days in (0, 10, 7):
+        settings.update_settings(output_retention_days=days)
+        DaemonNodeRegistry._maybe_compact_session_output(registry)
+        session = store.get_session(sid)
+        assert ("private" in str(session)) == (days != 7)
+        assert ("x" * 1000 in str(session)) == (days != 7)
+
+
+def test_retained_log_preserves_replies_across_runtimes():
+    from relay.persistence.session.retained_log import retained_log
+    from relay.sessions.bridge import extract_last_assistant_text
+
+    for log in [
+        '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"private"},{"type":"text","text":"answer"},{"type":"tool_use","input":"private"}]}}',
+        '{"type":"message_end","message":{"role":"assistant","content":[{"type":"toolCall","name":"private"},{"type":"text","text":"answer"}]}}',
+        '{"type":"tool_use","part":{"output":"private"}}\n{"type":"text","part":{"text":"answer"}}',
+    ]:
+        result = retained_log(log)
+        assert result and "private" not in result
+        assert extract_last_assistant_text(result) == "answer"
+    assert retained_log('{"type":"reasoning","text":"private"}\nunknown final answer') is None
+
+
+def test_retention_recovers_split_history_at_exact_cutoff_and_preserves_live_run(tmp_path):
+    from datetime import datetime, timedelta
+
+    from sqlalchemy import update
+
+    store = session_store(tmp_path)
+    sid = store.create_session({"taskGoal": "Keep goal", "workspacePath": "/work"})["id"]
+    store.append_event(sid, relay_event("user.message", sid, {"text": "Keep question"}))
+    run = {"runId": "run", "agent": "codex"}
+    store.append_event(sid, relay_event("agent.started", sid, run))
+    store.append_event(sid, output_event(sid, '{"type":"reasoning","text":"private"}\n{"type":"agent_'))
+    store.append_event(sid, relay_event("agent.output.batch", sid, {
+        **run, "entries": [{"stream": "stdout", "sequence": 3, "text": 'message","text":"Keep answer"}'}],
+    }))
+    store.append_event(sid, relay_event("agent.completed", sid, {**run, "status": "completed", "exitCode": 0}))
+    store.append_event(sid, relay_event("agent.started", sid, {**run, "runId": "live"}))
+    store.append_event(sid, {**output_event(sid, "Live output"), "runId": "live"})
+    cutoff = datetime(2025, 1, 1, tzinfo=UTC)
+    with store.engine.begin() as conn:
+        conn.execute(update(store.events).where(store.events.c.type == "agent.completed").values(timestamp=cutoff))
+    assert store.compact_completed_run_output(older_than=cutoff - timedelta(microseconds=1)) == 0
+    assert store.compact_completed_run_output(older_than=cutoff) == 3
+    session = store.get_session(sid)
+    assert "private" not in str(session)
+    assert "Keep answer" in session["agentRuns"][0]["agentLog"]
+    assert session["taskGoal"] == "Keep goal"
+    assert any(e.get("text") == "Keep question" for e in session["events"])
+    assert session["events"][-1]["text"] == "Live output"
+    assert store.run_output_sequences(sid, "run") == {"stdout": 3}
+
+
+def test_retention_defers_active_request_then_scrubs_only_matching_logs(tmp_path):
+    from datetime import datetime, timedelta
+
+    from sqlalchemy import update
+
+    daemon = daemon_store(tmp_path)
+    store = DatabaseSessionStore(str(daemon.engine.url))
+    log = '{"type":"tool_use","input":"private"}\n{"type":"agent_message","text":"reply"}'
+    sid = completed_run_session(store, agent_log=log)
+    request_id = "00000000-0000-4000-8000-00000000000a"
+    insert_run_request(daemon, request_id, "running", None)
+    state = {"agent_logs": [log, "another run"], "task_goal": "Keep private quotes"}
+    with daemon.engine.begin() as conn:
+        conn.execute(update(daemon.run_requests).values(session_id=sid, state=state))
+    cutoff = datetime.now(UTC) + timedelta(seconds=1)
+    assert store.compact_completed_run_output(older_than=cutoff) == 0
+    assert daemon.get_run_request(request_id)["state"] == state
+    assert "private" in str(store.get_session(sid))
+    daemon.update_run_request(request_id, {"status": "completed"})
+    for _ in range(2):
+        store.compact_completed_run_output(older_than=cutoff)
+    after = daemon.get_run_request(request_id)["state"]
+    assert "private" not in after["agent_logs"][0]
+    assert "reply" in after["agent_logs"][0]
+    assert after["agent_logs"][1] == "another run"
+    assert after["task_goal"] == "Keep private quotes"
+
+
+def test_truncated_completion_keeps_reply_missing_from_stream(tmp_path):
+    from datetime import datetime, timedelta
+
+    store = session_store(tmp_path)
+    sid = store.create_session({"taskGoal": "Keep goal", "workspacePath": "/work"})["id"]
+    run = {"runId": "run", "agent": "codex"}
+    store.append_event(sid, relay_event("agent.started", sid, run))
+    activity = '{"type":"reasoning","text":"private"}'
+    store.append_event(sid, output_event(sid, activity))
+    log = activity + '\n[... output omitted ...]\n{"type":"agent_message","text":"only reply"}'
+    store.append_event(sid, relay_event("agent.completed", sid, {
+        **run, "status": "completed", "exitCode": 0, "agentLog": log,
+    }))
+    store.compact_completed_run_output(older_than=datetime.now(UTC) + timedelta(seconds=1))
+    after = store.get_session(sid)
+    assert "only reply" in after["agentRuns"][0]["agentLog"]
+    assert "private" not in str(after)
+
+
+def test_retention_override_survives_restart_and_environment_changes(tmp_path, monkeypatch):
+    from relay.persistence.org.settings import DatabaseOrgSettingsStore
+
+    url = f"sqlite:///{tmp_path}/settings.db"
+    monkeypatch.setenv("RELAY_SESSION_OUTPUT_RETENTION_DAYS", "30")
+    settings = DatabaseOrgSettingsStore(url, create_schema=True)
+    assert settings.update_settings(max_task_rounds=9)["outputRetentionDays"] == 30
+    settings.update_settings(output_retention_days=0)
+    monkeypatch.setenv("RELAY_SESSION_OUTPUT_RETENTION_DAYS", "1")
+    reopened = DatabaseOrgSettingsStore(url)
+    assert reopened.get_settings()["outputRetentionDays"] == 0
+    assert reopened.update_settings(output_retention_days=36500)["maxTaskRounds"] == 9
+    assert DatabaseOrgSettingsStore(url).get_settings()["outputRetentionDays"] == 36500

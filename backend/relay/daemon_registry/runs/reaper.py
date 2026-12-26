@@ -471,18 +471,16 @@ class RunReaperMixin(DeliveryRecoveryMixin):
         self._maybe_compact_session_output()
 
     def _maybe_compact_session_output(self) -> None:
-        """Opt-in: redact streamed output of runs completed long ago.
-
-        Off unless RELAY_SESSION_OUTPUT_RETENTION_DAYS is set. A failed sweep
-        is logged and retried on the next tick; it must never stop reaping.
-        """
+        """Read the current admin override on each maintenance tick."""
         compact = getattr(self.store, "compact_completed_run_output", None)
-        if config.SESSION_OUTPUT_RETENTION_DAYS <= 0 or compact is None:
+        if compact is None:
             return
-        older_than = datetime.now(UTC) - timedelta(
-            days=config.SESSION_OUTPUT_RETENTION_DAYS
-        )
         try:
+            override = getattr(self.store, "output_retention_days", lambda: None)()
+            days = config.SESSION_OUTPUT_RETENTION_DAYS if override is None else override
+            if days <= 0:
+                return
+            older_than = datetime.now(UTC) - timedelta(days=days)
             redacted = compact(older_than=older_than)
         except Exception:  # noqa: BLE001 - maintenance must not break reaping
             logger.exception("Session output compaction sweep failed")

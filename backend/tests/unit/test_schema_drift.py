@@ -608,11 +608,17 @@ def test_postgres_output_compaction_redacts_in_place(migrated_schema):
     from datetime import datetime, timedelta
 
     from relay.persistence.events import relay_event
+    from relay.persistence.org.settings import DatabaseOrgSettingsStore
 
     url, _ = migrated_schema
+    settings = DatabaseOrgSettingsStore(url)
+    settings.update_settings(max_task_rounds=9, output_retention_days=0)
+    config = Config(str(REPO_ROOT / "backend" / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
+    command.downgrade(config, "20261226_0152")
     sessions = DatabaseSessionStore(url)
     sid = sessions.create_session({"taskGoal": "Old", "workspacePath": "/work"})["id"]
-    run = {"runId": "run", "agent": "codex"}
+    run = {"runId": str(uuid.uuid4()), "agent": "codex"}
     sessions.append_event(sid, relay_event("agent.started", sid, run))
     sessions.append_event(
         sid, relay_event("agent.output", sid, {**run, "stream": "stdout", "text": "x" * 500}),
@@ -625,13 +631,20 @@ def test_postgres_output_compaction_redacts_in_place(migrated_schema):
         hydrate_events=False,
     )
     sessions.append_event(sid, relay_event("agent.completed", sid, {
-        **run, "status": "completed", "exitCode": 0, "agentLog": "final"}))
+        **run, "status": "completed", "exitCode": 0,
+        "agentLog": '{"type":"thinking","text":"private"}\n{"type":"agent_message","text":"final"}'}))
     later = datetime.now(UTC) + timedelta(seconds=1)
 
-    assert sessions.compact_completed_run_output(older_than=later) == 2
+    command.upgrade(config, "head")
+    assert settings.get_settings()["maxTaskRounds"] == 9
+    assert sessions.output_retention_days() is None
+    settings.update_settings(output_retention_days=7)
+    assert sessions.output_retention_days() == 7
+    assert sessions.compact_completed_run_output(older_than=later) == 3
     assert sessions.compact_completed_run_output(older_than=later) == 0
 
     events = sessions.get_session(sid)["events"]
+    assert "private" not in str(events) and "final" in events[-1]["agentLog"]
     output, batch = [e for e in events if e["type"].startswith("agent.output")]
     assert output["text"] == "" and output["compacted"] is True and output["stream"] == "stdout"
     assert batch["entries"] == [{"stream": "stderr", "text": "", "sequence": 4}]

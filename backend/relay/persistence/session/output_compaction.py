@@ -1,21 +1,4 @@
-"""Opt-in redaction of streamed run output once a run's final log is stored.
-
-Streamed ``agent.output`` / ``agent.output.batch`` events are the bulk of
-``session_events``. When a run completes, its ``agent.completed`` event carries
-the run log. When the daemon omits it, the registry reads a tail of the
-committed output capped by ``RELAY_RUN_OUTPUT_BUFFER_MAX_CHARS``. The web
-transcript uses the completed log when streamed text is missing, so after a
-retention window the streamed copies can be emptied.
-
-They are redacted in place rather than deleted: event ids, sequences, and the
-row's version stay exactly as they were, so stream cursors and the web's
-``eventCount`` comparisons keep working. A run whose completed log is empty is
-never touched, nor is a run that has not completed.
-
-Threads are visited in ``updated_at`` order behind a persisted keyset cursor, so
-each sweep is bounded and a restart resumes instead of rescanning. One replica
-sweeps at a time: the cursor row is taken with ``SKIP LOCKED``.
-"""
+"""Bounded, restartable cleanup of completed runs, preserving event identity."""
 
 from __future__ import annotations
 
@@ -34,6 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 
+from ..output_copies import completion_reply, retire_copies
 from ..db_time import parse_db_time
 from ..engine import store_transaction
 from ..tables.maintenance import maintenance_cursors
@@ -47,13 +31,11 @@ SWEEP_STATEMENT_TIMEOUT = "300s"
 # the registry's replay dedupe (_session_output_sequences) still sees them.
 REDACTED_PAYLOAD = {
     "postgresql": {
-        "agent.output": (
-            "session_events.payload || '{\"text\": \"\", \"compacted\": true}'::jsonb"
-        ),
+        "agent.output": ('session_events.payload || \'{"text": "", "compacted": true}\'::jsonb'),
         "agent.output.batch": (
             "jsonb_set(session_events.payload || '{\"compacted\": true}'::jsonb, "
             "'{entries}', COALESCE((SELECT jsonb_agg("
-            "entry.value || '{\"text\": \"\"}'::jsonb ORDER BY entry.ordinal) "
+            'entry.value || \'{"text": ""}\'::jsonb ORDER BY entry.ordinal) '
             "FROM jsonb_array_elements(CASE WHEN jsonb_typeof("
             "session_events.payload->'entries') = 'array' "
             "THEN session_events.payload->'entries' ELSE '[]'::jsonb END) "
@@ -61,9 +43,7 @@ REDACTED_PAYLOAD = {
         ),
     },
     "sqlite": {
-        "agent.output": (
-            "json_patch(session_events.payload, '{\"text\": \"\", \"compacted\": true}')"
-        ),
+        "agent.output": ('json_patch(session_events.payload, \'{"text": "", "compacted": true}\')'),
         # The scalar subquery can return plain text. Mark it as JSON where
         # json_set inserts it so the entries remain an array.
         "agent.output.batch": (
@@ -75,51 +55,52 @@ REDACTED_PAYLOAD = {
 }
 
 
-
-def compact_completed_run_output(
-    store: Any, *, older_than: datetime, limit: int = 20
-) -> int:
-    """Redact streamed output of completed runs in threads idle since ``older_than``.
+def compact_completed_run_output(store: Any, *, older_than: datetime, limit: int = 20) -> int:
+    """Redact streamed output of completed runs ending before ``older_than``.
 
     Returns how many events were redacted in this sweep.
     """
-    sessions, events = store.sessions, store.events
+    events = store.events
     with store_transaction(store.engine) as conn:
         if conn.dialect.name == "postgresql":
             conn.execute(text(f"SET LOCAL statement_timeout = '{SWEEP_STATEMENT_TIMEOUT}'"))
         position = _claim_cursor(conn)
         if position is False:
             return 0
-        candidates = select(sessions.c.id, sessions.c.updated_at).where(
-            sessions.c.updated_at <= older_than
+        order = (events.c.timestamp, events.c.session_id, events.c.sequence)
+        candidates = select(*order, events.c.payload).where(
+            text("type = 'agent.completed' AND payload ->> 'retentionApplied' IS NULL"),
+            events.c.timestamp <= older_than,
         )
-        if position:
-            after_at, after_id = parse_db_time(position["updatedAt"]), position["id"]
+        if position and "completedAt" in position:
             candidates = candidates.where(
-                tuple_(sessions.c.updated_at, sessions.c.id) > (after_at, after_id)
+                tuple_(*order) > (parse_db_time(position["completedAt"]), position["id"], position["sequence"])
             )
-        rows = conn.execute(
-            candidates.order_by(sessions.c.updated_at, sessions.c.id).limit(max(1, limit))
-        ).all()
-        redacted = sum(_redact_session(conn, events, session_id) for session_id, _ in rows)
+        rows = conn.execute(candidates.order_by(*order).limit(max(1, limit))).all()
+        redacted = sum(_redact_run(conn, events, sid, seq, payload) for _, sid, seq, payload in rows)
+        # Wrap after the last page so skipped logs never starve later runs.
+        next_position = {"id": position["id"]} if position and "id" in position else None
         if rows:
-            last_id, last_at = rows[-1]
-            conn.execute(
-                update(maintenance_cursors)
-                .where(maintenance_cursors.c.name == CURSOR_NAME)
-                .values(
-                    position={"updatedAt": last_at.isoformat(), "id": str(last_id)},
-                    updated_at=func.now(),
-                )
+            last = rows[-1]
+            next_position = {
+                "id": str(last.session_id),
+                "sequence": last.sequence,
+                "completedAt": last.timestamp.isoformat(),
+            }
+        conn.execute(
+            update(maintenance_cursors)
+            .where(maintenance_cursors.c.name == CURSOR_NAME)
+            .values(
+                position=next_position,
+                updated_at=func.now(),
             )
+        )
     return redacted
 
 
 def _claim_cursor(conn: Any) -> dict[str, Any] | None | Literal[False]:
     """Lock the sweep cursor; False when another replica holds it."""
-    statement = select(maintenance_cursors.c.position).where(
-        maintenance_cursors.c.name == CURSOR_NAME
-    )
+    statement = select(maintenance_cursors.c.position).where(maintenance_cursors.c.name == CURSOR_NAME)
     if conn.dialect.name == "postgresql":
         conn.execute(
             postgresql_insert(maintenance_cursors)
@@ -131,30 +112,33 @@ def _claim_cursor(conn: Any) -> dict[str, Any] | None | Literal[False]:
     row = conn.execute(statement).first()
     if row is not None:
         return row.position
-    conn.execute(
-        insert(maintenance_cursors).values(
-            name=CURSOR_NAME, position=None, updated_at=func.now()
-        )
-    )
+    conn.execute(insert(maintenance_cursors).values(name=CURSOR_NAME, position=None, updated_at=func.now()))
     return None
 
 
-def _redact_session(conn: Any, events: Table, session_id: Any) -> int:
-    completed_runs = (
-        select(events.c.payload["runId"].as_string())
-        .where(events.c.session_id == session_id)
-        .where(events.c.type == "agent.completed")
-        .where(func.coalesce(events.c.payload["agentLog"].as_string(), "") != "")
+def _redact_run(conn: Any, events: Table, session_id: Any, sequence: int, payload: dict[str, Any]) -> int:
+    run_id = payload.get("runId")
+    log = payload.get("agentLog")
+    if not isinstance(run_id, str) or not run_id or not isinstance(log, (str, type(None))):
+        return 0
+    log = log or ""
+    retained = completion_reply(conn, events, session_id, run_id, log)
+    if retained is None or not retire_copies(conn, session_id, run_id, log, retained):
+        return 0
+    conn.execute(
+        update(events)
+        .where(events.c.session_id == session_id, events.c.sequence == sequence)
+        .values(payload={**payload, "agentLog": retained, "retentionApplied": True})
     )
     redacted = REDACTED_PAYLOAD[conn.dialect.name]
-    total = 0
+    total = int(retained != log)
     for event_type in STREAM_OUTPUT_EVENTS:
         result = conn.execute(
             update(events)
             .where(events.c.session_id == session_id)
             .where(events.c.type == event_type)
             .where(events.c.payload["compacted"].as_string().is_(None))
-            .where(events.c.payload["runId"].as_string().in_(completed_runs))
+            .where(events.c.payload["runId"].as_string() == run_id)
             .values(payload=literal_column(redacted[event_type]))
         )
         total += result.rowcount or 0

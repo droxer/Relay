@@ -10,6 +10,7 @@ from ...persistence.org.settings import (
     OrgSettingsValidationError,
     normalize_max_local_computers,
     normalize_max_task_rounds,
+    normalize_output_retention_days,
     normalize_skill_import_hosts,
 )
 from ...security.admin_token import admin_token_configured, reissue_admin_token
@@ -75,9 +76,9 @@ def update_org_settings(
 ) -> dict[str, Any]:
     require_admin_session(request, ctx.auth_store)
     body = _request_body
-    if not {"maxLocalComputersPerUser", "maxTaskRounds", "skillImportAllowedHosts"}.intersection(body):
+    if not {"outputRetentionDays", "maxLocalComputersPerUser", "maxTaskRounds", "skillImportAllowedHosts"}.intersection(body):
         raise HTTPException(
-            400, "maxLocalComputersPerUser, maxTaskRounds or skillImportAllowedHosts is required."
+            400, "outputRetentionDays, maxLocalComputersPerUser, maxTaskRounds or skillImportAllowedHosts is required."
         )
     try:
         settings = ctx.org_settings_store.update_settings(
@@ -85,6 +86,10 @@ def update_org_settings(
                 normalize_max_local_computers(body["maxLocalComputersPerUser"])
                 if "maxLocalComputersPerUser" in body
                 else None
+            ),
+            output_retention_days=(
+                normalize_output_retention_days(body["outputRetentionDays"])
+                if "outputRetentionDays" in body else None
             ),
             max_task_rounds=(
                 normalize_max_task_rounds(body["maxTaskRounds"])

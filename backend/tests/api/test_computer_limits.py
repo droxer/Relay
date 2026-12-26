@@ -759,3 +759,45 @@ def test_handle_lookup_catches_a_collision_the_uuid_mapping_would_miss(
             json={"userId": "ally", "username": "ally", "email": "ally@example.com", "password": "userpass"},
         )
         assert clash.status_code == 409, clash.text
+
+
+def test_output_retention_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    with _client(monkeypatch) as client:
+        url = "/api/v1/admin/settings"
+        key = "outputRetentionDays"
+        assert client.get(url).json()["settings"][key] == 7
+        for invalid in [None, True, -1, 1.5, "0", 36501]:
+            assert client.put(url, json={key: invalid}).status_code == 400
+        for days in [0, 14]:
+            assert client.put(url, json={key: days}).json()["settings"][key] == days
+            assert client.put(url, json={"maxTaskRounds": 9}).status_code == 200
+            assert client.get(url).json()["settings"][key] == days
+
+
+def test_admin_retention_changes_reach_the_running_sweeper(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from relay.persistence.events import relay_event
+
+    with _client(monkeypatch) as client:
+        state = client.app.state
+        store = state.session_store
+        sid = store.create_session({"taskGoal": "Keep this", "workspacePath": "/work"})["id"]
+        run = {"runId": "one", "agent": "codex"}
+        log = '[Codex Exit 0]\nstdout:\n{"type":"reasoning","text":"private"}\n{"type":"agent_message","text":"reply"}'
+        store.append_event(sid, relay_event("agent.started", sid, run))
+        store.append_event(sid, relay_event("agent.output", sid, {**run, "stream": "stdout", "text": log}))
+        store.append_event(sid, relay_event("agent.completed", sid, {
+            **run, "status": "completed", "exitCode": 0, "agentLog": log,
+        }))
+        with store.engine.begin() as conn:
+            conn.execute(update(store.events).where(
+                store.events.c.session_id == sid, store.events.c.type == "agent.completed",
+            ).values(timestamp=datetime.now(UTC) - timedelta(days=8)))
+        for days in (0, 7):
+            assert client.put("/api/v1/admin/settings", json={"outputRetentionDays": days}).status_code == 200
+            state.registry._maybe_compact_session_output()
+            session = store.get_session(sid)
+            assert ("private" in str(session)) == (days == 0)
+            assert "reply" in session["agentRuns"][0]["agentLog"]
+            assert session["taskGoal"] == "Keep this"

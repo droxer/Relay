@@ -28,6 +28,7 @@ export interface OrgSettings {
   maxLocalComputersPerUser: number;
   /** How many extra rounds a task may run when it reports itself unfinished. */
   maxTaskRounds: number;
+  outputRetentionDays?: number;
   updatedAt?: string | null;
 }
 

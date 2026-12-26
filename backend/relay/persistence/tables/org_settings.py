@@ -29,6 +29,7 @@ settings = Table(
         nullable=False,
         server_default=str(DEFAULT_MAX_TASK_ROUNDS),
     ),
+    Column("output_retention_days", Integer),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("skill_import_allowed_hosts", json_type(), nullable=False, server_default='["github.com"]'),

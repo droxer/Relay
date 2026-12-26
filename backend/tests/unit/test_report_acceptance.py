@@ -1061,3 +1061,35 @@ def test_ingest_rejects_malformed_json_without_releasing_receipts(ingest_app, mo
             ]}
             assert client.post(url, headers=headers, content=json.dumps(payload)).status_code == 400
         release.assert_not_called()
+
+
+def test_output_retention_waits_for_replay_then_scrubs_terminal_copy(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from relay.persistence.events import relay_event
+
+    registry, sessions, event = fixture(tmp_path)
+    sid = event["sessionId"]
+    run = {"runId": event["runId"], "agent": "codex"}
+    log = '{"type":"reasoning","text":"private"}\n{"type":"agent_message","text":"reply"}'
+    terminal = {key: value for key, value in event.items() if key not in ("stream", "sequence", "text", "replayed")}
+    terminal.update(type="run.completed", exitCode=0, lastOutputSequence=0, agentLog=log)
+    sessions.append_event(sid, relay_event("agent.started", sid, run))
+    registry.handle_durable_report("node", terminal, "secret", "a" * 64, "b" * 64)
+    sessions.append_event(sid, relay_event("agent.completed", sid, {
+        **run, "status": "completed", "exitCode": 0, "agentLog": log,
+    }))
+    cutoff = datetime.now(UTC) + timedelta(seconds=10)
+    assert sessions.compact_completed_run_output(older_than=cutoff) == 0
+    assert "private" in str(sessions.get_session(sid))
+    output = {**event, "text": log}
+    registry.handle_durable_report("node", output, "secret", "c" * 64, "d" * 64)
+    sequences = sessions.run_output_sequences(sid, run["runId"])
+    for _ in range(2):
+        sessions.compact_completed_run_output(older_than=cutoff)
+    registry.handle_durable_report("node", output, "secret", "c" * 64, "d" * 64)
+    assert sessions.run_output_sequences(sid, run["runId"]) == sequences == {"stdout": 0}
+    assert "private" not in str(sessions.get_session(sid))
+    command = registry.daemon_store.get_command(event["commandId"])["command"]
+    assert "private" not in str(command)
+    assert "reply" in command["_terminalEvent"]["agentLog"]
