@@ -124,15 +124,15 @@ class SessionLifecycleMixin(SessionControllerState):
             hydrate=hydrate,
         )
 
-    def archive_session(self, session_id: str) -> dict[str, Any]:
-        snapshot = self.store.get_session(session_id)
+    def archive_session(self, session_id: str, *, hydrate: bool = True) -> dict[str, Any]:
+        snapshot = self.store.get_session_header(session_id)
         if snapshot.get("archived"):
-            return snapshot
-        self._append(
-            session_id, relay_event("session.archived", session_id, {}), hydrate=False
+            return self.store.get_session(session_id) if hydrate else snapshot
+        session = self._append(
+            session_id, relay_event("session.archived", session_id, {}), hydrate=hydrate
         )
         logger.info("Session archived", session_id=session_id)
-        return self.store.get_session(session_id)
+        return session
 
     def record_runtime_affinity(
         self, session_id: str, computer_id: str
@@ -170,12 +170,12 @@ class SessionLifecycleMixin(SessionControllerState):
         return True
         logger.info("Session deleted", session_id=session_id)
 
-    def rename_session(self, session_id: str, title: str) -> dict[str, Any]:
-        snapshot = self.store.get_session(session_id)
+    def rename_session(self, session_id: str, title: str, *, hydrate: bool = True) -> dict[str, Any]:
+        snapshot = self.store.get_session_header(session_id)
         if snapshot.get("title") == title:
-            return snapshot
+            return self.store.get_session(session_id) if hydrate else snapshot
         session = self._append(
-            session_id, relay_event("session.renamed", session_id, {"title": title})
+            session_id, relay_event("session.renamed", session_id, {"title": title}), hydrate=hydrate
         )
         logger.info("Session renamed", session_id=session_id, title=title)
         return session

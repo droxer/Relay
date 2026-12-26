@@ -155,7 +155,7 @@ def test_execution_annotations_batch_commands_and_scope_sessions():
     seen = []
 
     class Store:
-        def list_active_run_requests(self, *, session_ids=None):
+        def list_execution_requests(self, *, session_ids=None):
             assert session_ids == {"s1", "s2"}
             return [
                 {"sessionId": s, "currentCommandId": s, "nodeId": f"node-{s}", "status": "running"}
@@ -166,7 +166,7 @@ def test_execution_annotations_batch_commands_and_scope_sessions():
             assert session_ids == {"s1", "s2"}
             return []
 
-        def get_commands(self, ids):
+        def get_execution_commands(self, ids):
             seen.append(ids)
             return {i: {"status": "queued"} for i in ids}
 
@@ -456,3 +456,33 @@ def test_delivery_projections_use_exact_thread_events(tmp_path, monkeypatch):
     events = sessions.get_session(thread_id)["events"]
     ids = [event["id"] for event in events]
     assert ids.count("delivery_run_started") == ids.count("skills_skipped_run") == 1
+
+
+def test_thread_execution_reads_exclude_prompts_and_terminal_payloads(tmp_path):
+    from relay.core.ids import new_database_id
+    from relay.daemon_registry.registry import DaemonNodeRegistry
+    from store_fixtures import make_daemon_store, make_session_store
+
+    sessions = make_session_store(tmp_path)
+    store = make_daemon_store(tmp_path)
+    registry = DaemonNodeRegistry(sessions, store)
+    node = new_database_id()
+    registry.register({"sandboxId": node, "token": "secret", "protocolVersion": 2, "supportedAgents": ["codex"]})
+    thread = sessions.create_session({"workspacePath": "/workspace", "taskGoal": "Review"})
+    large = "x" * 200_000
+    command = {"id": new_database_id(), "type": "run.start", "sessionId": thread["id"], "agent": "codex",
+               "runId": new_database_id(), "_permissionMode": "yolo", "reportRuntimeStartup": True,
+               "taskGoal": large, "_terminalEvent": {"text": large}}
+    store.create_run_request({"nodeId": node, "sessionId": thread["id"], "currentCommandId": command["id"],
+                              "taskGoal": large, "assignments": [{"agent": "codex", "brief": large}],
+                              "state": {"_relay_recovery_required": True, "_relay_recovery_reason": "missing_terminal_evidence",
+                                        "_relay_terminal_event": {"text": large}}})
+    store.enqueue_command(node, command)
+    requests = store.list_execution_requests(session_ids={thread["id"]})
+    commands = store.get_execution_commands({command["id"]})
+    assert len(json.dumps([requests, commands])) < 2048
+    assert commands[command["id"]]["command"]["runId"] == command["runId"]
+    assert commands[command["id"]]["command"]["_terminalEvent"] == {}
+    service = ExecutionLifecycleService(registry, None)
+    assert service.annotate([thread])[0]["execution"] == service.status(thread)
+    assert service.status(thread)["blockingReason"] == "finalization_failed"

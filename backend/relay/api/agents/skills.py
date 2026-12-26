@@ -468,6 +468,7 @@ def grant_error(error: skill_grants.SkillGrantError) -> HTTPException:
 def assignment_error(error: skill_assignments.SkillAssignmentError) -> HTTPException:
     status = {
         "not-target-owner": 403,
+        "assignment-changed": 409,
         "skill-not-found": 404,
         "assignment-not-found": 404,
         "assignment-target-not-found": 404,
@@ -547,3 +548,26 @@ def revoke_skill(
     except skill_grants.SkillGrantError as error:
         raise grant_error(error) from error
     return Response(status_code=204)
+
+
+@router.get("/agent-skill-options")
+def agent_skill_options(request: Request, ctx: AppContextDep, agent_id: str | None = None):
+    actor = request_actor(request, ctx.auth_store)
+    try:
+        return {"options": skill_assignments.profile_options(ctx, actor["userId"], agent_id)}
+    except skill_assignments.SkillAssignmentError as error:
+        raise assignment_error(error) from error
+
+
+@router.put("/agents/{agent_id}/skills/{skill_id}")
+@router.delete("/agents/{agent_id}/skills/{skill_id}/{assignment_id}")
+def change_agent_skill(
+    request: Request, ctx: AppContextDep, agent_id: str, skill_id: str, assignment_id: str | None = None,
+):
+    actor = request_actor(request, ctx.auth_store)
+    try:
+        return skill_assignments.set_profile_skill(
+            ctx, actor["userId"], agent_id, skill_id, assignment_id if request.method == "DELETE" else None
+        )
+    except skill_assignments.SkillAssignmentError as error:
+        raise assignment_error(error) from error

@@ -1,3 +1,4 @@
+import type { DaemonNodeMonitorRecord } from "../types.ts";
 import { effortOptions } from "./agentModels.ts";
 import { AGENT_RUNTIME_DISPLAY_ORDER, isVisibleAgentRuntime } from "./agentRuntimeOrder.ts";
 
@@ -18,6 +19,7 @@ export interface NodeLike {
   capabilities?: readonly string[];
   /** Runtimes whose model calls go to a custom endpoint on this node. */
   customModelEndpoints?: readonly string[];
+  agentInventory?: DaemonNodeMonitorRecord["agentInventory"];
   /** Model-specific effort levels reported by each runtime on this node. */
   agentDetails?: Readonly<Record<string, { reasoningEfforts?: Record<string, string[]> } | undefined>>;
   /** Model ids each runtime itself reports on this node. */
@@ -91,7 +93,7 @@ export function computerCanSelectModel(nodes: NodeLike[], target: string, kind: 
   return liveRunners(nodes, target, kind).every((node) => node.capabilities?.includes("agent-model"));
 }
 
-function liveRunners(nodes: NodeLike[], target: string, kind: string) {
+export function liveRunners(nodes: NodeLike[], target: string, kind: string) {
   return nodes.filter((node) => computerId(node) === target
     && LIVE_NODE_STATUSES.has(node.status ?? "")
     && (node.supportedAgents ?? []).includes(kind)

@@ -25,7 +25,7 @@ def _decided_by(actor_user_id: str | None) -> dict[str, str]:
 
 class SessionDecisionMixin(SessionControllerState):
     def set_permission_mode(
-        self, session: dict[str, Any], mode: str, *, actor_user_id: str,
+        self, session: dict[str, Any], mode: str, *, actor_user_id: str, hydrate: bool = True,
     ) -> dict[str, Any]:
         """Record the owner's mode and settle approvals under the caller's Thread lock."""
         session_id = session["id"]
@@ -40,7 +40,7 @@ class SessionDecisionMixin(SessionControllerState):
             if mode == "yolo":
                 for request in session.get("permissionRequests") or []:
                     if not request.get("questions"):
-                        self._append(
+                        session = self._append(
                             session_id,
                             relay_event("agent.permission_resolved", session_id, {
                                 "requestId": request["id"], "decision": "allow",
@@ -48,7 +48,7 @@ class SessionDecisionMixin(SessionControllerState):
                             }),
                             hydrate=False,
                         )
-        return self.store.get_session(session_id)
+        return self.store.get_session(session_id) if hydrate else session
 
     def cancel_session(
         self, session_id: str, note: str = "Cancelled by human.",
@@ -98,6 +98,7 @@ class SessionDecisionMixin(SessionControllerState):
         *,
         answers: Any = None,
         always: bool = False,
+        hydrate: bool = True,
         actor_user_id: str | None = None,
     ) -> dict[str, Any] | None:
         """Answer a live run's permission prompt; None when it is no longer
@@ -144,12 +145,10 @@ class SessionDecisionMixin(SessionControllerState):
                 hydrate=False,
             )
             if always:
-                self._allow_granted_prompts(session_id, session)
-            # Only the final response needs the transcript, even when the
-            # grant resolves several pending requests in the same mutation.
-            return self.store.get_session(session_id)
+                session = self._allow_granted_prompts(session_id, session)
+            return self.store.get_session(session_id) if hydrate else session
 
-    def _allow_granted_prompts(self, session_id: str, session: dict[str, Any]) -> None:
+    def _allow_granted_prompts(self, session_id: str, session: dict[str, Any]) -> dict[str, Any]:
         """A new grant also answers the prompts already waiting that it covers
         — a run may have asked twice before its person replied."""
         for request in list(session.get("permissionRequests") or []):
@@ -163,6 +162,7 @@ class SessionDecisionMixin(SessionControllerState):
                     ),
                     hydrate=False,
                 )
+        return session
 
     def record_decision(
         self,

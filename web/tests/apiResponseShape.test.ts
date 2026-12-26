@@ -3,6 +3,10 @@ import { afterEach, describe, it } from "node:test";
 
 import {
   apiJson,
+  answerPermissionRequest,
+  renameSession,
+  archiveSession,
+  setThreadPermissionMode,
   cancelRun,
   getSession,
   getTask,
@@ -151,6 +155,68 @@ describe("API response shape validation", () => {
     assert.equal(next.artifacts[1].id, "second");
     respondWith(session({ artifacts: [], artifactsRevision: revision, artifactOffset: 3, artifactTotal: 3 }));
     await assert.rejects(getSession("ses_1", undefined, cache), /artifact suffix/);
+  });
+
+  it("restores validated run and round prefixes on reads and mutations", async () => {
+    const cache = {};
+    const historyRevision = "1:1:" + "c".repeat(64);
+    respondWith(session({ historyRevision, agentRuns: [{ id: "old" }, { id: "running" }],
+      collaborationRounds: [{ roundId: "first" }, { roundId: "last" }] }));
+    await getSession("ses_1", undefined, cache);
+    const suffix = session({ historyRevision, historyOffset: [1, 1], agentRuns: [{ id: "updated" }],
+      collaborationRounds: [{ roundId: "new" }] });
+    globalThis.fetch = async input => {
+      assert.equal(new URL(String(input), "http://relay.local").searchParams.get("relayHistory"), historyRevision);
+      return Response.json(suffix);
+    };
+    const write = await cancelRun("ses_1", undefined, undefined, false, undefined, cache);
+    assert.deepEqual(write.agentRuns.map(r => r.id), ["old", "updated"]);
+    const read = await getSession("ses_1", undefined, cache);
+    assert.deepEqual(read.collaborationRounds.map(r => r.roundId), ["first", "new"]);
+    respondWith({ ...suffix, historyOffset: [2, 1] });
+    await assert.rejects(getSession("ses_1", undefined, cache), /history prefix/);
+  });
+
+  it("reassembles a verified middle when the recent window slides", async () => {
+    const cache = {};
+    const eventsRevision = "a".repeat(64);
+    const tailRevision = "52:2:" + "b".repeat(64);
+    respondWith(session({ eventStart: 50, eventOffset: 50, eventsRevision, tailRevision, eventCount: 54,
+      events: ["old", "before", "one", "two"].map(id => ({ id })) }));
+    await getSession("ses_1", undefined, cache);
+    const delta = session({ eventStart: 51, eventCount: 55, eventReuse: tailRevision,
+      events: [{ id: "changed" }, { id: "new" }] });
+    globalThis.fetch = async (input, init) => {
+      assert.equal(new URL(String(input), "http://relay.local").searchParams.get("relayTail"), tailRevision);
+      return Response.json(init?.method === "POST" ? delta : { ...delta, eventOffset: 51, eventsRevision });
+    };
+    for (const result of [await cancelRun("ses_1", undefined, undefined, false, undefined, cache),
+      await getSession("ses_1", undefined, cache)]) {
+      assert.deepEqual(result.events.map(e => e.id), ["changed", "one", "two", "new"]);
+    }
+    respondWith(delta);
+    await assert.rejects(cancelRun("ses_1", undefined, undefined, false, undefined, cache), /event overlap/);
+  });
+
+  it("restores only contiguous mutation events from the validated window", async () => {
+    const cache = {};
+    const eventsRevision = "a".repeat(64);
+    respondWith(session({ eventStart: 50, eventOffset: 50, eventsRevision, eventCount: 51, events: [{ id: "cached" }] }));
+    await getSession("ses_1", undefined, cache);
+    globalThis.fetch = async input => {
+      assert.equal(new URL(String(input), "http://relay.local").searchParams.get("relayEvents"), "50:1:" + eventsRevision);
+      return Response.json(session({ eventStart: 50, eventOffset: 51, eventCount: 52, events: [{ id: "new" }] }));
+    };
+    const write = await cancelRun("ses_1", undefined, undefined, false, undefined, cache);
+    assert.deepEqual(write.events.map(e => e.id), ["cached", "new"]);
+    for (const updated of [
+      await renameSession("ses_1", "new", undefined, cache),
+      await archiveSession("ses_1", undefined, cache),
+      await answerPermissionRequest("ses_1", "req", { decision: "allow" }, cache),
+      await setThreadPermissionMode("ses_1", "ask", cache),
+    ]) assert.deepEqual(updated.events.map(e => e.id), ["cached", "new"]);
+    respondWith(session({ eventStart: 50, eventOffset: 52, eventCount: 52 }));
+    await assert.rejects(cancelRun("ses_1", undefined, undefined, false, undefined, cache), /event prefix/);
   });
 
   it("restores a compact Stop from its validated artifact collection", async () => {

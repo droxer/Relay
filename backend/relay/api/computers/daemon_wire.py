@@ -521,7 +521,9 @@ async def daemon_events(
     sandbox_id: str, request: Request, response: Response, ctx: AppContextDep
 ) -> dict[str, bool]:
     try:
-        body = await json_body(request)
+        if request.headers.get("content-encoding", "").lower() == "gzip":
+            await run_in_threadpool(ctx.registry.assert_node_event_authorized, sandbox_id, bearer_token(request))
+        body = await json_body(request, report_upload=True)
         cleanup = None
         if body.get("type") == REPORT_CLEANUP_RESULT:
             event = {}

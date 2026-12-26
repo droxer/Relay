@@ -57,12 +57,15 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
     queryClient.setQueryDefaults(threadDetailKey(sessionId), { gcTime: THREAD_DETAIL_GC_MS, structuralSharing: false });
     const initial = readThreadDetail(queryClient, sessionId);
     const initialSessions = initial ? [initial] : undefined;
-    const afterSequence = sequenceCursor.current.nextSequence ?? sessionEventSequence(initialSessions, sessionId);
-    const source = new EventSource(sessionEventsUrl(
+    const saved = sequenceCursor.current.nextSequence;
+    const cachedEnd = sessionEventSequence(initialSessions, sessionId) ?? (initial ? observedSessionEventCount(initial) : undefined);
+    const afterSequence = saved === undefined ? cachedEnd : Math.max(saved, cachedEnd ?? 0);
+    const streamUrl = sessionEventsUrl(
       sessionId,
       lastSessionEventId(initialSessions, sessionId),
       afterSequence,
-    ), {
+    );
+    const source = new EventSource(afterSequence === undefined ? streamUrl : streamUrl + "&catchup=snapshot", {
       withCredentials: true,
     });
 
@@ -215,17 +218,28 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
     // failed handshakes. Resume from the last committed event, not a dropped frame.
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let stableTimer: ReturnType<typeof setTimeout> | undefined;
-    source.onerror = () => {
+    const reconnect = (catchup: boolean) => {
       clearTimeout(stableTimer);
       close();
       if (reconnectTimer !== undefined) return;
       const delay = retryDelay.current.milliseconds;
       retryDelay.current.milliseconds = Math.min(MAX_RETRY_MS, delay * 2);
-      reconnectTimer = setTimeout(() => setConnection(value => value + 1), delay);
+      const retry = () => {
+        if (!controller.signal.aborted) reconnectTimer = setTimeout(() => setConnection(value => value + 1), delay);
+      };
+      if (catchup) {
+        // A stalled snapshot must not leave the live tail permanently closed.
+        reconnectTimer = setTimeout(() => setConnection(value => value + 1), Math.max(delay, 30_000));
+      } else retry();
       // HTTP remains a fallback when SSE itself is unavailable. Also lets us
       // distinguish a temporary outage from revoked access or a deleted thread.
-      void fetchSessionSnapshot(queryClient, sessionId, { reuseRecent: true }).then(async snapshot => {
+      void fetchSessionSnapshot(queryClient, sessionId, { reuseRecent: !catchup }).then(async snapshot => {
         const merged = await reconcileSessionSnapshot(queryClient, snapshot, controller.signal);
+        if (catchup && !controller.signal.aborted) {
+          clearTimeout(reconnectTimer);
+          if (merged) sequenceCursor.current = { sessionId, nextSequence: observedSessionEventCount(merged) };
+          retry();
+        }
         if (!controller.signal.aborted && merged && !sessionTrailsSummary(merged) && snapshot.transcriptRevision) {
           cacheThreadQueue(queryClient, sessionId, {
             ...(snapshot.messageQueue ?? EMPTY_THREAD_QUEUE), eventCount: observedSessionEventCount(snapshot),
@@ -234,9 +248,17 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       }).catch(error => {
         if (!controller.signal.aborted && error instanceof RelayApiError && [401, 403, 404].includes(error.status)) {
           clearTimeout(reconnectTimer);
+        } else if (catchup) {
+          clearTimeout(reconnectTimer);
+          retry();
         }
       });
     };
+    source.onerror = () => reconnect(false);
+    source.addEventListener("snapshot", () => {
+      source.onerror = null;
+      reconnect(true);
+    });
     source.onopen = () => {
       clearTimeout(stableTimer);
       stableTimer = setTimeout(() => { retryDelay.current.milliseconds = FIRST_RETRY_MS; }, STABLE_STREAM_MS);

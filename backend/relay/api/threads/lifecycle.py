@@ -328,18 +328,19 @@ def update_session(
         task_store=ctx.task_store,
         owner_user_id=actor["userId"],
     )
+    compact = request.query_params.get("view") == "compact"
+    if "archived" in body and body["archived"] is not True:
+        raise HTTPException(400, "archived currently supports only true.")
     if "title" in body:
         title = string_field(body, "title").strip()
         if not title:
             raise HTTPException(400, "title is required.")
         if len(title) > 200:
             raise HTTPException(400, "title must be 200 characters or fewer.")
-        if "archived" not in body:
-            return controller.rename_session(session_id, title)
-        controller.rename_session(session_id, title)
-    if body["archived"] is not True:
-        raise HTTPException(400, "archived currently supports only true.")
-    return controller.archive_session(session_id)
+        result = controller.rename_session(session_id, title, hydrate=not compact and "archived" not in body)
+    if "archived" in body:
+        result = controller.archive_session(session_id, hydrate=not compact)
+    return compact_mutation_snapshot(ctx.session_store, result, request) if compact else result
 
 
 @router.put("/threads/{session_id}/discussion-pin", status_code=204)

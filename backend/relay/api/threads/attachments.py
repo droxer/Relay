@@ -19,6 +19,12 @@ _HEADERS = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nos
 async def upload_image(request: Request, ctx: AppContextDep) -> dict[str, Any]:
     actor = await run_in_threadpool(request_actor, request, ctx.auth_store)
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    try:
+        declared = int(request.headers.get("content-length", "0"))
+    except ValueError as error:
+        raise HTTPException(400, "Invalid Content-Length.") from error
+    if declared > MAX_IMAGE_BYTES:
+        raise HTTPException(413, "Images must be at most 10 MB.")
     content = bytearray()
     async for chunk in request.stream():
         if len(content) + len(chunk) > MAX_IMAGE_BYTES:

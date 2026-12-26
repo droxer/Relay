@@ -219,3 +219,26 @@ it("keeps text deltas out of the directory projection", () => {
   expect(client.getQueryData(key)).toBe(directory);
   view.unmount(); client.clear();
 });
+
+it("rehydrates a large backlog before resuming from the committed window", async () => {
+  const { client, view } = setup();
+  const snapshot = { ...initial, eventStart: 500, eventCount: 501,
+    events: [{ id: "latest", type: "user.message", sessionId: "live", text: "hello" }] };
+  vi.mocked(getSession).mockResolvedValueOnce(snapshot as unknown as RelaySession);
+  await act(async () => sources[0].listeners.get("snapshot")!({ data: '{"version":501}' }));
+  expect(sources[0].close).toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(sources[1].url).toContain("afterSequence=501&cursor=sequence&catchup=snapshot");
+  view.unmount();
+  client.clear();
+});
+
+it("reopens the tail even if snapshot catch-up stalls", async () => {
+  const { client, view } = setup();
+  vi.mocked(getSession).mockImplementationOnce(() => new Promise(() => {}));
+  await act(async () => sources[0].listeners.get("snapshot")!({ data: '{"version":501}' }));
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(sources).toHaveLength(2);
+  view.unmount();
+  client.clear();
+});

@@ -330,7 +330,7 @@ def test_batch_drops_raw_report_bodies_before_store_io(tmp_path, monkeypatch):
     app.state.context = replace(app.state.context, registry=registry)
     read_receipts = registry.daemon_store.report_receipt_rows
 
-    async def read_body(_request):
+    async def read_body(_request, **kwargs):
         return envelope
 
     def check_receipts(keys):
@@ -1093,3 +1093,79 @@ def test_output_retention_waits_for_replay_then_scrubs_terminal_copy(tmp_path):
     command = registry.daemon_store.get_command(event["commandId"])["command"]
     assert "private" not in str(command)
     assert "reply" in command["_terminalEvent"]["agentLog"]
+
+
+def test_same_node_can_finish_while_next_upload_waits():
+    import asyncio
+    from relay.bootstrap.daemon_ingest import DaemonIngestMiddleware
+
+    async def exercise():
+        started = asyncio.Event()
+        release = asyncio.Event()
+        processed = []
+
+        async def app(scope, receive, send):
+            processed.append(scope["label"])
+            started.set()
+            await release.wait()
+
+        async def refuse(message):
+            raise AssertionError("A brief handover must not require a retry")
+
+        ingest = DaemonIngestMiddleware(app, concurrency=1)
+        scope = {"type": "http", "method": "POST", "path": "/api/v1/daemon-nodes/node/events"}
+        first = asyncio.create_task(ingest({**scope, "label": 1}, None, refuse))
+        await started.wait()
+        second = asyncio.create_task(ingest({**scope, "label": 2}, None, refuse))
+        await asyncio.sleep(0)
+        assert processed == [1]
+        release.set()
+        await asyncio.gather(first, second)
+        assert processed == [1, 2]
+
+    asyncio.run(exercise())
+
+
+def test_gzip_ingest_keeps_receipt_identity_and_limits_expansion(tmp_path):
+    from dataclasses import replace
+    import gzip
+    import json
+    from fastapi.testclient import TestClient
+    from relay.app import create_app
+
+    registry, _, event = fixture(tmp_path)
+    app = create_app(str(tmp_path / "app"))
+    app.state.context = replace(app.state.context, registry=registry)
+    client = TestClient(app)
+    url = "/api/v1/daemon-nodes/node/events"
+    body = json.dumps(event).encode()
+    headers = {"Authorization": "Bearer secret", "Content-Type": "application/json", "Content-Encoding": "gzip",
+               "X-Relay-Report-Id": "a" * 64, "X-Relay-Report-Digest": sha256(body).hexdigest()}
+    response = client.post(url, headers=headers, content=gzip.compress(body))
+    assert response.status_code == 200, response.text
+    assert response.headers["X-Relay-Report-Digest"] == headers["X-Relay-Report-Digest"]
+    for invalid in (b"bad", gzip.compress(body)[:-2], gzip.compress(body) * 2):
+        assert client.post(url, headers=headers, content=invalid).status_code == 400
+    too_big = b" " * (app.state.context.settings.max_json_body_bytes + 1)
+    assert client.post(url, headers=headers, content=gzip.compress(too_big)).status_code == 413
+
+
+def test_ordinary_json_routes_cannot_opt_into_daemon_decompression():
+    import gzip
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from types import SimpleNamespace
+    from relay.api.bodies import JsonBodyDep
+
+    app = FastAPI()
+    app.state.context = SimpleNamespace(settings=SimpleNamespace(max_json_body_bytes=1024))
+
+    async def echo(body: JsonBodyDep):
+        return body
+
+    app.post("/echo")(echo)
+    response = TestClient(app).post(
+        "/echo?report_upload=true", content=gzip.compress(b'{"value":123}'),
+        headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+    )
+    assert response.status_code == 400

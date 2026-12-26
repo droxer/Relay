@@ -901,3 +901,64 @@ def test_all_agent_assignment_covers_agents_created_later(client):
     assert later["grantedAgentIds"] == [agent["id"]]
     assert later["grantedAgentCount"] == 1
     assert later["grantedToAllAgents"] is True
+
+
+def test_profile_skills_retry_and_next_dispatch(client):
+    other, node = create_agent(client, name="Other")
+    created = client.post("/api/v1/agents", json={
+        "displayName": "Reviewer", "executorKind": "claude", "defaultRole": "implementer",
+        "computerId": other["computerId"], "roleLevel": "senior",
+    })
+    assert created.status_code == 201, created.text
+    agent = created.json()["agent"]
+    skill = publish(client, visibility="public")
+    path = f"/api/v1/agents/{agent['id']}/skills/{skill['id']}"
+    options = f"/api/v1/agent-skill-options?agent_id={agent['id']}"
+    saved = client.put(path).json()
+    assert (saved["mode"], saved["pin"], saved["invocation"]) == ("optional", "stable", "implicit")
+    assert client.put(path).json() == saved
+    profile = client.get(f"/api/v1/agents/{agent['id']}").json()["agent"]
+    assert profile["roleLevel"] == "senior"
+    assert profile["skillPolicy"] == {}
+    assert any(s.get("assignmentId") == saved["id"] for s in profile["skills"])
+    assert client.get(options).json()["options"][skill["id"]]["assignmentId"] == saved["id"]
+    login(client, "bob")
+    assert client.get(options).status_code == 403
+    assert client.put(path).status_code == 403
+    assert client.delete(f"{path}/{saved['id']}").status_code == 403
+    login(client, "alice")
+    client.app.state.registry.update_status(node["id"], {"maxConcurrentRuns": 2})
+    for target in (agent, other):
+        assert client.post("/api/v1/agent-runs", json={
+            "taskGoal": "Review", "assignments": [{"agentId": target["id"]}],
+        }).status_code == 202
+    commands = {c["logicalAgentId"]: c for c in client.app.state.registry.take_commands(
+        node["id"], "skill-token-alice") if c["type"] == "run.start"}
+    assert commands[agent["id"]]["skills"]["skills"][0]["revisionId"] == skill["stableRevisionId"]
+    assert "skills" not in commands[other["id"]]
+    assert client.delete(f"{path}/{saved['id']}").is_success
+    assert client.get(options).json()["options"] == {}
+
+
+def test_profile_skills_protect_advanced_and_inherited(client):
+    agent, _ = create_agent(client)
+    skill = publish(client)
+    path = f"/api/v1/agents/{agent['id']}/skills/{skill['id']}"
+    options = f"/api/v1/agent-skill-options?agent_id={agent['id']}"
+    saved = client.put(path).json()
+    url = f"/api/v1/skills/{skill['id']}"
+    for policy in [{"invocation": "explicit"}, {"pin": {"revisionId": skill["stableRevisionId"]}}]:
+        rule = client.post(f"{url}/assignments", json={
+            "targetType": "agent", "targetId": agent["id"], **policy,
+        }).json()
+        assert "assignmentId" not in client.get(options).json()["options"][skill["id"]]
+        assert client.put(path).status_code == 409
+        assert client.delete(f"{path}/{saved['id']}").status_code == 409
+        assert client.get(url).json()["assignments"] == [rule]
+    assert client.delete(f"{url}/assignments/{saved['id']}").is_success
+    assert client.post(f"{url}/assignments", json={"targetType": "user", "targetId": ALICE}).is_success
+    assert client.get(options).json()["options"][skill["id"]]["source"] == "user"
+    assert client.put(path).status_code == 409
+    assert client.post(f"{url}/grants", json={"agentIds": [agent["id"]]}).is_success
+    assert client.get(options).json()["options"][skill["id"]]["source"] == "legacy"
+    assert client.put(path).status_code == 409

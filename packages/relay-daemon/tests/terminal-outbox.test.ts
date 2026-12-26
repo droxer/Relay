@@ -1045,3 +1045,30 @@ test("repeated compact refusals pause across restart without removing the origin
   assert.equal(restarted.status().quarantined, 1);
   assert.equal(restarted.pending().length, 1);
 });
+
+test('receipt cleanup rides the next report and flushes after a bounded idle interval', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'relay-release-coalesce-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const outbox = new TerminalOutbox(root);
+  outbox.negotiate(true, true, true);
+  const batches: number[][] = [];
+  const send: typeof fetch = async (_url, init) => {
+    const { reports, releases = [] } = JSON.parse(String(init?.body));
+    batches.push([reports.length, releases.length]);
+    return Response.json({ released: true, receipts: reports.map(({ id, digest }: { id: string; digest: string }) =>
+      ({ id, digest, status: 200, releaseToken: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' })) });
+  };
+  const replay = () => outbox.replay(send, 'http://backend/events', 'token');
+  for (const digit of ['1', '2']) {
+    outbox.retain({ type: 'run.cancelled', commandId: digit + 'aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', leaseId: 'lease' });
+    await replay();
+    t.mock.timers.tick(1_000);
+    await replay();
+  }
+  assert.deepEqual(batches, [[1, 0], [1, 1]]);
+  t.mock.timers.tick(4_000);
+  await replay();
+  assert.deepEqual(batches, [[1, 0], [1, 1], [0, 1]]);
+  assert.deepEqual(readdirSync(root), []);
+});

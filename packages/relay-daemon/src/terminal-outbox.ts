@@ -116,6 +116,7 @@ export class TerminalOutbox {
   private readonly releases: ReceiptReleases;
   private receiptReleaseEnabled = false;
   private releaseAfter = 0;
+  private flushReleasesAt = 0;
   private batching = false;
   private accepted = 0;
   private bytes = 0;
@@ -347,7 +348,11 @@ export class TerminalOutbox {
       return;
     }
     if (delivered && proof) {
-      try { this.bytes -= this.releases.acknowledge(key, proof, record.bytes); }
+      try {
+        const first = this.releases.size === 0;
+        this.bytes -= this.releases.acknowledge(key, proof, record.bytes);
+        if (first) this.flushReleasesAt = Date.now() + 5_000;
+      }
       catch (error) { this.fail(error); throw error; }
     } else {
       // A crash before cleanup persists simply replays a durably accepted identity.
@@ -639,6 +644,10 @@ export class TerminalOutbox {
   private async sendReplayBatch(send: typeof fetch, eventUrl: string, token: string,
     reports: Array<{ id: string; digest: string; body: string }>, signal?: AbortSignal,
   ): Promise<void> {
+    // Give new proofs a chance to ride the next real batch. Never defer
+    // recovered proofs, a full batch, or cleanup under disk pressure.
+    if (!reports.length && this.batching && this.releases.size < 50
+      && this.bytes < this.maxOutputBytes * 0.5 && Date.now() < this.flushReleasesAt) return;
     const releases = this.receiptReleaseEnabled && Date.now() >= this.releaseAfter
       ? await this.releases.ready(key => this.index.has(key)).catch(error => {
         this.fail(error);

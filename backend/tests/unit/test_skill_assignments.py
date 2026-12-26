@@ -12,8 +12,11 @@ from relay.skills.assignments import (
     SkillAssignmentError,
     assign,
     effective_assignments,
+    profile_options,
+    set_profile_skill,
     revoke,
 )
+from relay.skills.rules import SkillValidationError
 from sqlalchemy import insert
 
 
@@ -267,3 +270,34 @@ def test_revoke_requires_the_assignment_target_owner(tmp_path):
         revoke(ctx, assignment["id"], bob)
     assert error.value.code == "not-target-owner"
     assert revoke(ctx, assignment["id"], alice)["id"] == assignment["id"]
+
+
+def test_profile_preserves_team_and_other_creators_rules(tmp_path):
+    store, alice, bob = _store(tmp_path)
+    ctx = _ctx(store, alice, bob)
+    sid = _skill(store, alice)["id"]
+    assign(ctx, sid, "team", "team-a", alice)
+    assert profile_options(ctx, alice, "agent-a")[sid] == {"source": "team", "automatic": True}
+    with pytest.raises(SkillAssignmentError, match="assignment-changed"):
+        set_profile_skill(ctx, alice, "agent-a", sid, None)
+    rule = store.upsert_assignment(
+        sid, target_type="agent", target_id="agent-a", mode="optional",
+        pin="stable", invocation="implicit", created_by_user_id=bob,
+    )
+    assert "assignmentId" not in profile_options(ctx, alice, "agent-a")[sid]
+    with pytest.raises(SkillAssignmentError, match="assignment-changed"):
+        set_profile_skill(ctx, alice, "agent-a", sid, rule["id"])
+    assert store.get_assignment(rule["id"]) == rule
+
+
+def test_conditional_profile_writes_recheck_policy_under_lock(tmp_path):
+    store, alice, bob = _store(tmp_path)
+    ctx = _ctx(store, alice, bob)
+    sid = _skill(store, alice)["id"]
+    original = assign(ctx, sid, "agent", "agent-a", alice)
+    updated = assign(ctx, sid, "agent", "agent-a", alice, invocation="explicit")
+    with pytest.raises(SkillValidationError, match="assignment-changed"):
+        store.delete_assignment(original["id"], expected=original)
+    with pytest.raises(SkillAssignmentError, match="assignment-changed"):
+        assign(ctx, sid, "agent", "agent-a", alice, create_only=True)
+    assert store.get_assignment(original["id"]) == updated
