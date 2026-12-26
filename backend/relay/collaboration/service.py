@@ -36,6 +36,7 @@ from .roster import RosterMixin, _room_agent_ids
 from .task_scope import TaskScopeMixin
 from ..security.actor import Actor
 from ..core.connections import ConnectionError
+from ..core.project_roles import PROJECT_BOT_ADDRESS
 from ..core.daemon_records import ComputerNotDispatchableError, ComputerRunCapacityError, ThreadRunActiveError
 from ..core.run_request_ids import idempotent_run_request_id
 from ..core.thread_attachments import IMAGE_ATTACHMENT_AGENTS
@@ -231,6 +232,14 @@ class CollaborationConductor(
             if resumed is not None:
                 resumed = self._with_images(intent, actor, session, resumed, self.ctx.registry.monitor_nodes())
                 return _RoundDispatch(resumed["daemonNodeId"], resumed)
+            # The composer tags every reply with the open question. A direct
+            # @Project Bot request asks for help without taking over the Task.
+            if session.get("projectId") and intent.address.get("agentIds") == [PROJECT_BOT_ADDRESS]:
+                intent = replace(
+                    intent, purpose="discuss", mode="ask", question_id=None,
+                    raw_assignments=[{"agentId": PROJECT_BOT_ADDRESS, "mode": "ask"}],
+                )
+                answered_task = None
         elif intent.approve:
             raise CollaborationError(
                 "approval_not_awaited", "An approval names the wait it answers."
