@@ -2,7 +2,7 @@
 # Provision and deploy Relay on Railway behind Cloudflare.
 #
 #   deploy/deploy.sh up          railway → cloudflare → deploy services and UI → verify
-#   deploy/deploy.sh update      deploy code with existing backend settings → verify
+#   deploy/deploy.sh update [--full|--web|--backend]  release changed services → verify
 #   deploy/deploy.sh config      apply variables and redeploy the currently running commits
 #   deploy/deploy.sh railway     project, Postgres, services, variables, domains
 #   deploy/deploy.sh cloudflare  DNS, TLS, origin-lock header, cache, speed settings
@@ -37,6 +37,11 @@ DEPLOY_DIR=$(cd "$(dirname "$0")" && pwd)
 . "$DEPLOY_DIR/lib/verify.sh"
 # shellcheck source=lib/health.sh
 . "$DEPLOY_DIR/lib/health.sh"
+
+# shellcheck source=lib/release.sh
+. "$DEPLOY_DIR/lib/release.sh"
+# shellcheck source=lib/image.sh
+. "$DEPLOY_DIR/lib/image.sh"
 
 usage() {
   sed -n '2,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//'
@@ -244,7 +249,7 @@ phase_config() {
   # Resolve every serving commit before writing variables. Never fall back
   # to a branch head or a configured release SHA during a config change.
   local -a targets=("$BACKEND_SERVICE" "${services[@]}") target_ids=("$BACKEND_ID" "${ids[@]}") commits=()
-  local index deployments commit deployment
+  local index deployments commit deployment serving
   if ! workers_enabled; then
     targets+=("$WEB_SERVICE")
     target_ids+=("$WEB_ID")
@@ -253,8 +258,15 @@ phase_config() {
     service=${targets[$index]}
     id=${target_ids[$index]}
     deployments=$(railway_deployments "$id")
-    commit=$(railway_serving_deployment "$deployments" | jq -r '.commit // empty')
-    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "cannot identify the running commit for $service; run 'deploy.sh up' first"
+    serving=$(railway_serving_deployment "$deployments")
+    commit=$(jq -r '.commit // empty' <<<"$serving")
+    if [ -z "$commit" ] && [ -n "${RELAY_BACKEND_IMAGE_REPO:-}" ] && [ "$service" != "$WEB_SERVICE" ]; then
+      commit=$(jq -r '.image // empty' <<<"$serving")
+      [[ "$commit" = "$RELAY_BACKEND_IMAGE_REPO"@sha256:* && "${commit##*@}" =~ ^sha256:[0-9a-f]{64}$ ]] \
+        || die "cannot identify the running image digest for $service"
+    else
+      [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "cannot identify the running commit for $service; run 'deploy.sh up' first"
+    fi
     commits+=("$commit")
   done
 
@@ -289,7 +301,11 @@ phase_config() {
     id=${target_ids[$index]}
     commit=${commits[$index]}
     info "Applying configuration to $service at $commit"
-    deployment=$(railway_deploy_commit "$service" "$id" "$commit")
+    if [[ "$commit" = *@sha256:* ]]; then
+      deployment=$(railway_deploy_image "$service" "$id" "$commit")
+    else
+      deployment=$(railway_deploy_commit "$service" "$id" "$commit")
+    fi
     railway_wait_deployment "$service" "$id" "$deployment" || die "config deployment failed for $service"
     health_wait_probe "$service" || die "$service did not become healthy after config deployment"
   done
@@ -396,7 +412,11 @@ verify_worker_channels() {
 }
 
 phase_release() (
-  local release_mode=$1
+  local release_mode=$1 scope=${2:---full} started=$SECONDS stage=$SECONDS
+  local run_web=true run_backend=true web_route_ready=false ingest_route_ready=true
+  local api_live= worker_live= web_live= ingest_live=disabled instance live route
+  local receipt_dir receipt next_receipt backend_inputs web_inputs release_image=
+  local service_snapshot= zone_snapshot= release_preflight=false
   log "Release: $GITHUB_REPO@$GITHUB_BRANCH"
   local postgres_id service_id service_repo name release_workspace
   local -a app_services=("$BACKEND_SERVICE" "$WORKER_SERVICE" "$WEB_SERVICE")
@@ -410,6 +430,7 @@ phase_release() (
     app_services+=("$DAEMON_INGEST_SERVICE")
   fi
   railway_resolve_context existing
+  service_snapshot=$(railway_services)
   # Collect name/ID pairs for trigger removal after every preflight passes.
   set --
   for name in "${app_services[@]}"; do
@@ -419,14 +440,17 @@ phase_release() (
       if workers_enabled && [ "$name" = "$WEB_SERVICE" ]; then continue; fi
       die "service $name not found — run 'deploy.sh up' first"
     fi
-    case $name in
-      "$BACKEND_SERVICE") BACKEND_ID=$service_id ;;
-      "$WORKER_SERVICE") WORKER_ID=$service_id ;;
-      "$WEB_SERVICE") WEB_ID=$service_id ;;
-      "$DAEMON_INGEST_SERVICE") DAEMON_INGEST_ID=$service_id ;;
-    esac
     set -- "$@" "$name" "$service_id"
-    service_repo=$(railway_service_repo "$service_id")
+    instance=$(railway_instance "$service_id")
+    service_repo=$(jq -r '.source.repo // empty' <<<"$instance")
+    live=$(jq -r '.latestDeployment | select(.status == "SUCCESS") | .id // empty' <<<"$instance")
+    case $name in
+      "$BACKEND_SERVICE") BACKEND_ID=$service_id; api_live=$live ;;
+      "$WORKER_SERVICE") WORKER_ID=$service_id; worker_live=$live ;;
+      "$DAEMON_INGEST_SERVICE") DAEMON_INGEST_ID=$service_id; ingest_live=$live ;;
+      "$WEB_SERVICE") WEB_ID=$service_id; web_live=$live ;;
+    esac
+    check_image_source "$name" "$instance"
     [ -z "$service_repo" ] || [ "$service_repo" = "$GITHUB_REPO" ] \
       || die "$name is connected to $service_repo, expected $GITHUB_REPO"
   done
@@ -434,68 +458,100 @@ phase_release() (
   [ -n "$postgres_id" ] || die "service $POSTGRES_SERVICE not found — run 'deploy.sh railway' first"
   if workers_enabled || daemon_ingest_enabled; then
     local zone
+    zone_snapshot=$(cf GET "/zones?name=$CLOUDFLARE_ZONE")
     zone=$(cf_zone_id)
     if workers_enabled; then
-      cf_check_worker_route "$zone" "$WEB_DOMAIN/*" "$WORKERS_SCRIPT" >/dev/null
+      route=$(cf_check_worker_route "$zone" "$WEB_DOMAIN/*" "$WORKERS_SCRIPT")
+      if [ "$(jq -r '.script // empty' <<<"$route")" = "$WORKERS_SCRIPT" ]; then web_route_ready=true; fi
+      web_live=''
     fi
     if daemon_ingest_enabled; then
-      cf_check_worker_route "$zone" "$(daemon_ingest_worker_route)" "$DAEMON_INGEST_WORKER" >/dev/null
+      route=$(cf_check_worker_route "$zone" "$(daemon_ingest_worker_route)" "$DAEMON_INGEST_WORKER")
+      if [ "$(jq -r '.script // empty' <<<"$route")" != "$DAEMON_INGEST_WORKER" ]; then ingest_route_ready=false; fi
     fi
   fi
   if [ "$release_mode" = update ]; then verify_worker_channels; fi
+  elapsed Preflight "$stage"
+  stage=$SECONDS
   railway_validate_release
+  release_plan
+  elapsed "Source and release plan" "$stage"
+  stage=$SECONDS
   # Disable every target before any build starts.
   while [ "$#" -gt 0 ]; do
     railway_disable_autodeploy "$2" || die "could not disable autodeploy for $1"
     shift 2
   done
   railway_wait_deployment "$POSTGRES_SERVICE" "$postgres_id"
+  release_preflight=true
+  elapsed "Triggers and database" "$stage"
   if workers_enabled; then
     release_backend_and_worker
   else
     release_backend_and_web_service
   fi
+  stage=$SECONDS
+  phase_verify "$release_mode" resolved
+  elapsed Verification "$stage"
+  save_release
+  elapsed Total "$started"
 )
 
-# Build the UI before deploying the API: a failed local build must not leave
-# a newly split API running without its background worker.
-release_backend_and_worker() (
-  local backend_deployment worker_deployment zone build
-  require_cmd docker python3
-  zone=$(cf_zone_id)
-  build=$(mktemp -d)
-  # shellcheck disable=SC2064
-  trap "rm -rf '$build'" EXIT
-  info "building the web export locally before deploying $BACKEND_SERVICE (this takes a few minutes)"
-  workers_build_export "$build/out" "$build/runtime"
-  backend_deployment=$(railway_deploy_service "$BACKEND_SERVICE" "$BACKEND_ID")
-  railway_wait_deployment "$BACKEND_SERVICE" "$BACKEND_ID" "$backend_deployment" \
-    || die "backend deployment failed for commit $RELEASE_COMMIT ($backend_deployment); the web UI was not published"
-  # Start the worker only after the API's migrations and queue schema succeed.
-  worker_deployment=$(railway_deploy_service "$WORKER_SERVICE" "$WORKER_ID")
-  railway_wait_deployment "$WORKER_SERVICE" "$WORKER_ID" "$worker_deployment" \
-    || die "worker deployment failed for commit $RELEASE_COMMIT ($worker_deployment); the web UI was not published"
-  release_daemon_ingest
-  info "publishing the web UI to Worker $WORKERS_SCRIPT"
-  workers_publish "$zone" "$build/out" "$build/runtime"
-)
+release_backend_and_worker() {
+  local stage=$SECONDS build=$release_workspace
+  if $run_web; then
+    require_cmd docker python3
+    info "building the web export locally before publishing"
+    workers_build_export "$build/out" "$build/runtime"
+    elapsed "Web export" "$stage"
+  fi
+  if $run_backend; then
+    prepare_backend_image
+    stage=$SECONDS
+    api_live=$(railway_deploy_service "$BACKEND_SERVICE" "$BACKEND_ID")
+    railway_wait_deployment "$BACKEND_SERVICE" "$BACKEND_ID" "$api_live" \
+      || die "backend deployment failed for commit $RELEASE_COMMIT ($api_live); the web UI was not published"
+    elapsed "$BACKEND_SERVICE" "$stage"
+    release_dependents || die "dependent deployment failed; the web UI was not published"
+    stage=$SECONDS
+    release_daemon_ingest
+    if daemon_ingest_enabled; then elapsed "Ingest probes and publication" "$stage"; fi
+  fi
+  if $run_web; then
+    stage=$SECONDS
+    workers_publish "$(cf_zone_id)" "$build/out" "$build/runtime"
+    web_live=$RELEASE_COMMIT
+    elapsed "Web publication" "$stage"
+  fi
+}
 
 release_backend_and_web_service() {
-  local backend_deployment web_deployment worker_deployment=skipped failures=0
-  configure_web_variables
-  backend_deployment=$(railway_deploy_service "$BACKEND_SERVICE" "$BACKEND_ID")
-  web_deployment=$(railway_deploy_service "$WEB_SERVICE" "$WEB_ID")
-  info "building $BACKEND_SERVICE and $WEB_SERVICE (this takes a few minutes)"
-  if railway_wait_deployment "$BACKEND_SERVICE" "$BACKEND_ID" "$backend_deployment"; then
-    worker_deployment=$(railway_deploy_service "$WORKER_SERVICE" "$WORKER_ID")
-    if ! railway_wait_deployment "$WORKER_SERVICE" "$WORKER_ID" "$worker_deployment"; then failures=$((failures + 1)); fi
-  else
-    failures=$((failures + 1))
-    warn "$WORKER_SERVICE was not deployed because the API migration/deployment failed"
+  local failures=0 stage=$SECONDS web_start=$SECONDS
+  if $run_backend; then
+    prepare_backend_image
+    stage=$SECONDS
+    api_live=$(railway_deploy_service "$BACKEND_SERVICE" "$BACKEND_ID")
   fi
-  if ! railway_wait_deployment "$WEB_SERVICE" "$WEB_ID" "$web_deployment"; then failures=$((failures + 1)); fi
-  [ "$failures" -eq 0 ] || die "$failures service deployment(s) failed for commit $RELEASE_COMMIT (backend: $backend_deployment; worker: $worker_deployment; web: $web_deployment)"
-  release_daemon_ingest
+  if $run_web; then
+    web_start=$SECONDS
+    configure_web_variables
+    web_live=$(railway_deploy_service "$WEB_SERVICE" "$WEB_ID")
+  fi
+  if $run_backend; then
+    if railway_wait_deployment "$BACKEND_SERVICE" "$BACKEND_ID" "$api_live"; then
+      elapsed "$BACKEND_SERVICE" "$stage"
+      if ! release_dependents; then failures=$((failures + 1)); fi
+    else
+      failures=$((failures + 1))
+      warn "$WORKER_SERVICE was not deployed because the API migration/deployment failed"
+    fi
+  fi
+  if $run_web; then
+    if ! railway_wait_deployment "$WEB_SERVICE" "$WEB_ID" "$web_live"; then failures=$((failures + 1)); fi
+    elapsed "$WEB_SERVICE (observed)" "$web_start"
+  fi
+  [ "$failures" -eq 0 ] || die "$failures service deployment(s) failed for commit $RELEASE_COMMIT"
+  if $run_backend; then release_daemon_ingest; fi
 }
 
 # Moving Postgres migrates its volume offline, so this is never part of `up`:
@@ -521,7 +577,7 @@ phase_region() {
 }
 
 phase_verify() {
-  resolve_services
+  if [ "${2:-}" != resolved ]; then resolve_services; fi
   if [ "${1:-}" = update ]; then
     local variables RELAY_MAIL_CLOUDFLARE_ACCOUNT_ID RELAY_MAIL_CLOUDFLARE_API_TOKEN RELAY_MAIL_FROM
     variables=$(railway_variables "$BACKEND_ID" rendered)
@@ -573,8 +629,13 @@ main() {
         phase_railway
         phase_cloudflare up
       fi
-      phase_release "$command"
-      phase_verify "$command"
+      local scope=--full
+      if [ "$command" = update ]; then
+        [ "$#" -le 2 ] || die "update takes at most one scope"
+        scope=${2:-auto}
+        case $scope in auto|--full|--web|--backend) ;; *) die "unknown update scope: $scope" ;; esac
+      fi
+      phase_release "$command" "$scope"
       ;;
     config) phase_config ;;
     railway) phase_railway ;;

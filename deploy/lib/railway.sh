@@ -79,10 +79,14 @@ railway_resolve_context() {
   [ -n "$ENVIRONMENT_ID" ] || die "Railway environment '$RAILWAY_ENVIRONMENT' not found in project $PROJECT_ID"
 }
 
+railway_services() {
+  gql 'query Services($id: String!) { project(id: $id) { services { edges { node { id name } } } } }' \
+    "$(jq -nc --arg id "$PROJECT_ID" '{id: $id}')"
+}
+
 railway_service_id() {
-  local data
-  data=$(gql 'query Services($id: String!) { project(id: $id) { services { edges { node { id name } } } } }' \
-    "$(jq -nc --arg id "$PROJECT_ID" '{id: $id}')") || return 1
+  local data=${service_snapshot:-}
+  if [ -z "$data" ]; then data=$(railway_services) || return 1; fi
   jq -r --arg n "$1" '[.project.services.edges[].node | select(.name == $n)][0].id // empty' <<<"$data"
 }
 
@@ -262,9 +266,13 @@ railway_domain_dns_records() {
        else [] end)'
 }
 
+railway_instance() {
+  gql 'query Instance($e: String!, $s: String!) { serviceInstance(environmentId: $e, serviceId: $s) { source { repo image } latestDeployment { id status } } }' \
+    "$(jq -nc --arg e "$ENVIRONMENT_ID" --arg s "$1" '{e: $e, s: $s}')" | jq -ce '.serviceInstance'
+}
+
 railway_service_repo() {
-  gql 'query Instance($e: String!, $s: String!) { serviceInstance(environmentId: $e, serviceId: $s) { source { repo } } }' \
-    "$(jq -nc --arg e "$ENVIRONMENT_ID" --arg s "$1" '{e: $e, s: $s}')" | jq -r '.serviceInstance.source.repo // empty'
+  railway_instance "$1" | jq -r '.source.repo // empty'
 }
 
 # Resolve once so both services release the same branch head. An explicit SHA
@@ -347,9 +355,13 @@ $(jq -r '.deploymentTriggers.edges[].node.id' <<<"$data")"
 # and autodeploy trigger. Only the explicit RELEASE_COMMIT deployment may run.
 railway_deploy_service() {
   local name=$1 service_id=$2 data repo
+  if [ -n "${release_image:-}" ] && [ "$name" != "$WEB_SERVICE" ]; then
+    railway_deploy_image "$name" "$service_id" "$release_image" || return 1
+    return
+  fi
   repo=$(railway_service_repo "$service_id") || return 1
   [ -z "$repo" ] || [ "$repo" = "$GITHUB_REPO" ] || die "$name is connected to $repo, expected $GITHUB_REPO"
-  railway_disable_autodeploy "$service_id" || return 1
+  if ! ${release_preflight:-false}; then railway_disable_autodeploy "$service_id" || return 1; fi
   if [ -z "$repo" ]; then
     data=$(gql 'mutation ReleaseSource($s: String!, $e: String!, $input: ServiceInstanceUpdateInput!) {
       serviceInstanceUpdate(serviceId: $s, environmentId: $e, input: $input)
@@ -376,7 +388,7 @@ railway_deploy_commit() {
 railway_deployments() {
   gql 'query Deployments($input: DeploymentListInput!) { deployments(first: 10, input: $input) { edges { node { id status meta } } } }' \
     "$(jq -nc --arg p "$PROJECT_ID" --arg e "$ENVIRONMENT_ID" --arg s "$1" '{input: {projectId: $p, environmentId: $e, serviceId: $s}}')" \
-    | jq -c '[.deployments.edges[].node | {id, status, commit: .meta.commitHash}]'
+    | jq -c '[.deployments.edges[].node | {id, status, commit: .meta.commitHash, image: .meta.image}]'
 }
 
 # Startup migration status from the newest successful backend deployment.

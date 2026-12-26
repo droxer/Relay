@@ -7,12 +7,15 @@
 FROM node:24-bookworm-slim AS computer-client
 WORKDIR /build
 COPY package.json package-lock.json tsconfig.options.json ./
+COPY packages/relay-core/package.json ./packages/relay-core/
+COPY packages/relay-daemon/package.json ./packages/relay-daemon/
+COPY tools/vendor/braces/ ./tools/vendor/braces/
+RUN npm ci --ignore-scripts --include=dev --workspace relay-core --workspace relay-daemon --include-workspace-root
+
 COPY packages/relay-core/ ./packages/relay-core/
 COPY packages/relay-daemon/ ./packages/relay-daemon/
 COPY tools/build-computer.mjs ./tools/build-computer.mjs
-COPY tools/vendor/braces/ ./tools/vendor/braces/
-RUN npm ci --ignore-scripts --include=dev --workspace relay-core --workspace relay-daemon --include-workspace-root \
-    && npm run build:computer
+RUN npm run build:computer
 
 FROM python:3.14-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /uvx /bin/
