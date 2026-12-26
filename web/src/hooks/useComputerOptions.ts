@@ -40,6 +40,7 @@ function toNodeLike(node: DaemonNodeMonitorRecord): NodeLike {
     customModelEndpoints: node.customModelEndpoints,
     agentModels: node.agentModels,
     agentDetails: node.agentDetails,
+    agentInventory: node.agentInventory,
     status: node.status,
   };
 }

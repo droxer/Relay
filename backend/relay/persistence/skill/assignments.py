@@ -25,6 +25,7 @@ class SkillAssignmentRows(SkillStoreState):
         pin: str | dict[str, str],
         invocation: str,
         created_by_user_id: str,
+        create_only: bool = False,
     ) -> dict[str, Any]:
         if target_type not in {"user", "team", "project", "agent", "org"}:
             raise SkillValidationError("invalid-assignment-target")
@@ -63,6 +64,13 @@ class SkillAssignmentRows(SkillStoreState):
                 .mappings()
                 .first()
             )
+            if existing and create_only:
+                current = _assignment_dict(existing)
+                if (current["createdByUserId"], current["mode"], current["pin"], current["invocation"]) != (
+                    created_by_user_id, mode, pin, invocation
+                ):
+                    raise SkillValidationError("assignment-changed")
+                return current
             timestamp = now_iso()
             assignment_id = str(existing["id"]) if existing else new_database_id()
             created_at = (
@@ -149,7 +157,9 @@ class SkillAssignmentRows(SkillStoreState):
         with store_transaction(self.engine) as conn:
             return {str(skill_id): count for skill_id, count in conn.execute(statement)}
 
-    def delete_assignment(self, assignment_id: str) -> dict[str, Any]:
+    def delete_assignment(
+        self, assignment_id: str, *, expected: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         with self._write_lock, store_transaction(self.engine) as conn:
             assignment_row = (
                 conn.execute(
@@ -162,6 +172,8 @@ class SkillAssignmentRows(SkillStoreState):
             )
             if not assignment_row:
                 raise KeyError(assignment_id)
+            if expected is not None and _assignment_dict(assignment_row) != expected:
+                raise SkillValidationError("assignment-changed")
             skill_row = (
                 conn.execute(
                     select(self.skills.c.id, self.skills.c.event_version)

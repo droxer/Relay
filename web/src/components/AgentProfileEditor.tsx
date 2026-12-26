@@ -32,6 +32,8 @@ export interface AgentProfileModelContext {
 }
 
 interface AgentProfileEditorProps {
+  skillsDirty?: boolean;
+  skillPicker?: React.ReactNode;
   saved: AgentProfileDraft;
   draft: AgentProfileDraft;
   modelContext: AgentProfileModelContext;
@@ -49,6 +51,8 @@ interface AgentProfileEditorProps {
  * changes it: name, role, model, and instructions, saved together.
  */
 export function AgentProfileEditor({
+  skillsDirty,
+  skillPicker,
   saved,
   draft,
   modelContext,
@@ -63,10 +67,10 @@ export function AgentProfileEditor({
   const { t } = useTranslation();
   const savedPersonality = saved.instructions.trim();
   const hasCustomPersonality = savedPersonality.length > 0;
-  const dirty = profileDraftDirty(saved, draft);
+  const dirty = skillsDirty || profileDraftDirty(saved, draft);
   const efforts = effortOptions(modelContext.reasoningEfforts, draft.model);
   const modelProblem = modelIdProblem(draft.model);
-  const canSave = dirty && !modelProblem;
+  const canSave = dirty && !modelProblem && !saving;
   // With nothing pinned there is nothing to change on an outdated daemon; a
   // pinned model stays editable so the owner can reset it to the default.
   const modelLocked = !modelContext.canSelectModel && !saved.model;
@@ -194,6 +198,7 @@ export function AgentProfileEditor({
                 disabled={saving}
               />
             </Field>
+            {skillPicker}
             <Field
               className="agent-profile-fields-wide"
               label={t("agents_page.model_label")}

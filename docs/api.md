@@ -1452,6 +1452,9 @@ The retired `org` visibility is migrated to `public` by `20261112_0124`;
 
 | Method and path under `/api/v1` | Request / result |
 | :- | :- |
+| `GET /agent-skill-options?agent_id={id}` | Visible rules by Skill ID for the caller's Agent. Omit the ID for creation. Only editable default rules expose an assignment ID. |
+| `PUT /agents/{agent_id}/skills/{skill_id}` | Ensure an optional, stable, implicit Agent assignment. Conflicting rules return 409. |
+| `DELETE /agents/{agent_id}/skills/{skill_id}/{assignment_id}` | Remove the caller's matching default assignment. Advanced rules are protected. |
 | `GET /skills` | `{skills}` with the caller's effective granted-agent counts and IDs, `grantedToAllAgents`, and `userAssignmentId` |
 | `POST /skills` | Metadata plus `files: [{path, contentBase64}]`; returns the created skill |
 | `GET /skills/{id}` | Skill, revision history, file manifest, and caller-owned granted agent IDs. The manifest uses `channel=latest` by default and accepts `channel=stable`. Optional `revision_limit` (1–50) bounds the history and returns `nextRevisionBefore`. |
