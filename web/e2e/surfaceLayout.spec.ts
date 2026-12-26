@@ -2996,3 +2996,26 @@ test("display role saves, appears above phone bubbles and clears without changin
   await expect(caption).toHaveCount(0);
   await page.context().close();
 });
+
+for (const touch of [false, true]) {
+  test(`personal Computer load fits side by side on ${touch ? "phone" : "desktop"}`, async ({ browser }) => {
+    const node = { ...computer, displayName: "Desk", nodeLocation: "user-device", clientVersion: "0.1.73" };
+    const page = await openPage(browser, "/computers", touch, undefined, undefined, {
+      nodes: [node, { ...node, id: "away", online: false, stale: true, displayName: "Away" }],
+    }, async page => {
+      await page.route("**/computer-loads", route => route.fulfill({ json: {
+        loads: { layout: { cpuPercent: 91, usedBytes: 17 * 2 ** 30, totalBytes: 32 * 2 ** 30, ageMs: 0 } },
+      } }));
+    });
+    const metrics = page.locator(".computer-load-metrics");
+    await expect(metrics).toContainText("91%");
+    await expect(metrics).toContainText("53%");
+    await expect(metrics).toContainText("17 / 32 GB");
+    await expect(page.locator('[data-online="false"] .computer-load')).toContainText("temporarily unavailable");
+    expect(await metrics.evaluate(element => {
+      const [cpu, memory] = Array.from(element.children, child => child.getBoundingClientRect());
+      return cpu.top === memory.top && cpu.right <= memory.left && element.scrollWidth <= element.clientWidth;
+    })).toBe(true);
+    await page.context().close();
+  });
+}

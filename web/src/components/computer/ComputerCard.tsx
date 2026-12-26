@@ -23,6 +23,9 @@ import { ComputerConnectionNotice, InlineCopyCommand } from "./ComputerConnectio
 import { ComputerReportCleanup } from "./ComputerReportCleanup";
 import { computerConnection, connectionNeedsNotice, type ComputerConnection } from "../../lib/computerConnection";
 import { HostOsBadge } from "./HostOsBadge";
+import { ComputerLoadSection } from "./ComputerLoad";
+import type { LiveLoad } from "../../hooks/useComputerLoads";
+import { isPersonalComputer } from "../../lib/adminHelpers";
 import { DaemonVersion } from "./DaemonVersion";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -75,6 +78,7 @@ export type RuntimeChange = { agent: AgentName; phase: "saving" | "failed" };
  */
 export function ComputerCard({
   node,
+  load,
   connection = computerConnection(node),
   reportActions,
   onRename,
@@ -90,6 +94,7 @@ export function ComputerCard({
 }: {
   node: ControlPanelDaemonNodeRecord;
   /** The computer's connection reading; liveness alone when not supplied. */
+  load?: LiveLoad | null;
   connection?: ComputerConnection;
   reportActions?: ReactNode;
   onRename: (node: ControlPanelDaemonNodeRecord) => void;
@@ -318,6 +323,9 @@ export function ComputerCard({
         </div>
       ) : null}
       {reportActions}
+      {isPersonalComputer(node) && <ComputerLoadSection
+        load={load} online={online} version={node.clientVersion} t={t}
+      />}
 
       {/* Active work only appears while there is some: an idle machine says so
           through its presence pill, not through an empty section. */}

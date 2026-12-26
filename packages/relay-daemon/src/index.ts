@@ -1,3 +1,4 @@
+import { reportComputerLoad } from "./computer-load.js";
 import { createBackendFetch } from './backend-fetch.js';
 import { executeCommand } from './run-execution.js';
 import { commandLogFields, commandLeaseEventFields } from './run-events.js';
@@ -1067,6 +1068,12 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         await delay(50 + Math.random() * 50, runtimeSignal);
       }
     }, error => failBackgroundTask("terminal replay stopped", error));
+    void reportComputerLoad(runtimeSignal,
+      () => heartbeatFeatures.has("computer-load") && Boolean(registeredComputerId?.startsWith("device:")),
+      load => postJson(input.fetchFn, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/load`),
+        load, token, AbortSignal.any([runtimeSignal, AbortSignal.timeout(3000)])),
+    ).catch(() => undefined);
+
     const heartbeatPeriodMs = (): number => Math.min(livenessHeartbeatIntervalMs, commandLeaseSeconds * 1000 / 3);
     const heartbeatRequestTimeoutMs = (): number => Math.max(MIN_HEARTBEAT_REQUEST_TIMEOUT_MS, heartbeatPeriodMs());
     heartbeatTask = superviseBackgroundTask("liveness heartbeat", runtimeSignal, async () => {

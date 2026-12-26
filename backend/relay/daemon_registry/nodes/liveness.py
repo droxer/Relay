@@ -183,6 +183,15 @@ class NodeLivenessMixin(RegistryState):
                 return
             after = records[-1]["id"]
 
+    def online_nodes_for_user(self, user_id: str) -> list[dict[str, Any]]:
+        """Resolve live identities without loading active runs, queues or release metadata."""
+        records = self.daemon_store.list_nodes(user_id=user_id)
+        return [
+            public_sandbox_record(node)
+            for node in self._persisted_node_observations(records)
+            if node.get("status") != DAEMON_NODE_DELETED_STATUS and self._liveness(node)["online"]
+        ]
+
     def monitor_nodes_for_user(self, user_id: str, *, include_subscription_usage: bool = False) -> list[dict[str, Any]]:
         records = self.daemon_store.list_nodes(user_id=user_id)
         return self._monitor_persisted_scope(records, include_subscription_usage=include_subscription_usage)

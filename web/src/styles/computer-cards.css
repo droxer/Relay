@@ -313,3 +313,37 @@
   color: var(--ink-3);
   transition: transform var(--t-fast) var(--ease);
 }
+
+.computer-load {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.computer-load-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+  overflow-wrap: anywhere;
+}
+
+.computer-load-detail {
+  font: var(--type-micro);
+  color: var(--ink-3);
+}
+
+.computer-load-track {
+  height: 6px;
+  margin-block: var(--sp-1);
+  overflow: hidden;
+  border-radius: var(--r-3);
+  background: var(--line-1);
+}
+
+.computer-load-track > div {
+  height: 100%;
+  background: var(--ok);
+}
+
+.computer-load-track > [data-high="true"] {
+  background: var(--warn);
+}
