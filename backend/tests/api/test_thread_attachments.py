@@ -46,6 +46,7 @@ def test_attached_image_download_does_not_read_thread_history(monkeypatch):
             pytest.fail("Materialized the complete event log")
 
         monkeypatch.setattr(store, "get_session", reject_full_read)
+        monkeypatch.setattr(store, "get_session_header", reject_full_read)
         response = client.get(f"/api/v1/thread-attachments/{attachment['id']}")
         assert response.status_code == 200
         assert response.content == PNG

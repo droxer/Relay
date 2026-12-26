@@ -173,7 +173,7 @@ def _task_workspace_target(
             {"reason": reason, "code": reason},
         )
     if binding.get("sessionId"):
-        get_session_header_for_actor(ctx.session_store, binding["sessionId"], actor)
+        get_session_header_for_actor(ctx.session_store, binding["sessionId"], actor, projection="access")
     return workspace_binding_target(nodes, binding)
 
 

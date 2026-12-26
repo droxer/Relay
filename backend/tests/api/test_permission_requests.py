@@ -128,7 +128,12 @@ def test_a_prompt_waits_on_the_thread_until_a_person_allows_it(monkeypatch) -> N
         assert prompt["toolName"] == "Bash"
         assert prompt["runId"] == command["runId"]
         assert prompt["input"] == '{"command":"rm -rf build"}'
-        assert _poll(client, session_id).json() == {"status": "pending"}
+        def reject_snapshot(*args, **kwargs):
+            raise AssertionError("Permission polling should read only prompts and decisions")
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(app.state.session_store, "get_session_header", reject_snapshot)
+            assert _poll(client, session_id).json() == {"status": "pending"}
 
         answered = _answer(client, session_id, decision="allow")
         assert answered.status_code == 200, answered.text

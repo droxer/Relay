@@ -78,11 +78,11 @@ class SessionReadRows(SessionStoreState):
         self, *, owner_user_id: str, limit: int, before: ThreadSummaryPosition | None,
         project_id: str | None = None,
         thread_filter: ThreadListFilter | None = None,
-    ) -> tuple[list[str], list[Any]] | None:
+    ) -> tuple[list[str], list[Any], set[str]] | None:
         """Read page identity without expanding its JSON or the execution projection.
 
-        When execution can change with wall time, or affinity requires a legacy
-        lookup, the caller must validate the fully assembled response instead.
+        Return legacy runtime IDs so the caller can validate Computer identity.
+        Live execution still needs the fully assembled response as it can change with time.
         """
         sessions = self.sessions
         snapshot = sessions.c.snapshot
@@ -95,14 +95,15 @@ class SessionReadRows(SessionStoreState):
         ).exists()
         legacy_affinity = and_(
             snapshot["daemonNodeId"].as_string().is_not(None),
-            snapshot["computerId"].as_string().is_(None),
-            snapshot["managedNodeId"].as_string().is_(None),
+            func.coalesce(snapshot["computerId"].as_string(), "") == "",
+            func.coalesce(snapshot["managedNodeId"].as_string(), "") == "",
         )
         revision = (cast(literal_column("sessions.xmin"), Text)
                     if self.engine.dialect.name == "postgresql" else snapshot)
         statement = select(
             sessions.c.id, sessions.c.updated_at, sessions.c.version, revision,
-            or_(live_request, live_run, legacy_affinity),
+            case((legacy_affinity, snapshot["daemonNodeId"].as_string())),
+            or_(live_request, live_run),
         ).where(*workspace_thread_scope(sessions, owner_user_id, project_id=project_id, thread_filter=thread_filter))
         statement = self._summary_page_scope(statement, before, thread_filter).limit(limit + 1)
         with store_transaction(self.engine) as conn:
@@ -111,7 +112,8 @@ class SessionReadRows(SessionStoreState):
         if any(row[-1] for row in page):
             return None
         ids = [str(row[0]) for row in page]
-        return ids, [[tuple(row[:-1]) for row in page], len(records) > limit]
+        legacy_ids = {row[-2] for row in page if row[-2] is not None}
+        return ids, [[tuple(row[:-1]) for row in page], len(records) > limit], legacy_ids
 
     def _summary_page_scope(
         self, statement: Any, before: ThreadSummaryPosition | None, thread_filter: ThreadListFilter | None = None,
@@ -211,6 +213,40 @@ class SessionReadRows(SessionStoreState):
         """
         header, _ = self._read_session_header(session_id, for_update=for_update)
         return header
+
+    def get_thread_access(self, session_id: str, *, include_queue: bool = False) -> dict[str, Any]:
+        """Authorize lightweight reads without decoding runs, artifacts or message history."""
+        thread = self.sessions.c
+        statement = select(
+            thread.id, thread.owner_user_id.label("ownerUserId"), thread.version.label("eventCount"),
+        ).where(thread.id == _canonical_database_session_id(session_id))
+        if include_queue:
+            statement = statement.add_columns(thread.snapshot["messageQueue"].label("messageQueue"))
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(statement).mappings().one_or_none()
+        if row is None:
+            raise KeyError(session_id)
+        return dict(row)
+
+    def get_thread_permissions(self, session_id: str) -> dict[str, Any]:
+        """Read open prompts and the bounded decision history in the same snapshot."""
+        sessions = self.sessions
+        keys = ("permissionRequests", "permissionDecisions")
+        if self.engine.dialect.name == "postgresql":
+            document = sql.jsonb_fields(sessions.c.snapshot, *keys)
+            source = sessions.join(document, true())
+            fields = document.c
+        else:
+            source = sessions
+            fields = sessions.c.snapshot
+        statement = select(*(fields[key].label(key) for key in keys)).select_from(source).where(
+            sessions.c.id == _canonical_database_session_id(session_id),
+        )
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(statement).mappings().one_or_none()
+        if row is None:
+            raise KeyError(session_id)
+        return dict(row)
 
     def get_thread_task_context(self, session_id: str) -> dict[str, Any]:
         """Read only the ownership and work context needed by the open Thread."""

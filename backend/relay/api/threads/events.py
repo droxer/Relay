@@ -286,7 +286,7 @@ async def session_events(
     actor = await run_in_threadpool(request_actor_or_sandbox, request, ctx.auth_store, ctx.registry)
     # Authorize before the stream opens so 403/404 surface as normal responses.
     await run_in_threadpool(
-        get_session_header_for_actor, ctx.session_store, session_id, actor
+        get_session_header_for_actor, ctx.session_store, session_id, actor, projection="access"
     )
 
     async def event_stream() -> AsyncIterator[bytes]:

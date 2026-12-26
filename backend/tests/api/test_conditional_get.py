@@ -399,3 +399,57 @@ def test_compact_write_only_derives_exact_artifact_links():
     assert len(JSONResponse(result).body) < 512
     full = compact_mutation_snapshot(store, header, SimpleNamespace(query_params={"relayArtifacts": "stale"}))
     assert full["artifacts"] == artifacts and full["agentRuns"] == runs
+
+
+def test_history_queue_and_stream_skip_full_snapshot(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    thread_id = client.post("/api/v1/threads", json={"taskGoal": "Read projections"}).json()["id"]
+    path = f"/api/v1/threads/{thread_id}"
+    done = client.post(path + "/decisions", json={"kind": "mark_done"}).json()
+    store = client.app.state.session_store
+    count = len(done["events"])
+
+    def reject_snapshot(*args, **kwargs):
+        raise AssertionError("Read the entire Thread snapshot to authorize a bounded request")
+
+    monkeypatch.setattr(store, "get_session_header", reject_snapshot)
+    page = client.get(path + f"?view=transcript&before={count}")
+    assert page.json()["events"] == done["events"]
+    assert client.get(path + "/queue?view=versioned").json() == {
+        "messages": [], "paused": False, "eventCount": count,
+    }
+    assert client.get(path + "/events").status_code == 200
+    assert client.get("/api/v1/threads/missing/queue").status_code == 404
+
+
+def test_legacy_thread_page_revalidates_against_computer_identity(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    state = client.app.state
+    store = state.session_store
+    store.create_session({
+        "workspacePath": str(tmp_path), "taskGoal": "Legacy Thread",
+        "ownerUserId": state.auth_store.resolve_user_id("admin"), "daemonNodeId": "old-runtime",
+    })
+    identities = {}
+
+    def resolve(runtime_ids):
+        assert runtime_ids == {"old-runtime"}
+        return identities.copy()
+
+    monkeypatch.setattr(state.registry.daemon_store, "historical_managed_node_ids", resolve)
+    path = "/api/v1/threads?view=summary"
+    initial = client.get(path)
+    assert initial.json()["sessions"][0]["computerId"] is None
+    validator = {"If-None-Match": initial.headers["etag"]}
+
+    def unexpected_page(**_kwargs):
+        raise AssertionError("Unchanged legacy identity must not rebuild the page")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(store, "list_session_summary_page", unexpected_page)
+        assert client.get(path, headers=validator).status_code == 304
+
+    identities["old-runtime"] = "computer-one"
+    changed = client.get(path, headers=validator)
+    assert changed.status_code == 200
+    assert changed.json()["sessions"][0]["computerId"] == "managed:computer-one"

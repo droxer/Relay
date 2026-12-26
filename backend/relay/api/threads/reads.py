@@ -103,7 +103,8 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
                 owner_user_id=actor["userId"], limit=limit, before=before, **scope,
             )
             if stamp is not None:
-                ids, revision = stamp
+                ids, revision, legacy_ids = stamp
+                identities = ctx.registry.daemon_store.historical_managed_node_ids(legacy_ids) if legacy_ids else {}
                 activity = (
                     read_thread_list_activity(ctx, actor, ids, include_home_count=before is None and project_id is None)
                     if include_activity else None
@@ -114,13 +115,13 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
                 )
                 etag = weak_etag(json.dumps(
                     [_SUMMARY_REPRESENTATION, actor["userId"], project_id,
-                     (thread_filter.query, thread_filter.kind) if thread_filter else None, revision, activity_revision],
+                     (thread_filter.query, thread_filter.kind) if thread_filter else None, revision, identities, activity_revision],
                     default=str, sort_keys=True,
                 ).encode())
                 headers = {"ETag": etag.decode("ascii"), "Cache-Control": CACHE_CONTROL.decode("ascii")}
                 if etag_matches(request_validator(request), etag):
                     return Response(status_code=304, headers=headers)
-                payload = _session_summary_page(ctx, actor, limit, before, include_activity, scope, activity)
+                payload = _session_summary_page(ctx, actor, limit, before, include_activity, scope, activity, identities)
                 return JSONResponse(payload, headers=headers)
         return _session_summary_page(ctx, actor, limit, before, include_activity, scope)
     visible, position = ctx.session_store.list_session_record_page(
@@ -134,11 +135,12 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
 def _session_summary_page(
     ctx: AppContext, actor: Actor, limit: int, before: ThreadSummaryPosition | None,
     include_activity: bool, scope: ThreadListScope, activity: ThreadListActivity | None = None,
+    identities: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     summaries, next_position = ctx.session_store.list_session_summary_page(
         owner_user_id=actor["userId"], limit=limit, before=before, **scope,
     )
-    sessions = ctx.execution_lifecycle.annotate(ensure_sessions_managed_affinity(ctx, summaries))
+    sessions = ctx.execution_lifecycle.annotate(ensure_sessions_managed_affinity(ctx, summaries, identities=identities))
     rows = [session_brief_item(session) for session in with_chat_providers(ctx, sessions)]
     if include_activity and activity is None:
         activity = read_thread_list_activity(
