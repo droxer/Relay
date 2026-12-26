@@ -149,8 +149,7 @@
   --text-4xl: var(--fs-6);
 
   /* Weights → font-* utilities. THE LADDER IS THREE RUNGS: 400 reading, 500
-     labels and controls, 600 titles, headings and emphasis (roles.css; the
-     top rung moved 700 → 600 with Space Grotesk on 2026-11-22). Tailwind ships
+     labels and controls, 600 titles, headings and emphasis (roles.css). Tailwind ships
      nine weight utilities and this block previously overrode none of them, so
      the six rungs the system does not have stayed reachable by default —
      `font-semibold` (600) shipped in field.tsx and syntax.css set three rules
@@ -220,7 +219,7 @@
   --destructive-foreground: var(--on-err);
   --border: var(--line-1);
   --input: var(--control-border);
-  --ring: var(--signature); /* focus rings are the signature copper, never
+  --ring: var(--signature); /* focus rings are the mineral teal signature, never
                                the action: a focused primary button must not
                                ring in more of its own fill */
 }
