@@ -90,6 +90,37 @@ async function serve(page: Page, theme: "light" | "dark", taskScoped = true, ove
   return sent;
 }
 
+test("a task thread shows the saved account avatar on the user turn only", async ({ page }) => {
+  await serve(page, "light");
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  const avatarPreset = "/avatars/agents/lorelei-48.svg";
+  await page.route("**/auth/me", (route) => route.fulfill({ json: {
+    authenticated: true,
+    user: { id: "u", userId: "u", username: "Designer", role: "user", theme: "light", language: "en", avatarPreset, displayRole: "Product lead" },
+  } }));
+  await page.goto(`/threads/${session.id}`);
+  await expect(page.locator(".msg-user-rail img").first()).toHaveAttribute("src", avatarPreset);
+  const role = page.locator(".msg-user-role").first();
+  await expect(role).toHaveText("Product lead");
+  const name = (await page.locator(".msg-user-identity .msg-speaker-name").first().boundingBox())!;
+  expect((await role.boundingBox())!.y).toBeGreaterThanOrEqual(name.y + name.height);
+  await expect(page.locator(".msg-agent .msg-user-role")).toHaveCount(0);
+  await expect(page.locator(".msg-agent").first()).toBeVisible();
+  await expect(page.locator(`.msg-agent img[src="${avatarPreset}"]`)).toHaveCount(0);
+});
+
+test("another owner's task thread never borrows the viewer's avatar or role", async ({ page }) => {
+  await serve(page, "light", true, { ownerUserId: "other" }, { ownerUserId: "other" });
+  await page.route("**/auth/me", (route) => route.fulfill({ json: {
+    authenticated: true,
+    user: { id: "u", userId: "u", username: "Viewer", role: "user", theme: "light", language: "en",
+      avatarPreset: "/avatars/agents/lorelei-48.svg", displayRole: "Product lead" },
+  } }));
+  await page.goto(`/threads/${session.id}`);
+  await expect(page.locator(".msg-user").first()).toBeVisible();
+  await expect(page.locator(".msg-user-rail img, .msg-user-role")).toHaveCount(0);
+});
+
 test("a legacy linked thread does not promise to resume a task", async ({ page }) => {
   await serve(page, "light", false);
   await page.goto(`/threads/${session.id}`);

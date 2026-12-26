@@ -1,15 +1,55 @@
-/* The user turn: a content-hugging bubble on the right, its time resolving
-   beneath it on hover. A flex column rather than the turn grid — there is no
-   mark to align against, and the bubble's width is its own content's. */
+/* Keep the narrow bubble and its footer together beside the portrait. */
 .msg.msg-user {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  &.has-portrait {
+    padding-inline-end: calc(var(--avatar-md) + var(--sp-2));
+  }
   gap: var(--sp-1);
 }
 
 .msg-user-rail {
-  display: none;
+  position: absolute;
+  inset-inline-end: 0;
+  top: var(--sp-1);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.msg-user-rail .secondary-label { display: none; }
+
+.msg-user-identity {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.msg-user-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container chat-panel (width < 900px) {
+  .msg-user-rail:has(.msg-user-identity) {
+    position: static;
+    max-width: 100%;
+  }
+
+  .msg-user-rail:has(.msg-user-identity) > :first-child {
+    position: absolute;
+    inset-inline-end: 0;
+    top: var(--sp-1);
+  }
+
+  .msg-user-identity .msg-speaker-name::after {
+    content: " ·";
+  }
 }
 
 /* A soft fill with a crisp hairline edge: the side already says whose turn it
@@ -31,19 +71,28 @@
 @container chat-panel (min-width: 900px) {
   .msg.msg-user {
     display: grid;
+    &.has-portrait { padding-inline-end: 0; }
     grid-template-columns: var(--thread-rail-w) minmax(0, 1fr);
     column-gap: var(--sp-5);
     align-items: start;
   }
 
   .msg-user-rail {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-0-5);
+    position: static;
     grid-column: 1;
     grid-row: 1;
-    padding-top: var(--sp-2);
+    padding-top: var(--sp-1);
   }
+
+  .msg-user-rail .secondary-label { display: inline; }
+
+  .msg-user-identity {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-0-5);
+  }
+
+  .msg-user-role { max-width: 100%; }
 
   .msg-user .turn-body {
     grid-column: 2;
@@ -87,4 +136,12 @@
   font: var(--type-transcript);
   letter-spacing: var(--type-transcript-track);
   word-break: break-word;
+}
+
+.msg-user-rail .user-avatar {
+  border-radius: var(--r-full);
+}
+
+.msg-user-rail .user-avatar::after {
+  content: none;
 }

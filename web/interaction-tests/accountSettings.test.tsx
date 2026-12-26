@@ -12,10 +12,10 @@ it("saves a trimmed display name and updates the signed-in user", async () => {
   const onUserChange = vi.fn();
   render(<AccountSection user={user} onUserChange={onUserChange} />);
   fireEvent.change(screen.getByLabelText("account.display_name"), { target: { value: " Ada Lovelace " } });
-  fireEvent.click(screen.getByText("account.save_name"));
+  fireEvent.click(screen.getByText("account.save_profile"));
   await waitFor(() => expect(onUserChange).toHaveBeenCalledWith(updated));
   expect(save).toHaveBeenCalledWith({ displayName: "Ada Lovelace" });
-  expect(screen.getByRole("status").textContent).toBe("account.name_saved");
+  expect(screen.getByRole("status").textContent).toBe("account.profile_saved");
 });
 
 it("validates confirmation, displays server errors, and clears secrets after success", async () => {
@@ -39,4 +39,17 @@ it("validates confirmation, displays server errors, and clears secrets after suc
   expect((current as HTMLInputElement).value).toBe("");
   expect((password as HTMLInputElement).value).toBe("");
   expect((confirm as HTMLInputElement).value).toBe("");
+});
+
+it("discards a portrait selection on cancel without changing the saved avatar", () => {
+  const save = vi.spyOn(api, "updateUserPreferences");
+  const saved = "/avatars/agents/lorelei-03.svg";
+  const { container } = render(<AccountSection user={{ ...user, avatarPreset: saved }} onUserChange={vi.fn()} />);
+  fireEvent.click(screen.getByText("account.choose_avatar"));
+  fireEvent.click(screen.getByText("account.reset_avatar"));
+  fireEvent.click(screen.getByText("dialog.cancel"));
+  expect(save).not.toHaveBeenCalled();
+  expect(container.querySelector(".account-identity img")?.getAttribute("src")).toBe(saved);
+  fireEvent.click(screen.getByText("account.choose_avatar"));
+  expect((screen.getByText("account.save_avatar").closest("button") as HTMLButtonElement).disabled).toBe(true);
 });

@@ -29,6 +29,7 @@ from .auth_rows import database_account_to_row, public_account, row_to_database_
 from .auth_state import AuthStoreState
 from .credentials import hash_password, hash_session_token, verify_password
 from .entity_ids import USER_ENTITY_KIND, database_id_for_reference, normalize_database_id
+from ..core.preset_avatars import is_preset_avatar_url
 from .home_snoozes import apply_home_snoozes_patch
 from .onboarding import apply_onboarding_patch
 from .passwords import validate_password
@@ -139,11 +140,16 @@ class AuthAccounts(AuthStoreState):
         theme: UserTheme | None = None,
         language: UserLanguage | None = None,
         onboarding: dict[str, Any] | None = None,
+        avatar_preset: str | None = None,
         home_snoozes: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         _validate_user_preferences(theme=theme, language=language)
         now = datetime.now(UTC)
         patch: dict[str, Any] = {"updated_at": now}
+        if avatar_preset is not None:
+            if avatar_preset != "" and not is_preset_avatar_url("agents", avatar_preset):
+                raise ValueError("Invalid avatar preset.")
+            patch["avatar_preset"] = avatar_preset or None
         if theme is not None:
             patch["theme"] = theme
         if language is not None:
@@ -237,7 +243,11 @@ class AuthAccounts(AuthStoreState):
                     else None
                 )
                 if not user_id or (user and not user.get("deleted_at")):
-                    return {**account, "displayName": user["display_name"] if user else None}
+                    return {
+                        **account,
+                        "displayName": user["display_name"] if user else None,
+                        "displayRole": user["display_role"] if user else None,
+                    }
         return None
 
     def bootstrap_with_token(
@@ -266,6 +276,7 @@ class AuthAccounts(AuthStoreState):
                     select(
                         self.accounts,
                         self.users.c.id.label("linked_user_id"),
+                        self.users.c.display_role,
                         self.users.c.display_name.label("user_display_name"),
                         self.users.c.deleted_at.label("user_deleted_at"),
                     )
@@ -282,7 +293,7 @@ class AuthAccounts(AuthStoreState):
             return account
         if row["linked_user_id"] is None or row["user_deleted_at"] is not None:
             return None
-        return {**account, "displayName": row["user_display_name"]}
+        return {**account, "displayName": row["user_display_name"], "displayRole": row["display_role"]}
 
     def list_accounts(self) -> list[dict[str, Any]]:
         with store_transaction(self.engine) as conn:

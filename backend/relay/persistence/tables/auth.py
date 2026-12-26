@@ -43,6 +43,7 @@ users = Table(
     # display and lookup identity; `id` stays the foreign key everywhere.
     Column("handle", Text, nullable=True),
     Column("display_name", Text, nullable=False),
+    Column("display_role", Text, nullable=True),
     Column("email", Text, nullable=True),
     Column(
         "department_id",
@@ -80,6 +81,7 @@ accounts = Table(
     # The onboarding wizard's stored choices (security/onboarding.py);
     # NULL until the person first acts on the wizard.
     Column("onboarding", json_type(), nullable=True),
+    Column("avatar_preset", Text, nullable=True),
     # Home queue items the person snoozed (security/home_snoozes.py);
     # NULL until the first snooze.
     Column("home_snoozes", json_type(), nullable=True),
