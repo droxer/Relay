@@ -7,7 +7,7 @@ import {
   StatusOk,
   StatusWarn,
 } from "./icons";
-import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CodexCollaborationEvent } from "relay-core";
 
@@ -19,7 +19,6 @@ import {
   hasTerminalOutcome,
   parseAgentStderr,
   reasoningOutline,
-  reasoningSummary,
   segmentKeys,
   type AgentSegment,
 } from "../lib/agentStream";
@@ -96,12 +95,6 @@ export function AgentStream({
   const workingLabel = pickupFrom && segments.length === 0
     ? t("agent_stream.picking_up", { agent: pickupFrom })
     : t("agent_stream.empty_working");
-  // The run stays `streaming` until the daemon posts `agent.completed`, which
-  // lands after the CLI's own end-of-turn frame — don't keep pulsing "Working…"
-  // beneath a line that already says the agent finished, or under a live
-  // reasoning block that already pulses its own headline.
-  const trailingThinking = segments.at(-1)?.kind === "thinking";
-  const showActivity = streaming && liveTextIndex < 0 && !trailingThinking && !hasTerminalOutcome(segments);
   const collaborationNodes = useMemo(
     () => buildCollaborationTree(collaborations, { settled: !streaming }),
     [collaborations, streaming],
@@ -117,6 +110,7 @@ export function AgentStream({
     previousItemsByStream.set(accumulator, next);
     return next;
   }, [accumulator, segments, keys]);
+  const showActivity = streaming && liveTextIndex < 0 && items.at(-1)?.type !== "activity" && !hasTerminalOutcome(segments);
   // An approval reads on the line it let run, not in a second list below.
   const audits = useMemo(() => placePermissionAudits(segments, keys, permissions), [segments, keys, permissions]);
   const unplaced = audits.unplaced.map((audit) => <PermissionLine key={audit.id} audit={audit} />);
@@ -154,7 +148,6 @@ export function AgentStream({
           entries={item.entries}
           audits={audits.bySegment.size > 0 ? audits.bySegment : NO_AUDITS}
           live={streaming && item.entries.at(-1)!.index === segments.length - 1}
-          streaming={streaming}
         />
       ) : (
         <SegmentView
@@ -209,7 +202,7 @@ const SegmentView = memo(function SegmentView({
     );
   }
   if (segment.kind === "thinking") {
-    return <ThinkingSegment text={segment.text} live={streaming && last} />;
+    return <ThinkingSegment text={segment.text} />;
   }
   if (segment.kind === "tool") {
     // A tool call is a single inline line — the tool name plus the file or
@@ -256,49 +249,40 @@ const SegmentView = memo(function SegmentView({
   );
 });
 
-// A run of tool calls and commands, folded behind a one-line summary ("Used 2
-// tools, ran 3 commands") so the log stops burying the answer it was working
-// towards. While the turn is streaming, groups stay open in a compact
-// scrollable box so alternating tools and prose never collapse height
-// mid-stream. Groups fold when the turn settles unless the reader already
-// opened or closed them.
 const ActivityGroup = memo(function ActivityGroup({
   entries,
   audits,
   live,
-  streaming,
-}: { entries: ActivityEntry[]; audits: ReadonlyMap<string, PermissionAudit>; live: boolean; streaming: boolean }) {
+}: { entries: ActivityEntry[]; audits: ReadonlyMap<string, PermissionAudit>; live: boolean }) {
   const { t } = useTranslation();
-  const [override, setOverride] = useState<boolean | null>(null);
-  const autoOpen = override === null && streaming;
-  const open = override ?? streaming;
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    if (autoOpen && live && bodyRef.current) {
-      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-    }
-  }, [autoOpen, live, entries.length]);
+  const [open, setOpen] = useState(false);
   const { tools, commands } = activityCounts(entries.map((entry) => entry.segment));
-  const summary = tools === 0
-    ? t("agent_stream.activity_commands_only", { count: commands })
-    : [
-        t("agent_stream.activity_tools", { count: tools }),
-        commands > 0 ? t("agent_stream.activity_commands", { count: commands }) : null,
-      ].filter(Boolean).join(t("agent_stream.activity_separator"));
+  const denied = entries.filter(({ key }) => audits.get(key)?.outcome === "deny").length;
+  const last = entries.at(-1)!.segment.kind;
+  const phase = live
+    ? last === "command" ? t("agent_stream.running_command")
+      : last === "tool" ? t("agent_stream.using_tool") : t("agent_stream.thinking")
+    : entries.some(({ segment }) => segment.kind === "thinking") ? t("agent_stream.original_reasoning") : null;
+  const counts = [
+    tools ? t("agent_stream.activity_tools", { count: tools }) : null,
+    commands ? t(tools ? "agent_stream.activity_commands" : "agent_stream.activity_commands_only", { count: commands }) : null,
+  ].filter(Boolean).join(t("agent_stream.activity_separator"));
 
   return (
-    <div className={`agent-activity ${open ? "is-open" : ""} ${live ? "is-live" : ""} ${autoOpen ? "is-auto-open" : ""}`}>
+    <div className={`agent-activity ${live ? "is-live" : ""}`}>
       <button
         type="button"
         className="agent-activity-header"
         aria-expanded={open}
-        onClick={() => setOverride(!open)}
+        onClick={() => setOpen(!open)}
       >
+        {live ? <i className="agent-stream-live-dot" aria-hidden="true" /> : null}
         <DisclosureChevron size={ICON.xs} className="agent-activity-chevron" aria-hidden="true" />
-        <span className="agent-activity-summary truncate">{summary}</span>
+        <span className="agent-activity-summary truncate">{[phase, counts].filter(Boolean).join(" · ")}</span>
+        {denied && !open ? <span className="agent-activity-denied">· {t("agent_stream.denied_count", { count: denied })}</span> : null}
       </button>
       {open ? (
-        <div className="agent-activity-body" ref={bodyRef}>
+        <div className="agent-activity-body">
           {entries.map(({ key, segment }) => (
             <SegmentView key={key} segment={segment} audit={audits.get(key)} />
           ))}
@@ -308,48 +292,20 @@ const ActivityGroup = memo(function ActivityGroup({
   );
 });
 
-// The Runtime can emit original reasoning in a different language from its
-// messages to the user. Show those messages by default and let readers open
-// the original reasoning explicitly, even while it is still arriving.
-const ThinkingSegment = memo(function ThinkingSegment({ text, live }: { text: string; live: boolean }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const sections = useMemo(() => reasoningOutline(text), [text]);
-  const expanded = useMemo(() => open ? reasoningSummary(sections, { live }) : null, [open, sections, live]);
-  const statusLabel = t(live ? "agent_stream.thinking" : "agent_stream.original_reasoning");
-
-  if (sections.length === 0) return null;
-
+function ThinkingSegment({ text }: { text: string }) {
+  const sections = reasoningOutline(text);
+  if (!sections.length) return null;
   return (
-    <div className={`agent-thinking ${open ? "is-open" : ""} ${live ? "is-live" : ""}`}>
-      <button
-        type="button"
-        className="agent-thinking-header"
-        aria-label={statusLabel}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <DisclosureChevron size={ICON.xs} className="agent-thinking-chevron" aria-hidden="true" />
-        <span className="agent-thinking-headline truncate">{expanded?.label || statusLabel}</span>
-        {expanded && expanded.steps > 1 ? (
-          <span className="agent-thinking-steps">{t("agent_stream.reasoning_steps", { count: expanded.steps })}</span>
-        ) : null}
-      </button>
-      {open ? (
-        <div className="agent-thinking-body">
-          {sections.map((section, sectionIndex) => (
-            <div className="agent-thinking-step" key={`step-${sectionIndex}`}>
-              {section.title ? <p className="agent-thinking-title">{section.title}</p> : null}
-              {section.lines.map((line, lineIndex) => (
-                <p key={`line-${lineIndex}`}>{line}</p>
-              ))}
-            </div>
-          ))}
+    <div className="agent-thinking agent-thinking-body">
+      {sections.map((section, sectionIndex) => (
+        <div className="agent-thinking-step" key={sectionIndex}>
+          {section.title ? <p className="agent-thinking-title">{section.title}</p> : null}
+          {section.lines.map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}
         </div>
-      ) : null}
+      ))}
     </div>
   );
-});
+}
 
 // CLI output the parser could not classify. It is still the agent talking —
 // usually its Markdown answer arriving in a shape this parser does not know —

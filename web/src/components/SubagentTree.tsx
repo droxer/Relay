@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { DisclosureChevron, ICON } from "./icons";
 import { useTranslation } from "react-i18next";
 import { StateMark } from "./StateMark";
 
@@ -7,38 +7,36 @@ import type { CollaborationTreeNode } from "../lib/collaborationTree";
 export function SubagentTree({ nodes }: { nodes: CollaborationTreeNode[] }) {
   const { t } = useTranslation();
   if (nodes.length === 0) return null;
+  const counts = new Map<CollaborationTreeNode["status"], number>();
+  function count(node: CollaborationTreeNode) {
+    counts.set(node.status, (counts.get(node.status) ?? 0) + 1);
+    node.children.forEach(count);
+  }
+  nodes.forEach(count);
+  const summary = Array.from(counts, ([status, total]) => `${t(`agent_stream.subagent_status.${status}`)} ${total}`);
   return (
-    <section className="collaboration-tree" aria-label={t("agent_stream.subagents_title")}>
-      <div className="collaboration-tree-title">{t("agent_stream.subagents_title")}</div>
-      <div className="collaboration-tree-roots">
+    <details className="collaboration-tree">
+      <summary className="agent-activity-header">
+        <DisclosureChevron size={ICON.xs} className="agent-activity-chevron" aria-hidden="true" />
+        <span className="truncate">{t("agent_stream.subagents_title")} · {summary.join(" · ")}</span>
+      </summary>
+      <div className="agent-activity-body">
         {nodes.map((node) => <SubagentNode key={node.threadId} node={node} />)}
       </div>
-    </section>
+    </details>
   );
 }
 
 function SubagentNode({ node }: { node: CollaborationTreeNode }) {
   const { t } = useTranslation();
-  const active = node.status === "pendingInit" || node.status === "running";
   const tone = node.status === "completed" || node.status === "shutdown"
     ? "good"
     : node.status === "errored" || node.status === "notFound"
       ? "bad"
       : node.status === "interrupted" ? "warn" : "info";
-  // Open by default while the subagent is live, but once the user toggles the
-  // node their choice wins — status changes must not reopen a collapsed node.
-  const [open, setOpen] = useState(active);
-  const userToggledRef = useRef(false);
-  useEffect(() => {
-    if (active && !userToggledRef.current) setOpen(true);
-  }, [active]);
   return (
-    <details
-      className={`collaboration-node tone-${tone}`}
-      open={open || undefined}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary onClick={() => { userToggledRef.current = true; }}>
+    <details className={`collaboration-node tone-${tone}`}>
+      <summary>
         <span className="collaboration-branch" aria-hidden="true" />
         <StateMark tone={tone} />
         <span className="collaboration-label" title={node.prompt ?? undefined}>{node.label}</span>

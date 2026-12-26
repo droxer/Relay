@@ -130,7 +130,7 @@ it("selects the latest run by start time when all runs are finished", async () =
   vi.mocked(getTaskWorkflowHistory).mockResolvedValue({ threads: records });
   show(records.map(record => record.id));
   await screen.findByRole("heading", { name: "workflow.latest_run" });
-  expect(within(screen.getAllByRole("article")[0]).getByText("Frozen latest")).toBeTruthy();
+  expect(within(screen.getAllByRole("article")[0]).getByText("Frozen latest", { selector: "strong.workflow-run-name" })).toBeTruthy();
 });
 
 it("makes a failed timeline read visible and retryable", async () => {

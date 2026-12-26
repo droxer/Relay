@@ -156,9 +156,20 @@
 }
 
 .record-workflow-details > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  list-style: none;
   padding: var(--sp-2) var(--sp-3);
-  border-top: var(--hairline);
-  color: var(--ink-2);
-  font: var(--type-label);
+  color: var(--ink-3);
+  font: var(--type-meta);
   cursor: pointer;
 }
+
+.record-workflow-details > summary::-webkit-details-marker { display: none; }
+.record-workflow-details > summary .record-workflow-chevron {
+  display: block;
+  flex: none;
+  color: var(--ink-4);
+}
+.record-workflow-details[open] .record-workflow-chevron { rotate: 90deg; }
