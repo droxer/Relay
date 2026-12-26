@@ -307,9 +307,18 @@ for (const theme of ["dark", "light"] as const) {
     expect(tops[0]).toBe(tops[1]);
     await expect(page.locator(".home-page")).toHaveCSS("background-color",
       theme === "light" ? "rgb(245, 248, 248)" : "rgb(16, 22, 25)");
+    await expect(queue(page)).toHaveCSS("background-color",
+      theme === "light" ? "rgb(255, 255, 255)" : "rgb(25, 31, 35)");
+    await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
+    await page.screenshot({ path: testInfo.outputPath(`home-${theme}.png`), fullPage: true });
+    await page.getByRole("tab", { name: "Usage statistics" }).click();
+    await expect(page.getByRole("tab", { name: "Usage statistics" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".home-stats-strip")).toHaveCSS("background-color",
       theme === "light" ? "rgb(255, 255, 255)" : "rgb(25, 31, 35)");
-    await page.screenshot({ path: testInfo.outputPath(`home-${theme}.png`), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath(`home-usage-${theme}.png`), fullPage: true });
+    await page.getByRole("link", { name: "3 items need attention", exact: true }).click();
+    await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
+    await expect(queue(page)).toBeFocused();
   });
 }
 
@@ -416,12 +425,13 @@ for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await serve(page, width === 320 ? "dark" : "light");
     await page.goto("/home");
-    const usage = page.getByRole("region", { name: "Usage statistics" });
+    await page.getByRole("tab", { name: "Usage statistics" }).click();
+    await expect(page).toHaveURL(/\/home\?tab=usage$/);
+    const usage = page.getByRole("tabpanel", { name: "Usage statistics" });
     const chart = usage.getByRole("region", { name: "Token usage over time" });
     await expect(usage.locator(".home-runtime-options")).toHaveCount(0);
     const distribution = usage.getByRole("region", { name: "By Agent Runtime" });
     await expect(chart).toBeVisible();
-    await page.getByRole("link", { name: "Usage statistics" }).click();
     await expect(usage).toBeInViewport();
     await expect(usage.getByRole("link", { name: /Agent runs.*8/ })).toBeVisible();
     await usage.getByRole("button", { name: "30 days" }).click();
@@ -470,7 +480,7 @@ for (const width of [320, 768, 1440]) {
     await expect(chip).toHaveCount(0);
     await expect(usage.locator(".home-stat-label small")).toHaveCount(0);
     if (width === 320) {
-      const targets = page.locator(".home-sections a, .home-stats-heading button, .home-chart-col, .home-runtime-row");
+      const targets = page.locator(".home-section-tab, .home-stats-heading button, .home-chart-col, .home-runtime-row");
       expect(await targets.evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().height >= 44 && node.getBoundingClientRect().width >= 44))).toBe(true);
     }
     expect(await page.locator(".home-body").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
@@ -484,7 +494,7 @@ test.describe("touch usage", () => {
   test("a tap keeps the selected day visible in high contrast", async ({ page }) => {
     await page.emulateMedia({ contrast: "more" });
     await serve(page, "dark", SET_UP, "zh-TW");
-    await page.goto("/home");
+    await page.goto("/home?tab=usage");
     const columns = page.locator(".home-chart-col");
     await expect(columns).toHaveCount(2);
     await columns.last().tap();
@@ -519,7 +529,7 @@ test("all-time monthly labels fit a narrow Chinese chart", async ({ page }) => {
         cacheRead: 0, cacheWrite: 0, cache: 0, total: 10800000, unreportedRuns: [] },
     } });
   });
-  await page.goto("/home");
+  await page.goto("/home?tab=usage");
   await page.locator(".home-stats-period").last().click();
   await expect(page.locator(".home-chart-col")).toHaveCount(120);
   await expect(page.locator(".home-chart-axis:visible").last()).toHaveText("2026年12月");
@@ -535,8 +545,9 @@ test("usage can retry independently of work", async ({ page }) => {
   let fail = true;
   await page.route("**/home/stats?*", route => fail ? route.fulfill({ status: 503 }) : route.fallback());
   await page.goto("/home");
-  const usage = page.locator("#home-usage-section");
   await expect(queue(page)).toBeVisible();
+  await page.getByRole("tab", { name: "Usage statistics" }).click();
+  const usage = page.locator("#home-usage-section");
   const retry = usage.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible({ timeout: 20000 });
   fail = false;
@@ -807,8 +818,9 @@ test("Chinese usage stays independent while loading, switching and showing an em
     } });
   });
   await page.goto("/home");
-  const usage = page.getByRole("region", { name: "用量统计" });
-  await expect(page.getByRole("region", { name: "事项", exact: true })).toContainText("下一步");
+  await expect(page.getByRole("tabpanel", { name: "事项" })).toContainText("下一步");
+  await page.getByRole("tab", { name: "用量统计" }).click();
+  const usage = page.getByRole("tabpanel", { name: "用量统计" });
   await expect(usage.locator(".home-stat-skeleton")).toHaveCount(4);
   showWeek();
   await expect(usage.locator(".home-chart-footer")).toContainText("1 次运行未上报用量");

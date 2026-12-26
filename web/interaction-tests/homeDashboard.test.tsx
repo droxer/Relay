@@ -98,7 +98,7 @@ it("keeps Start available when Relay refuses dispatch and the Task is still read
   expect(onStart).toHaveBeenCalledTimes(2);
 });
 
-it("shows live runs before the next question and keeps the attention link on the question", () => {
+it("shows live runs before the next question and keeps the attention link on the question", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
   const nowIso = new Date().toISOString();
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -190,11 +190,21 @@ it("shows live runs before the next question and keeps the attention link on the
   expect(jumpNav.previousElementSibling?.id).toBe("home-work-section-title");
   expect(document.querySelectorAll(".home-context > .home-card")).toHaveLength(1);
   expect(document.querySelector(".home-runtime-options")).toBeNull();
+  const jumpHrefs = Array.from(jumpNav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+  expect(jumpHrefs).toEqual(["#home-upcoming-title"]);
+
+  const userActor = userEvent.setup();
+  const workTab = screen.getByRole("tab", { name: "home.work" });
+  const usageTab = screen.getByRole("tab", { name: "home.stats.title" });
+  expect(workTab.getAttribute("aria-selected")).toBe("true");
+  expect(usageTab.getAttribute("aria-selected")).toBe("false");
+  await userActor.click(usageTab);
+  expect(usageTab.getAttribute("aria-selected")).toBe("true");
   expect(Array.from(document.querySelectorAll(".home-stats-strip .home-stat-label"), el => el.textContent)).toEqual([
     "home.stats.tokens", "home.stats.agent_runs", "home.stats.tasks_completed", "home.stats.conversations",
   ]);
-  const jumpHrefs = Array.from(jumpNav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-  expect(jumpHrefs).toEqual(["#home-upcoming-title"]);
+  await userActor.click(workTab);
+  expect(workTab.getAttribute("aria-selected")).toBe("true");
   rerender(home([], [{ ...node, activeRuns: [] }]));
   expect(screen.queryByRole("region", { name: "home.running_now" })).toBeNull();
   expect(screen.queryByText("home.no_running")).toBeNull();

@@ -98,7 +98,28 @@ a.home-count:hover .home-count-label {
   white-space: nowrap;
 }
 
-/* ── Projects (Row 3 right, span 6) ──────────────────────────────────── */
+/* ── Projects (full-width context card, 2-up on wide screens) ────────── */
+
+.home-projects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-list.home-projects > li + li {
+  border-top: 0;
+}
+
+.home-list.home-projects > li:only-child {
+  grid-column: 1 / -1;
+}
+
+.home-list.home-projects > li:nth-child(n + 3) {
+  border-top: var(--hairline-soft);
+}
+
+.home-list.home-projects > li:nth-child(even) {
+  border-inline-start: var(--hairline-soft);
+}
 
 .home-project {
   display: flex;
