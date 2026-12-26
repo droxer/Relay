@@ -35,7 +35,7 @@ const muted = token("--ink-4");
 const line = token("--line-1");
 const paper = token("--surface-0");
 
-const switzerFont = readFileSync(path.join(root, "web", "src", "app", "fonts", "Switzer-Variable-Latin.woff2")).toString("base64");
+const brandFont = readFileSync(path.join(root, "web", "src", "app", "fonts", "BricolageGrotesque-Variable-Latin.woff2")).toString("base64");
 
 const copy = JSON.parse(readFileSync(path.join(root, "web", "src", "i18n", "locales", "en", "translation.json"), "utf8"));
 const headline = copy.landing.headline;
@@ -43,13 +43,13 @@ const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<"
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   @font-face {
-    font-family: "Switzer";
-    src: url("data:font/woff2;base64,${switzerFont}") format("woff2");
-    font-weight: 100 900;
+    font-family: "Bricolage Grotesque";
+    src: url("data:font/woff2;base64,${brandFont}") format("woff2");
+    font-weight: 400 700;
     font-style: normal;
   }
   html, body { margin: 0; width: ${WIDTH}px; height: ${HEIGHT}px; background: ${paper}; }
-  body { font-family: "Switzer", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: ${ink};
+  body { font-family: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: ${ink};
     display: flex; flex-direction: column; padding: 80px 88px; box-sizing: border-box; position: relative; }
   .brand { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 600; letter-spacing: -0.025em; }
   h1 { margin: auto 0 22px; max-width: 15ch; font-size: 76px; line-height: 1.02; font-weight: 600; letter-spacing: -0.035em; }

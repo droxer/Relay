@@ -6,31 +6,32 @@
 
 ## Overview
 
-Relay uses **Orbit copper** — **Data terminal** (dark) paired with **Framed Sheet**
-(light): obsidian dark surfaces (`#0e0e11` canvas, `#17171c` panels) and warm
-mineral-stone light surfaces (`#f3f2ef` frame, `#ffffff` inset work sheets),
-with Orbit copper (`#ff9d5c` dark / `#9c4000` light) drawn as the `--signature`
-focus and selection marker. The logo uses the [Orbit mark](#orbit-mark).
+Relay uses **Mineral Teal** — **Cool Obsidian** (dark) paired with **Framed Sheet**
+(light): cool obsidian dark surfaces (`#101619` canvas, `#191f23` panels) and
+crisp cool-mist light surfaces (`#f5f8f8` frame, `#ffffff` inset work sheets),
+with Mineral Teal (`#50d6c3` dark / `#006d68` light) drawn as the `--signature`
+focus, active-navigation, and selection marker. The logo uses the [Orbit mark](#orbit-mark).
 The executable source of truth is `web/src/styles/tokens/`;
 this is the canonical specification. [DESIGN.md](../DESIGN.md) is an entry point
 to this document.
 
-- **Materials stay quiet; status stays distinct.** Obsidian dark and warm
-  mineral-stone surfaces keep chrome calm. Signal blue (`--live`) means live
-  execution; green, gold and crimson retain success, attention and failure
-  meanings. Orbit copper (`--brand-lead`), as `--signature`, marks focus and
-  selection: the focus ring, and the workflow selection ring. Selected rows and
-  cards carry no copper line — they are the `--action-soft` wash, and where the
-  surface offers a checkbox the checked box is the mark. It is never a fill, a
-  link or a status colour.
-- **One primary action per view.** `--primary` reads `--action`: a chalk plate
-  (`#f4f4f6`) with obsidian ink in dark mode, an obsidian plate (`#141416`) with
-  white ink in light mode. Secondary actions use outline or ghost treatments.
-- **Selection stays calm.** `--action-soft` is an 8% action wash in dark and
-  9% in light, and it carries selection on its own: task rows, board cards,
-  imported issues and the rails paint no leading bar and no copper marker, and
-  the checked box is the row's mark wherever the surface offers one. Links use
-  the text ramp; underlines distinguish links from ordinary text.
+- **Materials stay quiet; status stays distinct.** Cool obsidian dark and
+  cool-mist light surfaces keep chrome calm. Signal blue (`--live`) means live
+  execution; leaf green (`--ok`), amber (`--warn`), and crimson (`--err`) retain
+  success, attention, and failure meanings. Mineral Teal (`--brand-lead`), as
+  `--signature`, marks focus, active navigation/filter tabs, workflow selection,
+  and inline `@agent` mentions. Selected list rows and cards carry the achromatic
+  `--action-soft` wash, and where the surface offers a checkbox the checked box
+  is the mark. It is never a primary button fill, a prose link, or a status colour.
+- **One primary action per view.** `--primary` reads `--action`: a crisp chalk
+  plate (`#f1f6f6`) with obsidian ink in dark mode, a cool charcoal plate
+  (`#192225`) with white ink in light mode. Secondary actions use outline or
+  ghost treatments.
+- **Selection stays calm.** `--action-soft` is an 8% action wash in both dark
+  and light, and it carries list-row selection on its own: task rows, board cards,
+  and imported issues paint no leading bar, and the checked box is the row's
+  mark wherever the surface offers one. Links use the text ramp; underlines
+  distinguish links from ordinary text.
 - **Meta recedes.** The ink ramp spends its range: timestamps and metadata
   (`--ink-4`) sit well below body text while still clearing 4.5:1 on the
   worst plane, so a row reads as name first, details second.
@@ -44,11 +45,11 @@ to this document.
   6px (`--r-2`), containers 10px (`--r-3`). Ordinary content stays flat.
   Floating chrome uses the shared hairline plus soft shadow. Full radii remain
   reserved for circles and capsules.
-- **Space Grotesk + Space Mono typography.** Vendored **Space Grotesk** (variable
-  300–700, with `ss05` serifed capital `I` baked in) serves every interface role,
+- **Bricolage Grotesque + IBM Plex Mono typography.** Vendored **Bricolage
+  Grotesque** (variable 400–700) serves every interface role,
   with Latin-only fallbacks (`Arial`, `"Helvetica Neue"`) ahead of locale-selected
   CJK faces (`--font-cjk` chosen by `<html lang>`, covering SC and TC) and
-  `system-ui` after `--font-cjk`; **Space Mono** (Regular 400) carries code,
+  `system-ui` after `--font-cjk`; **IBM Plex Mono** (Regular 400) carries code,
   terminal output, commands, and logs. Weight tiers are 400/500/600. Spacing,
   control heights, touch targets, mobile bottom sheets (`--r-sheet`,
   `--ease-sheet`, `--t-sheet`), motion, workflows, and layout stay on the shared
@@ -160,10 +161,11 @@ weight, tracking and spacing. Check the signed-in app separately for layout chan
 
 ## Orbit mark
 
-Three curved segments in coral, orange and apricot surround an open center.
+Three curved segments in deep mineral teal (`#007c76`), jade (`#0fa192`), and
+cerulean-teal (`#058e96`) surround an open center.
 The seams stay transparent in both themes and in the single-color UI variant.
 The lettering follows the viewer’s color scheme. SVG badges switch between
-white and charcoal, while raster icons use white. See [brand assets](../assets/brand/README.md)
+white and cool obsidian (`#191f23`), while raster icons use white. See [brand assets](../assets/brand/README.md)
 for export and tab-state details.
 
 ## CSS ownership
@@ -376,43 +378,43 @@ Dark register / light register, matching `palette.css`:
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `--surface-0` | `#0e0e11` | `#f3f2ef` | canvas |
-| `--surface-1` | `#17171c` | `#ffffff` | cards and panels |
-| `--surface-2` | `#202026` | `#eceae5` | inset fills and hover wells |
-| `--surface-3` | `#292931` | `#ffffff` | floating surfaces |
-| `--surface-rail` | `#0b0b0d` | `#f3f2ef` | navigation rail |
-| `--surface-list` | `#131317` | `#faf9f7` | list pane |
-| `--surface-band` | `#1b1b21` | `#f5f4f1` | group bands and Task board lane headers |
-| `--ink-1` | `#f4f4f6` | `#141416` | headings and emphasis |
-| `--ink-2` | `#dcdce2` | `#2d2d32` | body |
-| `--ink-3` | `#c4c5cf` | `#505259` | secondary labels and neutral notices |
-| `--ink-4` | `#b0b1bb` | `#565860` | timestamps and metadata |
-| `--line-1` | `color-mix(in srgb, var(--ink-1) 12%, transparent)` | `#dcdad4` | structural hairline |
-| `--line-2` | `#202026` | `#eae8e3` | soft hairline |
-| `--action` | `#f4f4f6` | `#141416` | primary action |
-| `--action-hover` | `#ffffff` | `#2c2c31` | primary action hover |
-| `--on-action` | `#0e0e11` | `#ffffff` | primary action label |
-| `--link-ink` | `#f4f4f6` | `#141416` | links |
+| `--surface-0` | `#101619` | `#f5f8f8` | canvas |
+| `--surface-1` | `#191f23` | `#ffffff` | cards and panels |
+| `--surface-2` | `#1e2429` | `#edf2f2` | inset fills and hover wells |
+| `--surface-3` | `#252b30` | `#ffffff` | floating surfaces |
+| `--surface-rail` | `#0c1114` | `#f5f8f8` | navigation rail |
+| `--surface-list` | `#141a1e` | `#fafcfc` | list pane |
+| `--surface-band` | `#1b2226` | `#f2f6f6` | group bands and Task board lane headers |
+| `--ink-1` | `#f1f6f6` | `#192225` | headings and emphasis |
+| `--ink-2` | `#d6dde6` | `#2c3645` | body |
+| `--ink-3` | `#b8c2cf` | `#4b5563` | secondary labels and neutral notices |
+| `--ink-4` | `#aeb9c7` | `#525d6b` | timestamps and metadata |
+| `--line-1` | `color-mix(in srgb, var(--ink-1) 11%, transparent)` | `#dde3e9` | structural hairline |
+| `--line-2` | `#1e2429` | `#eaeff4` | soft hairline |
+| `--action` | `#f1f6f6` | `#192225` | primary action |
+| `--action-hover` | `#ffffff` | `#313c40` | primary action hover |
+| `--on-action` | `#101619` | `#ffffff` | primary action label |
+| `--link-ink` | `#f1f6f6` | `#192225` | links |
 | `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
-| `--brand-lead` | `#ff9d5c` | `#9c4000` | `--signature` (focus ring, workflow selection ring) |
-| `--brand-lead-on-action` | `#9c4000` | `#ff9d5c` | copper signature on an inverted `--action` plate |
-| `--ok` | `#6ee2a3` | `#0e6230` | success |
-| `--warn` | `#e8cf62` | `#675803` | attention |
-| `--warn-badge` | `#e8cf62` | `#605303` | attention text over 8% warning tint |
-| `--err` | `#ff949c` | `#9b1130` | failure and destructive intent |
-| `--on-err` | `#1a0d10` | `#ffffff` | critical fill label |
-| `--live` | `#86b9ff` | `#174aad` | live execution |
-| `--ok-mark` | `#3fb86f` | `#259656` | success chart/progress area mark |
-| `--warn-mark` | `#c4962c` | `#b5890c` | attention chart/progress area mark (hatched) |
-| `--err-mark` | `#e0313f` | `#b11226` | failure chart/progress area mark |
-| `--live-mark` | `#6499f0` | `#2867db` | live chart/progress area mark |
+| `--brand-lead` | `#50d6c3` | `#006d68` | `--signature` (focus ring, active tabs/nav/filter, workflow selection, `@mentions`) |
+| `--brand-lead-on-action` | `#006d68` | `#50d6c3` | mineral teal signature on an inverted `--action` plate |
+| `--ok` | `#6be088` | `#1b6a27` | success (leaf green) |
+| `--warn` | `#f2c95c` | `#8c4b04` | attention |
+| `--warn-badge` | `#f2c95c` | `#854603` | attention text over 8% warning tint |
+| `--err` | `#ff98a2` | `#ab1431` | failure and destructive intent |
+| `--on-err` | `#1a0c10` | `#ffffff` | critical fill label |
+| `--live` | `#7ab8ff` | `#1951ba` | live execution |
+| `--ok-mark` | `#36bd63` | `#1d9645` | success chart/progress area mark |
+| `--warn-mark` | `#d9a021` | `#d97706` | attention chart/progress area mark (hatched) |
+| `--err-mark` | `#e53e50` | `#d12340` | failure chart/progress area mark |
+| `--live-mark` | `#4c8ef7` | `#2563eb` | live chart/progress area mark |
 | `--code-keyword` | `#ec9f7a` | `#9e3f1c` | syntax: keywords, built-ins, types |
 | `--code-string` | `#b6d18a` | `#386016` | syntax: strings, regexps, quotes |
 | `--code-number` | `#efc986` | `#855903` | syntax: numbers, literals, symbols |
 | `--code-declaration` | `#96bff2` | `#1b4f8a` | syntax: function/class declarations |
 | `--code-attribute` | `#78ded4` | `#116969` | syntax: attributes, properties, variables |
-| `--tag-1` | `#7ae5e6` | `#1f787a` | tag `#` glyph: lagoon |
-| `--tag-2` | `#58c4b0` | `#146e5e` | tag `#` glyph: teal |
+| `--tag-1` | `#f0a06c` | `#9c4b14` | tag `#` glyph: apricot |
+| `--tag-2` | `#80a8f5` | `#2d55a6` | tag `#` glyph: cobalt |
 | `--tag-3` | `#b0cf70` | `#4b6d1b` | tag `#` glyph: moss |
 | `--tag-4` | `#d4b85e` | `#786210` | tag `#` glyph: ochre |
 | `--tag-5` | `#dc8f72` | `#994a36` | tag `#` glyph: clay |
@@ -466,8 +468,8 @@ Ink chooses, hue reports, and the two never trade places:
 | ink (`--action`) | signature (`--signature` / `--brand-lead`) | blue (`--live`) |
 |---|---|---|
 | the primary action fill (default `Button`, one per view) | focus ring (`--focus-outline`) | composer running indicator |
-| selection wash (`--action-soft`) | workflow selection ring | task + backlog running rows |
-| checked checkbox / radio / switch, current pager page | workflow selection ring | agent stream activity, busy header |
+| selection wash (`--action-soft`) | active navigation, tab underline, active filter pill, and workflow selection ring | task + backlog running rows |
+| checked checkbox / radio / switch, current pager page | inline `@agent` mentions (`--mention-ink`), usage/data accent | agent stream activity, busy header |
 | | | thread pulse, streaming rail node, active run tab mark |
 | | | status pill on a running agent/node (TonePill `live`), the running status icon, running row accents |
 
@@ -515,15 +517,15 @@ deliberate — a reader who takes the rule literally will file them as bugs:
 
 - **Link ink is wayfinding, not decoration**: anchors in prose (`--link`) are
   ink, told apart by their underline — never a fill, a status, or a hue.
-- **Orbit has its own colors.** The UI uses signature copper for the focus ring (`--focus-outline`) and
-  the workflow selection ring (`workflow-progress.css`). It is never a selected-row bar —
-  the accent bar (`--accent-bar`) is achromatic `--ink-1`, not copper, and
-  `.rail-row` paints no bar at all. It is never a fill, a link, or a status
-  colour. Addressed **@agent mentions** are the one text exception.
-  They use `--mention-ink` and `--mention-ink-hover`, derived from the
-  signature and primary ink, with no background. `RelayMark`
-  inside working UI (transcript phase separators, generic empty states) keeps
-  the default ink tone.
+- **Orbit has its own colors.** The UI uses Mineral Teal (`--signature`) for
+  the focus ring (`--focus-outline`), active navigation/tab/filter indicators,
+  and the workflow selection ring (`workflow-progress.css`). It is never a
+  primary button fill, a prose link, or a status colour. List-row selection
+  stays on the achromatic `--action-soft` wash (`--accent-bar` is achromatic
+  `--ink-1`, and `.rail-row` paints no bar). Addressed **@agent mentions** use
+  `--mention-ink` and `--mention-ink-hover`, derived from the signature and
+  primary ink, with no background. `RelayMark` inside working UI (transcript
+  phase separators, generic empty states) keeps the default ink tone.
 - **Identity marks are neutral.** Agents and teams render as neutral class
   glyphs (`IdentityMark.tsx`) — no procedural per-name hues. Identity is
   carried by glyph shape, never *what is happening*.
@@ -549,19 +551,19 @@ liveness surface changes.
 
 ## Typography
 
-**One sans** carries every role. **Space Grotesk** (`--font-sans`, variable
-300–700, with upstream `ss05` serifed capital `I` baked into the cmap) sets
+**One sans** carries every role. **Bricolage Grotesque** (`--font-sans`, variable
+400–700) sets
 titles, navigation, buttons and conversation text; `--font-display` is the same
 stack, so the display tier is a size and weight decision, not a face decision.
-**Space Mono** (`--font-mono`, Regular 400) carries code, terminal output,
+**IBM Plex Mono** (`--font-mono`, Regular 400) carries code, terminal output,
 commands and logs. Both are vendored as Latin-subset WOFF2 under
-`web/src/app/fonts/` with their licenses (`OFL-SpaceGrotesk.txt`,
-`OFL-SpaceMono.txt`) and load through `next/font/local` with `font-display: swap`.
+`web/src/app/fonts/` with their licenses (`OFL-BricolageGrotesque.txt`,
+`OFL-IBMPlexMono.txt`) and load through `next/font/local` with `font-display: swap`.
 
-`--font-sans` is `Space Grotesk`, then Latin-only fallbacks (`Arial, "Helvetica
+`--font-sans` is `Bricolage Grotesque`, then Latin-only fallbacks (`Arial, "Helvetica
 Neue"`), then `--font-cjk`, then `system-ui, sans-serif` and the color-emoji
 faces — keeping `--font-cjk` ahead of `system-ui` prevents macOS/iOS from
-resolving CJK via OS locale instead of `<html lang>`. `--font-mono` is `Space
+resolving CJK via OS locale instead of `<html lang>`. `--font-mono` is `IBM Plex
 Mono, ui-monospace, "SF Mono", Menlo, Consolas, …`, then `--font-cjk`, then
 `monospace`. `--font-cjk` is the Simplified set by default (`"PingFang SC"`,
 `"Hiragino Sans GB"`, `"Microsoft YaHei UI"`, `"Microsoft YaHei"`, `"Noto Sans
@@ -586,7 +588,7 @@ pointer types and themes. At 821px and above with a fine primary pointer,
 | Timestamps, status meta | 12 / 18 | 400 |
 | Code, commands, logs | 13 / 20 | 400 |
 
-The policy pages load the same vendored Space Grotesk from `/space-grotesk.woff2`.
+The policy pages load the same vendored Bricolage Grotesque from `/bricolage-grotesque.woff2`.
 The static export embeds it in `/offline.html` so the cached page works without a network request.
 
 English desktop labels and names use −0.01em tracking. Chinese keeps
@@ -637,7 +639,7 @@ the pairing on display-tier rules. A role may take a different
 `--leading-*` token at its call site (looser prose in a caption-sized box);
 it may not take a different size or weight — that is a different role.
 
-**Reading text sets solid; display tightens.** Space Grotesk and the platform
+**Reading text sets solid; display tightens.** Bricolage Grotesque and the platform
 fallbacks carry per-size tracking of their own, so the reading tracks
 (`--track-body`, `--track-body-sm`) are 0. The display tier takes
 `--track-display` −0.02em (~0.56px at 28px) and 16px titles take
@@ -651,24 +653,24 @@ translated copy (`typographyTokens.test.ts` pins that). Under
 role's tracking is decided in `roles.css`, once.
 
 **No stylistic set is switched on.** Faces assign `ss01`/`ss02`
-differently (Space Grotesk's redraw single letters; on San Francisco they
+differently (on San Francisco they
 redraw the 6, 9 and 4), so `--font-features` is default kerning only. It stays a token because
 `font-feature-settings` replaces rather than adds: a rule that wants tabular
 figures writes `var(--font-features), "tnum" 1`.
 
-**Italic is synthesized, weight never is.** Space Grotesk and Space Mono
+**Italic is synthesized, weight never is.** Bricolage Grotesque and IBM Plex Mono
 ship no italic, so the root sets `font-synthesis-weight: none` but leaves
 `font-synthesis-style: auto`: emphasis, blockquotes, and code comments slant,
-while code stays at Space Mono's one shipped weight (400). A blanket
+while code stays at IBM Plex Mono's one shipped weight (400). A blanket
 `font-synthesis: none` renders every italic upright.
 
-Space Grotesk uses 400 for reading, 500 for names, labels and controls, and 600
+Bricolage Grotesque uses 400 for reading, 500 for names, labels and controls, and 600
 for titles, headings, display and emphasis. The root uses 87.5% of the
 browser default so the rem scale follows user preferences.
 
 The base sans scale is **12 / 14 / 15 / 16 / 22 / 28px**. Document subheadings
 use 18px. The landing hero scales between 22 and 36px. Code stays at 13px
-in Space Mono. Consecutive transcript paragraphs have a 12px gap on
+in IBM Plex Mono. Consecutive transcript paragraphs have a 12px gap on
 desktop and 20px on the base scale. Inline code
 uses a light control wash with 4px horizontal padding. Document previews
 retain their own 16px paragraph spacing and code treatment.
@@ -696,8 +698,8 @@ generated from `zh-CN` (OpenCC `cn`→`twp`) and kept key-for-key equal by
 `web/tests/zhTwCatalogue.test.ts`; the landing screenshots reuse the `-zh-CN`
 cuts until Traditional ones are shot.
 
-Space Grotesk (`SpaceGrotesk-Variable-Latin.woff2`, wght 300–700) and Space Mono
-(`SpaceMono-Regular-Latin.woff2`, Regular 400) are vendored as **latin**
+Bricolage Grotesque (`BricolageGrotesque-Variable-Latin.woff2`, wght 400–700) and IBM Plex Mono
+(`IBMPlexMono-Regular-Latin.woff2`, Regular 400) are vendored as **latin**
 subsets under `web/src/app/fonts/` with their licenses, loaded by
 `app/layout.tsx` as `--font-app-sans` and `--font-app-mono`. Han glyphs fall
 through to `--font-cjk`, which follows `<html lang>`.
@@ -915,7 +917,7 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
 - Don't hand-pick a duration, delay, or `z-index` app layer; local `z-index:
   1/2/3` between siblings is the only literal allowed.
 - Don't declare `font-weight: 700` or `800` — the Relay product ladder
-  deliberately stops at 600 even though Space Grotesk exposes 700.
+  deliberately stops at 600 even though Bricolage Grotesque exposes 700.
 
 ## Shell dimensions
 
