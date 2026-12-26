@@ -4,17 +4,16 @@
    The control room, read as one instrument. Chrome stays neutral ink; the
    data carries colour, and each hue keeps one meaning:
 
-     --series-1  lagoon teal   volume, output tokens
+     --series-1  cobalt        volume, output tokens
      --ok                      completed threads, ready computers
      --series-2  sky           input tokens
-     --series-3  pale lagoon   cache writes — the bulk, kept quiet
+     --series-3  apricot       cache writes — the bulk, kept quiet
      --series-rest  grey       stopped or still-open threads
      --err                     failed threads, failed computers
      --live                    computers running an agent RIGHT NOW
 
-   Series hues come from the --tag-* data palette, never --action: an
-   orange bar beside an orange button reads as clickable, and the brand
-   orange stays in the mark. --live stays reserved for work in flight, so
+   Series hues come from the --tag-* data palette, never --action or
+   --brand-lead. --live stays reserved for work in flight, so
    no series may borrow the signal blue.
 
    Related panels share aligned rows: activity and fleet, tokens and users,

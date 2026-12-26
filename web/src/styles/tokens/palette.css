@@ -58,7 +58,7 @@
 
   /* Status ink retains green, amber and crimson meanings. Every tone clears
      the small-text contrast floor on all content and navigation planes. */
-  --ok: #5ee6a8;   /* success — lifted for tinted selected states */
+  --ok: #6be088;   /* success — leaf green, widened off Mineral Teal */
   --warn: #f2c95c; /* warning — clear amber gold */
   /* Ink for the warning BADGE — text on its own tint. */
   --warn-badge: #f2c95c;
@@ -72,7 +72,7 @@
 
   /* Status MARKS — the same four meanings painted as an AREA: chart bars,
      donut arcs, progress segments and the legend swatches beside them. */
-  --ok-mark: #2ec27e;
+  --ok-mark: #36bd63;
   --err-mark: #e53e50;
   --warn-mark: #d9a021;
   --live-mark: #4c8ef7;
@@ -113,11 +113,11 @@
      their places — picked to maximise the smallest OKLab distance to every
      other tone and to the status hues, and set paler than their neighbours
      (teal, rose) so lightness separates them where hue is close. */
-  --tag-1: #7ae5e6; /* lagoon — a pale cyan between teal and sky */
-  --tag-2: #58c4b0; /* teal */
+  --tag-1: #f0a06c; /* apricot — warm accent, clear of Mineral Teal */
+  --tag-2: #80a8f5; /* cobalt — distinct blue-violet, clear of --brand-lead */
   --tag-3: #b0cf70; /* moss */
   --tag-4: #d4b85e; /* ochre — pulled deeper off --warn */
-  --tag-5: #dc8f72; /* clay — pulled softer off --brand-lead */
+  --tag-5: #dc8f72; /* clay */
   --tag-6: #e382a8; /* rose */
   --tag-7: #f7a4cb; /* blush — cooler pink, distinct from --err; no purple tone */
   --tag-8: #70bfe6; /* sky */
@@ -206,7 +206,7 @@ html[data-theme="light"] {
   --brand-lead-on-action: #50d6c3; /* bright mineral teal for the charcoal --action plate */
 
   /* Light status — crisp semantic hues, each clearing 4.5:1 as small text on selected --surface-2. */
-  --ok: #09653f;   /* success */
+  --ok: #1b6a27;   /* success — leaf green, widened off Mineral Teal */
   --warn: #8c4b04; /* warning — clear deep amber */
   --warn-badge: #854603; /* clears 4.5:1 on its own tint over selected rows */
   --err: #ab1431;  /* critical — crimson */
@@ -216,7 +216,7 @@ html[data-theme="light"] {
   --live: #1951ba;
 
   /* Light status marks — fresh mid-tones for chart/progress areas. */
-  --ok-mark: #10a367;
+  --ok-mark: #1d9645;
   --err-mark: #d12340;
   --warn-mark: #d97706;
   --live-mark: #2563eb;
@@ -234,8 +234,8 @@ html[data-theme="light"] {
   --code-attribute: #116969;
 
   /* Light tag tones — eight hues clearing 3:1 graphic floor on every plane. */
-  --tag-1: #1f787a;
-  --tag-2: #146e5e;
+  --tag-1: #9c4b14;
+  --tag-2: #2d55a6;
   --tag-3: #4b6d1b;
   --tag-4: #786210;
   --tag-5: #994a36;

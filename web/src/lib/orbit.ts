@@ -1,8 +1,8 @@
 // The three open seams are transparent, including in monochrome.
 export const orbit = [
-  { name: "teal", color: "#00837d", d: "M375 139 A223 223 0 0 1 586 435 Q526 381 470 318 A105 105 0 0 0 312 278 Q343 213 375 139Z" },
-  { name: "jade", color: "#10b5a3", d: "M568 474 A223 223 0 0 1 207 508 Q284 483 366 467 A105 105 0 0 0 479 349 Q520 409 568 474Z" },
-  { name: "mint", color: "#06958d", d: "M182 474 A223 223 0 0 1 332 143 Q316 222 289 302 A105 105 0 0 0 334 459 Q262 464 182 474Z" },
+  { name: "teal", color: "#007c76", d: "M375 139 A223 223 0 0 1 586 435 Q526 381 470 318 A105 105 0 0 0 312 278 Q343 213 375 139Z" },
+  { name: "jade", color: "#0fa192", d: "M568 474 A223 223 0 0 1 207 508 Q284 483 366 467 A105 105 0 0 0 479 349 Q520 409 568 474Z" },
+  { name: "cerulean-teal", color: "#058e96", d: "M182 474 A223 223 0 0 1 332 143 Q316 222 289 302 A105 105 0 0 0 334 459 Q262 464 182 474Z" },
 ] as const;
 
 export const orbitViewBox = "148 135 454 454";
