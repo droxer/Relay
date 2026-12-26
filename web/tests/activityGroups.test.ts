@@ -21,10 +21,22 @@ describe("groupActivity", () => {
     assert.deepEqual(group.entries.map((entry) => entry.index), [1, 2, 3]);
   });
 
-  it("leaves a lone tool line as a plain segment", () => {
-    const items = groupActivity([text("a"), tool("Read"), text("b")], ["t0", "r1", "t2"]);
-    assert.deepEqual(items.map((item) => item.type), ["segment", "segment", "segment"]);
-    assert.equal(items[1]!.type === "segment" && items[1]!.index, 1);
+  it("folds even one tool, command or reasoning step", () => {
+    for (const segment of [tool("Read"), command("ls"), { kind: "thinking", text: "Plan" } as const]) {
+      const items = groupActivity([text("a"), segment, text("b")], ["t0", "r1", "t2"]);
+      assert.deepEqual(items.map(item => item.type), ["segment", "activity", "segment"]);
+    }
+  });
+
+  it("groups mixed work without absorbing warnings or errors", () => {
+    const segments: AgentSegment[] = [
+      { kind: "thinking", text: "Plan" }, tool("Read"), command("ls"),
+      { kind: "status", tone: "bad", text: "Failed" }, tool("Retry"),
+      { kind: "narration", key: "warning", params: { tone: "warn" } }, text("Result"),
+    ];
+    const items = groupActivity(segments, segments.map((_, i) => String(i)));
+    assert.deepEqual(items.map(item => item.type === "activity" ? item.entries.length : item.segment.kind),
+      [3, "status", 1, "narration", "text"]);
   });
 
   it("keeps a trailing run grouped so its last entry stays addressable", () => {

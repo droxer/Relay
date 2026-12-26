@@ -264,9 +264,12 @@ for (const { width, height, language, labels } of [
     const history = page.locator(".record-workflow-history");
     await expect(history.getByRole("article")).toHaveCount(2);
     await expect(history.locator("details[open]")).toHaveCount(0);
-    await history.getByText(labels.steps, { exact: true }).first().click();
+    await expect(summary.locator(".record-workflow-details > summary")).toContainText("18/20");
+    await expect(summary.locator(".workflow-slip")).toBeVisible();
+    await expect(summary.locator(".record-workflow-details[open]")).toHaveCount(0);
+    await history.locator(".record-workflow-details > summary").first().click();
     await expect(history.locator("details[open]")).toHaveCount(1);
-    await expect(history.locator("details[open]").getByText(lastStep)).toBeVisible();
+    await expect(history.locator("details[open] [data-workflow-step-id]").getByText(lastStep)).toBeVisible();
 
     await summary.getByRole("link").click();
     const trigger = page.getByRole("button", { name: labels.view });

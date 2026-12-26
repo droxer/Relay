@@ -3,10 +3,25 @@
 /* ── Run history timeline ─────────────────────────────────────────── */
 
 .record-timeline {
-  margin-top: var(--sp-4);
-  padding-top: var(--sp-4);
-  border-top: var(--hairline-soft);
+  margin-top: var(--sp-2);
+  min-width: 0;
 }
+
+.record-timeline > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  padding-block: var(--sp-2);
+  list-style: none;
+}
+
+.record-timeline > summary::-webkit-details-marker { display: none; }
+.record-timeline > summary::before { content: "▸"; }
+.record-timeline[open] > summary::before { content: "▾"; }
 
 /* Days, newest first. The list keeps a reading measure so a line's time
    stays beside its words instead of adrift at the far edge of a wide

@@ -4,21 +4,12 @@ import type { AgentSegment } from "./agentStream.ts";
  *  "is this the live text?" against `liveTextIndex`. */
 export type ActivityEntry = { key: string; segment: AgentSegment; index: number };
 
-/**
- * A rendered transcript item: a segment on its own, or a run of consecutive
- * tool/command calls folded into one activity group — the shape Claude and
- * Codex both settled on, where "Used 3 tools, ran 2 commands" stands in for
- * the log until the reader asks for it.
- */
 export type ActivityItem =
   | ({ type: "segment" } & ActivityEntry)
   | { type: "activity"; key: string; entries: ActivityEntry[] };
 
-/** A group needs at least this many calls; one tool line folds to nothing. */
-const MIN_GROUP_SIZE = 2;
-
 function isActivity(segment: AgentSegment): boolean {
-  return segment.kind === "tool" || segment.kind === "command";
+  return segment.kind === "thinking" || segment.kind === "tool" || segment.kind === "command";
 }
 
 type ActivityGroupItem = Extract<ActivityItem, { type: "activity" }>;
@@ -36,15 +27,14 @@ function sameEntries(previous: readonly ActivityEntry[], next: readonly Activity
 /** The item a run of calls renders as. A group whose entries are the same
  *  segments as last frame's is last frame's group object, so a memoized
  *  component above it sees an unchanged prop. */
-function runItems(run: ActivityEntry[], previousByKey: ReadonlyMap<string, ActivityGroupItem>): ActivityItem[] {
-  if (run.length < MIN_GROUP_SIZE) return run.map((entry) => ({ type: "segment" as const, ...entry }));
+function runItem(run: ActivityEntry[], previousByKey: ReadonlyMap<string, ActivityGroupItem>): ActivityGroupItem {
   const key = run[0]!.key;
   const previous = previousByKey.get(key);
-  if (previous && sameEntries(previous.entries, run)) return [previous];
-  return [{ type: "activity", key, entries: run }];
+  if (previous && sameEntries(previous.entries, run)) return previous;
+  return { type: "activity", key, entries: run };
 }
 
-/** Folds consecutive tool/command segments into activity groups. `keys` is the
+/** Folds consecutive thinking, tool and command segments into activity groups. `keys` is the
  *  per-segment identity from `segmentKeys`; a group keys on its first call so
  *  it keeps its open/closed state while later calls append to it. Pass the
  *  previous frame's items to keep each unchanged group's identity: a run
@@ -69,12 +59,12 @@ export function groupActivity(
       return;
     }
     if (run.length > 0) {
-      items.push(...runItems(run, previousByKey));
+      items.push(runItem(run, previousByKey));
       run = [];
     }
     items.push({ type: "segment", ...entry });
   });
-  if (run.length > 0) items.push(...runItems(run, previousByKey));
+  if (run.length > 0) items.push(runItem(run, previousByKey));
   return items;
 }
 
