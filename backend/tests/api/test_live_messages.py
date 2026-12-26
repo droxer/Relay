@@ -154,6 +154,72 @@ def test_unknown_live_delivery_preserves_the_message_without_stopping_or_resendi
         assert app.state.registry.take_commands(node["id"], TOKEN) == []
 
 
+@pytest.mark.parametrize("timeout", [False, True])
+def test_sending_another_message_keeps_uncertain_delivery_on_hold(monkeypatch, timeout):
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        tid, run = _running_thread(app, client, node, solo)
+        registry, store = app.state.registry, app.state.session_store
+        path = f"/api/v1/threads/{tid}/queue"
+        assert _enqueue_and_steer(client, tid, {"id": "first", "text": "Check once"}).is_success
+        [first] = registry.take_commands(node["id"], TOKEN)
+        assert client.post(path, json={"action": "enqueue", "id": "second", "text": "Update"}).is_success
+        if timeout:
+            past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+            with store.mutation_scope(tid):
+                state = store.get_session_header(tid)["messageQueue"]
+                _save_queue(store, tid, {**state, "live": {**state["live"], "until": past}, "steeringUntil": past})
+        else:
+            assert _answer(client, node, first, outcome="unknown", reason="Lost reply").is_success
+        assert client.post(path, json={"action": "steer", "id": "second"}).is_success
+        [second] = registry.take_commands(node["id"], TOKEN)
+        assert _answer(client, node, second, outcome="delivered", delivery="steer").is_success
+        registry.handle_event(node["id"], {
+            "type": "run.cancelled", "commandId": run["id"], "runId": run["runId"],
+            "sessionId": tid, "agent": run["agent"], "reason": "Stopped",
+        }, TOKEN)
+        dispatcher = ThreadQueueDispatcher(app.state.context)
+        assert dispatcher._claim(tid) is None
+        assert client.post(path, json={"action": "enqueue", "id": "third", "text": "Next"}).is_success
+        resumed = client.post(path, json={"action": "resume"}).json()
+        assert resumed["messages"][-1] == {"id": "first", "text": "Check once", "deliveryUnknown": True}
+        assert dispatcher._claim(tid)["message"]["id"] == "third"
+        dispatcher._finish(tid, "third", None)
+        assert dispatcher._claim(tid) is None
+        assert client.post(path, json={"action": "promote", "id": "first"}).is_success
+        assert dispatcher._claim(tid)["message"] == {"id": "first", "text": "Check once"}
+
+
+def test_revised_message_retries_on_the_same_run_with_a_new_command(monkeypatch):
+    monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        tid, run = _running_thread(app, client, node, solo)
+        path = f"/api/v1/threads/{tid}/queue"
+        enqueue = {"action": "enqueue", "id": "next", "text": "Original", "addressAgentIds": [solo["id"]]}
+        assert client.post(path, json=enqueue).is_success
+        edit = {"action": "revise", "id": "next", "text": "Revised", "revision": 0}
+        assert client.post(path, json=edit).is_success
+        send = {"action": "steer", "id": "next"}
+        assert client.post(path, json=send).is_success
+        [first] = app.state.registry.take_commands(node["id"], TOKEN)
+        assert first["text"] == "Revised" and first["logicalAgentId"] == solo["id"]
+        assert client.post(path, json={**edit, "revision": 1}).status_code == 409
+        assert _answer(client, node, first, outcome="unknown", reason="Lost reply").is_success
+        assert client.post(path, json={**edit, "revision": 1}).status_code == 409
+        assert client.post(path, json=send).is_success
+        [retry] = app.state.registry.take_commands(node["id"], TOKEN)
+        assert retry["commandId"] == run["id"] and retry["id"] != first["id"]
+        assert retry["text"] == "Revised" and retry["messageId"] == "next"
+        assert _answer(client, node, retry, outcome="delivered", delivery="steer").is_success
+        assert not client.get(path).json()["messages"]
+
+
 def test_a_late_steer_failure_preserves_an_explicit_stop(monkeypatch):
     monkeypatch.setattr(ThreadQueueDispatcher, "follow_requested_send", lambda *_: None)
     with _world(monkeypatch) as (app, client, _here, _there):

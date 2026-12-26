@@ -317,12 +317,17 @@ async def update_thread_queue(thread_id: str, request: Request, ctx: AppContextD
     action = string_field(body, "action")
     message_id = string_field(body, "id")
     message: dict[str, Any] | None = None
-    if action in ("enqueue", "import", "remove", "edit", "promote", "steer", "undo_remove") and (not message_id or len(message_id) > 100):
+    if action in ("enqueue", "import", "remove", "edit", "revise", "promote", "steer", "undo_remove") and (not message_id or len(message_id) > 100):
         raise HTTPException(400, "A message ID of at most 100 characters is required.")
-    if action in ("enqueue", "import"):
+    if action in ("enqueue", "import", "revise"):
         text = string_field(body, "text").strip()
         if not text or len(text) > 100_000:
             raise HTTPException(400, "Message text must contain 1–100,000 characters.")
+    if action == "revise":
+        revision = body.get("revision")
+        if type(revision) is not int or revision < 0:
+            raise HTTPException(400, "A message revision is required.")
+    if action in ("enqueue", "import"):
         supplied = body.get("addressAgentIds", [])
         if not isinstance(supplied, list) or not all(isinstance(item, str) and item.strip() for item in supplied):
             raise HTTPException(400, "addressAgentIds must be a list of agent ids.")
@@ -368,7 +373,12 @@ async def update_thread_queue(thread_id: str, request: Request, ctx: AppContextD
         return {**incoming, "addressAgentIds": list(addressed)} if addressed else incoming
 
     try:
-        if action == "steer":
+        if action == "revise":
+            state = await run_in_threadpool(
+                change_queue, ctx.session_store, thread_id, action, message_id=message_id,
+                replacement=text, revision=revision,
+            )
+        elif action == "steer":
             state = await run_in_threadpool(steer_thread_queue, request, ctx, session, actor, message_id)
         else:
             state = await run_in_threadpool(

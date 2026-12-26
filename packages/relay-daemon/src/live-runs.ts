@@ -54,12 +54,15 @@ export class LiveRuns {
       return { outcome: "unavailable", reason: "This runtime cannot take a message while it works." };
     }
     const channel = this.channels.get(command.commandId);
+    // Transport replays retain the command id. A person retrying a held
+    // message creates a new command, even within the same running turn.
+    const deliveryId = JSON.stringify([command.id, command.messageId]);
     if ((command.attempt ?? 1) > 1) {
-      return await channel?.priorOutcome(command.messageId)
+      return await channel?.priorOutcome(deliveryId)
         ?? { outcome: "unknown", reason: "The previous delivery attempt could not be confirmed." };
     }
     if (!channel) return { outcome: "unavailable", reason: "This run is not taking messages on this computer." };
-    return await channel.deliver(command.messageId, text);
+    return await channel.deliver(deliveryId, text);
   }
 }
 

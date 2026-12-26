@@ -1187,6 +1187,7 @@ export function ThreadsView({
               running={running}
               onSteer={threadQueue.steer}
               onEdit={threadQueue.edit}
+              onRevise={threadQueue.revise}
               onRemove={threadQueue.remove}
             />
           ) : null}

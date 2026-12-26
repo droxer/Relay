@@ -10,52 +10,29 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ..persistence.events import relay_event
+from .thread_queue.delivery import live_pending, order_for_delivery, pause_unknown_live_message, promote, steering
 
 
 def queue_state(session: dict[str, Any]) -> dict[str, Any]:
-    return deepcopy(session.get("messageQueue") or {"messages": [], "paused": False})
+    state = deepcopy(session.get("messageQueue") or {"messages": [], "paused": False})
+    # Older snapshots only marked the queue. The live claim was promoted first.
+    if state.get("error") == "live_delivery_unknown" and state["messages"]:
+        if not any(m.get("deliveryUnknown") for m in state["messages"]):
+            state["messages"][0]["deliveryUnknown"] = True
+    return state
 
 
 def _save_queue(
     store: Any, thread_id: str, state: dict[str, Any], receipt_id: str | None = None,
     *, input_fingerprint: str | None = None,
 ) -> None:
+    order_for_delivery(state)
     event = relay_event("session.queue", thread_id, {"queue": state})
     if receipt_id:
         event["id"] = f"queue.accepted:{receipt_id}"
     if input_fingerprint:
         event["inputFingerprint"] = input_fingerprint
     store.append_event(thread_id, event, hydrate_events=False)
-
-
-def _steering(state: dict[str, Any]) -> bool:
-    return state.get("steeringUntil", "") > datetime.now(UTC).isoformat()
-
-
-def live_pending(state: dict[str, Any]) -> bool:
-    """A message was handed to the live run and its computer has not answered yet."""
-    return (state.get("live") or {}).get("until", "") > datetime.now(UTC).isoformat()
-
-
-def pause_unknown_live_message(state: dict[str, Any]) -> None:
-    state.pop("live", None)
-    state.pop("steeringUntil", None)
-    state.pop("sendRequested", None)
-    state.update(paused=True, error="live_delivery_unknown")
-
-
-def _promote(state: dict[str, Any], message_id: str) -> None:
-    if state.get("sending") or _steering(state):
-        raise ValueError("This message is being sent. Wait for it to finish.")
-    messages = state["messages"]
-    index = next((i for i, message in enumerate(messages) if message["id"] == message_id), None)
-    if index is None:
-        raise ValueError("This message was already changed on another device.")
-    messages.insert(0, messages.pop(index))
-    state.update(paused=False, sendRequested=True)
-    state.pop("live", None)
-    state.pop("error", None)
-    state.pop("steeringUntil", None)
 
 
 def stop_and_send(
@@ -68,7 +45,7 @@ def stop_and_send(
         if session.get("deletionRequestedAt") or session.get("archived"):
             raise ValueError("This thread is archived or being deleted.")
         state = queue_state(session)
-        _promote(state, message_id)
+        promote(state, message_id)
         lease = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
         state.update(paused=True, steeringUntil=lease)
         _save_queue(store, thread_id, state)
@@ -82,7 +59,7 @@ def stop_and_send(
             if state.get("steeringUntil") == lease:
                 state.pop("steeringUntil")
                 if stopped and state.get("sendRequested"):
-                    _promote(state, message_id)
+                    promote(state, message_id)
                 else:
                     state.pop("sendRequested", None)
                 _save_queue(store, thread_id, state)
@@ -129,7 +106,7 @@ def _undo_removed_message(state: dict[str, Any], message_id: str) -> bool:
 
 def _remove_or_edit_message(state: dict[str, Any], message_id: str, *, action: str) -> bool:
     """Remove a queued message (recording undo info for ``remove``). Returns False on no-op."""
-    if state.get("sending") == message_id or _steering(state):
+    if state.get("sending") == message_id or steering(state):
         raise ValueError("This message is being sent. Wait for it to finish.")
     messages = state["messages"]
     picked = next((m for m in messages if m["id"] == message_id), None)
@@ -150,7 +127,7 @@ def _remove_or_edit_message(state: dict[str, Any], message_id: str, *, action: s
 
 
 def _set_queue_paused(state: dict[str, Any], *, paused: bool) -> None:
-    if not paused and _steering(state):
+    if not paused and steering(state):
         raise ValueError("This message is being sent. Wait for it to finish.")
     state["paused"] = paused
     state.pop("error", None)
@@ -160,6 +137,7 @@ def _set_queue_paused(state: dict[str, Any], *, paused: bool) -> None:
 
 def change_queue(
     store: Any, thread_id: str, action: str, *, message: dict[str, Any] | None = None, message_id: str = "",
+    replacement: str | None = None, revision: int | None = None,
     resolve_message: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     with store.mutation_scope(thread_id):
@@ -180,7 +158,20 @@ def change_queue(
         if action != "pause" and (session.get("deletionRequestedAt") or session.get("archived")):
             raise ValueError("This thread is archived or being deleted.")
         changed = True
-        if action in ("enqueue", "import"):
+        if state.get("live") and not live_pending(state):
+            pause_unknown_live_message(state)
+        if action == "revise":
+            picked = next((m for m in state["messages"] if m["id"] == message_id), None)
+            if state.get("sending") == message_id or steering(state):
+                raise ValueError("This message is being sent. Wait for it to finish.")
+            if (
+                not picked or not replacement or revision is None
+                or picked.get("revision", 0) != revision or picked.get("deliveryUnknown")
+            ):
+                raise ValueError("This message was already changed on another device.")
+            # Only text changes. Keep the resolved recipients and original enqueue receipt.
+            picked.update(text=replacement, revision=revision + 1)
+        elif action in ("enqueue", "import"):
             assert message is not None
             if resolve_message is not None:
                 message = resolve_message(message)
@@ -188,7 +179,7 @@ def change_queue(
         elif action == "undo_remove":
             changed = _undo_removed_message(state, message_id)
         elif action == "promote":
-            _promote(state, message_id)
+            promote(state, message_id)
         elif action in ("remove", "edit"):
             changed = _remove_or_edit_message(state, message_id, action=action)
         elif action in ("pause", "resume"):
