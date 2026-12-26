@@ -215,7 +215,10 @@ def get_session(
 ) -> dict[str, Any] | Response:
     actor = request_actor_or_sandbox(request, ctx.auth_store, ctx.registry)
     view = request.query_params.get("view")
-    session = get_session_header_for_actor(ctx.session_store, session_id, actor)
+    before = request.query_params.get("before") if view == "transcript" else None
+    session = get_session_header_for_actor(
+        ctx.session_store, session_id, actor, projection="access" if before is not None else "header",
+    )
     if view == "workflow":
         return {
             "id": session["id"],
@@ -229,7 +232,6 @@ def get_session(
     compact = request.query_params.get("window") == "compact"
     large_history = not transcript and session["eventCount"] >= FULL_SNAPSHOT_EVENT_THRESHOLD
     if transcript:
-        before = request.query_params.get("before")
         page = read_transcript_page(ctx.session_store, session, before, compact=compact)
         if before is not None:
             return page

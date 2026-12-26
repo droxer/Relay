@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import secrets
-from typing import Any
+from typing import Any, Literal
 from fastapi import HTTPException, Request
 from ..daemon_registry.registry import DaemonNodeRegistry
 from ..daemon_registry.credentials import sandbox_ui_token_matches
@@ -190,15 +190,21 @@ def get_session_for_actor(
     Access is decided on the one-row header so a refused or missing thread
     never pays for loading and decoding its event log.
     """
-    get_session_header_for_actor(store, session_id, actor)
+    get_session_header_for_actor(store, session_id, actor, projection="access")
     return get_session_or_404(store, session_id)
 
 
 def get_session_header_for_actor(
-    store: SessionStore, session_id: str, actor: Actor, *, task_context: bool = False,
+    store: SessionStore, session_id: str, actor: Actor, *,
+    projection: Literal["header", "access", "queue", "task"] = "header",
 ) -> dict[str, Any]:
     try:
-        session = store.get_thread_task_context(session_id) if task_context else store.get_session_header(session_id)
+        if projection == "task":
+            session = store.get_thread_task_context(session_id)
+        elif projection in ("access", "queue"):
+            session = store.get_thread_access(session_id, include_queue=projection == "queue")
+        else:
+            session = store.get_session_header(session_id)
     except KeyError:
         raise HTTPException(404, "Session not found.") from None
     if not session.get("id"):

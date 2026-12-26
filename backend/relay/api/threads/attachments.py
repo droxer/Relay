@@ -45,7 +45,7 @@ def read_image(attachment_id: str, request: Request, ctx: AppContextDep) -> Resp
     if not row:
         raise HTTPException(404, "Image unavailable.")
     if row["session_id"]:
-        get_session_header_for_actor(ctx.session_store, row["session_id"], actor)
+        get_session_header_for_actor(ctx.session_store, row["session_id"], actor, projection="access")
     elif row["owner_user_id"] != actor["userId"]:
         raise HTTPException(404, "Image unavailable.")
     return _image_response(attachment_id, ctx)

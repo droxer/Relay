@@ -300,7 +300,7 @@ async def request_thread_recovery(
 @router.get("/threads/{thread_id}/queue")
 def read_thread_queue(thread_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
     actor = request_actor(request, ctx.auth_store)
-    session = get_session_header_for_actor(ctx.session_store, thread_id, actor)
+    session = get_session_header_for_actor(ctx.session_store, thread_id, actor, projection="queue")
     state = queue_state(session)
     if request.query_params.get("view") == "versioned":
         state["eventCount"] = session["eventCount"]
