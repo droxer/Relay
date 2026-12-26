@@ -107,3 +107,16 @@ it("reconciles the queue and authoritative execution when Stop only acknowledges
 });
 
 function useTestMutations() { return { cancelRunMutation: useCancelRunMutation(), submitThreadMessageMutation: useSubmitThreadMessageMutation(), startTaskMutation: useStartTaskMutation() }; }
+
+it("shares concurrent Stop requests but allows a later cancellation", async () => {
+  const { client, view } = setup();
+  cancelRun.mockClear();
+  const result = { ...thread, execution: { phase: "stopping" } };
+  cancelRun.mockResolvedValue(result);
+  const stop = () => view.result.current.cancelRunMutation.mutateAsync({ sessionId: thread.id });
+  await act(async () => { await Promise.all([stop(), stop(), stop()]); });
+  expect(cancelRun).toHaveBeenCalledTimes(1);
+  await act(async () => { await stop(); });
+  expect(cancelRun).toHaveBeenCalledTimes(2);
+  client.clear();
+});

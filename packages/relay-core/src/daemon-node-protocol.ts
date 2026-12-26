@@ -189,8 +189,8 @@ export const DAEMON_CAPABILITY_LIVE_MESSAGES: DaemonNodeCapability = "live-messa
  */
 export const DAEMON_CAPABILITY_PROJECT_SETUP: DaemonNodeCapability = "project-setup";
 /**
- * "produced-files" means the daemon reports every file a run changed, not only
- * document types, and states why any file arrived without a snapshot. A daemon
+ * "produced-files" includes metadata-only deliverables in explicit output
+ * directories and explains why files arrived without snapshots. A daemon
  * without it reports the older document-only set, which the backend still
  * indexes unchanged.
  */

@@ -7,7 +7,7 @@ import { useSessionDetail } from "../src/hooks/useSessionDetail";
 import { getSession } from "../src/api";
 import { readOlderTranscript } from "../src/api-client/sessions";
 import { RELAY_POLL_INTERVALS_MS } from "../src/lib/relayPolling";
-import { fetchSessionSnapshot } from "../src/lib/sessionSnapshotQuery";
+import { fetchSessionSnapshot, reconcileSessionSnapshot } from "../src/lib/sessionSnapshotQuery";
 import type { RelaySession } from "../src/types";
 
 vi.mock("../src/api", () => ({ getSession: vi.fn() }));
@@ -106,4 +106,17 @@ it("keeps loaded messages during a failed gap read and stitches the gap on retry
   ]);
   expect(view.result.current).toMatchObject({ ready: true, error: null });
   view.unmount(); client.clear();
+});
+
+it("bounds automatic history reads and leaves a contiguous cursor for earlier pages", async () => {
+  const { client, cached } = setup();
+  client.setQueryData(key, [completed(0, event("old"))]);
+  vi.mocked(readOlderTranscript).mockReset().mockImplementation(async (_, before) => ({
+    eventStart: before - 1, eventCount: before, events: [event(String(before - 1))],
+  }));
+  await reconcileSessionSnapshot(client, completed(100, event("100")));
+  expect(readOlderTranscript).toHaveBeenCalledTimes(2);
+  expect(cached()?.events.map(row => row.id)).toEqual(["98", "99", "100"]);
+  expect(client.getQueryData(["thread-history", "live"])).toEqual({ eventStart: 98, events: [] });
+  client.clear();
 });

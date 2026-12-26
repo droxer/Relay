@@ -17,6 +17,7 @@ from ...core.project_roles import project_with_manager
 from ...projects.setup_result import generated_setup_name
 from ..db_time import format_db_time, parse_db_time
 from ..engine import create_all_tables, shared_engine, store_transaction
+from ..listeners import ChangeListener
 from ..sql import metadata as shared_metadata
 from ..tables import projects as projects_tables
 from .manager import ManagerRows
@@ -48,6 +49,7 @@ class DatabaseProjectStore(ManagerRows, ProjectToolReads, ProjectReads):
 
     def __init__(self, database_url: str, *, create_schema: bool = False):
         self.engine = shared_engine(database_url)
+        self.proposal_changes = ChangeListener("Project proposals")
         if create_schema:
             create_all_tables(self.engine)
 

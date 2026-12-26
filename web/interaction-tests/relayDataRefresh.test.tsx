@@ -89,10 +89,17 @@ it.each(["notification", "reconnect", "return to Activity"])("shows a Task Threa
   });
   if (trigger === "return to Activity") view.rerender({ visible: true });
   const source = streams.at(-1);
-  act(() => source?.dispatchEvent(new Event(trigger === "notification" ? "changed" : "open")));
+  const readsBefore = vi.mocked(listSessionSummaries).mock.calls.length;
+  act(() => {
+    source?.dispatchEvent(new Event(trigger === "notification" ? "changed" : "open"));
+    if (trigger === "notification") {
+      for (let index = 0; index < 12; index++) source?.dispatchEvent(new Event("changed"));
+    }
+  });
   await waitFor(() => expect(view.result.current.sessions).toMatchObject([
     { id: "task-thread", status: "running", taskActivity: { origin: { kind: "backlog" } } },
   ]));
+  if (trigger === "notification") expect(listSessionSummaries).toHaveBeenCalledTimes(readsBefore + 1);
   expect(source && new URL(source.url, location.origin).pathname).toBe("/api/v1/threads/activity/changes");
   expect(source?.options).toEqual({ withCredentials: true });
   view.unmount();

@@ -84,6 +84,7 @@ def test_thread_task_view_keeps_origin_wait_and_adopted_steps(project_context, m
 
     monkeypatch.setattr(store, "get_task", reject_replay)
     monkeypatch.setattr(sessions, "get_session", reject_replay)
+    monkeypatch.setattr(sessions, "get_session_header", reject_replay)
     params = {"view": "summary", "threadId": session_id}
     response = client.get("/api/v1/tasks", params=params)
     assert response.status_code == 200

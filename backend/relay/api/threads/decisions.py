@@ -31,6 +31,7 @@ from ..actors import (
     get_session_for_actor,
     request_actor_or_sandbox,
 )
+from .transcript import compact_mutation_snapshot
 from ..bodies import JsonBodyDep, role_name, string_field
 from ..deps import AppContextDep
 from ..projects.access import ensure_task_project_writable
@@ -106,11 +107,21 @@ def pause_discussion(
 def decision(
     session_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep
 ) -> dict[str, Any]:
+    result = _record_decision(session_id, request, ctx, _request_body)
+    if request.query_params.get("view") == "compact":
+        return compact_mutation_snapshot(ctx.session_store, result, request)
+    return result
+
+
+def _record_decision(
+    session_id: str, request: Request, ctx: AppContextDep, _request_body: dict[str, Any],
+) -> dict[str, Any]:
     # The sandbox credential here is the browser-minted UI token, which acts as
     # its user; the daemon (and every agent) holds only the node token,
     # which never authenticates as a person.
     actor = request_actor_or_sandbox(request, ctx.auth_store, ctx.registry)
-    session = get_session_for_actor(ctx.session_store, session_id, actor)
+    hydrate = request.query_params.get("view") != "compact"
+    session = get_session_header_for_actor(ctx.session_store, session_id, actor)
     body = _request_body
     kind = body.get("kind")
     if kind in ("rerun", "handoff"):
@@ -127,12 +138,12 @@ def decision(
             ctx.execution_lifecycle.admission_scope(),
             ctx.session_store.mutation_scope(session_id),
         ):
-            session = get_session_for_actor(ctx.session_store, session_id, actor)
+            session = get_session_header_for_actor(ctx.session_store, session_id, actor)
             _assert_rejectable(session, ctx)
             return SessionController(ctx.session_store).record_decision(
                 session_id, kind, string_field(body, "note") or None,
                 valid_agent(body.get("targetAgent")),
-                actor_user_id=actor["userId"],
+                actor_user_id=actor["userId"], hydrate=hydrate,
             )
     task_id = task_owner = None
     if kind in ("cancel", "mark_done"):
@@ -160,7 +171,7 @@ def decision(
                                    session_id=session_id)
                 except TaskRequestError as error:
                     raise HTTPException(error.status, error.detail) from error
-                return ctx.session_store.get_session(session_id)
+                return ctx.session_store.get_session(session_id) if hydrate else ctx.session_store.get_session_header(session_id)
     controller = SessionController(
         ctx.session_store,
         task_store=ctx.task_store,
@@ -179,7 +190,7 @@ def decision(
                 with ctx.registry.dispatch_lock, ctx.registry.dispatch_scope([run_request["nodeId"]]):
                     result = controller.record_decision(
                         session_id, kind, string_field(body, "note") or None, valid_agent(body.get("targetAgent")),
-                        actor_user_id=actor["userId"],
+                        actor_user_id=actor["userId"], hydrate=hydrate,
                     )
                     ctx.registry.cancel_parallel_workflow(run_request, result, actor["userId"], terminal_reason)
                     return result
@@ -195,7 +206,7 @@ def decision(
         kind,
         string_field(body, "note") or None,
         valid_agent(body.get("targetAgent")),
-        actor_user_id=actor["userId"],
+        actor_user_id=actor["userId"], hydrate=hydrate,
     )
     logger.info("Session decision recorded", session_id=session_id, kind=kind)
     return result

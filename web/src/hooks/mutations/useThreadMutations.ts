@@ -22,6 +22,7 @@ import { recordedMessage } from "../../lib/messageRouting";
 import { readThreadDetail } from "../../lib/threadDetailQuery";
 import type { PermissionAnswerInput } from "../../lib/permissionRequests";
 import { observedSessionEventCount } from "../../lib/sessionPollMerge";
+import { sessionSnapshotKey } from "../../lib/sessionSnapshotRequest";
 import { fetchSessionSnapshot } from "../../lib/sessionSnapshotQuery";
 import { useSupersededQuestionStore } from "../../lib/supersededQuestionStore";
 import { cacheThreadQueue, THREAD_QUEUE_QUERY_KEY } from "../../lib/threadQueue";
@@ -94,6 +95,8 @@ export function useDeleteDiscussionsMutation() {
   });
 }
 
+const cancellations = new WeakMap<object, Map<string, Promise<RelaySession>>>();
+
 export function useCancelRunMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -107,8 +110,17 @@ export function useCancelRunMutation() {
       token,
       reason,
       expectedRunRequestId,
-    }: { sessionId: string; reason?: string; taskId?: string; expectedRunRequestId?: string } & TokenArg) =>
-      cancelRun(sessionId, token, reason, false, expectedRunRequestId),
+    }: { sessionId: string; reason?: string; taskId?: string; expectedRunRequestId?: string } & TokenArg) => {
+      const pending = cancellations.get(queryClient) ?? new Map<string, Promise<RelaySession>>();
+      cancellations.set(queryClient, pending);
+      const key = JSON.stringify([sessionId, expectedRunRequestId, token, reason]);
+      const active = pending.get(key);
+      if (active) return active;
+      const request = cancelRun(sessionId, token, reason, false, expectedRunRequestId,
+        queryClient.getQueryData(sessionSnapshotKey(sessionId))).finally(() => pending.delete(key));
+      pending.set(key, request);
+      return request;
+    },
     onSuccess: (session, { taskId }) => {
       invalidateThreadTaskState(queryClient, session, taskId);
       const queueKey = [...THREAD_QUEUE_QUERY_KEY, session.id];
@@ -139,7 +151,7 @@ export function useRecordDecisionMutation() {
       note,
       token,
     }: { sessionId: string; kind: "approve" | "reject" | "mark_done"; note?: string } & TokenArg) =>
-      recordDecision(sessionId, kind, note, token),
+      recordDecision(sessionId, kind, note, token, queryClient.getQueryData(sessionSnapshotKey(sessionId))),
     onSuccess: (session) => {
       cacheSession(queryClient, session);
       invalidateThreadTaskState(queryClient, session);
@@ -238,7 +250,7 @@ export function useSubmitThreadMessageMutation() {
     networkMode: "always",
     mutationFn: async ({ sessionId, input }: { sessionId: string; input: ThreadMessageInput }) => {
       try {
-        const receipt = await submitThreadMessage(sessionId, input);
+        const receipt = await submitThreadMessage(sessionId, input, queryClient.getQueryData(sessionSnapshotKey(sessionId)));
         if (receipt?.id !== sessionId) throw new Error("Missing Thread message acknowledgement");
         return receipt;
       } catch (error) {

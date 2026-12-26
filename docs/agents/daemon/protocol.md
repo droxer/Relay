@@ -27,3 +27,17 @@ The daemon host’s private state directory (never mounted into an agent sandbox
 ~/.relay/daemon-nodes/<sandboxId>/credentials/<user>.token         # daemon auth token
 ~/.relay/daemon-nodes/<sandboxId>/logs/*.jsonl                         # daemon structured logs
 ```
+
+### Large report retries
+
+Live delivery and replay share server retry deadlines. Transient failures for
+reports of at least 256 KiB back off exponentially from one second to five
+minutes. A longer server delay wins. If the compact terminal event also hits
+413, keep the original on disk and wait at least a minute. Three such refusals
+in the same daemon process quarantine the report across restarts. Existing
+report inspection and retry commands apply. A permanent rejection of a
+nonterminal report uses the existing quarantine immediately.
+
+Idle healthy transport diagnostics refresh every minute. Activity and faults
+retain the shorter intervals. Health transitions still report immediately
+outside a delivery backoff. Heartbeats and lease deadlines are unchanged.

@@ -98,3 +98,10 @@ export function taskWorkspaceStatusPollIntervalMs(input: {
   if (input.waiting) return RELAY_POLL_INTERVALS_MS.tasks;
   return isSettledTaskStatus(input.taskStatus) ? false : RELAY_POLL_INTERVALS_MS.tasks;
 }
+
+/** Large indexing jobs change every batch. SSE already streams the file
+ * events, so refresh the full snapshot less often until the final batch. */
+export function artifactIndexPollIntervalMs(pending: number): number {
+  if (pending <= 0) return Infinity;
+  return pending > 1 ? 15_000 : 5_000;
+}

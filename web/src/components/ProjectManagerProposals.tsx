@@ -10,12 +10,12 @@ import { TASK_RECORD_QUERY_KEY } from "../hooks/useTaskRecord";
 const ManagerProposalCard = lazy(() => import("./ManagerProposalCard").then(m => ({ default: m.ManagerProposalCard })));
 
 /** How often a live run's staged proposals are checked for. */
-const LIVE_PROPOSAL_POLL_MS = 5_000;
+const LIVE_PROPOSAL_POLL_MS = 30_000;
 
 /** Task proposals belong in the Agent's normal conversation, beside its work.
  *  Only a running turn can stage one, and the owner's own apply or dismiss
- *  refreshes the card, so the view polls only while the thread runs and reads
- *  once more when the run ends, catching a proposal staged in its last moments. */
+ *  refreshes the card. Activity hints drive updates. Poll during a run as a
+ *  fallback and check once more at the end for a last-minute proposal. */
 export function useThreadManagerProposals({ projectId, threadId, running }: {
   projectId: string | undefined;
   threadId: string | undefined;

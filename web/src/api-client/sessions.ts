@@ -48,7 +48,7 @@ export async function listSessionSummaries(
 }
 
 /** One thread's last server-validated snapshot, owned by its Account's QueryClient. */
-export type SessionSnapshotCache = { snapshot?: RelaySession; etag?: string; eventsRevision?: string };
+export type SessionSnapshotCache = { snapshot?: RelaySession; etag?: string; eventsRevision?: string; artifactsRevision?: string };
 
 export type TaskTransfer = {
   role?: AgentRole;
@@ -80,6 +80,18 @@ export function getTaskWorkflowHistory(taskId: string, signal?: AbortSignal): Pr
   return apiJson(`/tasks/${encodeURIComponent(taskId)}/workflow-history`, { signal });
 }
 
+function restoreArtifactIds(snapshot: RelaySession) {
+  const grouped = new Map<string, string[]>();
+  for (const item of snapshot.artifacts) {
+    if (!item.agentRunId) continue;
+    const ids = grouped.get(item.agentRunId) ?? [];
+    ids.push(item.id);
+    grouped.set(item.agentRunId, ids);
+  }
+  snapshot.agentRuns = snapshot.agentRuns.map(run =>
+    run.artifactIds ? run : { ...run, artifactIds: grouped.get(run.id) ?? [] });
+}
+
 export async function getSession(sessionId: string, signal?: AbortSignal, cache?: SessionSnapshotCache): Promise<RelaySession> {
   const path = `/threads/${encodeURIComponent(sessionId)}`;
   if (!cache) return apiJson(path, { signal, guard: sessionGuard });
@@ -89,16 +101,35 @@ export async function getSession(sessionId: string, signal?: AbortSignal, cache?
   const knownEvents = previous && cache.eventsRevision
     ? `${previous.eventStart ?? 0}:${previous.events.length}:${cache.eventsRevision}`
     : undefined;
-  const response = await fetchWithSession(relayApiEndpoint(revisionPath(endpoint, previous ? cache.etag : undefined, knownEvents)), {
+  const revision = revisionPath(endpoint, previous ? cache.etag : undefined, knownEvents);
+  const request = previous?.artifacts?.length && cache.artifactsRevision
+    ? revision + "&relayArtifacts=" + encodeURIComponent(previous.artifacts.length + ":" + cache.artifactsRevision)
+    : revision;
+  const response = await fetchWithSession(relayApiEndpoint(request), {
     signal,
     credentials: "include",
     cache: "no-store",
   });
   if (response.status === 304 && previous) return previous;
 
-  const { eventOffset, eventsRevision, ...snapshot } = await readApiResponse(
+  const { eventOffset, eventsRevision, artifactsRevision, artifactOffset, artifactTotal, deriveArtifactIds, ...snapshot } = await readApiResponse(
     response, `GET ${endpoint}`, sessionGuard,
-  ) as RelaySession & { eventOffset?: number; eventsRevision?: string; eventCount?: number };
+  ) as RelaySession & {
+    eventOffset?: number; eventsRevision?: string; eventCount?: number;
+    artifactsRevision?: string; artifactOffset?: number; artifactTotal?: number; deriveArtifactIds?: boolean;
+  };
+  if (artifactsRevision !== undefined || artifactOffset !== undefined || artifactTotal !== undefined) {
+    if (!Array.isArray(snapshot.artifacts) || typeof artifactsRevision !== "string" || !/^[0-9a-f]{64}$/.test(artifactsRevision)
+      || typeof artifactOffset !== "number"
+      || (artifactOffset !== 0 && (!cache.artifactsRevision || artifactOffset !== previous?.artifacts?.length))
+      || artifactOffset + snapshot.artifacts.length !== artifactTotal) {
+      throw new RelayApiShapeError(`GET ${endpoint}`, "artifacts", "the artifact suffix does not match the cached prefix", response.status);
+    }
+    if (artifactOffset && previous) {
+      snapshot.artifacts = snapshot.artifacts.length ? [...previous.artifacts, ...snapshot.artifacts] : previous.artifacts;
+    }
+  }
+  if (deriveArtifactIds) restoreArtifactIds(snapshot);
   if (eventsRevision !== undefined || eventOffset !== undefined) {
     const start = snapshot.eventStart;
     const previousEnd = previous ? (previous.eventStart ?? 0) + previous.events.length : undefined;
@@ -126,6 +157,7 @@ export async function getSession(sessionId: string, signal?: AbortSignal, cache?
     cache.snapshot = snapshot;
     cache.etag = response.headers.get("etag") ?? undefined;
     cache.eventsRevision = eventsRevision;
+    cache.artifactsRevision = artifactsRevision;
   }
   return snapshot;
 }
@@ -210,11 +242,31 @@ export function setDiscussionPaused(threadId: string, roundId: string, paused: b
   );
 }
 
+async function compactWrite(
+  sessionId: string, action: string, cache: SessionSnapshotCache | undefined, options: { method: "POST"; body: unknown; token?: string; retryMessageDelivery?: boolean },
+): Promise<RelaySession> {
+  const previous = cache?.snapshot?.id === sessionId ? cache.snapshot : undefined;
+  const revision = previous?.artifacts?.length ? cache?.artifactsRevision : undefined;
+  const path = `/threads/${encodeURIComponent(sessionId)}/${action}?view=compact`;
+  const result = await apiJson<RelaySession & { unchangedArtifacts?: string; deriveArtifactIds?: boolean }>(
+    revision ? path + "&relayArtifacts=" + encodeURIComponent(revision) : path, options,
+  );
+  if (result?.unchangedArtifacts === undefined) return result;
+  if (!previous || !revision || result.unchangedArtifacts !== revision || result.id !== sessionId) {
+    throw new RelayApiShapeError(path, "artifacts", "missing validated artifact collection", 200);
+  }
+  const { unchangedArtifacts: _, deriveArtifactIds, ...snapshot } = result;
+  snapshot.artifacts = previous.artifacts;
+  if (deriveArtifactIds) restoreArtifactIds(snapshot);
+  return snapshot;
+}
+
 export function submitThreadMessage(
   sessionId: string,
   input: ThreadMessageInput,
+  cache?: SessionSnapshotCache,
 ): Promise<RelaySession> {
-  return apiJson<RelaySession>(`/threads/${encodeURIComponent(sessionId)}/messages?view=compact`, {
+  return compactWrite(sessionId, "messages", cache, {
     method: "POST",
     retryMessageDelivery: Boolean(input.idempotencyKey || input.userMessageId),
     body: {
@@ -255,8 +307,9 @@ export function requestThreadRecovery(
   });
 }
 
-export function cancelRun(sessionId: string, token?: string, reason?: string, preserveQueue = false, expectedRunRequestId?: string): Promise<RelaySession> {
-  return apiJson<RelaySession>(`/threads/${encodeURIComponent(sessionId)}/cancellations`, {
+export function cancelRun(sessionId: string, token?: string, reason?: string, preserveQueue = false, expectedRunRequestId?: string,
+  cache?: SessionSnapshotCache): Promise<RelaySession> {
+  return compactWrite(sessionId, "cancellations", cache, {
     method: "POST",
     token,
     body: {
@@ -274,8 +327,9 @@ export function recordDecision(
   kind: "approve" | "reject" | "mark_done",
   note?: string,
   token?: string,
+  cache?: SessionSnapshotCache,
 ): Promise<RelaySession> {
-  return apiJson<RelaySession>(`/threads/${encodeURIComponent(sessionId)}/decisions`, {
+  return compactWrite(sessionId, "decisions", cache, {
     method: "POST",
     token,
     body: { kind, note },

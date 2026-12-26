@@ -8,20 +8,24 @@ export function useOlderTranscript(sessionId: string | undefined) {
   const client = useQueryClient();
   const history = useThreadHistory(sessionId);
   const active = useRef(sessionId);
+  const automaticReads = useRef(0);
   const requests = useRef(new Set<string>());
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [failedId, setFailedId] = useState<string>();
   useLayoutEffect(() => {
     active.current = sessionId;
+    automaticReads.current = 0;
     return () => { active.current = undefined; };
   }, [sessionId]);
 
-  const load = useCallback(async (beforeInsert: () => void) => {
+  const load = useCallback(async (beforeInsert: () => void, automatic = false) => {
     if (!sessionId || requests.current.has(sessionId)) return;
     const getHistory = () => client.getQueryData<ThreadHistory>(threadHistoryKey(sessionId));
     const getBefore = () => getHistory()?.eventStart ?? readThreadDetail(client, sessionId)?.eventStart;
     const before = getBefore();
     if (!before) return;
+    if (automatic && automaticReads.current >= 2) return;
+    automaticReads.current = automatic ? automaticReads.current + 1 : 0;
     requests.current.add(sessionId);
     setPendingIds(new Set(requests.current));
     setFailedId(undefined);

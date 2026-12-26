@@ -195,10 +195,10 @@ def get_session_for_actor(
 
 
 def get_session_header_for_actor(
-    store: SessionStore, session_id: str, actor: Actor
+    store: SessionStore, session_id: str, actor: Actor, *, task_context: bool = False,
 ) -> dict[str, Any]:
     try:
-        session = store.get_session_header(session_id)
+        session = store.get_thread_task_context(session_id) if task_context else store.get_session_header(session_id)
     except KeyError:
         raise HTTPException(404, "Session not found.") from None
     if not session.get("id"):

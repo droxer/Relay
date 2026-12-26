@@ -122,6 +122,13 @@ def test_artifact_index_reads_the_projection_not_session_snapshots(tmp_path):
     assert "session_workspace_files" in statements[0]
     assert "snapshot" not in statements[0]
 
+    statements.clear()
+    summary = store.list_session_summaries(owner_user_id="alice")[0]
+    assert summary["artifactCount"] == 2
+    assert len(statements) == 1
+    assert "session_workspace_files" in statements[0]
+    assert "COUNT(DISTINCT" not in statements[0].upper()
+
 
 def test_artifact_index_keeps_the_newest_copy_when_events_arrive_out_of_order(tmp_path):
     store = session_store(tmp_path)

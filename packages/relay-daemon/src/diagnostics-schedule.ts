@@ -21,7 +21,11 @@ export class DiagnosticsSchedule {
     // and forward progress. Once settled, healthy snapshots are much quieter.
     const recovering = !!snapshot.incident && snapshot.recovered !== true && snapshot.state === "healthy"
       && Array.isArray(snapshot.causes) && snapshot.causes.length === 0;
-    return elapsed >= (recovering ? 5000 : 30_000);
+    if (recovering) return elapsed >= 5000;
+    const idle = snapshot.state === "healthy" && !snapshot.incident && !snapshot.quarantined
+      && !snapshot.corrupt && !snapshot.persistenceFault && !snapshot.quotaExceeded && snapshot.pending === 0
+      && Array.isArray(snapshot.runs) && !snapshot.runs.length;
+    return elapsed >= (idle ? 60_000 : 30_000);
   }
 
   /** Return whether this failure merits a warning; failed delivery never marks a snapshot sent. */

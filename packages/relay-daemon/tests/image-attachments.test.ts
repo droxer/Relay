@@ -46,3 +46,22 @@ test("rejects traversal, oversized manifests, and symlinked workspace control di
     assert.deepEqual(readdirSync(external), []);
   } finally { rmSync(hostPath, { recursive: true, force: true }); rmSync(external, { recursive: true, force: true }); }
 });
+
+test("a cached input requires fresh authorization and stays within the workspace", async t => {
+  const root = mkdtempSync(join(tmpdir(), "relay-cache-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const options = { attachments: [image], hostPath: root, executionPath: root };
+  (await materializeImages({ ...options, fetchImage: async () => new Response(content) })).cleanup();
+  const reused = await materializeImages({ ...options, fetchImage: async (_, etag) => {
+    assert.equal(etag, `"${image.sha256}"`);
+    return new Response(null, { status: 304 });
+  } });
+  assert.deepEqual(readFileSync(reused.images[0]!.path), content);
+  reused.cleanup();
+  await assert.rejects(materializeImages({ ...options, fetchImage: async () => new Response(null, { status: 404 }) }), /404/);
+  const other = mkdtempSync(join(root, "other-"));
+  await assert.rejects(materializeImages({ ...options, hostPath: other, fetchImage: async (_, etag) => {
+    assert.equal(etag, undefined);
+    return new Response(null, { status: 304 });
+  } }), /304/);
+});

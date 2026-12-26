@@ -8,20 +8,10 @@ import { THREAD_RECORDS_DIR, THREAD_RECORDS_DIRS } from "./thread-workspace.js";
 /**
  * Workspace produced-file detection for daemon runs.
  *
- * The daemon snapshots the workspace before a run and diffs after a successful
- * one, reporting every new or changed file in its run.completed event so the
- * backend can index them without access to this machine's filesystem.
- *
- * Two separate decisions live here and must not be conflated:
- *
- *   Candidacy  — does this file earn a record at all? Every changed file does,
- *                except one whose *name* marks it as a credential.
- *   Storage    — do its bytes travel with the record? Only allowlisted types,
- *                under the size caps, whose content does not trip the secret
- *                scanner. This set has deliberately not widened.
- *
- * Mirrored in `is_produced_file_path` / `is_snapshotable_path`
- * (backend/relay/daemon_registry/artifacts.py); change both together.
+ * Scan deliverables only. A checkout can introduce tens of thousands of
+ * unchanged upstream files. The storage allowlist remains independent of
+ * whether we report metadata for an explicit output.
+ * Mirrored in backend/relay/daemon_registry/runs/artifacts.py.
  */
 
 const GENERATED_FILE_EXTENSIONS = new Set([
@@ -202,6 +192,31 @@ function threadRecordPath(parts: string[]): { thread: string; rest: string[] } |
   return null;
 }
 
+function scopedPath(path: string): string {
+  return path.replace(/^agents\/agent-[^/]+\//, "");
+}
+
+/** Also used to compact reports retained by older daemons. */
+export function isDeliverable(path: string): boolean {
+  const scoped = scopedPath(path);
+  const parts = scoped.split("/");
+  const name = parts.at(-1)!;
+  if (!name || isExcludedByName(name) || GENERATED_FILE_EXCLUDED_NAMES.has(name)) return false;
+  if (parts.length === 1) return isSnapshotableFile(path, fileExtension(name)) || fileExtension(name) === ".zip";
+  if (parts[0] === "output" || parts[0] === "artifacts") {
+    return !parts.slice(1, -1).some(part => GENERATED_FILE_EXCLUDED_DIRS.has(part));
+  }
+  return /^HANDOFF\.(md|json)$/.test(threadRecordPath(parts)?.rest.join("/") ?? "");
+}
+
+function scanDirectory(path: string): boolean {
+  const scoped = scopedPath(path);
+  return path === "agents" || /^agents\/agent-[^/]+$/.test(path)
+    || /^(output|artifacts)(\/|$)/.test(scoped)
+    || THREAD_RECORDS_DIRS.some(dir => scoped === dir
+      || (scoped.startsWith(dir + "/") && !scoped.slice(dir.length + 1).includes("/")));
+}
+
 function isSiblingAgentHome(relativeDir: string, ownAgentHomeSubdir: string | undefined): boolean {
   if (!ownAgentHomeSubdir) return false;
   if (!/^agents\/[^/]+$/.test(relativeDir)) return false;
@@ -304,7 +319,7 @@ async function listCandidates(
           if (relativeDir === RELAY_DIR && await isPlainDirectory(records)) pending.push(records);
           continue;
         }
-        if (isSiblingAgentHome(relativeDir, ownAgentHomeSubdir)) continue;
+        if (!scanDirectory(relativeDir) || isSiblingAgentHome(relativeDir, ownAgentHomeSubdir)) continue;
         const record = threadRecordPath(relativeDir.split("/"));
         if (options.ownThreadId && record && record.rest.length === 0
           && record.thread !== options.ownThreadId) continue;
@@ -312,7 +327,7 @@ async function listCandidates(
         continue;
       }
       if (!entry.isFile() || entry.name.startsWith("~$")) continue;
-      if (isExcludedByName(entry.name) || GENERATED_FILE_EXCLUDED_NAMES.has(entry.name)) continue;
+      if (!isDeliverable(relative(workspacePath, path).split(sep).join("/"))) continue;
       statBatch.push(path);
       if (statBatch.length === GENERATED_FILE_STAT_BATCH_SIZE) await readStats();
     }

@@ -7,7 +7,7 @@ export async function materializeImages(options: {
   attachments: ThreadImageAttachment[];
   hostPath: string;
   executionPath: string;
-  fetchImage(id: string): Promise<Response>;
+  fetchImage(id: string, etag?: string): Promise<Response>;
 }) {
   const { files, cleanup } = await materializeAttachmentFiles({
     ...options,

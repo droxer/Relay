@@ -13,6 +13,24 @@ interface AttachmentWorkspace {
   executionPath: string;
 }
 
+// Private, process-local LRU. A hit still requires authorization for the new
+// command and lease. Never reuse bytes after a denied or failed request.
+const inputs = new Map<string, Buffer>();
+let retainedBytes = 0;
+const MAX_RETAINED = 24 * 1024 * 1024;
+
+function remember(key: string, content: Buffer) {
+  retainedBytes -= inputs.get(key)?.length ?? 0;
+  inputs.delete(key);
+  inputs.set(key, content);
+  retainedBytes += content.length;
+  for (const [oldest, bytes] of inputs) {
+    if (retainedBytes <= MAX_RETAINED && inputs.size <= 64) break;
+    inputs.delete(oldest);
+    retainedBytes -= bytes.length;
+  }
+}
+
 const MAX_BYTES = 10 * 1024 * 1024;
 const UUID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
@@ -20,7 +38,7 @@ export async function materializeAttachmentFiles<T extends AttachmentFile>(optio
   attachments: T[];
   kind: "image" | "task";
   extension: (attachment: T) => string | undefined;
-  download: (id: string) => Promise<Response>;
+  download: (id: string, etag?: string) => Promise<Response>;
 }) {
   const { attachments, hostPath, executionPath, kind } = options;
   if (!Array.isArray(attachments)) throw new Error("Invalid attachment list.");
@@ -49,7 +67,11 @@ export async function materializeAttachmentFiles<T extends AttachmentFile>(optio
           || !Number.isSafeInteger(attachment.bytes) || attachment.bytes < 1 || attachment.bytes > MAX_BYTES) {
         throw new Error(`Invalid ${kind} attachment.`);
       }
-      const content = await verifiedAttachment(await options.download(attachment.id), attachment);
+      const key = JSON.stringify([root, kind, attachment.id, attachment.sha256, attachment.bytes]);
+      const cached = inputs.get(key);
+      const response = await options.download(attachment.id, cached ? `"${attachment.sha256}"` : undefined);
+      const content = response.status === 304 && cached ? cached : await verifiedAttachment(response, attachment);
+      remember(key, content);
       const file = join(directory, `${files.length}.${extension}`);
       writeFileSync(file, content, { flag: "wx", mode: 0o600 });
       const path = executionPath === hostPath ? file

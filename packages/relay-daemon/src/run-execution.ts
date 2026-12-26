@@ -563,19 +563,19 @@ async function executeInWorkspace(
         materializeImages({
           ...inputWorkspace,
           attachments: command.attachments ?? [],
-          fetchImage: (id) => fetchFn(relayApiUrl(backendUrl,
+          fetchImage: (id, etag) => fetchFn(relayApiUrl(backendUrl,
             `/daemon-nodes/${encodeURIComponent(sandboxId)}/attachments/${encodeURIComponent(id)}?commandId=${encodeURIComponent(command.id)}`),
-            { headers: { Authorization: `Bearer ${token}` }, signal: requestSignal(signal) }),
+            { headers: { Authorization: `Bearer ${token}`, ...(etag ? { "If-None-Match": etag } : {}) }, signal: requestSignal(signal) }),
         }),
         materializeTaskAttachments({
           ...inputWorkspace,
           attachments: command.taskAttachments ?? [],
-          download: (id) => {
+          download: (id, etag) => {
             if (!command.leaseId) throw new Error("Task attachments require an active command lease.");
             const query = new URLSearchParams({ commandId: command.id, leaseId: command.leaseId });
             return fetchFn(relayApiUrl(backendUrl,
               `/daemon-nodes/${encodeURIComponent(sandboxId)}/task-attachments/${encodeURIComponent(id)}?${query}`),
-              { headers: { Authorization: `Bearer ${token}` }, signal: requestSignal(signal) });
+              { headers: { Authorization: `Bearer ${token}`, ...(etag ? { "If-None-Match": etag } : {}) }, signal: requestSignal(signal) });
           },
         }),
       ]);

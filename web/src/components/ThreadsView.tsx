@@ -512,8 +512,8 @@ export function ThreadsView({
     && displayMessages.length === 0 && !earlierPending && !earlierFailed;
   useEffect(() => {
     // A page of file or status events can leave the transcript with no turns
-    // and no room to scroll. Keep paging until there is something to read.
-    if (needsFirstMessages && eventStart > 0) void loadEarlier(readingPosition.hold);
+    // and no room to scroll. Share the bounded automatic history budget.
+    if (needsFirstMessages && eventStart > 0) void loadEarlier(readingPosition.hold, true);
   }, [needsFirstMessages, eventStart, loadEarlier, readingPosition.hold]);
   // A thread parked on its human: the composer carries the question, and
   // sending the reply is what resumes the work.

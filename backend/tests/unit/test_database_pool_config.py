@@ -59,3 +59,27 @@ def test_postgres_timeouts_reject_negative_values(monkeypatch) -> None:
 
     with pytest.raises(ValueError, match="RELAY_DB_STATEMENT_TIMEOUT_MS"):
         database_engine_options("postgresql+psycopg://relay:test@db/relay")
+
+
+def test_slow_query_log_excludes_sql_and_values(monkeypatch):
+    from loguru import logger
+    from sqlalchemy import create_engine, text
+    from relay.persistence import engine
+
+    db = create_engine("sqlite://")
+    engine._observe_slow_queries(db)
+    records = []
+    sink = logger.add(lambda message: records.append(message.record), level="WARNING")
+    try:
+        with db.connect() as conn:
+            conn.execute(text("SELECT 1"))
+            assert not records
+            monkeypatch.setattr(engine, "_SLOW_QUERY_MS", 0)
+            conn.execute(text("SELECT :value AS private_column"), {"value": "private-value"})
+    finally:
+        logger.remove(sink)
+        db.dispose()
+    assert len(records) == 1
+    assert records[0]["extra"]["duration_ms"] >= 0
+    assert "private" not in str(records[0]["extra"])
+    assert records[0]["message"] == "Slow database query"
