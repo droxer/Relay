@@ -570,6 +570,16 @@ export type RelayEvent =
   | { id: string; type: "session.queue"; sessionId: string; timestamp: string; queue: ThreadMessageQueue }
   | {
       id: string;
+      type: "agent.skills";
+      sessionId: string;
+      timestamp: string;
+      runId: string;
+      agent: AgentName;
+      skillsDelivered: Array<{ skillId: string; slug: string; revisionId: string; assignmentMode: "required" | "optional" }>;
+      skillsSkipped: Array<{ skillId: string; slug?: string; reason: string }>;
+    }
+  | {
+      id: string;
       type: "system.notice";
       sessionId: string;
       timestamp: string;

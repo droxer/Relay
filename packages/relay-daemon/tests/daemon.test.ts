@@ -6880,6 +6880,7 @@ for (const preparation of ["connections", "skills"] as const) {
       if (preparation === "connections") {
         command.connections = [{ id: "grant", connectionId: "connection", resources: ["repo"], actions: ["read"], revision: 1 }];
       } else {
+        command.reportExecutionStarted = true;
         command.skills = { contract: { name: "relay.agent.skills", version: 1 }, skills: [{
           skillId: "test-skill", revisionId: "revision", slug: "test-skill", assignmentMode: "required",
           manifestSha256: createHash("sha256").update(`SKILL.md\0${sha}\n`).digest("hex"),
@@ -6945,7 +6946,7 @@ for (const preparation of ["connections", "skills"] as const) {
           environment: fakeEnvironment({ exec: async (_cmd, _args, options) => {
             // Exercise daemon download/retry, with guest skill scripts isolated.
             if (!options?.cwd?.startsWith(root)) return { exit_code: 0,
-              stdout: JSON.stringify({ validManifests: [], validBlobs: [], skillPaths: [], env: {} }), stderr: "" };
+              stdout: JSON.stringify({ validManifests: [], validBlobs: [], skillPaths: ["/views/test-skill"], env: {} }), stderr: "" };
             starts++;
             options?.stdoutRenderer?.("done\n");
             return { exit_code: 0, stdout: "done\n", stderr: "" };
@@ -6957,6 +6958,10 @@ for (const preparation of ["connections", "skills"] as const) {
           return;
         }
         const permanent = typeof fault === "number" && [401, 403, 410].includes(fault);
+        if (preparation === "skills" && !permanent) {
+          const executing = events.find(event => event.type === "run.executing");
+          assert.deepEqual(executing?.skillIdsDelivered, ["test-skill"]);
+        }
         assert.equal(requests, permanent ? 1 : 2, `preparation requests for ${fault}`);
         assert.equal(starts, permanent ? 0 : 1, `agent starts for ${fault}: ${JSON.stringify(events.filter(e => e.type === "run.failed"))}`);
         // Delivery is at least once: shutdown may replay an unacknowledged

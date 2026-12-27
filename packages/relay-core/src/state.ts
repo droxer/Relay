@@ -156,6 +156,8 @@ export interface AgentState {
    * unmanaged; an empty array is an explicitly managed empty grant set.
    */
   skill_paths?: string[];
+  /** Managed assignment metadata keyed by the materialized skill directory. */
+  skill_assignments?: Record<string, { slug: string; mode: "required" | "optional" }>;
   /** Per-run config directories. Command builders accept only their declared key. */
   skill_env?: Record<string, string>;
   /** Daemon-issued run credential for bounded service tools; never a provider token. */

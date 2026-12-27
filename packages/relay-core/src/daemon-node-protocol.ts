@@ -686,6 +686,7 @@ export type DaemonNodeEvent =
       sessionId: string;
       runId: string;
       agent: AgentName;
+      skillIdsDelivered?: string[];
       skillsSkipped?: DaemonSkippedSkill[];
     }
   | {

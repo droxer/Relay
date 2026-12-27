@@ -350,7 +350,7 @@ class EventIngestMixin(RegistryState):
                             **binding, "expectedRevision": run["revision"], "delivery": "running",
                         }), hydrate_events=False)
         self._record_handoff_delivery(command, "running")
-        self._record_skipped_skills(command, event.get("skillsSkipped"))
+        self._record_skill_delivery(command, event.get("skillsSkipped"), event.get("skillIdsDelivered"))
         if not late_output:
             self._note_run_progress(command.get("_runRequestId"), command["id"])
 

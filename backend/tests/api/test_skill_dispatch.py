@@ -107,6 +107,10 @@ def test_run_executing_skill_skip_parser_matches_protocol_and_bounds_fields():
             ],
         }
     )
+    assert daemon_node_event({**base, "skillIdsDelivered": ["review"]})["skillIdsDelivered"] == ["review"]
+    for invalid in ("review", [1], [" "], ["s" * 257]):
+        with pytest.raises(ValueError):
+            daemon_node_event({**base, "skillIdsDelivered": invalid})
     assert parsed["skillsSkipped"][0]["slug"] == "review"
     assert len(daemon_node_event(
             {
@@ -136,7 +140,10 @@ def test_skipped_notice_accepts_only_command_skills_and_is_idempotent(tmp_path):
         "sessionId": thread["id"],
         "runId": "run",
         "agent": "codex",
-        "skills": {"skills": [{"skillId": "allowed", "slug": "review"}]},
+        "skills": {"skills": [
+            {"skillId": "allowed", "slug": "review"},
+            {"skillId": "other", "slug": "qa/tests", "revisionId": "v1", "assignmentMode": "required"},
+        ]},
         "_skillsSkipped": [{"skillId": "backend", "slug": "gone", "reason": "deleted"}],
     }
     reported = [
@@ -145,11 +152,17 @@ def test_skipped_notice_accepts_only_command_skills_and_is_idempotent(tmp_path):
         {"skillId": "allowed", "slug": "forged-slug", "reason": "write-failed"},
         {"skillId": "foreign", "slug": "stolen", "reason": "write-failed"},
     ]
-    registry._record_skipped_skills(command, reported)
-    registry._record_skipped_skills(command, reported)
+    registry._record_skill_delivery(command, reported, ["allowed", "other", "other", "foreign"])
+    registry._record_skill_delivery(command, reported, ["allowed", "other", "other", "foreign"])
     notices = [
         event for event in store.get_session(thread["id"])["events"] if event["type"] == "system.notice"
     ]
+    history = [e for e in store.get_session(thread["id"])["events"] if e["type"] == "agent.skills"]
+    assert len(history) == 1
+    assert history[0]["skillsDelivered"] == [
+        {"skillId": "other", "slug": "qa/tests", "revisionId": "v1", "assignmentMode": "required"}
+    ]
+    assert history[0]["skillsSkipped"] == notices[0]["skillsSkipped"]
     assert len(notices) == 1
     assert {item["skillId"] for item in notices[0]["skillsSkipped"]} == {
         "allowed",

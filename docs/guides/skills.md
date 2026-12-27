@@ -176,12 +176,19 @@ only when it is absent from its verified content-addressed cache. The blob
 endpoint authenticates the daemon and checks that the digest belongs to that
 specific command.
 
-Each run gets an immutable skill view. Claude and Codex receive isolated config
-directories. Pi receives explicit `--skill` paths with discovery disabled.
-Unassigned node-local skills remain separate inventory and are never presented
-as Relay-managed assignments.
-Local Claude and Codex runs preserve their native configuration and receive
-instruction paths in their prompt. OpenCode receives instruction paths in all environments.
+Each run gets an immutable skill view. All six runtimes receive the assigned
+skill names and `SKILL.md` paths in the task prompt. The prompt instructs the
+agent to read every required skill before starting work, stop and report any
+it cannot read, and use optional skills when relevant. Sandboxed Claude and
+Codex also receive isolated config directories. Local Claude and Codex keep
+their native configuration. Pi also receives explicit `--skill` paths with
+discovery disabled. Node-local inventory stays separate from managed assignments.
+
+The daemon reports prepared skill IDs in `run.executing`. Relay checks them
+against the issued bundle and records an `agent.skills` event in Thread history
+with the run ID, delivered revisions, assignment modes and any skips. Older
+daemons can report skips alone. Delivery confirms preparation only. It cannot
+verify that the model read or followed a file.
 
 ## Authorization and governance boundary
 

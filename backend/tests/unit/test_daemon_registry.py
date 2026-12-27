@@ -4063,18 +4063,19 @@ def test_backend_run_does_not_block_the_asyncio_event_loop() -> None:
             }
             original = backend._normalize_run_request
 
-            def slow_normalize(sandbox_id, payload):
-                time.sleep(0.05)
+            loop = asyncio.get_running_loop()
+            responded = Event()
+
+            def normalize_with_loop_check(sandbox_id, payload):
+                # The callback must run while normalization is still in progress.
+                loop.call_soon_threadsafe(responded.set)
+                assert responded.wait(timeout=5), "Run admission blocked the event loop"
                 return original(sandbox_id, payload)
 
-            backend._normalize_run_request = slow_normalize
-            started_at = time.monotonic()
-            task = asyncio.create_task(backend.run("missing", request))
-            await asyncio.sleep(0.005)
-
-            assert time.monotonic() - started_at < 0.03
+            backend._normalize_run_request = normalize_with_loop_check
             with pytest.raises(KeyError):
-                await task
+                await backend.run("missing", request)
+            assert responded.is_set()
 
     asyncio.run(run_flow())
 

@@ -1,4 +1,4 @@
-"""Project command delivery and unavailable skills into the Thread event log."""
+"""Project command and skill delivery into the Thread event log."""
 
 from __future__ import annotations
 
@@ -30,8 +30,8 @@ class RunDeliveryEventMixin(RegistryState):
         event["id"] = event_id
         self._append_delivery_notice(session_id, event)
 
-    def _record_skipped_skills(
-        self, command: dict[str, Any], daemon_skips: Any
+    def _record_skill_delivery(
+        self, command: dict[str, Any], daemon_skips: Any, delivered_ids: list[str] | None = None
     ) -> None:
         allowed = {
             (skill.get("skillId"), skill.get("slug"))
@@ -63,6 +63,28 @@ class RunDeliveryEventMixin(RegistryState):
                 item.get("reason") or "",
             ),
         )
+        # Trust only identifiers from the issued bundle. Older daemons report
+        # skips alone, so absence of a skip never implies successful delivery.
+        confirmed = set(delivered_ids or ()) - {item["skillId"] for item in skipped}
+        delivered = [
+            {
+                "skillId": skill["skillId"],
+                "slug": skill["slug"],
+                "revisionId": skill["revisionId"],
+                "assignmentMode": skill.get("assignmentMode", "optional"),
+            }
+            for skill in (command.get("skills") or {}).get("skills", [])
+            if skill["skillId"] in confirmed
+        ]
+        if delivered or skipped:
+            event = relay_event("agent.skills", command["sessionId"], {
+                "runId": command["runId"],
+                "agent": command["agent"],
+                "skillsDelivered": delivered,
+                "skillsSkipped": skipped,
+            })
+            event["id"] = f"skills_{command['runId']}"
+            self._append_delivery_notice(command["sessionId"], event)
         if not skipped:
             return
         event_id = f"skills_skipped_{command['runId']}"

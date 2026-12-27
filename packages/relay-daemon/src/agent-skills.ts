@@ -1,7 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
-import { getAgent, runAsAgent, shellCommand, type AgentExecutor, type AgentName, type DaemonNodeSandboxMode, type DaemonRunSkillBundle, type DaemonSkippedSkill, type SkillDelivery } from "relay-core";
+import { getAgent, runAsAgent, shellCommand, type AgentExecutor, type AgentName, type AgentState, type DaemonNodeSandboxMode, type DaemonRunSkillBundle, type DaemonSkippedSkill, type SkillDelivery } from "relay-core";
 
-interface MaterializedSkills { skillPaths: string[]; env: Record<string, string>; slugs: string[]; skipped: DaemonSkippedSkill[]; }
+interface MaterializedSkills {
+  skillPaths: string[];
+  env: Record<string, string>;
+  deliveredIds: string[];
+  assignments: NonNullable<AgentState["skill_assignments"]>;
+  skipped: DaemonSkippedSkill[];
+}
 interface MaterializeSkillsOptions {
   bundle: DaemonRunSkillBundle | undefined; agentId: string; delivery: SkillDelivery;
   agentHome: string; cacheDir: string; execStream: AgentExecutor;
@@ -27,7 +33,7 @@ export function runSkillDelivery(agent: AgentName, sandboxMode: DaemonNodeSandbo
 }
 
 export async function materializeSkills(options: MaterializeSkillsOptions): Promise<MaterializedSkills> {
-  if (options.bundle === undefined) return { skillPaths: [], env: {}, slugs: [], skipped: [] };
+  if (options.bundle === undefined) return { skillPaths: [], env: {}, deliveredIds: [], assignments: {}, skipped: [] };
   const supplied = Array.isArray(options.bundle.skills) ? options.bundle.skills : [];
   const headerValid = validBundleHeader(options.bundle) && SAFE_ID.test(options.agentId);
   const skipped: DaemonSkippedSkill[] = headerValid ? [] : supplied.map((skill) => skippedSkill(skill, "invalid-bundle"));
@@ -70,7 +76,11 @@ export async function materializeSkills(options: MaterializeSkillsOptions): Prom
     if (result.exit_code !== 0) throw new Error(`skill materialization failed: ${(result.stderr || result.error_message || "unknown error").trim()}`);
     const parsed = JSON.parse(result.stdout.trim()) as { skillPaths: string[]; env: Record<string, string> };
     if (!Array.isArray(parsed.skillPaths) || !parsed.skillPaths.every((v) => typeof v === "string") || !parsed.env || typeof parsed.env !== "object") throw new Error("invalid materializer response");
-    return { ...parsed, slugs: ready.map((skill) => skill.slug), skipped };
+    if (parsed.skillPaths.length !== ready.length) throw new Error("incomplete skill materialization");
+    const assignments = Object.fromEntries(ready.map((skill, index) => [
+      parsed.skillPaths[index]!, { slug: skill.slug, mode: skill.assignmentMode ?? "optional" },
+    ]));
+    return { ...parsed, assignments, deliveredIds: ready.map(skill => skill.skillId), skipped };
   } finally {
     await executeJson(options, CLEANUP_SCRIPT, { cacheDir: options.cacheDir, transferId }).catch(() => undefined);
   }
@@ -178,6 +188,10 @@ const dst=inside(store,s.manifestSha256);if(!validRevision(dst,s))withLock(insid
 const views=inside(x.cacheDir,'views');safeDir(views);const view=inside(views,x.viewId),tmp=inside(views,'.tmp-'+x.viewId+'-'+process.pid+'-'+c.randomBytes(8).toString('hex'));fs.mkdirSync(tmp,{recursive:true});let paths=[],env={};
 if(x.delivery.kind==='config-dir'){const cfg=inside(tmp,x.delivery.subdir);fs.mkdirSync(cfg,{recursive:true});const nodeCfg=inside(x.agentHome,x.delivery.subdir);if(fs.existsSync(nodeCfg)){for(const n of fs.readdirSync(nodeCfg)){if(n===x.delivery.skillsSubpath)continue;fs.symlinkSync(inside(nodeCfg,n),inside(cfg,n))}}const skills=inside(cfg,x.delivery.skillsSubpath);fs.mkdirSync(skills,{recursive:true});for(const s of x.skills){const to=inside(skills,...s.slug.split('/'));fs.mkdirSync(p.dirname(to),{recursive:true});fs.symlinkSync(inside(store,s.manifestSha256),to,process.platform==='win32'?'junction':'dir')}}else{const root=inside(tmp,'skills');fs.mkdirSync(root,{recursive:true});for(const s of x.skills){const to=inside(root,...s.slug.split('/'));fs.mkdirSync(p.dirname(to),{recursive:true});fs.symlinkSync(inside(store,s.manifestSha256),to,process.platform==='win32'?'junction':'dir')}}
 fs.writeFileSync(inside(tmp,'.relay-view'),x.viewId,{mode:0o600});try{fs.renameSync(tmp,view)}catch(e){if(!fs.existsSync(view))throw e;fs.rmSync(tmp,{recursive:true,force:true});if(!regular(inside(view,'.relay-view'))||fs.readFileSync(inside(view,'.relay-view'),'utf8')!==x.viewId)throw Error('unsafe existing view');const root=x.delivery.kind==='config-dir'?inside(view,x.delivery.subdir,x.delivery.skillsSubpath):inside(view,'skills');const found=[];const walk=(d,b='')=>{for(const n of fs.readdirSync(d)){const q=inside(d,n),rel=b?b+'/'+n:n,st=fs.lstatSync(q);if(st.isSymbolicLink())found.push([rel,fs.realpathSync(q)]);else if(st.isDirectory())walk(q,rel);else throw Error('unsafe existing view')}};walk(root);if(found.length!==x.skills.length||found.some(([slug,target])=>!x.skills.some(s=>s.slug===slug&&target===fs.realpathSync(inside(store,s.manifestSha256)))))throw Error('unsafe existing view')}
-if(x.delivery.kind==='config-dir')env[x.delivery.envVar]=inside(view,x.delivery.subdir);else if(x.delivery.kind==='skills-dir-flag'){const root=inside(view,'skills');paths=x.skills.length?[...new Set(x.skills.map(s=>p.dirname(inside(root,...s.slug.split('/')))))]:[root]}else{const root=inside(view,'skills');paths=x.skills.map(s=>inside(root,...s.slug.split('/')))}process.stdout.write(JSON.stringify({skillPaths:paths,env}));`;
+const config=x.delivery.kind==='config-dir';
+if(config)env[x.delivery.envVar]=inside(view,x.delivery.subdir);
+const root=config?inside(view,x.delivery.subdir,x.delivery.skillsSubpath):inside(view,'skills');
+paths=x.skills.map(s=>inside(root,...s.slug.split('/')));
+process.stdout.write(JSON.stringify({skillPaths:paths,env}));`;
 
 const CLEANUP_SCRIPT = COMMON + String.raw`const transfers=inside(x.cacheDir,'.transfers');safeDir(transfers);fs.rmSync(inside(transfers,x.transferId),{recursive:true,force:true});`;
