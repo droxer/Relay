@@ -366,7 +366,6 @@ export function ChannelDetail({
             <TonePill
               tone={statusTone(selected.status)}
               label={t(`admin.v2.chat_status_${selected.status}`, { defaultValue: selected.status })}
-              live={statusTone(selected.status) === "info"}
             />
           </header>
 
@@ -637,6 +636,7 @@ export function ChannelDetail({
                         </span>
                         <Button
                           variant="ghost"
+                          size="icon-dense"
                           danger
                           type="button"
                           disabled={busy}
@@ -669,6 +669,7 @@ export function ChannelDetail({
                         </span>
                         <Button
                           variant="ghost"
+                          size="icon-dense"
                           danger
                           type="button"
                           disabled={busy}
@@ -812,7 +813,7 @@ export function ChannelDetail({
                     )}
                     <Button
                       type="button"
-                      variant={boundProject ? "secondary" : "default"}
+                      variant={active && !boundProject ? "default" : "secondary"}
                       size="sm"
                       disabled={
                         isActionBusy

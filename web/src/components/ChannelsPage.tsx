@@ -18,6 +18,7 @@ export function ChannelsPage() {
   const phone = useMediaQuery(PHONE_QUERY);
   const [createOpen, setCreateOpen] = useState(false);
   const [summary, setSummary] = useState<ChannelSummary>({ total: 0, active: 0 });
+  const [hasSelected, setHasSelected] = useState(false);
   const hasChannels = summary.total > 0;
 
   const countLabel = hasChannels
@@ -40,7 +41,7 @@ export function ChannelsPage() {
     ) : (
       <Button
         type="button"
-        variant="default"
+        variant={hasSelected ? "outline" : "default"}
         size="sm"
         className="page-header-create-action"
         onClick={() => setCreateOpen(true)}
@@ -61,7 +62,7 @@ export function ChannelsPage() {
       <PageHeader
         title={t("admin.v2.title_channels")}
         count={countLabel}
-        titleVariant="title"
+        titleVariant="display"
         topbarActions
         actions={createAction}
       />
@@ -70,6 +71,7 @@ export function ChannelsPage() {
           createOpen={createOpen}
           onCreateOpenChange={setCreateOpen}
           onSummaryChange={setSummary}
+          onSelectedChange={setHasSelected}
           showToolbarCreate={false}
         />
       </div>
