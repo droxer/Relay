@@ -72,6 +72,7 @@
   /* A status band's caption line, not a sentence to read: it stays on the
      caption rung so the phone band holds its 100px budget. */
   font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
   overflow-wrap: anywhere;
 }
 
@@ -84,9 +85,15 @@
   min-width: 0;
 }
 
-.workflow-run-name {
-  color: var(--ink-1);
-  font: var(--type-label-strong);
+.workflow-run-step {
+  align-items: center;
+}
+
+.workflow-run-eyebrow {
+  margin-inline-start: auto;
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
 }
 
 .workflow-run-count,
@@ -105,8 +112,8 @@
 .workflow-agent-face {
   display: inline-flex;
   flex: none;
-  width: var(--avatar-sm);
-  height: var(--avatar-sm);
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
   vertical-align: middle;
 }
 
@@ -119,12 +126,14 @@
 .workflow-progress-status {
   color: var(--tone, var(--ink-2));
   font: var(--type-label-strong);
+  letter-spacing: var(--type-label-strong-track);
 }
 
 .workflow-run-summary:is([data-state="awaiting_approval"], [data-state="awaiting_input"]) .workflow-progress-status { --tone: var(--warn); }
-.workflow-run-summary[data-state="ready"] .workflow-progress-status { --tone: var(--ink-3); }
+.workflow-run-summary[data-state="ready"] .workflow-progress-status { --tone: var(--live); }
 .workflow-run-summary[data-state="blocked"] .workflow-progress-status { --tone: var(--err); }
 .workflow-run-summary[data-state="completed"] .workflow-progress-status { --tone: var(--ok); }
+.workflow-run-summary[data-state="cancelled"] .workflow-progress-status { --tone: var(--ink-4); }
 
 .dialog-modal.workflow-run-dialog {
   width: min(100%, 58rem);
@@ -148,6 +157,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .workflow-run-scroll:focus-visible {
@@ -157,10 +167,12 @@
 .workflow-run-dialog-summary {
   display: grid;
   gap: var(--sp-2);
-  padding: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: var(--hairline);
+  background: var(--surface-3);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 820px) {
   .dialog-viewport.workflow-run-viewport {
     padding: 0;
   }
