@@ -5,7 +5,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 /**
  * Priority is a rank, not a status — so it gets its own glyph: three ascending
  * signal bars filled to the level (low = 1, normal = 2, high = 3). Only `high`
- * takes a colour (warn — a rank, never failure severity).
+ * steps up to primary ink (`--ink-1`) so rank never mimics `--warn` attention.
  *
  * This is the ONE priority mark. It used to be drawn three ways — bare bars in
  * the issue table, a bordered "High" chip on board cards, and bordered chips in

@@ -44,7 +44,8 @@ function parseTeamSelectValue(value: string | null): string | null {
 function RoomMark({ routable, label, bot }: { routable: boolean; label: string; bot?: UserAgent }) {
   return (
     <span
-      className={`agent-state ${routable ? "tone-good" : "tone-bad"}`}
+      className={`agent-state ${routable ? "tone-good" : "tone-neutral"}`}
+      data-availability={routable ? "ready" : "offline"}
       role="img"
       aria-label={label}
       title={label}

@@ -93,7 +93,7 @@
   min-width: 0;
   overflow: visible;
   display: block;
-  color: var(--brand-lead);
+  color: var(--signature);
 }
 
 @container computer (max-width: 26rem) {
@@ -140,7 +140,7 @@
 .computer-load-fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--brand-lead);
+  background: var(--signature);
   transition: width 420ms var(--ease), background-color var(--t-fast) var(--ease);
 }
 

@@ -108,22 +108,22 @@ function AttemptResult({
   return (
     <div className="workflow-timeline-attempt" data-testid="workflow-attempt"
       data-attempt={result.workflowAttempt} data-state={result.status}>
-      <p className="workflow-timeline-meta detail-hint">
+      <p className="workflow-timeline-meta">
         {t("workflow.attempt", { attempt: result.workflowAttempt })}
         {result.loopIteration ? ` · ${t("workflow.loop_iteration", { iteration: result.loopIteration })}` : null}
         {` · ${t(result.status === "succeeded" ? "workflow.step_done"
           : result.status === "question" ? "workflow.step_asked" : "workflow.step_blocked")}`}
         <RecordedTime timestamp={result.timestamp} lead=" · " />
       </p>
-      {result.status === "question" && result.question ? <p className="workflow-timeline-reason detail-hint">{result.question}</p> : null}
-      {result.status === "blocked" ? <p className="workflow-timeline-reason detail-hint">{t(`workflow.reason.${reason}`)}</p> : null}
-      {result.verificationResult && <div className="workflow-timeline-reason detail-hint">
-        <p>{t(`workflow.verification_${result.verificationResult.status}`)}</p>
-        {result.verificationResult.candidateCommit && <code className="break-all">{result.verificationResult.candidateCommit}</code>}
-        {result.verificationResult.output && <pre className="whitespace-pre-wrap break-words">{result.verificationResult.output}</pre>}
+      {result.status === "question" && result.question ? <p className="workflow-timeline-note">{result.question}</p> : null}
+      {result.status === "blocked" ? <p className="workflow-timeline-reason">{t(`workflow.reason.${reason}`)}</p> : null}
+      {result.verificationResult && <div className="workflow-timeline-verification" data-status={result.verificationResult.status}>
+        <p className="workflow-timeline-verification-status">{t(`workflow.verification_${result.verificationResult.status}`)}</p>
+        {result.verificationResult.candidateCommit && <code className="workflow-timeline-code break-all">{result.verificationResult.candidateCommit}</code>}
+        {result.verificationResult.output && <pre className="workflow-timeline-pre whitespace-pre-wrap break-words">{result.verificationResult.output}</pre>}
       </div>}
-      {inputs?.length ? <p className="workflow-timeline-meta detail-hint">{t("workflow.parallel_input_versions", { steps: inputs.join(t("workflow.list_separator")) })}</p> : null}
-      {result.note ? <p className="workflow-timeline-reason detail-hint">{result.note}</p> : null}
+      {inputs?.length ? <p className="workflow-timeline-meta">{t("workflow.parallel_input_versions", { steps: inputs.join(t("workflow.list_separator")) })}</p> : null}
+      {result.note ? <p className="workflow-timeline-note">{result.note}</p> : null}
       {result.evidence?.length ? <ul className="workflow-timeline-evidence detail-hint">{result.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul> : null}
       {outputs.length ? (
         <dl className="workflow-timeline-outputs">
@@ -158,7 +158,16 @@ type RunViewProps = {
   onOpenActionStep?: (stepId: string) => void;
 };
 
-export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps) {
+export function WorkflowRunSummary({
+  run,
+  agentName,
+  agentImage,
+  hideName = false,
+  trailingLabel,
+}: RunViewProps & {
+  hideName?: boolean;
+  trailingLabel?: string;
+}) {
   const { t } = useTranslation();
   const current = currentWorkflowAssignment(run);
   const done = completedWorkflowSteps(run);
@@ -167,7 +176,7 @@ export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps)
   return (
     <div className="workflow-run-summary" data-state={run.status}>
       <div className="workflow-run-overview">
-        <strong className="workflow-run-name">{name || t("workflow.section_title")}</strong>
+        {!hideName ? <strong className="workflow-run-name strong-caption">{name || t("workflow.section_title")}</strong> : null}
         <span className="workflow-progress-status">{t(RUN_STATUS_KEY[run.status])}</span>
         <span className="workflow-run-metrics tnum">
           <span className="workflow-run-count">{t("workflow.progress_position", { done, total: run.assignments.length })}</span>
@@ -175,6 +184,7 @@ export function WorkflowRunSummary({ run, agentName, agentImage }: RunViewProps)
             {t("workflow.loop_progress", { iteration: run.loop.iteration, limit: run.loop.maxIterations })}
           </span> : null}
         </span>
+        {trailingLabel ? <span className="workflow-run-eyebrow">{trailingLabel}</span> : null}
       </div>
       {current && run.status !== "completed" ? (
         <div className="workflow-run-step">
@@ -274,7 +284,7 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
               style={dragY > 0 ? ({ transform: `translateY(${dragY}px)`, "--sheet-drag": `${dragY}px` } as CSSProperties) : undefined}>
               <header className="workflow-run-dialog-header" {...dragHandlers}>
                 <DialogTitle ref={headingRef} tabIndex={-1} className="dialog-title">
-                  {t("workflow.timeline_title")}
+                  {workflowTitle}
                 </DialogTitle>
                 <DialogClose render={<Button type="button" variant="ghost" size="sm" />}>
                   {t("sheet.close")}
@@ -282,15 +292,21 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
               </header>
               <div ref={revealLiveStep} className="workflow-run-scroll" tabIndex={0} role="region" aria-label={t("workflow.run_steps")}>
                 <div className="workflow-run-dialog-summary">
-                  <WorkflowRunSummary run={run} agentName={agentName} agentImage={agentImage} />
+                  <WorkflowRunSummary
+                    run={run}
+                    agentName={agentName}
+                    agentImage={agentImage}
+                    hideName
+                    trailingLabel={t("workflow.timeline_title")}
+                  />
                   {singleAttention ? (
                     <>
-                      {singleAttentionReason ? <p className="workflow-timeline-reason detail-hint">{t(singleAttentionReason[0], singleAttentionReason[1])}</p> : null}
-                      {singleAttention.block?.kind === "result" && singleAttention.block.note ? <p className="workflow-timeline-meta detail-hint">{singleAttention.block.note}</p> : null}
-                      {singleAttention.question?.question ? <p className="workflow-timeline-meta detail-hint">{singleAttention.question.question}</p> : null}
+                      {singleAttentionReason ? <p className="workflow-timeline-reason">{t(singleAttentionReason[0], singleAttentionReason[1])}</p> : null}
+                      {singleAttention.block?.kind === "result" && singleAttention.block.note ? <p className="workflow-timeline-note">{singleAttention.block.note}</p> : null}
+                      {singleAttention.question?.question ? <p className="workflow-timeline-note">{singleAttention.question.question}</p> : null}
                       {singleAttention.waitingFor?.kind === "owner" ? (
                         <div className="workflow-timeline-next">
-                          <span className="workflow-timeline-meta detail-hint">{t(OWNER_WAIT_KEY[singleAttention.waitingFor.reason])}</span>
+                          <span className="workflow-timeline-meta">{t(OWNER_WAIT_KEY[singleAttention.waitingFor.reason])}</span>
                           {onOpenActionStep && singleAttention.action ? (
                             <Button type="button" variant="outline" size="xs" onClick={() => handleOpenAction(singleAttention.action!.stepId)}>
                               {t(ACTION_KEY[singleAttention.action.kind])}
@@ -316,7 +332,7 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
                                   agent: agentName(item.ownerAgentId),
                                 })}
                               </button>
-                              <span className={itemReason ? "workflow-timeline-reason detail-hint" : "workflow-timeline-meta detail-hint"}>
+                              <span className={itemReason ? "workflow-timeline-reason" : "workflow-timeline-meta"}>
                                 {itemReason
                                   ? t(itemReason[0], itemReason[1])
                                   : item.waitingFor?.kind === "owner"
@@ -345,6 +361,7 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
                   selectedStepId={selectedStepId}
                   onSelectStep={handleSelectStep}
                   compact
+                  hideHeader
                 />
                 <WorkflowRunLedger
                   run={run}
@@ -418,16 +435,18 @@ export function WorkflowRunLedger({
               <span className="workflow-timeline-name">{detail.name}</span>
               <span className="workflow-timeline-state">{t(STEP_STATE_KEY[state])}</span>
             </div>
-            <p className="workflow-timeline-meta detail-hint workflow-timeline-owner inline-flex items-center gap-(--sp-1-5)">
+            <p className="workflow-timeline-meta workflow-timeline-owner">
               <WorkflowAgentFace imageUrl={agentImage?.(assignment.workOwnerAgentId)} />
-              {agentName(assignment.workOwnerAgentId)}
-              {role ? ` · ${role}` : ""}
-              {assignment.workflowAttempt > 1 ? ` · ${t("workflow.attempt", { attempt: assignment.workflowAttempt })}` : ""}
-              {assignment.awaitApproval ? ` · ${t("workflow.gate_badge")}` : ""}
+              <span>
+                {agentName(assignment.workOwnerAgentId)}
+                {role ? ` · ${role}` : ""}
+                {assignment.workflowAttempt > 1 ? ` · ${t("workflow.attempt", { attempt: assignment.workflowAttempt })}` : ""}
+                {assignment.awaitApproval ? ` · ${t("workflow.gate_badge")}` : ""}
+              </span>
             </p>
-            {reason ? <p className="workflow-timeline-reason detail-hint" data-block-kind={block?.kind}>{t(reason[0], reason[1])}</p> : null}
+            {reason ? <p className="workflow-timeline-reason" data-block-kind={block?.kind}>{t(reason[0], reason[1])}</p> : null}
             {waitingFor?.kind === "steps" && waitingOn.length ? (
-              <p className="workflow-timeline-meta detail-hint workflow-timeline-waiting">
+              <p className="workflow-timeline-meta workflow-timeline-waiting">
                 <span>{t("workflow.parallel_waiting_prefix")}</span>{" "}
                 {waitingOn.map((dep, index) => {
                   const label = t("workflow.dependency_target", {
@@ -454,7 +473,7 @@ export function WorkflowRunLedger({
             ) : null}
             {waitingFor?.kind === "owner" ? (
               <div className="workflow-timeline-next">
-                <span className="workflow-timeline-meta detail-hint">{t(OWNER_WAIT_KEY[waitingFor.reason])}</span>
+                <span className="workflow-timeline-meta">{t(OWNER_WAIT_KEY[waitingFor.reason])}</span>
                 {onOpenActionStep && action ? (
                   <Button
                     type="button"
@@ -478,14 +497,16 @@ export function WorkflowRunLedger({
             ))}
             {[...run.gateDecisions, ...(run.recoveryDecisions ?? [])]
               .filter(decision => decision.workflowStepId === assignment.workflowStepId)
-              .map((decision, index) => <div className="workflow-timeline-decision detail-hint" key={decision.id ?? `${decision.kind}-${index}`}>
-                <span>{t(`workflow.decision_${decision.kind}`)}</span>
-                {` · ${t("workflow.attempt", { attempt: decision.workflowAttempt })}`}
-                <RecordedTime timestamp={decision.timestamp} lead=" · " />
-                {decision.kind === "answer" && decision.answer ? <p className="workflow-timeline-reason detail-hint">{decision.answer}</p> : null}
+              .map((decision, index) => <div className="workflow-timeline-decision" key={decision.id ?? `${decision.kind}-${index}`}>
+                <span className="workflow-timeline-meta">
+                  <span>{t(`workflow.decision_${decision.kind}`)}</span>
+                  {` · ${t("workflow.attempt", { attempt: decision.workflowAttempt })}`}
+                  <RecordedTime timestamp={decision.timestamp} lead=" · " />
+                </span>
+                {decision.kind === "answer" && decision.answer ? <p className="workflow-timeline-note">{decision.answer}</p> : null}
               </div>)}
             {(run.interruptions ?? []).filter(item => item.workflowStepId === assignment.workflowStepId)
-              .map((item, index) => <p className="workflow-timeline-reason detail-hint" key={`interruption-${index}`}>
+              .map((item, index) => <p className="workflow-timeline-reason" key={`interruption-${index}`}>
                 {t("workflow.block_interrupted")}<RecordedTime timestamp={item.timestamp} lead=" · " />
               </p>)}
           </li>

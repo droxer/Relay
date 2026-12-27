@@ -11,10 +11,12 @@ export function faviconState(items: readonly ThreadItem[], tasks: ThreadWaitSour
   return groups.running.length > 0 ? "running" : "idle";
 }
 
-// Highlight the active pair. Waiting takes precedence over a running agent.
+// Highlight the active pair using the light palette's mark tokens
+// (--live-mark / --err-mark / --warn-mark). Waiting takes precedence over a
+// running agent.
 export function faviconSvg(state: FaviconState): string {
   if (state === "running") return badgeSvg([orbit[0].color, "#2563eb", "#2563eb"]);
-  if (state === "waiting") return badgeSvg(["#dc2626", "#dc2626", "#f59e0b"]);
+  if (state === "waiting") return badgeSvg(["#d12340", "#d12340", "#d97706"]);
   return badgeSvg();
 }
 

@@ -54,17 +54,21 @@
   gap: var(--sp-1);
   padding: var(--sp-0-5) var(--sp-2);
   border-radius: var(--r-2);
-  border: var(--stroke-w) solid var(--tone-line);
-  background: var(--tone-tint);
+  border: var(--stroke-w) solid transparent;
+  background: color-mix(in srgb, var(--tone, var(--ink-1)) 8%, transparent);
   color: var(--tone, var(--ink-2));
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);
 }
 
+.task-review-badge.tone-warn {
+  --tone: var(--warn-badge);
+}
+
 .task-review-badge.tone-neutral {
   color: var(--ink-2);
-  border: var(--hairline-soft);
-  background: var(--surface-2);
+  border-color: transparent;
+  background: var(--control-fill);
 }
 
 .task-review-badge--sm {

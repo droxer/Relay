@@ -43,15 +43,6 @@
   border-top: var(--hairline);
 }
 
-/* The ledger's small ring takes the micro rung so "10"–"20" stay inside it. */
-.workflow-timeline .workflow-step-index {
-  width: var(--avatar-xs);
-  height: var(--avatar-xs);
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Row controls keep the trailing edge at every width: when the row wraps
    they drop under the name at their own size, never stretched into wide
    ghost targets whose labels float mid-row. */

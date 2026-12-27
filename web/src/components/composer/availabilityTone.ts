@@ -5,15 +5,15 @@ import type { StateTone } from "../StateMark";
  * target picker and the handoff panel), so the two cannot drift into different
  * hues for the same word.
  *
- * `ready` and `busy` both stay neutral: this pip always sits beside the
- * availability word, so hue only has to separate the states the label cannot
- * make urgent on its own. `offline`/`inactive` resolve to `bad`, which
- * StateMark draws as the hollow ring.
+ * Aligns with statusTone/agentAvailabilityTone: ready = good, busy = live,
+ * pending = warn, offline/inactive = neutral (absence is not failure).
  */
 const PIP_TONE: Record<string, StateTone> = {
+  ready: "good",
+  busy: "live",
   pending: "warn",
-  offline: "bad",
-  inactive: "bad",
+  offline: "neutral",
+  inactive: "neutral",
 };
 
 export const availabilityPipTone = (availability: string): StateTone =>

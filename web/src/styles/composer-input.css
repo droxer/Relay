@@ -33,7 +33,7 @@
 
 /* Running state — a quiet --live hairline outside the edge at the one
    accent-edge strength (--tone-line): blue means an agent is working, and
-   the action orange would read as "act". Send→stop carries the state change. */
+   the action fill stays reserved for send/stop. Send→stop carries the state change. */
 .composer-input-wrap[data-running] {
   --tone: var(--live);
   box-shadow: 0 0 0 var(--stroke-w) var(--tone-line);
@@ -139,10 +139,9 @@
 
 /* Send — a 32px disc in the neutral inverted fill (near-black on light,
    near-white on dark), the commit control of every agent app it is modelled
-   on. The accent is the selection colour; on the composer it read as one more
-   status hue next to the agent's presence pip. Overrides the Button default
-   variant's paint (this layer outranks Tailwind's utilities); Button still
-   supplies size, focus, and the icon layout.
+   on. Overrides the Button default variant's paint (this layer outranks
+   Tailwind's utilities); Button still supplies size, focus, and the icon
+   layout.
 
    A true circle (equal width and height, an icon at the centre), not
    --r-full standing in as a control radius; a11y.css squares it up to

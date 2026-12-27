@@ -125,10 +125,35 @@ it("shows recorded evidence, notes, timestamps and owner decisions in the frozen
   const frozen = run();
   frozen.attemptResults![0].evidence = ["Verified against saved design"];
   frozen.attemptResults![0].note = "Design accepted";
-  frozen.gateDecisions = [{ ...frozen.assignments[1], expectedRevision: 3, kind: "approve", timestamp: "2026-11-16T01:00:00Z" }];
+  frozen.attemptResults![0].verificationResult = {
+    status: "passed",
+    candidateCommit: "abc1234",
+    output: "all checks ok",
+  };
+  frozen.attemptResults!.push({
+    workflowStepId: "deploy", workflowAttempt: 1, assignmentId: "deploy-a1", runId: "r2", commandId: "c2",
+    timestamp: "2026-11-16T00:30:00Z", status: "question", reason: "workflow_question", outputs: {},
+    question: "Which cluster?",
+  });
+  frozen.gateDecisions = [
+    { ...frozen.assignments[1], expectedRevision: 3, kind: "approve", timestamp: "2026-11-16T01:00:00Z" },
+    { ...frozen.assignments[1], expectedRevision: 4, kind: "answer", answer: "Use staging-a", timestamp: "2026-11-16T01:05:00Z" },
+  ];
   render(<WorkflowRunLedger run={frozen} agentName={id => id} />);
   expect(screen.getByText("Verified against saved design")).toBeTruthy();
-  expect(screen.getByText("Design accepted")).toBeTruthy();
+  const note = screen.getByText("Design accepted");
+  const question = screen.getByText("Which cluster?");
+  const answer = screen.getByText("Use staging-a");
+  expect(note.classList.contains("workflow-timeline-note")).toBe(true);
+  expect(question.classList.contains("workflow-timeline-note")).toBe(true);
+  expect(answer.classList.contains("workflow-timeline-note")).toBe(true);
+  expect(note.classList.contains("workflow-timeline-reason")).toBe(false);
+  expect(question.classList.contains("workflow-timeline-reason")).toBe(false);
+  expect(answer.classList.contains("workflow-timeline-reason")).toBe(false);
+  const verification = screen.getByText("workflow.verification_passed").closest(".workflow-timeline-verification");
+  expect(verification?.getAttribute("data-status")).toBe("passed");
+  expect(verification?.querySelector("code.workflow-timeline-code")?.textContent).toBe("abc1234");
+  expect(verification?.querySelector("pre.workflow-timeline-pre")?.textContent).toBe("all checks ok");
   expect(screen.getByText("workflow.decision_approve")).toBeTruthy();
   expect(document.querySelector('time[datetime="2026-11-16T00:00:00Z"]')).toBeTruthy();
 });

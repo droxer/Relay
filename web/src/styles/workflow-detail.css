@@ -84,8 +84,13 @@
   border-inline-start: var(--accent-bar-w) solid var(--warn-badge);
 }
 
-.workflow-detail-step:target .workflow-detail-card {
+.workflow-detail-step:target .workflow-detail-card,
+.workflow-detail-step[data-selected="true"] .workflow-detail-card {
   border-color: var(--signature);
+}
+
+.workflow-detail-step[data-selected="true"] .workflow-detail-card {
+  box-shadow: 0 0 0 var(--stroke-w) var(--signature);
 }
 
 .workflow-detail-card-head {

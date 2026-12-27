@@ -188,7 +188,7 @@
   .computer-tasks .computer-workspace-tabs a { min-height: var(--control-h-lg); }
 
   .computer-tasks .computer-workspace-tabs a[aria-current="page"] {
-    color: var(--signature);
-    border-bottom-color: currentColor;
+    color: var(--ink-1);
+    border-bottom-color: var(--signature);
   }
 }

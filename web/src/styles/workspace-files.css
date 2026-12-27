@@ -240,7 +240,7 @@
   width: var(--dot);
   height: var(--dot);
   border-radius: var(--r-full);
-  background: var(--ok);
+  background: var(--ink-4);
   --blink-from: 0.45;
   animation: blink var(--t-pulse-calm) var(--ease-breathe) infinite;
 }

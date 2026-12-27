@@ -19,10 +19,10 @@ it.each([
   [{ status: "running", permissionRequests: [{}], execution: { phase: "running" } }, "waiting_for_human", "warning"],
   [{ status: "running", execution: { phase: "terminal" } }, "ready", "neutral"],
   [{ execution: { phase: "queued" } }, "queued", "neutral"],
-  [{ execution: { phase: "running" } }, "running", "info"],
-  [{ workOutcome: "blocked", execution: { phase: "running" } }, "running", "info"],
+  [{ execution: { phase: "running" } }, "running", "live"],
+  [{ workOutcome: "blocked", execution: { phase: "running" } }, "running", "live"],
   [{ execution: { phase: "stopping" } }, "stopping", "warning"],
-  [{ execution: { phase: "finalizing" } }, "finalizing", "info"],
+  [{ execution: { phase: "finalizing" } }, "finalizing", "live"],
   [{ execution: { phase: "unresponsive" } }, "unresponsive", "danger"],
   [{ execution: { phase: "recovery_required" } }, "recovery_required", "danger"],
 ] as const)("shows conversation activity for %j", (extra, state, variant) => {
