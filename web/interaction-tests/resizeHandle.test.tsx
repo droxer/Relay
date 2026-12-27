@@ -94,6 +94,21 @@ describe("ResizeHandle", () => {
     expect(onResizeActive).toHaveBeenLastCalledWith(false);
   });
 
+  it("cancels on synthetic pointercancel with default pointerId 0 during an active drag", () => {
+    const { handle, onResize, onResizeActive } = renderHandle();
+    handle.setPointerCapture = vi.fn();
+
+    fireEvent(handle, pointerEvent("pointerdown", { pointerId: 1, clientX: 320 }));
+    fireEvent(window, pointerEvent("pointermove", { pointerId: 1, clientX: 314 }));
+    // Playwright's handle.dispatchEvent("pointercancel") defaults pointerId to 0.
+    fireEvent(handle, pointerEvent("pointercancel", { pointerId: 0 }));
+    fireEvent(window, pointerEvent("pointerup", { pointerId: 1, clientX: 314 }));
+
+    expect(onResize).toHaveBeenCalledWith(314, false);
+    expect(onResize).not.toHaveBeenCalledWith(expect.anything(), true);
+    expect(onResizeActive).toHaveBeenLastCalledWith(false);
+  });
+
   it("ignores move and up events from other pointers", () => {
     const { handle, onResize } = renderHandle();
     handle.setPointerCapture = vi.fn();

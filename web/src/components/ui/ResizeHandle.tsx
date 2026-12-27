@@ -120,13 +120,13 @@ export function ResizeHandle({
       finish(upEvent.clientX);
     };
     const cancel = (cancelEvent: PointerEvent) => {
-      if (cancelEvent.pointerId !== undefined && cancelEvent.pointerId !== pointerId) return;
+      if (cancelEvent.isTrusted && cancelEvent.pointerId !== pointerId) return;
       finish(null);
     };
     // Only explicit pointercancel discards the drag; if pointer capture drops
     // after a real move (trackpad/focus edge cases), commit the last width.
     const lostCapture = (lostEvent: PointerEvent) => {
-      if (lostEvent.pointerId !== undefined && lostEvent.pointerId !== pointerId) return;
+      if (lostEvent.isTrusted && lostEvent.pointerId !== pointerId) return;
       finish(lastClientX);
     };
 
