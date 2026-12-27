@@ -452,7 +452,7 @@ def test_delivery_projections_use_exact_thread_events(tmp_path, monkeypatch):
         patch.setattr(sessions, "get_session", unexpected_hydration)
         for _ in range(2):
             registry._record_handoff_delivery(command, "started")
-            registry._record_skipped_skills(command, [])
+            registry._record_skill_delivery(command, [])
     events = sessions.get_session(thread_id)["events"]
     ids = [event["id"] for event in events]
     assert ids.count("delivery_run_started") == ids.count("skills_skipped_run") == 1

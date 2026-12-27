@@ -212,7 +212,15 @@ def _run_executing(value: dict[str, Any], envelope: EventFields) -> EventFields:
     if not isinstance(raw_skips, list):
         raise ValueError("invalid run.executing skillsSkipped.")
     skills_skipped = [_skill_skip(item) for item in raw_skips]
-    return {"skillsSkipped": skills_skipped} if skills_skipped else {}
+    delivered = value.get("skillIdsDelivered", [])
+    if not isinstance(delivered, list) or any(
+        not isinstance(key, str) or not key.strip() or len(key) > 256 for key in delivered
+    ):
+        raise ValueError("invalid run.executing skillIdsDelivered.")
+    return {
+        **({"skillsSkipped": skills_skipped} if skills_skipped else {}),
+        **({"skillIdsDelivered": delivered} if delivered else {}),
+    }
 
 
 def _run_exit_unconfirmed(value: dict[str, Any], envelope: EventFields) -> EventFields:

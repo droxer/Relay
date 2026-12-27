@@ -60,7 +60,7 @@ function reportCommand(agent: "codex" | "claude" | "pi", state: AgentState, work
 export function buildCodexCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   if (state.automation_report) return reportCommand("codex", state, workspacePath, stageInput);
   const resume = resumeId(state);
-  const prompt = withResumeNote(nativeSkillPrompt(codexTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
+  const prompt = withResumeNote(codexTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const launch = permissionPromptLaunch(state, "codex-app-server");
   if (launch) {
     return runAsAgent(withSkillEnv(codexAppServerCommand(launch, { workspacePath, model: state.agent_model, effort: state.reasoning_effort, resume, prompt, images: state.input_images, connections: state.connection_tools, stageInput }), state, "CODEX_HOME"), workspacePath);
@@ -129,7 +129,7 @@ function codexBaseArgv({ workspacePath, model: pinned, effort, resume }: { works
 
 export function buildClaudeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   if (state.automation_report) return reportCommand("claude", state, workspacePath, stageInput);
-  return buildClaudeInvocation(withResumeNote(nativeSkillPrompt(claudeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state), state, workspacePath, stageInput);
+  return buildClaudeInvocation(withResumeNote(claudeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state, workspacePath, stageInput);
 }
 function buildClaudeInvocation(
   prompt: string,
@@ -291,7 +291,8 @@ export function buildPiCommand(state: AgentState, workspacePath?: string, output
   if (state.automation_report) return reportCommand("pi", state, workspacePath, stageInput);
   const launch = state.connection_tools ? state.permission_prompt : permissionPromptLaunch(state, "pi-extension");
   if (state.connection_tools && launch?.adapter !== "pi-extension") throw new Error("Pi needs the Connections extension.");
-  return buildPiInvocation(piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state.skill_paths, workspacePath, state.agent_model, launch && connectionLaunch(state, launch), outputMode, stageInput, state.reasoning_effort);
+  const prompt = piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath()));
+  return buildPiInvocation(prompt, state.skill_paths, workspacePath, state.agent_model, launch && connectionLaunch(state, launch), outputMode, stageInput, state.reasoning_effort);
 }
 /**
  * Pi has no permission system, so a run that asks a person loads the Pi
@@ -371,7 +372,7 @@ export function buildOpenCodeCommand(state: AgentState, workspacePath?: string, 
     const run = shellCommand(argv, stageInput ? { stdinFile: stageInput(state.task_goal) } : undefined);
     return runAsAgent(chainCommands([...envExports({ OPENCODE_CONFIG_CONTENT: JSON.stringify(config) }), run]), workspacePath);
   }
-  const prompt = withSkillInstructions(opencodeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
+  const prompt = opencodeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath()));
   const launch = permissionPromptLaunch(state, "opencode-acp");
   if (launch) return buildOpenCodeAcpInvocation(connectionLaunch(state, launch), prompt, workspacePath, state.agent_model, stageInput, state.reasoning_effort);
   // `opencode run` never waits for an answer: a tool that needs approval
@@ -435,7 +436,7 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
   }
   const launch = state.permission_prompt && connectionLaunch(state, state.permission_prompt);
   if (launch?.adapter !== "antigravity-acp") throw new Error("Antigravity requires its ACP launcher.");
-  const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
+  const prompt = withResumeNote(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);
@@ -450,7 +451,7 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
 export function buildGrokCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const launch = state.permission_prompt && connectionLaunch(state, state.permission_prompt);
   if (launch?.adapter !== "grok-acp") throw new Error("Grok Build requires its ACP launcher.");
-  const prompt = withResumeNote(withSkillInstructions(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state);
+  const prompt = withResumeNote(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);
@@ -511,17 +512,6 @@ function runtimeModel(pinned: string | undefined, envDefault: () => string | und
 
 function agentArgv(agent: string): string[] {
   return isLocalAgentExecution() ? [agent] : ["stdbuf", "-oL", "-eL", agent];
-}
-
-/** Local skills are task context; the CLI keeps its own config and auth home. */
-function nativeSkillPrompt(prompt: string, state: AgentState): string {
-  return isLocalAgentExecution() ? withSkillInstructions(prompt, state) : prompt;
-}
-
-function withSkillInstructions(prompt: string, state: AgentState): string {
-  if (!state.skill_paths?.length) return prompt;
-  const paths = state.skill_paths.map((path) => JSON.stringify(`${path}/SKILL.md`));
-  return `${prompt}\n\n[Assigned skills]\nRead and follow these skill instructions before working:\n${paths.join("\n")}`;
 }
 
 /** BoxLite is already isolated. Local execution preserves native policy by default. */

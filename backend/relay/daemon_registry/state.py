@@ -214,7 +214,7 @@ class RegistryState:
         def _record_project_setup_result(self, run_request: dict[str, Any], event: dict[str, Any]) -> None:
             ...
 
-        def _record_skipped_skills(self, command: dict[str, Any], daemon_skips: Any) -> None:
+        def _record_skill_delivery(self, command: dict[str, Any], daemon_skips: Any, delivered_ids: list[str] | None = None) -> None:
             ...
 
         def _refresh_persisted_liveness(self, sandbox_id: str | None=None, *, force: bool=False) -> None:

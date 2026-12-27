@@ -85,7 +85,7 @@ class CommandQueueMixin(RegistryState):
     def _record_queued_delivery(self, command: dict[str, Any]) -> None:
         self._record_handoff_delivery(command, "queued")
         if command.get("_skillsSkipped") and "skills" not in command:
-            self._record_skipped_skills(command, [])
+            self._record_skill_delivery(command, [])
 
     def take_commands(
         self,

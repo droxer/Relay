@@ -520,7 +520,7 @@ async function executeInWorkspace(
     };
     const skillState = command.skills === undefined
       ? state
-      : { ...state, skill_paths: materialized.skillPaths, skill_env: materialized.env };
+      : { ...state, skill_paths: materialized.skillPaths, skill_assignments: materialized.assignments, skill_env: materialized.env };
     let runState = agentHomeSubdir
       ? { ...skillState, agent_home_subdir: agentHomeSubdir }
       : skillState;
@@ -608,6 +608,7 @@ async function executeInWorkspace(
           sessionId: command.sessionId,
           runId: command.runId,
           agent: command.agent,
+          ...(materialized.deliveredIds.length ? { skillIdsDelivered: materialized.deliveredIds } : {}),
           ...((command.skillsSkipped?.length || materialized.skipped.length) ? {
             skillsSkipped: [...(command.skillsSkipped ?? []), ...materialized.skipped],
           } : {}),

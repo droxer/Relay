@@ -99,6 +99,26 @@ function roundResultInstructions(file: string, state: AgentState): string[] {
   ];
 }
 
+function assignedSkillsPrompt(state: AgentState): string {
+  if (!state.skill_paths?.length) return "";
+  const lines = ["[Assigned skills]"];
+  for (const mode of ["required", "optional"] as const) {
+    const entries: string[] = [];
+    for (const path of state.skill_paths) {
+      const assignment = state.skill_assignments?.[path];
+      if ((assignment?.mode ?? "optional") !== mode) continue;
+      const name = assignment?.slug ?? path.split(/[\\/]/).pop();
+      entries.push(`- ${JSON.stringify(name)} — ${JSON.stringify(`${path}/SKILL.md`)}`);
+    }
+    if (entries.length) {
+      lines.push(mode === "required"
+        ? "Required skills — read each file before starting work and follow its instructions. Required reads also apply to self-contained questions. If you cannot read one, stop and report it."
+        : "Optional skills — read and follow the instructions that apply to this task.", ...entries);
+    }
+  }
+  return lines.join("\n");
+}
+
 function promptPreludes(state: AgentState): string[] {
   const preludes: string[] = [
     [
@@ -121,6 +141,8 @@ function promptPreludes(state: AgentState): string[] {
         : []),
     ].join("\n"),
   ];
+  const skills = assignedSkillsPrompt(state);
+  if (skills) preludes.push(skills);
   if (state.agent_display_name) {
     preludes.push(
       ["[Agent identity]", `Your name is ${state.agent_display_name}.`].join("\n"),

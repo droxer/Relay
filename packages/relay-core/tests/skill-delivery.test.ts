@@ -36,6 +36,33 @@ function asCurrentUser<T>(build: () => T, mode = "1"): T {
 }
 
 describe("skill delivery", () => {
+  for (const agent of AGENT_NAMES) {
+    for (const mode of ["0", "1"]) {
+      it(`stages required and optional skills for ${agent} on ${mode === "1" ? "local" : "cloud"} runs`, () => {
+        const inputs: string[] = [];
+        const adapter = agent === "grok" ? "grok-acp" : agent === "antigravity" ? "antigravity-acp"
+          : agent === "opencode" ? "opencode-acp" : undefined;
+        const task = state({
+          skill_paths: ["/views/debug", "/views/qa/review"],
+          skill_assignments: {
+            "/views/debug": { slug: "debug", mode: "optional" },
+            "/views/qa/review": { slug: "qa/review", mode: "required" },
+          },
+          ...(adapter ? { permission_prompt: { adapter, command: "adapter", args: [], env: {} } } : {}),
+        });
+        asCurrentUser(() => AGENT_REGISTRY[agent].buildCommand(task, "/work", "json", text => {
+          inputs.push(text);
+          return "/input";
+        }), mode);
+        const input = inputs.join("");
+        const prompt: string = agent === "claude" ? JSON.parse(input).message.content[0].text : input;
+        assert.ok(prompt.indexOf("[Assigned skills]") < prompt.indexOf("[User]"));
+        assert.match(prompt, /Required skills.*before starting work.*stop and report.*\n- "qa\/review".*"\/views\/qa\/review\/SKILL.md"/);
+        assert.match(prompt, /Optional skills.*\n- "debug".*"\/views\/debug\/SKILL.md"/);
+      });
+    }
+  }
+
   it("includes assigned instructions in cloud OpenCode prompts", () => {
     const command = asCurrentUser(() => buildOpenCodeCommand(state({ skill_paths: ["/views/review"] })), "0");
     assert.match(command, /\[Assigned skills\]/);

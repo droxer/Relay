@@ -39,7 +39,10 @@ test("materializes Pi paths in the execution environment and reuses the immutabl
     agentHome: f.agentHome, cacheDir: f.cacheDir, execStream: localProcessExecStream,
     fetchBlob: async (sha: string) => { fetches += 1; return f.blobs[sha]!; },
   };
+  options.bundle.skills[0]!.assignmentMode = "required";
   const first = await materializeSkills(options);
+  assert.deepEqual(first.deliveredIds, [options.bundle.skills[0]!.skillId]);
+  assert.deepEqual(first.assignments[first.skillPaths[0]!], { slug: "review", mode: "required" });
   const second = await materializeSkills(options);
   assert.equal(basename(first.skillPaths[0]!), "review");
   assert.equal(readFileSync(join(first.skillPaths[0]!, "SKILL.md"), "utf8"), f.blobs[Object.keys(f.blobs)[0]!]!.toString());
@@ -55,6 +58,10 @@ test("creates immutable isolated config views and mirrors credentials by symlink
   const common = { delivery: configDelivery, agentHome: f.agentHome, cacheDir: f.cacheDir, execStream: localProcessExecStream, fetchBlob: async (sha: string) => f.blobs[sha]! };
   const a = await materializeSkills({ ...common, bundle: f.bundle("review"), agentId: "agent-a" });
   const b = await materializeSkills({ ...common, bundle: f.bundle("triage"), agentId: "agent-b" });
+  const path = join(a.env.CLAUDE_CONFIG_DIR!, "skills", "review");
+  assert.deepEqual(a.skillPaths, [path]);
+  assert.deepEqual(a.assignments[path], { slug: "review", mode: "optional" });
+  assert.ok(existsSync(join(path, "SKILL.md")));
   assert.ok(lstatSync(join(a.env.CLAUDE_CONFIG_DIR!, "credentials.json")).isSymbolicLink());
   assert.deepEqual(readdirSync(join(a.env.CLAUDE_CONFIG_DIR!, "skills")), ["review"]);
   assert.deepEqual(readdirSync(join(b.env.CLAUDE_CONFIG_DIR!, "skills")), ["triage"]);
@@ -73,7 +80,7 @@ test("keeps concurrent skill revisions stable", async () => withFixture(async (f
 
 test("distinguishes a legacy missing bundle from an explicitly empty managed set", async () => withFixture(async (f) => {
   const common = { agentId: "agent-a", delivery: configDelivery, agentHome: f.agentHome, cacheDir: f.cacheDir, execStream: localProcessExecStream, fetchBlob: async (sha: string) => f.blobs[sha]! };
-  assert.deepEqual(await materializeSkills({ ...common, bundle: undefined }), { skillPaths: [], env: {}, slugs: [], skipped: [] });
+  assert.deepEqual(await materializeSkills({ ...common, bundle: undefined }), { skillPaths: [], env: {}, deliveredIds: [], assignments: {}, skipped: [] });
   const empty = await materializeSkills({ ...common, bundle: { contract: { name: "relay.agent.skills", version: 1 }, skills: [] } });
   assert.ok(empty.env.CLAUDE_CONFIG_DIR);
   assert.deepEqual(readdirSync(join(empty.env.CLAUDE_CONFIG_DIR!, "skills")), []);
