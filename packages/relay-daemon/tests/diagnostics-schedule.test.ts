@@ -38,6 +38,11 @@ test('healthy activity refreshes at thirty seconds while health transitions repo
   schedule.sent(recovered, 41_000);
   assert.equal(schedule.due(recovered, 46_000), false);
   assert.equal(schedule.due(recovered, 71_000), true);
+  schedule.sent(recovered, 71_000);
+  assert.equal(schedule.due(recovered, 101_000), false);
+  assert.equal(schedule.due(recovered, 131_000), true);
+  assert.equal(schedule.due({ ...recovered, runs: ["run"] }, 101_000), true);
+  assert.equal(schedule.due(failed, 71_001), true);
 });
 
 test('failures back off independently of health changes and throttle warnings', () => {

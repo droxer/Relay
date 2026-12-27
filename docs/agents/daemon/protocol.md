@@ -58,6 +58,12 @@ An idle replay flushes them after five seconds from the first proof. Recovered
 proofs, full batches and disk pressure bypass this wait. Only a confirmed
 release removes the durable marker.
 
-Idle healthy transport diagnostics refresh every minute. Activity and faults
+Computer load sampling stays independent of heartbeat and lease renewal.
+Only a successful, fast `/load` response with `X-Relay-Load-Idle: 1` permits
+skipping one upload. The normal five-second sample interval and 15-second
+expiry remain unchanged.
+
+Idle healthy transport diagnostics refresh every minute. A recovered
+incident keeps its first 30-second follow-up before returning to this cadence. Activity and faults
 retain the shorter intervals. Health transitions still report immediately
 outside a delivery backoff. Heartbeats and lease deadlines are unchanged.

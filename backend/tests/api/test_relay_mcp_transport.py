@@ -32,7 +32,7 @@ requires_node_bridge = pytest.mark.skipif(
 
 
 @contextmanager
-def _http_transport(app):
+def _http_transport(app, methods=None):
     # TestClient owns the real app/SDK lifespan; this socket adapter gives the
     # official MCP client and Node subprocess a real HTTP transport to it.
     with TestClient(app) as client:
@@ -40,6 +40,8 @@ def _http_transport(app):
         class Handler(BaseHTTPRequestHandler):
             def _forward(self):
                 content = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                if methods is not None and self.path == "/api/v1/mcp":
+                    methods.append(json.loads(content)["method"])
                 reply = client.request(self.command, self.path, content=content, headers=dict(self.headers))
                 self.send_response(reply.status_code)
                 for key, value in reply.headers.items():
@@ -102,7 +104,8 @@ def test_real_local_node_bridge_round_trips_to_python_with_scope_enforced(setup_
     token_file = tmp_path / "mcp.token"
     token_file.write_text(grant["token"])
     token_file.chmod(0o600)
-    with _http_transport(app) as url:
+    methods = []
+    with _http_transport(app, methods) as url:
         config = tmp_path / "mcp.json"
         config.write_text(json.dumps({"backendUrl": url, "tokenFile": str(token_file)}))
         messages = [
@@ -143,6 +146,7 @@ def test_real_local_node_bridge_round_trips_to_python_with_scope_enforced(setup_
         assert process.returncode == 0, process.stderr
         replies = sorted((json.loads(line) for line in process.stdout.splitlines()), key=lambda reply: reply["id"])
         assert len(replies) == 4
+        assert sorted(methods) == ["initialize", "tools/call", "tools/call", "tools/list"]
         assert "relay_list_automations" in {tool["name"] for tool in replies[1]["result"]["tools"]}
         assert replies[2]["result"]["structuredContent"]["project"]["id"] == project["id"]
         assert replies[3]["result"]["isError"] is True
@@ -225,7 +229,8 @@ try{
  process.exitCode=await new Promise((resolve,reject)=>{child.on('exit',resolve);child.on('error',reject);});
 }finally{await native?.dispose();await bridge.dispose();}
 """
-    with _http_transport(app) as url:
+    methods = []
+    with _http_transport(app, methods) as url:
         config.write_text(json.dumps({"backendUrl": url, "tokenFile": str(tmp_path / "no-standalone-token")}))
         messages = [
             {
@@ -290,6 +295,8 @@ try{
         assert process.returncode == 0, process.stderr
         replies = sorted((json.loads(line) for line in process.stdout.splitlines()), key=lambda reply: reply["id"])
         assert len(replies) == 3
+        # Standalone also creates a fallback Automation before the child starts.
+        assert methods == (["tools/call"] if standalone else []) + ["initialize", "tools/call", "tools/call"]
         assert replies[1]["result"]["isError"] is True
         content = replies[2]["result"]["structuredContent"]
         if standalone:

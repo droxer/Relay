@@ -37,3 +37,27 @@ def test_replica_rejects_bad_or_late_messages_and_bounds_readings(monkeypatch):
         assert timer_cache.read(node) is None
 
     asyncio.run(scenario())
+
+
+def test_load_watch_is_owner_scoped_coalesced_and_expires(monkeypatch):
+    async def scenario():
+        now = 100_000
+        monkeypatch.setattr(load, "now_ms", lambda: now)
+        origin = load.ComputerLoads()
+        replica = load.ComputerLoads()
+        message = origin.watch("owner-abc")
+        assert message and "owner-abc" not in message
+        replica.accept(message)
+        assert replica.watched("owner-abc")
+        assert not replica.watched("owner-xyz")
+        now += 5_000
+        assert not replica.watch("owner-abc")
+        now += 30_000
+        replica.accept(message)
+        assert not replica.watched("owner-abc")
+        assert replica.watch("owner-abc")
+        replica.close()
+        origin.close()
+        assert not replica.watched("owner-abc")
+
+    asyncio.run(scenario())

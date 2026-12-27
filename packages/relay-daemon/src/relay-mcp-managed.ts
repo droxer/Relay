@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { relayApiUrl } from 'relay-core/api-url';
-import { boundedJsonResponse, negotiatedVersion } from './relay-mcp-http.js';
+import { allowsLocalReady, boundedJsonResponse, emptyInitialized, negotiatedVersion } from './relay-mcp-http.js';
 import { nativeMcpForwarder, type NativeMcpAddress } from './relay-mcp-native.js';
 const exec = promisify(execFile);
 export const MANAGED_MCP_CONTEXT_ENV = 'RELAY_MCP_RUN_CONTEXT';
@@ -40,10 +40,15 @@ export function createRunMcpProxy(options: {
     fetchFn: typeof fetch;
     signal: AbortSignal;
 }) {
-    type Credential = { token: string; expiresAt: number };
+    type Credential = { token: string; expiresAt: number; localReady?: boolean };
     let credential: Credential | undefined;
     let issuing: Promise<Credential> | undefined;
     const request = async (path: string, token: string, body?: unknown, protocolVersion?: string): Promise<Record<string, unknown> | null> => {
+        if (path === "/mcp" && credential?.token === token) {
+            const local = credential.localReady;
+            credential.localReady = false;
+            if (local && emptyInitialized(body)) return null;
+        }
         const response = await options.fetchFn(relayApiUrl(options.backendUrl, path), {
             method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(protocolVersion ? { 'MCP-Protocol-Version': protocolVersion } : {}) },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'error',
@@ -59,6 +64,8 @@ export function createRunMcpProxy(options: {
         const reply = await boundedJsonResponse(response) as Record<string, unknown>;
         if (!response.ok && !(reply?.jsonrpc === '2.0' && reply.error))
             throw new Error(`Run-scoped Relay MCP request refused (${response.status}).`);
+        if (path === "/mcp" && credential?.token === token && negotiatedVersion(body, reply) && allowsLocalReady(response))
+            credential.localReady = true;
         return reply;
     };
     const currentCredential = async (): Promise<Credential> => {
