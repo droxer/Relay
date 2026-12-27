@@ -130,7 +130,7 @@ export const ThreadRow = memo(function ThreadRow({
   const status: { text: string; tone: "attn" | "run" | "queued" | "err" | "idle" } | null =
     queued
       ? {
-          tone: "idle",
+          tone: "queued",
           text: queued.cause === "offline"
             ? t("thread.queued_offline")
             : queueWait ? t("thread.queued_for", { duration: queueWait }) : t("thread.execution_queued"),
