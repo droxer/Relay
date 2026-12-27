@@ -11,6 +11,7 @@ import { RelayApiError } from "../../api-client/client";
 import { taskAttachmentUrl, uploadTaskAttachment } from "../../api-client/tasks";
 import {
   attachmentExtensionLabel,
+  createAttachmentQueue,
   fileExtension,
   formatAttachmentSize,
   isImageAttachment,
@@ -75,6 +76,7 @@ export function TaskAttachmentsField({
     onChangeRef.current = onChange;
   }, [attachments, onChange]);
 
+  const [enqueueUpload] = useState(createAttachmentQueue);
   const controllersRef = useRef(new Map<string, AbortController>());
   const objectUrlsRef = useRef(new Set<string>());
   const nextKeyRef = useRef(0);
@@ -120,7 +122,7 @@ export function TaskAttachmentsField({
     const controller = new AbortController();
     controllersRef.current.set(key, controller);
     try {
-      const uploaded = await uploadTaskAttachment(file, controller.signal);
+      const uploaded = await enqueueUpload(controller.signal, () => uploadTaskAttachment(file, controller.signal));
       if (!mountedRef.current || controller.signal.aborted) return;
       controllersRef.current.delete(key);
       if (previewUrl) {

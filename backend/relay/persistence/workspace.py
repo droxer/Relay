@@ -11,6 +11,7 @@ from .tables.projects import projects
 from .tables.sessions import agent_runs, sessions
 from .tables.tasks import task_sessions, tasks
 
+THREAD_GOAL_PREVIEW_LENGTH = 512
 ThreadSummaryPosition = tuple[datetime, str] | tuple[datetime, str, bool]
 
 _THREAD_SNAPSHOT = sessions.c.snapshot
@@ -33,6 +34,8 @@ def thread_workspace_statement(dialect: str) -> Any:
 class ThreadListFilter:
     query: str
     kind: Literal["all", "chats", "tasks"]
+    preview: bool = False
+    ids: tuple[str, ...] | None = None
 
 
 def workspace_thread_scope(
@@ -50,6 +53,8 @@ def workspace_thread_scope(
     if agent_id is not None:
         joined = select(agent_runs.c.session_id).where(agent_runs.c.logical_agent_id == agent_id)
         filters.append(or_(sessions.c.snapshot["ownerAgentId"].as_string() == agent_id, sessions.c.id.in_(joined)))
+    if thread_filter is not None and thread_filter.ids is not None:
+        filters.append(sessions.c.id.in_(thread_filter.ids))
     if thread_filter is not None and thread_filter.query:
         filters.append(or_(
             sessions.c.title.icontains(thread_filter.query, autoescape=True),

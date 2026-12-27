@@ -71,6 +71,10 @@ export function mergeSessionSummaries(
     return {
       ...existing,
       ...summaryFields(summary),
+      // The opening prompt is immutable. A compact poll must never shorten a hydrated transcript.
+      ...(summary.taskGoalTruncated && !existing.taskGoalTruncated
+        ? { taskGoal: existing.taskGoal, taskGoalTruncated: undefined }
+        : { taskGoalTruncated: summary.taskGoalTruncated }),
       // At the same revision a late list response can carry an older label than
       // the exact record. Keep the detail label and still update derived activity.
       ...(keepDetailTitle && existing.title ? { title: existing.title } : {}),
@@ -88,6 +92,20 @@ export function mergeSessionSummaries(
 /** Threads per page of the thread list: the polled first page and each older
  *  page the rail loads as the reader scrolls. */
 export const THREAD_PAGE_SIZE = 20;
+
+export function activeThread(row: Pick<SessionSummary, "execution" | "status">): boolean {
+  return row.execution ? !["terminal", "recovery_required"].includes(row.execution.phase) : row.status === "running";
+}
+
+export function olderActiveIds(rows: RelaySession[]): string[] {
+  return rows.slice(THREAD_PAGE_SIZE).filter(activeThread).map(row => row.id).sort();
+}
+
+/** Keep row order and ignore any row changed by a stream or another request during lookup. */
+export function reconcileOlderThreads(current: RelaySession[], requested: Map<string, RelaySession>, page: SessionSummary[]) {
+  const replacements = new Map(mergeSessionSummaries([...requested.values()], page).map(row => [row.id, row]));
+  return current.flatMap(row => requested.get(row.id) === row ? replacements.get(row.id) ?? [] : row);
+}
 
 /**
  * The polled first page folded into the loaded list. Older pages the reader

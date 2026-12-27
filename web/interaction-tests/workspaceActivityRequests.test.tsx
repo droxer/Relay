@@ -24,7 +24,7 @@ it("reuses settled Activity reads and polls more frequently once a run appears",
     expect(requests).not.toHaveBeenCalled();
     view.rerender({ open: true });
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(requests.mock.calls.map(([path]) => path)).toEqual(["/api/v1/workspace/brief?teamId=team&view=activity&threadLimit=20"]);
+    expect(requests.mock.calls.map(([path]) => path)).toEqual(["/api/v1/workspace/brief?teamId=team&view=activity&threadLimit=20&relayPreview=1"]);
     view.rerender({ open: false });
     view.rerender({ open: true });
     await act(() => vi.advanceTimersByTimeAsync(14_999));

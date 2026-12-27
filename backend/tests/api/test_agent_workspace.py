@@ -129,15 +129,28 @@ def test_workspace_activity_pages_history_without_reloading_live_work(monkeypatc
     expected = [
         store.create_session({
             "workspacePath": "/workspace", "ownerUserId": ALICE, "ownerAgentId": agent["id"],
-            "taskGoal": f"Thread {index}",
+            "taskGoal": f"Thread {index}" + ("x" * 4096),
         })
         for index in range(43)
     ]
     assert client.post("/api/v1/auth/login", json={"username": "alice", "password": "userpass"}).status_code == 200
     path = f"/api/v1/workspace/brief?view=activity&agentId={agent['id']}"
+    task = app.state.task_store.create_task({
+        "ownerUserId": ALICE, "title": "Large linked Task", "description": "x" * 65536,
+    })
+    app.state.task_store.assign_task(task["id"], "codex", agent["id"])
+    app.state.task_store.update_task(task["id"], {"status": "review"})
+    compact = app.state.task_store.list_task_summaries(user_id=ALICE, limit=10, activity_view=True)
+    assert "description" not in compact[0] and "lastActivity" not in compact[0]
     head = client.get(f"{path}&threadLimit=20")
     assert head.status_code == 200
     payload = head.json()
+    assert payload["tasks"] == client.get(f"/api/v1/workspace/brief?agentId={agent['id']}").json()["tasks"]
+    assert payload["tasks"][0]["id"] == task["id"]
+    assert payload["tasks"][0]["isRoutine"] is False
+    preview = client.get(f"{path}&threadLimit=20&relayPreview=1").json()["sessions"]
+    assert len(preview[0]["taskGoal"]) == 512 and preview[0]["taskGoalTruncated"]
+    assert len(payload["sessions"][0]["taskGoal"]) > 4096
     assert len(payload["sessions"]) == 20
     assert client.get(f"{path}&threadLimit=20", headers={"If-None-Match": head.headers["ETag"]}).status_code == 304
 

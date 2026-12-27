@@ -21,7 +21,7 @@ export type SessionHeadCache = {
 
 export async function listSessionSummaries(
   signal?: AbortSignal,
-  page?: { limit: number; cursor?: string; includeActivity?: boolean; projectId?: string; query?: string; kind?: ThreadKindFilter },
+  page?: { limit: number; cursor?: string; includeActivity?: boolean; preview?: boolean; projectId?: string; query?: string; kind?: ThreadKindFilter },
   headCache?: SessionHeadCache,
 ): Promise<SessionSummariesResponse> {
   const params = new URLSearchParams({ view: "summary" });
@@ -31,6 +31,7 @@ export async function listSessionSummaries(
   if (page?.projectId) params.set("projectId", page.projectId);
   if (page?.query) params.set("q", page.query);
   if (page?.kind && page.kind !== "all") params.set("kind", page.kind);
+  if (page?.preview) params.set("relayPreview", "1");
   const path = `/threads?${params}`;
   if (!headCache) return apiJson(path, { signal, guard: sessionSummariesGuard });
   const cached = headCache.path === path ? headCache.page : undefined;
@@ -67,6 +68,29 @@ export async function listSessionSummaries(
     headCache.etag = response.headers.get("etag") ?? undefined;
   }
   return result;
+}
+
+const lookupPath = "/threads/summary-lookup";
+
+export function lookupThreadSummaries(ids: string[], signal: AbortSignal) {
+  return apiJson<SessionSummariesResponse>(lookupPath, {
+    method: "POST", body: { ids }, signal, guard: sessionSummariesGuard,
+  });
+}
+
+export async function matchingThreadGoals(ids: string[], query: string, signal: AbortSignal) {
+  const matches: string[] = [];
+  for (let start = 0; start < ids.length; start += 50) {
+    const batch = ids.slice(start, start + 50);
+    const result = await apiJson<{ ids: string[] }>(lookupPath, {
+      method: "POST", body: { ids: batch, query }, signal,
+    });
+    if (!Array.isArray(result?.ids) || !result.ids.every(id => batch.includes(id))) {
+      throw new RelayApiShapeError(lookupPath, "ids", "invalid Thread matches", 200);
+    }
+    matches.push(...result.ids);
+  }
+  return matches;
 }
 
 /** One thread's last server-validated snapshot, owned by its Account's QueryClient. */

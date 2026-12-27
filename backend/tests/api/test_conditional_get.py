@@ -291,6 +291,8 @@ def test_unchanged_thread_page_skips_building_summaries(monkeypatch, tmp_path):
 
     with monkeypatch.context() as scoped:
         scoped.setattr(client.app.state.session_store, "list_session_summary_page", unexpected_page)
+        scoped.setattr(client.app.state.task_store, "thread_list_task_links", unexpected_page)
+        scoped.setattr(client.app.state.task_store, "count_home_tasks_needing_attention", unexpected_page)
         assert client.get(path, headers=validator).status_code == 304
 
     task = client.post("/api/v1/tasks", json={"title": "Needs review"}).json()
@@ -298,9 +300,16 @@ def test_unchanged_thread_page_skips_building_summaries(monkeypatch, tmp_path):
     activity_changed = client.get(path, headers=validator)
     assert activity_changed.status_code == 200
     assert activity_changed.json()["homeTaskNeedsYou"] == 1
+    store = client.app.state.task_store
+    store.link_session(task["id"], initial.json()["sessions"][0]["id"])
+    linked = client.get(path, headers={"If-None-Match": activity_changed.headers["etag"]})
+    assert linked.json()["sessions"][0]["taskActivity"]["origin"]["title"] == "Needs review"
+    store.update_task(task["id"], {"title": "Renamed"})
+    renamed = client.get(path, headers={"If-None-Match": linked.headers["etag"]})
+    assert renamed.json()["sessions"][0]["taskActivity"]["origin"]["title"] == "Renamed"
 
     assert client.post("/api/v1/threads", json={"taskGoal": "New thread"}).status_code == 201
-    assert client.get(path, headers={"If-None-Match": activity_changed.headers["etag"]}).status_code == 200
+    assert client.get(path, headers={"If-None-Match": renamed.headers["etag"]}).status_code == 200
 
 
 def test_task_directory_revalidates_before_hydrating_pages(monkeypatch, tmp_path):
@@ -554,3 +563,29 @@ def test_sliding_window_reuses_only_a_verified_overlap():
         assert result["events"] == [events[1], events[-1]]
     events[5]["text"] = "corrected"
     assert compact_mutation_snapshot(store, snapshot, request)["events"] == events[1:]
+
+
+def test_thread_goal_previews_keep_search_and_detail(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    goal = "界" * 32768 + " Search beyond the preview"
+    thread = client.post("/api/v1/threads", json={"taskGoal": goal}).json()
+    path = "/api/v1/threads?view=summary&limit=20&include=activity"
+    full = client.get(path)
+    assert full.json()["sessions"][0]["taskGoal"] == goal
+    preview = client.get(path + "&relayPreview=1", headers={"If-None-Match": full.headers["etag"]})
+    row = preview.json()["sessions"][0]
+    assert row["taskGoal"] == goal[:512] and row["taskGoalTruncated"]
+    assert len(preview.content) < 4096
+    assert client.get(f"/api/v1/threads/{thread['id']}").json()["taskGoal"] == goal
+    lookup = "/api/v1/threads/summary-lookup"
+    body = {"ids": [thread["id"]]}
+    assert client.post(lookup, json=body).json()["sessions"] == [row]
+    assert client.post(lookup, json={**body, "query": "BEYOND"}).json() == body
+    assert client.post(lookup, json={**body, "query": "missing"}).json() == {"ids": []}
+    assert client.post(lookup, json={"ids": [thread["id"]] * 51}).status_code == 400
+    stranger = TestClient(client.app)
+    assert stranger.post(lookup, json=body).status_code == 401
+    client.app.state.auth_store.create_account("other", "kestrel-vault-7720", email="other@example.com")
+    stranger.post("/api/v1/auth/login", json={"username": "other", "password": "kestrel-vault-7720"}).raise_for_status()
+    assert stranger.post(lookup, json=body).json()["sessions"] == []
+    assert stranger.post(lookup, json={**body, "query": "beyond"}).json()["ids"] == []

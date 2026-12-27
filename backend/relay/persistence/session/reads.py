@@ -37,7 +37,7 @@ from ..engine import store_transaction
 from .. import sql
 from ..tables.sessions import POSTGRES_QUEUED_THREAD, SQLITE_QUEUED_THREAD
 from ..tables.tasks import tasks
-from ..workspace import ThreadListFilter, ThreadSummaryPosition, thread_workspace_statement, workspace_task_scope, workspace_thread_scope
+from ..workspace import THREAD_GOAL_PREVIEW_LENGTH, ThreadListFilter, ThreadSummaryPosition, thread_workspace_statement, workspace_task_scope, workspace_thread_scope
 from ..tables.daemon import active_run_request, run_requests, runs as daemon_runs
 from .rows import (
     _canonical_database_session_id,
@@ -490,6 +490,16 @@ class SessionReadRows(SessionStoreState):
             for row in page
         ], position
 
+    def matching_thread_goals(self, owner: str, ids: tuple[str, ...], query: str) -> list[str]:
+        # Match the browser's Unicode lowercase semantics even on SQLite.
+        sessions = self.sessions
+        statement = select(sessions.c.id, sessions.c.task_goal).where(
+            *workspace_thread_scope(sessions, owner), sessions.c.id.in_(ids),
+        )
+        needle = query.lower()
+        with store_transaction(self.engine) as conn:
+            return [str(key) for key, goal in conn.execute(statement) if needle in goal.lower()]
+
     def list_session_summary_page(
         self,
         *,
@@ -503,7 +513,7 @@ class SessionReadRows(SessionStoreState):
     ) -> tuple[list[dict[str, Any]], ThreadSummaryPosition | None]:
         """Page newest first within each group, with pinned Project discussions first."""
         # Project JSON fields in SQL: completed run logs never cross the wire.
-        fields = (
+        fields: tuple[str, ...] = (
             "daemonNodeId",
             "managedNodeId",
             "workspacePath",
@@ -541,6 +551,10 @@ class SessionReadRows(SessionStoreState):
                 self.sessions, owner_user_id, project_id=project_id, team_id=team_id, agent_id=agent_id,
                 thread_filter=thread_filter,
             ))
+        preview = thread_filter and thread_filter.preview
+        if preview:
+            fields = tuple(key for key in fields if key != "taskGoal")
+            statement = statement.add_columns(func.substr(sessions.c.task_goal, 1, THREAD_GOAL_PREVIEW_LENGTH + 1).label("goal"))
         page_size = max(1, limit)
         # One extra row says whether another page exists without a COUNT.
         statement = self._summary_page_scope(statement, before, thread_filter).limit(page_size + 1)
@@ -581,6 +595,7 @@ class SessionReadRows(SessionStoreState):
         statement = select(
             candidates.c.id, candidates.c.version, candidates.c.updated_at.label(_POSITION_COLUMN),
             *(columns[field].label(field) for field in fields),
+            *([candidates.c.goal.label("taskGoal")] if preview else []),
             pinned.label("discussionPinned"), workflow.label("workflowStatus"),
             func.coalesce(count, 0).label("runCount"),
             running.label("hasRunningAgent"), completed.label("hasCompletedRun"),
@@ -645,7 +660,7 @@ class SessionReadRows(SessionStoreState):
     def list_workspace_threads(
         self, *, owner_user_id: str, project_id: str | None = None,
         team_id: str | None = None, agent_id: str | None = None,
-        limit: int | None = None, before: SummaryPosition | None = None,
+        limit: int | None = None, before: SummaryPosition | None = None, preview: bool = False,
     ) -> tuple[list[dict[str, Any]], SummaryPosition | None]:
         """Rows for Activities, including Threads an Agent joined after creation."""
         sessions = self.sessions
@@ -653,9 +668,11 @@ class SessionReadRows(SessionStoreState):
         pg = self.engine.dialect.name == "postgresql"
         runs = "sessions.snapshot->'agentRuns'" if pg else "json_extract(sessions.snapshot, '$.agentRuns')"
         array_length = "jsonb_array_length" if pg else "json_array_length"
-        fields = ("title", "taskGoal", "status", "updatedAt")
+        fields = ("title", "status", "updatedAt")
+        goal = func.substr(sessions.c.task_goal, 1, THREAD_GOAL_PREVIEW_LENGTH + 1) if preview else sessions.c.task_goal
         statement = (
             select(sessions.c.id, sessions.c.updated_at.label(_POSITION_COLUMN),
+                   goal.label("taskGoal"),
                    *(snapshot[field].as_string().label(field) for field in fields),
                    literal_column(f"COALESCE({array_length}({runs}), 0)").label("runCount"))
             .where(*workspace_thread_scope(

@@ -202,15 +202,16 @@ describe("TaskDrawer attachments", () => {
     const csvFile = makeFile("metrics.csv", "text/csv", "a,b\n1,2");
     fireEvent.change(fileInput!, { target: { files: [pngFile, csvFile] } });
 
-    // PNG is pending -> submit is disabled while upload is in flight.
-    expect(await screen.findByText(/backlog\.attachment_uploading/)).toBeTruthy();
+    // Both drafts are pending, but only one request may be in flight.
+    await waitFor(() => expect(resolvePng).toBeDefined());
+    expect(screen.getAllByText(/backlog\.attachment_uploading/)).toHaveLength(2);
+    expect(csvAttempts).toBe(0);
     expect((screen.getByRole("button", { name: "backlog.create_task" }) as HTMLButtonElement).disabled).toBe(true);
 
-    // CSV failed on first attempt -> shows server error and Retry button.
-    expect(await screen.findByText("Temporary storage error")).toBeTruthy();
-
-    // Finish PNG upload.
+    // Finishing the PNG starts the CSV, which fails on the first attempt.
     resolvePng(new Response(JSON.stringify(pngAtt), { status: 201 }));
+    expect(await screen.findByText("Temporary storage error")).toBeTruthy();
+    expect(csvAttempts).toBe(1);
     await waitFor(() => {
       expect(screen.queryByText(/backlog\.attachment_uploading/)).toBeNull();
     });

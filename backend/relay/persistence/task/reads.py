@@ -18,13 +18,14 @@ from sqlalchemy import (
     func,
     or_,
     select,
+    true,
     tuple_,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
 from ...core.permission_requests import DEFAULT_TASK_PERMISSION_MODE
 from ..engine import store_transaction
-from ..sql import names_no_uuid_row
+from ..sql import jsonb_fields, names_no_uuid_row
 from ..tables.sessions import sessions
 from ..workspace import workspace_task_scope
 from .flow import user_wip_limit, wip_count_query
@@ -437,6 +438,7 @@ class TaskReadRows(TaskStoreState):
         task_ids: list[str] | None = None, project_id: str | None = None,
         assigned_agent_id: str | None = None, assigned_team_id: str | None = None,
         statuses: frozenset[str] | None = None, scope: str | None = None, computer_id: str | None = None,
+        activity_view: bool = False,
     ) -> list[dict[str, Any]]:
         statement = (
             select(
@@ -488,6 +490,8 @@ class TaskReadRows(TaskStoreState):
                 statement = statement.where(func.coalesce(self.tasks.c.snapshot["sourceRoutineId"].as_string(), "") == "")
         if limit is not None:
             statement = statement.limit(max(1, limit))
+        if activity_view:
+            return self._activity_tasks(statement)
         with store_transaction(self.engine) as conn:
             rows = conn.execute(statement).mappings().all()
         return [
@@ -505,6 +509,29 @@ class TaskReadRows(TaskStoreState):
             }
             for row in rows
         ]
+
+    def _activity_tasks(self, statement: Any) -> list[dict[str, Any]]:
+        # Limit before unpacking JSON. Exclude descriptions, attachments and lastActivity.
+        fields = (
+            "id", "title", "status", "priority", "ownerUserId", "projectId", "assigneeUserId",
+            "assignedAgent", "assignedAgentId", "assignedTeamId", "dueDate", "isRoutine",
+            "routineReporting", "routineTriggers", "routineState", "routineNextRunAt",
+            "linkedSessionIds", "waitingRequest", "waitingReason", "waitingSessionId",
+            "deletedAt", "updatedAt", "createdAt",
+        )
+        page = statement.add_columns(self.tasks.c.updated_at, self.tasks.c.id).subquery()
+        if self.engine.dialect.name == "postgresql":
+            document = jsonb_fields(page.c.summary, *fields)
+            query = select(*document.c).select_from(page.join(document, true()))
+        else:
+            # SQLite JSON extraction otherwise turns a Boolean into a JSON number.
+            query = select(*(
+                (page.c.summary[key].as_boolean() if key == "isRoutine" else page.c.summary[key]).label(key)
+                for key in fields
+            ))
+        with store_transaction(self.engine) as conn:
+            rows = conn.execute(query.order_by(page.c.updated_at.desc(), page.c.id.desc())).mappings()
+            return [{key: value for key, value in row.items() if value is not None} for row in rows]
 
     def find_tasks_by_external_refs(self, refs: list[str]) -> list[dict[str, Any]]:
         """Live tasks imported from any of ``refs`` (``externalSource.ref``)."""

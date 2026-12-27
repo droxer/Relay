@@ -45,11 +45,11 @@ export function getWorkspaceBrief(input: WorkspaceScope = {}, signal?: AbortSign
 export function getWorkspaceActivity(
   input: WorkspaceScope, signal?: AbortSignal, cache?: PrivateResponseCache<WorkspaceActivityResponse>,
 ): Promise<WorkspaceActivityResponse> {
-  return privateConditionalJson(`${workspaceBriefPath(input, "activity")}&threadLimit=20`, signal, cache);
+  return privateConditionalJson(`${workspaceBriefPath(input, "activity")}&threadLimit=20&relayPreview=1`, signal, cache);
 }
 
 export function getOlderWorkspaceThreads(input: WorkspaceScope, cursor: string, signal?: AbortSignal): Promise<WorkspaceActivityThreads> {
-  return apiJson(`${workspaceBriefPath(input, "activity")}&threadLimit=20&threadCursor=${encodeURIComponent(cursor)}`, { signal });
+  return apiJson(`${workspaceBriefPath(input, "activity")}&threadLimit=20&relayPreview=1&threadCursor=${encodeURIComponent(cursor)}`, { signal });
 }
 
 export function listProjectWorkspaceFiles(

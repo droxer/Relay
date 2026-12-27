@@ -13,7 +13,7 @@ export type ThreadHistory = { eventStart: number; events: RelaySession["events"]
  * and historical permission decisions must not survive in the directory. */
 function summaryOf(session: RelaySession & Partial<SessionSummary>): SessionSummary {
   return {
-    id: session.id, title: session.title, taskGoal: session.taskGoal,
+    id: session.id, title: session.title, taskGoal: session.taskGoal, taskGoalTruncated: session.taskGoalTruncated,
     status: session.status, phase: session.phase, createdAt: session.createdAt, updatedAt: session.updatedAt,
     workspacePath: session.workspacePath, workspaceLayout: session.workspaceLayout, workspaceSubpath: session.workspaceSubpath,
     ownerUserId: session.ownerUserId, ownerAgentId: session.ownerAgentId,

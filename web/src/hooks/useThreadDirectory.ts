@@ -64,6 +64,7 @@ interface ThreadDirectoryInput {
   projects: readonly ProjectRailItem[];
   routedProjectId: string | null;
   threadQuery: string;
+  beyondPreview?: ReadonlySet<string>;
   /** The threads rail's project quick filter; every thread when omitted. */
   threadProjectFilter?: ThreadProjectFilter;
   /** The threads rail's task/chat quick filter; every thread when omitted. */
@@ -83,6 +84,7 @@ export function useThreadDirectory({
   projects,
   routedProjectId,
   threadQuery,
+  beyondPreview,
   threadProjectFilter = THREAD_PROJECT_FILTER_ALL,
   threadKindFilter = THREAD_KIND_FILTER_ALL,
   tasks,
@@ -152,9 +154,9 @@ export function useThreadDirectory({
   if (held.candidates !== candidates) setHeld({ candidates, items: threadItems });
 
   const filteredThreads = useMemo(
-    () => threadItems.filter((item) => matchesThreadQuery(item.session, threadQuery)
+    () => threadItems.filter((item) => (matchesThreadQuery(item.session, threadQuery) || beyondPreview?.has(item.session.id))
       || Boolean(item.projectName?.toLowerCase().includes(threadQuery.trim().toLowerCase()))),
-    [threadItems, threadQuery],
+    [threadItems, threadQuery, beyondPreview],
   );
 
   // A project stays listed when it is the routed one, when its own name
@@ -172,10 +174,10 @@ export function useThreadDirectory({
         project.id === routedProjectId
         || matchingProjectIds.has(project.id)
         || threadItems.some(
-          (item) => item.session.projectId === project.id && matchesThreadQuery(item.session, threadQuery),
+          (item) => item.session.projectId === project.id && (matchesThreadQuery(item.session, threadQuery) || beyondPreview?.has(item.session.id)),
         ),
     );
-  }, [projects, route, routedProjectId, threadItems, threadQuery]);
+  }, [projects, route, routedProjectId, threadItems, threadQuery, beyondPreview]);
 
   const projectFilterOptions = useMemo(
     () => computerId ? [] : threadProjectOptions(projects, threadItems),
@@ -197,9 +199,9 @@ export function useThreadDirectory({
     );
     return threadItems.filter((item) => {
       if (!item.session.projectId || (routedProjectId && item.session.projectId !== routedProjectId) || !projects.some((project) => project.id === item.session.projectId)) return false;
-      return !query || matchingProjectIds.has(item.session.projectId) || matchesThreadQuery(item.session, threadQuery);
+      return !query || matchingProjectIds.has(item.session.projectId) || matchesThreadQuery(item.session, threadQuery) || beyondPreview?.has(item.session.id);
     });
-  }, [filteredThreads, projectFilter, threadKindFilter, projects, route, routedProjectId, threadItems, threadQuery]);
+  }, [filteredThreads, projectFilter, threadKindFilter, projects, route, routedProjectId, threadItems, threadQuery, beyondPreview]);
 
   return { threadItems, filteredThreads, directoryProjects, directoryThreads, projectFilterOptions, projectFilter };
 }

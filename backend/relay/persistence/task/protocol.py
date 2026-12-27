@@ -168,6 +168,7 @@ class TaskStore(Protocol):
         statuses: frozenset[str] | None = None,
         scope: str | None = None,
         computer_id: str | None = None,
+        activity_view: bool = False,
     ) -> list[dict[str, Any]]: ...
     def workspace_task_counts(
         self,

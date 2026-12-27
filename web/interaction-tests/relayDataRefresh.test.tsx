@@ -9,7 +9,7 @@ import { homeQueue } from "../src/lib/homeQueue";
 import { useTaskRoute } from "../src/hooks/useLocationPathname";
 import { useRelayData } from "../src/hooks/useRelayData";
 import { useThreadTaskContext } from "../src/hooks/useThreadTaskContext";
-import { listDaemonNodes, listSandboxes, listSessionSummaries, listTasks } from "../src/api";
+import { listDaemonNodes, listSandboxes, listSessionSummaries, listTasks, lookupThreadSummaries } from "../src/api";
 import { setSessionStreamConnected } from "../src/lib/sessionStreamStatus";
 import { RELAY_POLL_INTERVALS_MS } from "../src/lib/relayPolling";
 import * as routes from "../src/lib/appRoute";
@@ -17,6 +17,7 @@ import * as routes from "../src/lib/appRoute";
 vi.mock("../src/api", () => ({
   listSandboxes: vi.fn(),
   listDaemonNodes: vi.fn(async () => ({ nodes: [] })),
+  lookupThreadSummaries: vi.fn(),
   listSessionSummaries: vi.fn(async () => ({ sessions: [] })),
   listTasks: vi.fn(async () => ({ tasks: [] })),
   listProjects: vi.fn(async () => ({ projects: [] })),
@@ -53,6 +54,30 @@ it("backs the sessions poll off while the session stream is connected", async ()
   const projects = client.getQueryCache().find({ queryKey: ["relay", "projects"], exact: true });
   expect(projects?.observers[0]?.options.refetchInterval).toBe(RELAY_POLL_INTERVALS_MS.projects);
   view.unmount(); client.clear();
+});
+
+it("reconciles a running history row without speeding up the settled head", async () => {
+  const now = new Date().toISOString();
+  const row = {
+    id: "old", status: "completed", phase: "completed", taskGoal: "Old", workspacePath: "/workspace",
+    createdAt: now, updatedAt: now, eventCount: 1, runCount: 1, artifactCount: 0,
+  } as const;
+  vi.mocked(listSessionSummaries).mockResolvedValueOnce({
+    sessions: Array.from({ length: 20 }, (_, i) => ({ ...row, id: String(i) })), nextCursor: "next",
+  }).mockResolvedValueOnce({ sessions: [{ ...row, status: "running" }] });
+  let finish!: (page: SessionSummariesResponse) => void;
+  vi.mocked(lookupThreadSummaries).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const { client, view } = setup();
+  await waitFor(() => expect(view.result.current.hasMoreSessions).toBe(true));
+  await act(async () => view.result.current.loadMoreSessions());
+  await waitFor(() => expect(lookupThreadSummaries).toHaveBeenCalledWith(["old"], expect.any(AbortSignal)));
+  const head = client.getQueryCache().find({ queryKey: ["relay", "sessions"], exact: true })!;
+  const interval = head.observers[0]?.options.refetchInterval;
+  expect(typeof interval === "function" && interval(head)).toBe(RELAY_POLL_INTERVALS_MS.idleCollections);
+  act(() => finish({ sessions: [{ ...row, eventCount: 2 }] }));
+  await waitFor(() => expect(view.result.current.sessions.at(-1)?.status).toBe("completed"));
+  view.unmount();
+  client.clear();
 });
 
 it.each(["notification", "reconnect", "return to Activity"])("shows a Task Thread after %s without waiting for the list poll", async (trigger) => {
