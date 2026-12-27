@@ -14,66 +14,69 @@
   /* Dark register — Cool obsidian (clean neutral-slate dark, never muddy).
      Cards and floating surfaces lift in crisp lightness steps; active navigation
      and focus rings carry the mineral teal signature. */
-  --surface-0: #101619; /* cool obsidian canvas */
+  --surface-0: #0f1417; /* cool obsidian canvas */
   --surface-1: #191f23; /* cards and panels */
-  --surface-2: #1e2429; /* fills, search, hover */
-  --surface-3: #252b30; /* floating surfaces and selected segments */
+  --surface-2: #22292e; /* fills, search, hover */
+  --surface-3: #2a3236; /* floating surfaces and selected segments */
 
   /* Zone surfaces — the three-pane shell (rail → list → canvas) reads as a
      quiet elevation ladder in BOTH registers. Dark: rail sits a subtle step off
      the canvas so chrome recedes; light: rail and frame share the cool mist
      ground while work sits on crisp white sheets (Framed Sheet). */
-  --surface-rail: #0c1114;
-  --surface-list: #141a1e;
+  --surface-rail: #0a0e11;
+  --surface-list: #141a1d;
   /* Group and lane headers sit one step off the canvas. */
-  --surface-band: #1b2226;
+  --surface-band: #1f262a;
 
   /* Ink — every tier that can carry TEXT clears WCAG 1.4.3 (4.5:1) against
-     the worst plane it can land on, which is --surface-3, not the canvas. */
-  --ink-1: #f1f6f6; /* headings, emphasis */
-  --ink-2: #d6dde6; /* body */
-  --ink-3: #b8c2cf; /* secondary labels — clears AA even on hovered control fills */
-  --ink-4: #aeb9c7; /* timestamps, meta, disabled — clears AA on hovered and selected surfaces */
+     the worst plane it can land on, which is --surface-3, not the canvas.
+     Aligned to cool obsidian (224–229°) with restrained chroma so secondary
+     labels never drift blue-slate away from headings and panels. */
+  --ink-1: #f5f9f9; /* headings, emphasis */
+  --ink-2: #dce4e7; /* body */
+  --ink-3: #c6d0d4; /* secondary labels — clears AA even on hovered control fills */
+  --ink-4: #b6c1c6; /* timestamps, meta, disabled — clears AA on hovered and selected surfaces */
 
-  /* Quiet architectural hairlines that separate dark planes cleanly. */
-  --line-1: color-mix(in srgb, var(--ink-1) 11%, transparent); /* structural hairline */
-  --line-2: #1e2429; /* soft hairline */
+  /* Quiet architectural hairlines that separate dark planes cleanly.
+     Both tiers mix from --ink-1 so soft rules stay visible on --surface-2 too. */
+  --line-1: color-mix(in srgb, var(--ink-1) 18%, transparent); /* structural hairline */
+  --line-2: color-mix(in srgb, var(--ink-1) 11%, transparent); /* soft hairline */
 
   /* Achromatic ink actions: crisp chalk on dark, cool charcoal on light. Signal
      blue remains exclusive to live execution. Selection uses a clean 8% wash with
      a mineral teal focus and selection marker. */
-  --action: #f1f6f6;
+  --action: #f5f9f9;
   --action-hover: #ffffff;
   --selection-wash-strength: 8%;
-  --action-soft: color-mix(in srgb, #f1f6f6 8%, transparent);
-  --on-action: #101619;
+  --action-soft: color-mix(in srgb, #f5f9f9 8%, transparent);
+  --on-action: #0f1417;
 
   /* UI signature — Mineral teal.
      The shared roles stylesheet lends it to --signature: focus rings, active
      selection markers, workflow selection and inline mentions. */
-  --brand-lead: #50d6c3;
+  --brand-lead: #57e0cc;
   /* Deep mineral teal for an inverted --action plate (chalk in dark, charcoal
      in light): mirrors the opposite register's --brand-lead. */
-  --brand-lead-on-action: #006d68;
+  --brand-lead-on-action: #005d58;
 
   /* Status ink retains green, amber and crimson meanings. Every tone clears
      the small-text contrast floor on all content and navigation planes. */
-  --ok: #6be088;   /* success — leaf green, widened off Mineral Teal */
-  --warn: #f2c95c; /* warning — clear amber gold */
+  --ok: #72e890;   /* success — leaf green, widened off Mineral Teal */
+  --warn: #f5cf63; /* warning — clear amber gold */
   /* Ink for the warning BADGE — text on its own tint. */
-  --warn-badge: #f2c95c;
-  --err: #ff98a2;  /* critical — lifted coral-red for dark canvas */
+  --warn-badge: #f5cf63;
+  --err: #ff9ea6;  /* critical — lifted coral-red pinned at AA on selected --surface-3 badges */
   /* Dark ink on the lifted critical fill. */
   --on-err: #1a0c10;
 
   /* Live — work an agent is doing RIGHT NOW. Signal blue is the one hue that
      says "an agent is working". */
-  --live: #7ab8ff; /* signal blue — never purple */
+  --live: #82beff; /* signal blue — never purple */
 
   /* Status MARKS — the same four meanings painted as an AREA: chart bars,
      donut arcs, progress segments and the legend swatches beside them. */
   --ok-mark: #36bd63;
-  --err-mark: #e53e50;
+  --err-mark: #ef4d5c;
   --warn-mark: #d9a021;
   --live-mark: #4c8ef7;
   /* Strength of --tone-tint washes in roles.css. */
@@ -81,7 +84,7 @@
 
   /* Link ink — wayfinding: anchors in prose. Ink, set apart by its
      underline, never a hue. */
-  --link-ink: #f1f6f6;
+  --link-ink: #f5f9f9;
   --link-ink-strong: #ffffff;
 
   /* Code tokens — the ONE place hue is allowed to carry structure rather
@@ -114,13 +117,13 @@
      other tone and to the status hues, and set paler than their neighbours
      (teal, rose) so lightness separates them where hue is close. */
   --tag-1: #f0a06c; /* apricot — warm accent, clear of Mineral Teal */
-  --tag-2: #80a8f5; /* cobalt — distinct blue-violet, clear of --brand-lead */
+  --tag-2: #80a8f5; /* cobalt — distinct blue, clear of --brand-lead */
   --tag-3: #b0cf70; /* moss */
-  --tag-4: #d4b85e; /* ochre — pulled deeper off --warn */
-  --tag-5: #dc8f72; /* clay */
-  --tag-6: #e382a8; /* rose */
-  --tag-7: #f7a4cb; /* blush — cooler pink, distinct from --err; no purple tone */
-  --tag-8: #70bfe6; /* sky */
+  --tag-4: #cc9c46; /* ochre — pulled deeper off --warn */
+  --tag-5: #d48470; /* clay — separated from apricot */
+  --tag-6: #df80aa; /* rose — cooler pink, clear of --err */
+  --tag-7: #f59ec4; /* blush — cooler pink, distinct from --err; no purple tone */
+  --tag-8: #6ec0e2; /* sky */
 
 
   /* "Two hues" is a claim about MEANING, not pigment, and the distinction
@@ -147,14 +150,14 @@
      a hex that nothing proves still matches the register it mirrors, which is
      the exact drift these tokens exist to prevent. Add a tier when something
      paints it. */
-  --dark-canvas: #101619;
+  --dark-canvas: #0f1417;
   --dark-surface: #191f23;
-  --dark-ink: #f1f6f6;
-  --dark-line: color-mix(in srgb, #ffffff 14%, transparent);
-  --dark-action: #f1f6f6;
+  --dark-ink: #f5f9f9;
+  --dark-line: color-mix(in srgb, var(--ink-1) 18%, transparent);
+  --dark-action: #f5f9f9;
 
-  --light-canvas: #f5f8f8;
-  --light-action: #192225;
+  --light-canvas: #eef3f4;
+  --light-action: #121a1c;
 
   /* Document paper — artifact/file previews assume a white page in every
      register, matching how the document would print. */
@@ -173,57 +176,57 @@
    white inset work sheets (#ffffff), architectural hairlines, and cool charcoal
    actions with mineral teal signature marks. */
 html[data-theme="light"] {
-  --field-border-strength: 22%;
+  --field-border-strength: 28%;
   /* Cool mist frame separates chrome cleanly from crisp white work sheets. */
-  --surface-0: #f5f8f8;
+  --surface-0: #eef3f4;
   --surface-1: #ffffff;
-  --surface-2: #edf2f2; /* recessed cool-mist fill below white sheets */
+  --surface-2: #e5eced; /* recessed cool-mist fill below white sheets */
   --surface-3: #ffffff; /* top plane */
 
   /* Framed sheet: sidebar and chrome share the cool mist frame; list sits cleanly between frame and white sheets. */
-  --surface-rail: #f5f8f8;
-  --surface-list: #fafcfc;
+  --surface-rail: #ecf1f2;
+  --surface-list: #f6f9f9;
   /* Group and lane headers sit on a quiet cool mist tint. */
-  --surface-band: #f2f6f6;
+  --surface-band: #eaf0f1;
 
-  /* Crisp neutral text; every tier clears AA with headroom on recessed fills and 8% selection washes. */
-  --ink-1: #192225; /* cool deep ink */
-  --ink-2: #2c3645; /* body ink */
-  --ink-3: #4b5563; /* secondary — clears AA on selected --surface-2 */
-  --ink-4: #525d6b; /* timestamps, meta — clears AA on selected --surface-2 */
+  /* Crisp mineral text (218–222°); every tier clears AA with headroom on recessed fills and 8% selection washes. */
+  --ink-1: #121a1c; /* cool deep ink */
+  --ink-2: #252e31; /* body ink */
+  --ink-3: #3f4a4e; /* secondary — clears AA on selected --surface-2 */
+  --ink-4: #4a565a; /* timestamps, meta — clears AA on selected --surface-2 */
 
-  /* Quiet structural hairlines. */
-  --line-1: #dde3e9; /* hairline */
-  --line-2: #eaeff4; /* hairline-soft */
+  /* Quiet structural hairlines aligned to cool mist; --line-2 mixes from --ink-1 so it stays visible on --surface-2. */
+  --line-1: #c2cbcd; /* hairline */
+  --line-2: color-mix(in srgb, var(--ink-1) 10%, transparent); /* hairline-soft */
 
   /* Restrained charcoal primary action with white ink; selection is a clean 8% neutral wash. */
-  --action: #192225;
-  --action-hover: #313c40;
+  --action: #121a1c;
+  --action-hover: #2a3438;
   --selection-wash-strength: 8%;
-  --action-soft: color-mix(in srgb, #192225 8%, transparent);
+  --action-soft: color-mix(in srgb, #121a1c 8%, transparent);
   --on-action: #ffffff;
-  --brand-lead: #006d68; /* mineral teal on paper */
-  --brand-lead-on-action: #50d6c3; /* bright mineral teal for the charcoal --action plate */
+  --brand-lead: #005d58; /* mineral teal on paper — clears AA even on hovered --surface-2 */
+  --brand-lead-on-action: #57e0cc; /* bright mineral teal for the charcoal --action plate */
 
   /* Light status — crisp semantic hues, each clearing 4.5:1 as small text on selected --surface-2. */
-  --ok: #1b6a27;   /* success — leaf green, widened off Mineral Teal */
-  --warn: #8c4b04; /* warning — clear deep amber */
-  --warn-badge: #854603; /* clears 4.5:1 on its own tint over selected rows */
-  --err: #ab1431;  /* critical — crimson */
+  --ok: #175f22;   /* success — leaf green, widened off Mineral Teal */
+  --warn: #754b02; /* warning — true amber gold aligned with dark register */
+  --warn-badge: #6e4602; /* clears 4.5:1 on its own tint over selected rows */
+  --err: #9c102b;  /* critical — crimson */
   --on-err: #ffffff;
 
   /* Live — clean signal blue, clearing AA on every plane. */
-  --live: #1951ba;
+  --live: #1649a8;
 
   /* Light status marks — fresh mid-tones for chart/progress areas. */
   --ok-mark: #1d9645;
   --err-mark: #d12340;
-  --warn-mark: #d97706;
+  --warn-mark: #ca8204;
   --live-mark: #2563eb;
   --tone-tint-strength: 9%;
 
   /* Link ink is the ink; the underline marks it. */
-  --link-ink: #192225;
+  --link-ink: #121a1c;
   --link-ink-strong: #000000;
 
   /* Light code tokens — clean syntax hues clearing AA on --surface-2/--surface-0. */
@@ -237,10 +240,10 @@ html[data-theme="light"] {
   --tag-1: #9c4b14;
   --tag-2: #2d55a6;
   --tag-3: #4b6d1b;
-  --tag-4: #786210;
-  --tag-5: #994a36;
+  --tag-4: #75650c;
+  --tag-5: #99453a;
   --tag-6: #a83666;
-  --tag-7: #9e4478;
+  --tag-7: #9c447c;
   --tag-8: #1d6894;
 
   --elevation-shadow: rgba(16, 17, 20, 0.07);

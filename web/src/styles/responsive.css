@@ -83,8 +83,8 @@
 
   .sidenav-panel .sidenav-btn > svg,
   .sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
-    width: var(--icon-lg);
-    height: var(--icon-lg);
+    width: var(--icon-nav);
+    height: var(--icon-nav);
     color: inherit;
   }
 

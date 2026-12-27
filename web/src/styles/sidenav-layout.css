@@ -21,7 +21,7 @@
   user-select: none;
 }
 
-/* Framed sheet (light): rail and top frame share one seamless mineral-stone
+/* Framed sheet (light): rail and top frame share one seamless cool-mist
    ground; the work sheet inset beside it carries the crisp structural edge. */
 html[data-theme="light"] .sidenav-panel {
   border-right-color: transparent;
@@ -195,8 +195,8 @@ html[data-theme="light"] .sidenav-panel {
    default size tier carries Tailwind inline padding that floors the square
    ~18px wider than the width declared here. */
 .sidenav-bottom .sidenav-btn {
-  width: var(--control-h-xs);
-  height: var(--control-h-xs);
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
   padding: 0;
 }
 
@@ -207,9 +207,9 @@ html[data-theme="light"] .sidenav-panel {
 .sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn {
   flex: 1 1 var(--control-h-2xs);
   min-width: var(--control-h-2xs);
-  max-width: var(--control-h-xs);
+  max-width: var(--control-h-sm);
   width: auto;
-  height: var(--control-h-xs);
+  height: var(--control-h-sm);
   padding: 0;
   justify-content: center;
 }
