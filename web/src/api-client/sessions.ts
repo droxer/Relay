@@ -15,7 +15,9 @@ import { sessionGuard, sessionSummariesGuard } from "./responseShape.ts";
 
 /** One page of the thread list, newest first. Without a page this is the
  *  backend's default-sized first page. */
-export type SessionHeadCache = { etag?: string; page?: SessionSummariesResponse };
+export type SessionHeadCache = {
+  path?: string; etag?: string; page?: SessionSummariesResponse; unchanged?: number;
+};
 
 export async function listSessionSummaries(
   signal?: AbortSignal,
@@ -31,16 +33,36 @@ export async function listSessionSummaries(
   if (page?.kind && page.kind !== "all") params.set("kind", page.kind);
   const path = `/threads?${params}`;
   if (!headCache) return apiJson(path, { signal, guard: sessionSummariesGuard });
-  const cached = headCache.page;
+  const cached = headCache.path === path ? headCache.page : undefined;
   const validator = cached ? headCache.etag : undefined;
-  const response = await fetchWithSession(relayApiEndpoint(revisionPath(path, validator)), {
+  const rows = page && !page.cursor && page.limit <= 20 ? "&relayRows=1" : "";
+  const response = await fetchWithSession(relayApiEndpoint(revisionPath(path, validator) + rows), {
     signal,
     credentials: "include",
     cache: validator ? "no-store" : "default",
   });
-  if (response.status === 304 && cached) return cached;
-  const result = await readApiResponse(response, `GET ${path}`, sessionSummariesGuard);
+  if (response.status === 304 && cached) {
+    if (!signal?.aborted && headCache.page === cached) headCache.unchanged = (headCache.unchanged ?? 0) + 1;
+    return cached;
+  }
+  const result = await readApiResponse(response, `GET ${path}`, value => {
+    const body = value as { sessions?: unknown[]; baseRevision?: unknown };
+    if (body?.baseRevision === undefined) return sessionSummariesGuard(value);
+    const { baseRevision, sessions, ...metadata } = body;
+    if (!rows || !validator || baseRevision !== validator || !Array.isArray(sessions) || sessions.length > 20) {
+      throw new RelayApiShapeError(path, "baseRevision", "invalid Thread list revision", 200);
+    }
+    return sessionSummariesGuard({ ...metadata, sessions: sessions.map(row => {
+      if (typeof row !== "number") return row;
+      if (!Number.isSafeInteger(row) || !cached?.sessions[row]) {
+        throw new RelayApiShapeError(path, "sessions", "missing validated Thread row", 200);
+      }
+      return cached.sessions[row];
+    }) });
+  });
   if (!signal?.aborted) {
+    headCache.path = path;
+    headCache.unchanged = 0;
     headCache.page = result;
     headCache.etag = response.headers.get("etag") ?? undefined;
   }

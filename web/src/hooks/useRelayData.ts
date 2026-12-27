@@ -203,7 +203,7 @@ export function useRelayData(
           const active = rows?.some(session => session.execution
             ? !["terminal", "recovery_required"].includes(session.execution.phase)
             : session.status === "running");
-          return sessionsPollIntervalMs(streamConnected, Boolean(active) || computersHaveRuns());
+          return sessionsPollIntervalMs(streamConnected, Boolean(active) || computersHaveRuns(), sessionHeadCache.current.unchanged);
         },
         // Keep an unchanged session's identity across polls without walking
         // its events, so an identical poll re-renders no row.

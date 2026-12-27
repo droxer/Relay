@@ -29,7 +29,7 @@ export function serializeReportUploads(send: typeof fetch, acceptsGzip = () => f
     try {
       signal?.throwIfAborted();
       // Keep the outbox and receipt digest bound to the original UTF-8 bytes.
-      if (acceptsGzip() && typeof init?.body === "string" && Buffer.byteLength(init.body) >= 64 * 1024) {
+      if (acceptsGzip() && typeof init?.body === "string" && Buffer.byteLength(init.body) >= 16 * 1024) {
         const bytes = await compress(init.body, { level: 1 });
         signal?.throwIfAborted();
         if (bytes.length < Buffer.byteLength(init.body)) {

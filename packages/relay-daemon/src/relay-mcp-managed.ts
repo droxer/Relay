@@ -40,7 +40,9 @@ export function createRunMcpProxy(options: {
     fetchFn: typeof fetch;
     signal: AbortSignal;
 }) {
-    type Credential = { token: string; expiresAt: number; localReady?: boolean };
+    type Reply = Record<string, unknown> | null;
+    type Credential = { token: string; expiresAt: number; localReady?: boolean; pending: Map<string, { id: unknown; result: Promise<Reply> }> };
+    const stateless = new WeakSet<object>();
     let credential: Credential | undefined;
     let issuing: Promise<Credential> | undefined;
     const request = async (path: string, token: string, body?: unknown, protocolVersion?: string): Promise<Record<string, unknown> | null> => {
@@ -64,8 +66,10 @@ export function createRunMcpProxy(options: {
         const reply = await boundedJsonResponse(response) as Record<string, unknown>;
         if (!response.ok && !(reply?.jsonrpc === '2.0' && reply.error))
             throw new Error(`Run-scoped Relay MCP request refused (${response.status}).`);
-        if (path === "/mcp" && credential?.token === token && negotiatedVersion(body, reply) && allowsLocalReady(response))
-            credential.localReady = true;
+        if (path === "/mcp" && credential?.token === token && allowsLocalReady(response) && reply?.jsonrpc === '2.0') {
+            stateless.add(reply);
+            if (negotiatedVersion(body, reply)) credential.localReady = true;
+        }
         return reply;
     };
     const currentCredential = async (): Promise<Credential> => {
@@ -80,15 +84,34 @@ export function createRunMcpProxy(options: {
                 : typeof grant.expiresAt === 'string' ? Date.parse(grant.expiresAt) : NaN;
             if (Number.isNaN(expiresAt) || expiresAt <= Date.now())
                 throw new Error('Invalid or expired run credential.');
-            return credential = { token: grant.token, expiresAt };
+            return credential = { token: grant.token, expiresAt, pending: new Map() };
         }).finally(() => { issuing = undefined; });
     };
     return async (tool: string, args: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
         if (args.projectId !== undefined && args.projectId !== options.projectId)
             throw new Error('Project scope mismatch.');
-        const { token } = await currentCredential();
-        if (tool === 'mcp')
-            return await request('/mcp', token, args.message, typeof args.protocolVersion === 'string' ? args.protocolVersion : undefined);
+        const grant = await currentCredential();
+        const { token, pending } = grant;
+        if (tool === 'mcp') {
+            const version = typeof args.protocolVersion === 'string' ? args.protocolVersion : undefined;
+            const send = () => request('/mcp', token, args.message, version);
+            const probe = probeKey(args.message, version);
+            if (!probe) return send();
+            const previous = pending.get(probe.key);
+            if (previous) {
+                const reply = await previous.result;
+                if (grant === credential && reply && reply.id === previous.id && stateless.has(reply)) return { ...reply, id: probe.id };
+                return send();
+            }
+            if (pending.size >= 8) return send();
+            const result = send();
+            pending.set(probe.key, { id: probe.id, result });
+            try {
+                return await result;
+            } finally {
+                pending.delete(probe.key);
+            }
+        }
         // The fallback helper forwards backend-owned tool names just like a
         // native MCP client. It has no catalog and never widens the run grant.
         if (tool.startsWith('relay_')) {
@@ -100,4 +123,16 @@ export function createRunMcpProxy(options: {
         if (!options.projectId && tool !== 'projects') throw new Error('Project scope required for legacy Project tools.');
         return await request(tool === 'projects' ? '/mcp/projects' : `/mcp/projects/${encodeURIComponent(options.projectId!)}/tools`, token, tool === 'projects' ? undefined : { tool, arguments: { ...args, projectId: options.projectId } });
     };
+}
+
+// Only the JSON-RPC id may vary. Progress tokens and other metadata belong to one caller.
+function probeKey(message: unknown, version?: string) {
+    if (!message || typeof message !== 'object' || Array.isArray(message)) return;
+    const { id, method, params, jsonrpc, ...extra } = message as Record<string, unknown>;
+    if (jsonrpc !== '2.0' || (typeof id !== 'string' && !Number.isSafeInteger(id))
+        || (method !== 'initialize' && method !== 'server/discover' && method !== 'tools/list')
+        || Object.keys(extra).length || (params !== undefined && (!params || typeof params !== 'object'
+            || Array.isArray(params) || '_meta' in params))) return;
+    const key = JSON.stringify([version, method, params]);
+    if (key.length <= 4096) return { key, id };
 }

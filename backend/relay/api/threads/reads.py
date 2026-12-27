@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import os
 from datetime import UTC, datetime
+from hashlib import sha256
+from threading import Lock
 from typing import Any, TypedDict
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -32,6 +34,9 @@ router = APIRouter()
 ACTIVE_TASK_STATUSES = frozenset(
     {"assigned", "queued", "running", "waiting_for_human", "review", "blocked"}
 )
+# Process-local hints only. A restart or a different worker costs one full page.
+_HEAD_ROWS: dict[tuple[str, bytes], tuple[str, ...]] = {}
+_HEAD_LOCK = Lock()
 _SUMMARY_REPRESENTATION = ("thread-summary-v3", os.environ.get("RAILWAY_GIT_COMMIT_SHA"))
 
 
@@ -98,6 +103,7 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
     scope: ThreadListScope = {"project_id": project_id, "thread_filter": thread_filter}
     if summary_view:
         before = decode_thread_summary_cursor(cursor) if cursor else None
+        reuse = before is None and limit <= 20 and request.query_params.get("relayRows") == "1"
         with ctx.session_store.summary_read_scope():
             stamp = ctx.session_store.summary_page_stamp(
                 owner_user_id=actor["userId"], limit=limit, before=before, **scope,
@@ -122,14 +128,45 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
                 if etag_matches(request_validator(request), etag):
                     return Response(status_code=304, headers=headers)
                 payload = _session_summary_page(ctx, actor, limit, before, include_activity, scope, activity, identities)
+                # A final live-to-settled update can still use the previous rows.
+                if reuse and request_validator(request):
+                    return _summary_delta(request, actor["userId"], payload, etag)
                 return JSONResponse(payload, headers=headers)
-        return _session_summary_page(ctx, actor, limit, before, include_activity, scope)
+        payload = _session_summary_page(ctx, actor, limit, before, include_activity, scope)
+        return _summary_delta(request, actor["userId"], payload) if reuse else payload
     visible, position = ctx.session_store.list_session_record_page(
         owner_user_id=actor["userId"], limit=limit, before=decode_record_cursor(cursor) if cursor else None, **scope,
     )
     sessions = ensure_sessions_managed_affinity(ctx, visible)
     sessions = ctx.execution_lifecycle.annotate(sessions)
     return {"sessions": with_chat_providers(ctx, sessions), "nextCursor": encode_record_cursor(position) if position else None}
+
+
+def _summary_delta(request: Request, owner: str, payload: dict[str, Any], etag: bytes | None = None) -> Response:
+    """Reuse only rows whose current authorized projection matches the caller's exact page."""
+    previous = request_validator(request)
+    with _HEAD_LOCK:
+        known = _HEAD_ROWS.get((owner, previous))
+    if etag is not None and not known:
+        return JSONResponse(payload, headers={"ETag": etag.decode("ascii"), "Cache-Control": "no-store"})
+
+    rows = payload["sessions"]
+    revisions = tuple(sha256(JSONResponse(row).body).hexdigest()[:32] for row in rows)
+    if etag is None:
+        etag = weak_etag(bytes(JSONResponse({**payload, "sessions": revisions}).body))
+        # Store only hashes, never Thread content. Settled pages use the store's fast stamp.
+        with _HEAD_LOCK:
+            _HEAD_ROWS[owner, etag] = revisions
+            if len(_HEAD_ROWS) > 512:
+                del _HEAD_ROWS[next(iter(_HEAD_ROWS))]
+    headers = {"ETag": etag.decode("ascii"), "Cache-Control": "no-store"}
+    if etag_matches(previous, etag):
+        return Response(status_code=304, headers=headers)
+    if known:
+        indices = {key: i for i, key in enumerate(known)}
+        changes = [indices.get(key, row) for key, row in zip(revisions, rows, strict=True)]
+        payload = {**payload, "sessions": changes, "baseRevision": previous.decode("ascii")}
+    return JSONResponse(payload, headers=headers)
 
 
 def _session_summary_page(

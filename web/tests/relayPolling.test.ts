@@ -34,6 +34,8 @@ describe("relay polling budget", () => {
     assert.equal(sessionsPollIntervalMs(false, true), RELAY_POLL_INTERVALS_MS.sessions);
     assert.equal(sessionsPollIntervalMs(true, true), 15_000);
     assert.equal(sessionsPollIntervalMs(false, false), 30_000);
+    assert.equal(sessionsPollIntervalMs(false, false, 2), 60_000);
+    assert.equal(sessionsPollIntervalMs(false, true, 2), 5_000);
   });
 
   it("backs off snapshot refreshes during multi-batch file indexing", () => {

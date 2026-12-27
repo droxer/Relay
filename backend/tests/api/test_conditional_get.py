@@ -247,6 +247,38 @@ def test_browser_validator_revalidates_with_a_simple_get(monkeypatch, tmp_path):
     assert client.get(path, params={"relayRevision": initial.headers["etag"]}).status_code == 401
 
 
+def test_live_thread_head_reuses_only_matching_rows(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    path = "/api/v1/threads?view=summary&limit=20&include=activity"
+    for i in range(4):
+        client.post("/api/v1/threads", json={"taskGoal": f"Task {i}"})
+    store = client.app.state.session_store
+    # A live execution needs the final projection even on an unchanged page.
+    monkeypatch.setattr(store, "summary_page_stamp", lambda **kwargs: None)
+    initial = client.get(path + "&relayRows=1")
+    rows = initial.json()["sessions"]
+    assert len(rows) == 4
+    known = path + "&relayRows=1"
+    validator = {"If-None-Match": initial.headers["etag"]}
+    assert client.get(known, headers=validator).status_code == 304
+    thread = rows[-1]["id"]
+    assert client.patch(f"/api/v1/threads/{thread}", json={"title": "Moved"}).is_success
+    changed = client.get(known, headers=validator)
+    assert changed.headers["cache-control"] == "no-store"
+    delta = changed.json()
+    assert delta["baseRevision"] == initial.headers["etag"]
+    assert delta["sessions"][0]["title"] == "Moved"
+    assert delta["sessions"][1:] == [0, 1, 2]
+    full = client.get(path).json()
+    assert [rows[r] if isinstance(r, int) else r for r in delta["sessions"]] == full["sessions"]
+    assert delta["homeTaskNeedsYou"] == full["homeTaskNeedsYou"]
+    assert client.get(path + "&relayRows=invalid").json() == full
+    assert client.get(known, headers={"If-None-Match": 'W/"unknown"'}).json() == full
+    assert client.get(known, headers={"If-None-Match": changed.headers["etag"]}).status_code == 304
+    client.post("/api/v1/auth/logout")
+    assert client.get(known).status_code == 401
+
+
 def test_unchanged_thread_page_skips_building_summaries(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path)
     client.post("/api/v1/threads", json={"taskGoal": "Write the brief"})

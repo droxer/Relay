@@ -70,3 +70,18 @@ test("only a legacy JSON decoding error warrants resending a compressed 400", as
     assert.deepEqual(bodies, detail.startsWith("Invalid JSON") ? ["gzip", "identity"] : ["gzip"]);
   }
 });
+
+test("compress medium report batches only after negotiation and leave small events alone", async () => {
+  let enabled = false;
+  const encodings: string[] = [];
+  const upload = serializeReportUploads(async (_, init) => {
+    encodings.push(new Headers(init?.headers).get("content-encoding") ?? "identity");
+    return new Response();
+  }, () => enabled);
+  const body = JSON.stringify({ text: "a".repeat(32 * 1024) });
+  await upload("/reports", { method: "POST", body });
+  enabled = true;
+  await upload("/reports", { method: "POST", body });
+  await upload("/events", { method: "POST", body: "{}" });
+  assert.deepEqual(encodings, ["identity", "gzip", "identity"]);
+});
