@@ -1,7 +1,8 @@
 import { cpus, freemem, totalmem } from "node:os";
 import { delay } from "./backend-transport.js";
+import { hostMemory } from "./host-memory.js";
 
-export type ComputerLoad = { cpuPercent: number; usedBytes: number; totalBytes: number };
+export type ComputerLoad = { cpuPercent: number; usedBytes: number; totalBytes: number; memoryPressure?: boolean };
 
 export function createLoadSampler() {
   let previous: ReturnType<typeof cpus> | undefined;
@@ -28,14 +29,25 @@ export function createLoadSampler() {
   };
 }
 
+function createHostSampler() {
+  const sample = createLoadSampler();
+  return async () => {
+    const load = sample();
+    if (!load) return;
+    return { ...load, ...await hostMemory(load.totalBytes, load.usedBytes) };
+  };
+}
+
 export async function reportComputerLoad(signal: AbortSignal, enabled: () => boolean,
-  send: (load: ComputerLoad) => Promise<void | "idle">, sample = createLoadSampler(), interval = 5000) {
+  send: (load: ComputerLoad) => Promise<void | "idle">,
+  sample: () => ComputerLoad | undefined | Promise<ComputerLoad | undefined> = createHostSampler(),
+  interval = 5000) {
   let skip = false;
   while (!signal.aborted) {
     try {
-      const load = enabled() && sample();
+      const load = enabled() && await sample();
       // Keep sampling at 5s. An idle acknowledgement covers one tick only.
-      if (!load || skip) {
+      if (!load || skip || signal.aborted || !enabled()) {
         skip = false;
       } else {
         const started = performance.now();

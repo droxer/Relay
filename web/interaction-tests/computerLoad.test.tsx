@@ -68,3 +68,23 @@ it("waits, renders, tracks sparkline history, hides expired readings, recovers a
   expect(screen.getByText("已离线")).toBeTruthy();
   expect(screen.queryByText("0%")).toBeNull();
 });
+
+it("uses pressure for memory warnings and retains the threshold for older Computers", async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: cn } } });
+  const card = (usedBytes: number, memoryPressure?: boolean) => <ComputerLoadSection
+    online t={i18n.getFixedT("zh-CN")} load={{ updated: Date.now(),
+      sample: { cpuPercent: 32, usedBytes, totalBytes: 100, ageMs: 0, memoryPressure } }} />;
+  const view = render(card(92, false));
+  function expectTone(tone: string) {
+    const meters = screen.getAllByRole("meter");
+    expect(meters[0]?.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("normal");
+    expect(meters[1]?.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe(tone);
+    expect(view.container.querySelector(".computer-load-pip")?.getAttribute("data-tone")).toBe(tone);
+  }
+  expectTone("normal");
+  view.rerender(card(65, true));
+  expectTone("warn");
+  view.rerender(card(92));
+  expectTone("err");
+});

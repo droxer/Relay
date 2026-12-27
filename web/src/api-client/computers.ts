@@ -115,6 +115,7 @@ export function approveComputerAuthorization(code: string): Promise<{ status: st
 export type ComputerLoad = {
   cpuPercent: number;
   usedBytes: number;
+  memoryPressure?: boolean;
   totalBytes: number;
   ageMs: number;
 };

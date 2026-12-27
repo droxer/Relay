@@ -28,7 +28,7 @@ ALICE = user_id("alice")
 HEARTBEAT_POLICY = {
     "intervalMs": 12_000,
     "timeoutMs": 60_000,
-    "features": ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports"],
+    "features": ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports", "memory-pressure"],
 }
 BOB = user_id("bob")
 CAROL = user_id("carol")
@@ -301,7 +301,7 @@ def test_daemon_heartbeat_is_authenticated_and_returns_lease_policy(
         heartbeat = response.json()["heartbeat"]
         assert heartbeat["intervalMs"] == 12_000
         assert heartbeat["timeoutMs"] == 60_000
-        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports"]
+        assert heartbeat["features"] == ["poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports", "memory-pressure"]
         assert heartbeat["observedAt"]
         assert (
             client.post(
@@ -4981,7 +4981,7 @@ def test_personal_load_is_ephemeral_and_owner_only(monkeypatch, tmp_path):
         url = f"/api/v1/daemon-nodes/{node}/load"
         listing = "/api/v1/computer-loads"
         headers = {"Authorization": "Bearer node_token"}
-        sample = {"cpuPercent": 27.125, "usedBytes": 123456789, "totalBytes": 987654321}
+        sample = {"cpuPercent": 27.125, "usedBytes": 123456789, "totalBytes": 987654321, "memoryPressure": False}
         store = app.state.daemon_store
         reader = app
         if app.state.notification_bridge:
@@ -4999,7 +4999,7 @@ def test_personal_load_is_ephemeral_and_owner_only(monkeypatch, tmp_path):
         assert client.post(url, json=sample).status_code == 401
         assert client.post(url, json=sample, headers={"Authorization": "Bearer wrong"}).status_code == 401
         for fields in ({"cpuPercent": True}, {"cpuPercent": -1}, {"cpuPercent": 101},
-                       {"usedBytes": -1}, {"usedBytes": 1.5}, {"totalBytes": 1},
+                       {"memoryPressure": 1}, {"memoryPressure": None}, {"usedBytes": -1}, {"usedBytes": 1.5}, {"totalBytes": 1},
                        {"totalBytes": 2**53}, {"owner": "alice"}):
             assert client.post(url, json=sample | fields, headers=headers).status_code == 400
         assert client.post(url, headers=headers | {"Content-Type": "application/json"}, content=b'{"cpuPercent":1e999,"usedBytes":1,"totalBytes":2}').status_code == 400

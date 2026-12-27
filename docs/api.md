@@ -1368,8 +1368,10 @@ commit. Retrying a release of the same generation is safe.
 When the backend advertises `computer-load` in heartbeat features, Relay
 Daemon 0.1.73 or later sends `POST /api/v1/daemon-nodes/{id}/load` with its
 runtime bearer credential. Only an owned user device can report. The body
-contains exactly `cpuPercent` (finite, 0–100), `usedBytes` and `totalBytes`
-(safe integers, 0 ≤ used ≤ total, total positive). The response is
+contains `cpuPercent` (finite, 0–100), `usedBytes` and `totalBytes`
+(safe integers, 0 ≤ used ≤ total, total positive). Starting with 0.1.79,
+the Daemon may include a boolean `memoryPressure` when the backend also
+advertises `memory-pressure`. The response is
 `{"ok": true}`. Reports never renew liveness or leases. Failed intervals
 are dropped without replay.
 
@@ -1381,13 +1383,17 @@ locally and checks again on the next upload. A visible page restores the
 usual cadence on that upload. A slow response or failure cancels the skip.
 CPU is the non-idle share of the change in summed logical CPU
 times (user, nice, sys, idle, irq). The first reading, changed CPU count,
-counter reset or missing interval produces no sample. Memory is system
-total minus free, including memory the OS may reclaim. It can differ from
-an OS monitor's working set. The UI uses 1,073,741,824 bytes per GB.
+counter reset or missing interval produces no sample. From 0.1.79, macOS
+estimates used RAM from anonymous pages less purgeable pages, wired pages
+and physical compressor pages. Linux subtracts MemAvailable from total RAM.
+Windows and failed probes use total minus free. The memory warning follows
+macOS warning or critical pressure, or Linux memory PSI when the ten-second
+average for stalls affecting at least one task reaches 1%. Without a pressure
+signal the card retains its percentage thresholds. The UI uses 1,073,741,824 bytes per GB.
 
 `GET /api/v1/computer-loads` requires the owner's Account session and returns
 `{"loads": {}}` keyed by online personal node ID. Values contain the same
-three fields plus `ageMs` since server receipt. The visible Computers page
+reported fields plus `ageMs` since server receipt. The visible Computers page
 requests it every five seconds with caching disabled. Missing or expired
 readings have no numeric fallback. Each replica keeps only the latest
 reading per owner and node in RAM for 15 seconds (4,096 entries maximum).
