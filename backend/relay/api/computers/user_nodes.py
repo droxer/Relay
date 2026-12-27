@@ -306,14 +306,16 @@ def update_daemon_node_agent_role_overrides(
 
 
 @router.post("/daemon-nodes/{sandbox_id}/load")
-async def report_computer_load(sandbox_id: str, request: Request, ctx: AppContextDep, *,
+async def report_computer_load(sandbox_id: str, request: Request, response: Response, ctx: AppContextDep, *,
                                _request_body: JsonBodyDep) -> dict[str, bool]:
     try:
-        key = await run_in_threadpool(load.authorize_load, ctx.daemon_store, sandbox_id, bearer_token(request))
+        key, owner = await run_in_threadpool(load.authorize_load, ctx.daemon_store, sandbox_id, bearer_token(request))
     except PermissionError as error:
         raise HTTPException(401, "Invalid personal Computer credential.") from error
     if not load.valid_load(_request_body):
         raise HTTPException(400, "Invalid Computer load.")
+    if not ctx.computer_loads.watched(owner):
+        response.headers["X-Relay-Load-Idle"] = "1"
     message = ctx.computer_loads.publish(key, _request_body)
     if ctx.computer_loads.notify:
         try:
@@ -329,10 +331,16 @@ async def computer_loads(request: Request, response: Response, ctx: AppContextDe
     actor = await run_in_threadpool(request_actor, request, ctx.auth_store)
     if not actor.get("account"):
         raise HTTPException(401, "Authentication required.")
-    nodes = await run_in_threadpool(ctx.registry.online_nodes_for_user, actor["userId"])
+    nodes = await run_in_threadpool(ctx.registry.online_load_nodes_for_user, actor["userId"])
     response.headers["Cache-Control"] = "private, no-store"
+    personal = [node for node in nodes if node.get("userId") == actor["userId"] and is_personal_computer(node)]
+    watch = ctx.computer_loads.watch(actor["userId"]) if personal else None
+    if watch and ctx.computer_loads.notify:
+        try:
+            await run_in_threadpool(ctx.computer_loads.notify, watch)
+        except (SQLAlchemyError, OSError, RuntimeError):
+            # Demand is a hint. Existing samples are still usable.
+            pass
     return {"loads": {
-        node["id"]: sample for node in nodes
-        if node.get("userId") == actor["userId"] and is_personal_computer(node)
-        and (sample := ctx.computer_loads.read(node))
+        node["id"]: sample for node in personal if (sample := ctx.computer_loads.read(node))
     }}

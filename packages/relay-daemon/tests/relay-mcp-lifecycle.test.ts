@@ -195,3 +195,31 @@ for(const failure of ['network','server']){
   assert.equal(calls,1);
  });
 }
+
+test('run proxy consumes only the next empty ready notice on a negotiated stateless transport', async () => {
+ const {createRunMcpProxy}=await import('../src/relay-mcp-managed.js');
+ const methods:string[]=[];
+ let sessionful=false;
+ const invoke=createRunMcpProxy({
+  backendUrl:'https://relay.example',sandboxId:'node',nodeToken:'node',commandId:'command',signal:new AbortController().signal,
+  fetchFn:async(url,init)=>{
+   if(String(url).endsWith('/mcp-token'))return Response.json({token:'relay_mcp_run'});
+   const {method,id}=JSON.parse(String(init?.body));
+   methods.push(method);
+   if(!id)return new Response(null,{status:202});
+   return Response.json({jsonrpc:'2.0',id,result:{protocolVersion:'2025-11-25'}},{
+    headers:{'X-Relay-MCP-Stateless':'1',...(sessionful?{'MCP-Session-Id':'session'}:{})},
+   });
+  },
+ });
+ const start=()=>invoke('mcp',{message:{jsonrpc:'2.0',id:1,method:'initialize'}});
+ const ready=()=>invoke('mcp',{message:{jsonrpc:'2.0',method:'notifications/initialized',params:{}}});
+ await start();
+ assert.equal(await ready(),null);
+ assert.deepEqual(methods,['initialize']);
+ await ready();
+ sessionful=true;
+ await start();
+ await ready();
+ assert.deepEqual(methods,['initialize','notifications/initialized','initialize','notifications/initialized']);
+});

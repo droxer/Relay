@@ -5003,12 +5003,21 @@ def test_personal_load_is_ephemeral_and_owner_only(monkeypatch, tmp_path):
                        {"totalBytes": 2**53}, {"owner": "alice"}):
             assert client.post(url, json=sample | fields, headers=headers).status_code == 400
         assert client.post(url, headers=headers | {"Content-Type": "application/json"}, content=b'{"cpuPercent":1e999,"usedBytes":1,"totalBytes":2}').status_code == 400
-        assert client.post(url, json=sample, headers=headers).status_code == 200
+        def no_inventory(*_args, **_kwargs):
+            raise AssertionError("Live loads should never hydrate Agent inventory")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "_node_agents_by_node", no_inventory)
+            idle = client.post(url, json=sample, headers=headers)
+        assert idle.status_code == 200
+        assert idle.headers["X-Relay-Load-Idle"] == "1"
         assert store.get_node(node) == before
         assert client.get(listing).json() == {"loads": {}}
         assert owner.get(listing, headers=headers).status_code == 401
         _login(owner, "alice", "userpass")
-        response = owner.get(listing)
+        with monkeypatch.context() as patch:
+            patch.setattr(reader.state.daemon_store, "_node_agents_by_node", no_inventory)
+            response = owner.get(listing)
         deadline = time.monotonic() + 3
         while reader is not app and not response.json()["loads"]:
             assert time.monotonic() < deadline
@@ -5018,6 +5027,10 @@ def test_personal_load_is_ephemeral_and_owner_only(monkeypatch, tmp_path):
         reading = response.json()["loads"][node]
         assert 0 <= reading.pop("ageMs") < 15000
         assert reading == sample
+        deadline = time.monotonic() + 3
+        while client.post(url, json=sample, headers=headers).headers.get("X-Relay-Load-Idle"):
+            assert reader is not app and time.monotonic() < deadline
+            time.sleep(0.05)
         assert "cpuPercent" not in owner.get("/api/v1/daemon-nodes?view=web").text
         assert store.transport_status(computer_id(before)) is None
         with monkeypatch.context() as patch:
