@@ -474,6 +474,7 @@ function WorkflowGraphStage({
           <button
             type="button"
             className={styles.groupToggle}
+            data-workflow-graph-control="tab"
             onClick={onToggleCollapse}
             aria-expanded="true"
           >
@@ -496,6 +497,7 @@ function WorkflowGraphStage({
             <button
               type="button"
               className={styles.groupExpand}
+              data-workflow-graph-control="expand"
               onClick={onToggleCollapse}
               aria-expanded="false"
             >
@@ -534,6 +536,7 @@ function WorkflowGraphStage({
                     key={step.id}
                     type="button"
                     className={styles.row}
+                    data-workflow-graph-control="row"
                     data-state={step.state}
                     data-gate={step.requiresApproval ? "true" : undefined}
                     data-selected={selected ? "true" : undefined}
