@@ -90,7 +90,7 @@
   /* How much ink a text-field edge carries (roles.css --field-border): light
      and architectural at rest; hover firms the edge, focus draws --signature,
      and prefers-contrast: more restores the 3:1 resting boundary. */
-  --field-border-strength: 18%;
+  --field-border-strength: 28%;
   /* Shared inline gutter for page chrome — route PageHeaders, the thread
      rail, and the chat header/transcript all inset by this one token so the
      content edges of adjacent panes line up instead of each picking its own

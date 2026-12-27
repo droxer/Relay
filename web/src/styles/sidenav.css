@@ -30,16 +30,16 @@
 }
 
 .sidenav-btn > svg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+  width: var(--icon-nav);
+  height: var(--icon-nav);
   flex-shrink: 0;
 }
 
 .sidenav-search > svg,
 .sidenav-bottom .sidenav-btn > svg,
-.sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
+.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn > svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
   flex-shrink: 0;
 }
 
@@ -51,7 +51,7 @@
 .sidenav-panel[data-expanded="true"] :is(.sidenav-search, .sidenav-btn) {
   display: flex;
   width: 100%;
-  height: var(--control-h-sm);
+  height: var(--control-h);
   justify-content: flex-start;
   text-align: left;
   white-space: nowrap;
@@ -70,8 +70,8 @@
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-search > svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: var(--icon-md);
+  height: var(--icon-md);
 }
 
 .sidenav-panel[data-expanded="true"] :is(.sidenav-search-label, .sidenav-search-kbd) {

@@ -158,7 +158,8 @@ export const ICON_STROKE_LARGE = 1.25;
  *   sm  14  the default — chrome icons beside a --type-body-sm label
  *   md  16  a standalone control glyph with no adjacent label (icon buttons,
  *           composer actions), and vendor marks in a chip
- *   lg  18  section- and nav-level glyphs, beside --type-heading
+ *   lg  18  section- and utility-level glyphs, beside --type-heading
+ *   nav 20  primary sidebar navigation glyphs (collapsed rail & expanded menu)
  *   xl  24  a glyph that is the subject rather than a label's companion
  *   hero 40 empty-state illustrations; pair with ICON_STROKE_LARGE so the
  *           optical weight matches the chrome tiers
@@ -171,6 +172,7 @@ export const ICON = {
   sm: 14,
   md: 16,
   lg: 18,
+  nav: 20,
   xl: 24,
   hero: 40,
 } as const;

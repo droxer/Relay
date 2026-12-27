@@ -313,7 +313,7 @@ for (const theme of ["dark", "light"] as const) {
     expect(tops).toHaveLength(2);
     expect(tops[0]).toBe(tops[1]);
     await expect(page.locator(".home-page")).toHaveCSS("background-color",
-      theme === "light" ? "rgb(245, 248, 248)" : "rgb(16, 22, 25)");
+      theme === "light" ? "rgb(255, 255, 255)" : "rgb(15, 20, 23)");
     await expect(queue(page)).toHaveCSS("background-color",
       theme === "light" ? "rgb(255, 255, 255)" : "rgb(25, 31, 35)");
     await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
