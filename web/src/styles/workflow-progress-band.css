@@ -112,9 +112,14 @@
 .workflow-agent-face {
   display: inline-flex;
   flex: none;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
+  vertical-align: middle;
+}
+
+.workflow-run-summary .workflow-agent-face {
   width: var(--avatar-xs);
   height: var(--avatar-xs);
-  vertical-align: middle;
 }
 
 .workflow-agent-face > .profile-image {
