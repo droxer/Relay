@@ -17,6 +17,7 @@ function validSample(sample: ComputerLoad | undefined): sample is ComputerLoad {
   return !!sample && Number.isFinite(sample.cpuPercent) && sample.cpuPercent >= 0 && sample.cpuPercent <= 100
     && Number.isSafeInteger(sample.totalBytes) && sample.totalBytes > 0
     && Number.isSafeInteger(sample.usedBytes) && sample.usedBytes >= 0 && sample.usedBytes <= sample.totalBytes
+    && (sample.memoryPressure === undefined || typeof sample.memoryPressure === "boolean")
     && Number.isSafeInteger(sample.ageMs) && sample.ageMs >= 0;
 }
 

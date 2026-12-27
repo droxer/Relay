@@ -3005,13 +3005,14 @@ for (const touch of [false, true]) {
       nodes: [node, { ...node, id: "away", online: false, stale: true, displayName: "Away" }],
     }, async page => {
       await page.route("**/computer-loads", route => route.fulfill({ json: {
-        loads: { layout: { cpuPercent: 91, usedBytes: 17 * 2 ** 30, totalBytes: 32 * 2 ** 30, ageMs: 0 } },
+        loads: { layout: { cpuPercent: 91, memoryPressure: true, usedBytes: 17 * 2 ** 30, totalBytes: 32 * 2 ** 30, ageMs: 0 } },
       } }));
     });
     const metrics = page.locator(".computer-load-metrics");
     await expect(metrics).toContainText("91%");
     await expect(metrics).toContainText("53%");
     await expect(metrics).toContainText("17 / 32 GB");
+    await expect(metrics.getByRole("meter", { name: "Memory" }).locator(".computer-load-fill")).toHaveAttribute("data-tone", "warn");
     await expect(page.locator('[data-online="false"] .computer-load')).toContainText("temporarily unavailable");
     expect(await metrics.evaluate(element => {
       const [cpu, memory] = Array.from(element.children, child => child.getBoundingClientRect());

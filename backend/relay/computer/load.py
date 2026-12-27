@@ -26,11 +26,12 @@ def _viewer(user_id: str) -> str:
 
 
 def valid_load(value: Any) -> bool:
-    if not isinstance(value, dict) or value.keys() != {"cpuPercent", "usedBytes", "totalBytes"}:
+    if not isinstance(value, dict) or value.keys() - {"memoryPressure"} != {"cpuPercent", "usedBytes", "totalBytes"}:
         return False
     cpu, used, total = value["cpuPercent"], value["usedBytes"], value["totalBytes"]
     return (
-        type(cpu) in (float, int) and 0 <= cpu <= 100
+        isinstance(value.get("memoryPressure", False), bool)
+        and type(cpu) in (float, int) and 0 <= cpu <= 100
         and type(used) is int and type(total) is int
         and 0 < total < 2**53 and 0 <= used <= total
     )

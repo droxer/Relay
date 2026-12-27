@@ -8433,7 +8433,7 @@ test("a rejected personal load sample leaves heartbeat and command polling alive
           authorized = new Headers(init?.headers).get("authorization") === "Bearer fixture";
           const value = JSON.parse(String(init?.body));
           sampled = value.cpuPercent >= 0 && value.cpuPercent <= 100 && value.totalBytes > 0
-            && value.usedBytes >= 0 && value.usedBytes <= value.totalBytes;
+            && value.usedBytes >= 0 && value.usedBytes <= value.totalBytes && !("memoryPressure" in value);
           return new Response(null, { status: 401 });
         }
         if (String(init?.body).includes("cpuPercent")) leaked = true;

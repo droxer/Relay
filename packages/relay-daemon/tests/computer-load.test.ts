@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { macMemory, linuxMemory } from "../src/host-memory.js";
 import { createLoadSampler, reportComputerLoad } from "../src/computer-load.js";
 
 const core = (user: number, idle: number) => ({ model: "", speed: 1, times: { user, idle, nice: 0, sys: 0, irq: 0 } });
@@ -40,4 +41,27 @@ it("samples every interval but skips only one idle send before checking for view
     return tick === 1 ? 'idle' : undefined;
   }, () => ({ cpuPercent: ++tick, usedBytes: 1, totalBytes: 2 }), 1);
   assert.deepEqual(seen, [1, 3, 4, 5]);
+});
+
+it("excludes Mac caches and uses physical compressed pages independently of pressure", () => {
+  const stats = `Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Anonymous pages: 50.
+Pages purgeable: 5.
+File-backed pages: 30.
+Pages wired down: 10.
+Pages stored in compressor: 40.
+Pages occupied by compressor: 8.`;
+  assert.deepEqual(macMemory(stats, "1\n"), { usedBytes: 63 * 16384, memoryPressure: false });
+  assert.equal(macMemory(stats, "2").memoryPressure, true);
+  assert.equal(macMemory(stats, "4").memoryPressure, true);
+  assert.equal(macMemory(stats, "").memoryPressure, undefined);
+  assert.equal(macMemory("", "1").usedBytes, undefined);
+});
+
+it("uses Linux available memory and PSI independently", () => {
+  const info = "MemFree: 1 kB\nMemAvailable: 30 kB\n";
+  const sample = (psi: string) => linuxMemory(info, psi, 100 * 1024);
+  assert.deepEqual(sample("some avg10=0.00 avg60=5.00"), { usedBytes: 70 * 1024, memoryPressure: false });
+  assert.equal(sample("some avg10=1.00 avg60=0.50").memoryPressure, true);
+  assert.equal(sample("").memoryPressure, undefined);
 });
