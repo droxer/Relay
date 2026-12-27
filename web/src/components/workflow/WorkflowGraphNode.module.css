@@ -67,8 +67,8 @@
     display: inline-grid;
     flex: 0 0 auto;
     place-items: center;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: var(--avatar-xs);
+    height: var(--avatar-xs);
     border: var(--hairline);
     border-radius: var(--r-full);
     background: var(--surface-2);

@@ -1,6 +1,7 @@
 @layer relay {
   .graph {
     position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     min-width: 0;
@@ -24,7 +25,18 @@
   }
 
   :global(.workflow-run-dialog) .graph {
-    margin: 0 var(--sp-3) var(--sp-3);
+    margin: var(--sp-3) var(--sp-4);
+    background: var(--surface-2);
+  }
+
+  :global(.workflow-run-dialog) .graph .row {
+    border: var(--hairline);
+    background: var(--surface-1);
+  }
+
+  :global(.workflow-run-dialog) .graph :global(.workflow-agent-face) {
+    width: var(--avatar-xs);
+    height: var(--avatar-xs);
   }
 
   .header {
@@ -72,8 +84,7 @@
   }
 
   .viewport:focus-visible {
-    outline: 2px solid var(--signature);
-    outline-offset: -2px;
+    outline-offset: calc(-1 * var(--focus-w));
   }
 
   .stageBox {
@@ -169,12 +180,6 @@
     background: var(--surface-2);
   }
 
-  .node:focus-visible,
-  .row:focus-visible {
-    outline: 2px solid var(--signature);
-    outline-offset: 1px;
-  }
-
   .node[data-selected="true"],
   .row[data-selected="true"] {
     border-color: var(--signature);
@@ -184,6 +189,10 @@
 
   .node[data-state="current"] {
     border-color: var(--live-mark);
+  }
+
+  .node[data-state="waiting"] {
+    border-color: var(--warn-mark);
   }
 
   .node[data-state="blocked"] {
@@ -255,7 +264,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-2);
-    height: 40px;
+    height: var(--control-h-lg);
     padding: 0 var(--sp-2);
     border: var(--hairline-soft);
     border-radius: var(--r-1);
@@ -304,10 +313,6 @@
 
     .subtitle {
       white-space: normal;
-    }
-
-    :global(.workflow-run-dialog) .graph {
-      margin: 0 var(--sp-2) var(--sp-3);
     }
   }
 
