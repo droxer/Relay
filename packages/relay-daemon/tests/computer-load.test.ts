@@ -29,3 +29,15 @@ it("drops failures without replay and resumes with a fresh sample", async () => 
   }, 1);
   assert.deepEqual(seen, [2, 3]);
 });
+
+it("samples every interval but skips only one idle send before checking for viewers again", async () => {
+  const stop = new AbortController();
+  const seen: number[] = [];
+  let tick = 0;
+  await reportComputerLoad(stop.signal, () => true, async load => {
+    seen.push(load.cpuPercent);
+    if (tick === 5) stop.abort();
+    return tick === 1 ? 'idle' : undefined;
+  }, () => ({ cpuPercent: ++tick, usedBytes: 1, totalBytes: 2 }), 1);
+  assert.deepEqual(seen, [1, 3, 4, 5]);
+});

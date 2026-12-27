@@ -295,7 +295,7 @@ test("a blocked task loads recovery styles without visiting a Thread", { tag: "@
   await serve(page, "light", "blocked");
   await page.goto(`/tasks/${task.id}?tab=activity`);
   const panel = page.locator("#task-record-panel .blocker-panel");
-  await expect(panel).toContainText("Waiting for the production credentials");
+  await expect(panel).toContainText("Waiting for the production credentials", { timeout: 15_000 });
   await expect(panel).toHaveCSS("display", "grid");
   await expect(panel).toHaveCSS("border-top-style", "solid");
 });

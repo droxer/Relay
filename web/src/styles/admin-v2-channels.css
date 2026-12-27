@@ -1,8 +1,8 @@
 /* Channels view — directory, first-run onboarding stage, and channel detail.
-   Aligns with Relay's Data terminal (dark) + Framed Sheet (light) spec:
-   --header-h inline PageHeader, --page-gutter body inset, flat hairline
-   surfaces, oklab --tone-tint/--tone-line washes, and Space Grotesk/Space Mono
-   type tokens. */
+   Aligns with Relay's Mineral Teal spec — Cool Obsidian (dark) + Framed Sheet
+   (light): --header-h inline PageHeader, --page-gutter body inset, flat
+   hairline surfaces, oklab --tone-tint/--tone-line washes, and Bricolage
+   Grotesque / IBM Plex Mono type tokens. */
 
 /* ── Route shell & scroll body ──────────────────────────────────────── */
 .channels-page {
@@ -11,7 +11,7 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface-0);
+  background: var(--surface-sheet);
 }
 
 .channels-page-body {
@@ -128,7 +128,7 @@
   padding: var(--sp-2) var(--sp-3);
   border: var(--hairline);
   border-radius: var(--r-2);
-  background: var(--surface-sheet);
+  background: var(--surface-1);
   color: var(--ink-1);
   cursor: pointer;
   font: var(--type-name);
@@ -149,12 +149,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
   border-radius: var(--r-1);
   background: var(--control-fill);
   color: var(--ink-1);
-  font-size: var(--size-channel-mark);
+  font-size: var(--fs-2);
   flex: none;
 }
 
@@ -233,8 +233,8 @@
 .adm-chat-panel-head h2 {
   margin: 0;
   color: var(--ink-1);
-  font: var(--type-heading);
-  letter-spacing: var(--type-heading-track);
+  font: var(--type-title-content);
+  letter-spacing: var(--type-title-content-track);
 }
 
 .adm-chat-panel-head p,

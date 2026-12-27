@@ -50,6 +50,7 @@ def test_mcp_protocol_is_hosted_and_requires_a_bearer_even_with_a_cookie(setup_e
         )
         assert response.status_code == 200, response.text
         assert response.json()["result"]["serverInfo"]["name"] == "relay-projects"
+        assert response.headers["X-Relay-MCP-Stateless"] == "1"
         listed = _rpc(client, grant["token"], "tools/list")
         assert listed.status_code == 200, listed.text
         assert listed.headers["cache-control"] == "no-store"

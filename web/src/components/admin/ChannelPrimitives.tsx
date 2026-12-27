@@ -323,7 +323,7 @@ export function ChannelSection({
           {complete ? <ActionApprove size={ICON.xs} /> : step}
         </span>
       ) : null}
-      <h3 className="primary-name m-0">{title}</h3>
+      <h3 className="strong-caption m-0">{title}</h3>
       {summaryMeta ? <span className="adm-chat-section-meta">{summaryMeta}</span> : null}
     </>
   );

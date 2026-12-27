@@ -1374,7 +1374,12 @@ contains exactly `cpuPercent` (finite, 0–100), `usedBytes` and `totalBytes`
 are dropped without replay.
 
 On macOS, Linux and Windows the Daemon samples Node OS counters every five
-seconds. CPU is the non-idle share of the change in summed logical CPU
+seconds. When no owner has requested live readings in the last 30 seconds,
+a successful load response may include `X-Relay-Load-Idle: 1`. From 0.1.78
+the Daemon skips one upload after a fast idle response. It still samples
+locally and checks again on the next upload. A visible page restores the
+usual cadence on that upload. A slow response or failure cancels the skip.
+CPU is the non-idle share of the change in summed logical CPU
 times (user, nice, sys, idle, irq). The first reading, changed CPU count,
 counter reset or missing interval produces no sample. Memory is system
 total minus free, including memory the OS may reclaim. It can differ from

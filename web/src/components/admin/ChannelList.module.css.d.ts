@@ -6,9 +6,7 @@ declare const styles: {
   readonly "directoryHead": string;
   readonly "emptyFilter": string;
   readonly "kpiCell": string;
-  readonly "kpiLabel": string;
   readonly "kpiSuffix": string;
-  readonly "kpiValue": string;
   readonly "links": string;
   readonly "mobileLabel": string;
   readonly "name": string;

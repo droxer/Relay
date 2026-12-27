@@ -46,7 +46,6 @@
     right: var(--sp-2);
     bottom: 0;
     height: 2px;
-    border-radius: var(--r-full);
     background: transparent;
     transition: background-color var(--t-fast) var(--ease);
   }
@@ -60,7 +59,7 @@
   }
 
   .tab[data-active]::after {
-    background: var(--ink-1);
+    background: var(--signature);
   }
 
   .tabCount {

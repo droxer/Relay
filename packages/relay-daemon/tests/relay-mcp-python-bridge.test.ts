@@ -12,6 +12,7 @@ test('local MCP bridge forwards protocol and future Python-owned tools without a
  const server=createServer(async(req,res)=>{
   assert.equal(req.url,'/api/v1/mcp');assert.equal(req.headers.authorization,'Bearer relay_mcp_bridge');
   let raw='';for await(const chunk of req)raw+=chunk;const message=JSON.parse(raw);messages.push(message);
+  if(message.id===3) res.setHeader('X-Relay-MCP-Stateless','1');
   if(message.id===undefined){res.writeHead(202).end();return;}
   res.setHeader('Content-Type','application/json');res.end(JSON.stringify({jsonrpc:'2.0',id:message.id,result:message.method==='initialize'?{protocolVersion:'2025-11-25',serverInfo:{name:'Python-owned'}}:{pythonOwns:message.method}}));
  });
@@ -24,5 +25,13 @@ test('local MCP bridge forwards protocol and future Python-owned tools without a
   assert.deepEqual((await forward(future) as any).result,{pythonOwns:'tools/call'});
   assert.equal(await forward({jsonrpc:'2.0',method:'notifications/initialized'}),undefined);
   assert.deepEqual(messages,[initialize,future,{jsonrpc:'2.0',method:'notifications/initialized'}]);
+  await forward({...initialize,id:3});
+  const ready={jsonrpc:'2.0',method:'notifications/initialized'};
+  assert.equal(await forward(ready),undefined);
+  assert.equal(messages.length,4);
+  await forward({...ready,params:{extra:true}});
+  await forward({jsonrpc:'2.0',method:'notifications/cancelled'});
+  await forward(future);
+  assert.equal(messages.length,7);
  }finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));rmSync(home,{recursive:true,force:true});}
 });

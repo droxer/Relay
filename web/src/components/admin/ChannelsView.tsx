@@ -45,12 +45,14 @@ export function ChannelsView({
   onCreateOpenChange,
   onHasChannelsChange,
   onSummaryChange,
+  onSelectedChange,
   showToolbarCreate = true,
 }: {
   createOpen?: boolean;
   onCreateOpenChange?: (open: boolean) => void;
   onHasChannelsChange?: (hasChannels: boolean) => void;
   onSummaryChange?: (summary: ChannelSummary) => void;
+  onSelectedChange?: (selected: boolean) => void;
   /** When false, Create lives only in an external header action (Channels route). */
   showToolbarCreate?: boolean;
 } = {}) {
@@ -143,6 +145,11 @@ export function ChannelsView({
   useEffect(() => {
     onSummaryChange?.({ total: integrations.length, active: activeCount });
   }, [integrations.length, activeCount, onSummaryChange]);
+
+  const hasSelected = Boolean(selected);
+  useEffect(() => {
+    onSelectedChange?.(hasSelected);
+  }, [hasSelected, onSelectedChange]);
 
   // The create drawer only exists beside a channel list; losing the last
   // channel closes it. Local state follows in this render; a controlling
