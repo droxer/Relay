@@ -41,7 +41,7 @@ export function ListRailResizeHandle() {
   const rail = useContext(ListRailWidthContext);
   const width = rail?.width ?? THREAD_LIST_WIDTH_DEFAULT;
   // No chat column beside a roster: only the viewport cap bounds it — the
-  // same 26vw the rendered track applies, so the handle cannot outrun it.
+  // same 32vw the rendered track applies, so the handle cannot outrun it.
   const ceiling = useCallback(() => maxThreadListWidth(width, null, viewportWidth()), [width]);
   if (!rail) return null;
   return (

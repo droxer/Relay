@@ -1,15 +1,15 @@
 import { TRANSCRIPT_MIN_WIDTH, viewportCeiling } from "./threadSpace.ts";
 
-export const THREAD_LIST_WIDTH_DEFAULT = 360;
+export const THREAD_LIST_WIDTH_DEFAULT = 400;
 export const THREAD_LIST_WIDTH_MIN = 240;
-export const THREAD_LIST_WIDTH_MAX = 480;
+export const THREAD_LIST_WIDTH_MAX = 560;
 /** The share of the viewport this column's preferred width is capped to —
  *  `--thread-w-cap` in tokens/palette.css, which shell.css applies to the
  *  preferred width the grid asks for. CSS caps the RENDERED width; this constant is
  *  how the drag ceiling agrees with it, so the handle cannot run past a rail
  *  that is not following. shellColumns.test.ts fails if either side moves
  *  alone, exactly as it does for the floors. */
-export const THREAD_LIST_VIEWPORT_SHARE = 0.26;
+export const THREAD_LIST_VIEWPORT_SHARE = 0.32;
 
 /** How wide the thread list may grow right now: whatever the chat column can
  *  give up before hitting its floor, capped by the absolute maximum and by the

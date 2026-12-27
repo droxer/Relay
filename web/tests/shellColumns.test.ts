@@ -213,7 +213,7 @@ describe("adaptive preferred widths", () => {
     assert.ok(shape, `${name} must be a bare viewport share, got "${value}"`);
     /* And the min() that applies it must be written on .messenger-shell, never
        folded into this token. A custom property is substituted where it is
-       DECLARED: a `min(var(--thread-w), 26vw)` token on :root reads :root's
+       DECLARED: a `min(var(--thread-w), 32vw)` token on :root reads :root's
        318px default and inherits the computed result downward, past the width
        AppShell writes inline on .messenger-shell — every rail rendered at its
        default and dragging did nothing, with the CSS still reading correctly.
@@ -329,12 +329,12 @@ describe("section rail tokens and tablet tier", () => {
   it("declares section rail default, floor, and viewport cap matching SectionShell", () => {
     const sectionRail = readStyle("section-rail.css");
     const sectionShell = readFileSync("web/src/components/SectionShell.tsx", "utf8");
-    assert.equal(pxToken("--sec-rail-w"), 280);
+    assert.equal(pxToken("--sec-rail-w"), 320);
     assert.equal(pxToken("--sec-rail-min"), 240);
-    assert.equal(token("--sec-rail-cap"), "22vw");
-    assert.match(sectionShell, /SECTION_RAIL_WIDTH_DEFAULT\s*=\s*280/);
+    assert.equal(token("--sec-rail-cap"), "28vw");
+    assert.match(sectionShell, /SECTION_RAIL_WIDTH_DEFAULT\s*=\s*320/);
     assert.match(sectionShell, /SECTION_RAIL_WIDTH_MIN\s*=\s*240/);
-    assert.match(sectionShell, /SECTION_RAIL_VIEWPORT_SHARE\s*=\s*0\.22/);
+    assert.match(sectionShell, /SECTION_RAIL_VIEWPORT_SHARE\s*=\s*0\.28/);
     assert.ok(sectionRail.includes("var(--sec-rail-min)"), "section-rail.css must read --sec-rail-min");
     assert.ok(sectionRail.includes("var(--sec-rail-w)"), "section-rail.css must read --sec-rail-w");
     assert.ok(sectionRail.includes("var(--sec-rail-cap)"), "section-rail.css must read --sec-rail-cap");
