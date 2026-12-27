@@ -60,6 +60,13 @@
   `RELAY_DAEMON_AGENT_PREFLIGHT_TIMEOUT_MS` (default `60000`) — a check that
   outlives it reports the runtime `unresponsive` instead of holding up
   registration.
+- Antigravity ACP session setup has a 30-second deadline. Once the prompt is
+  sent, the first prompt update, permission request or terminal result has a
+  separate 5-minute deadline. `RELAY_ANTIGRAVITY_FIRST_UPDATE_TIMEOUT_MS` in the
+  adapter's environment overrides that deadline (default `300000`; positive
+  integers up to `2147483647`; invalid values use the default). After the first
+  response, the startup timer is cleared. Cancellation remains available
+  throughout setup and execution.
 - Daemon permission prompt deadline: `RELAY_DAEMON_PERMISSION_TIMEOUT_MS`
   (default `1800000`, 30 minutes; `0` waits forever) — a prompt nobody
   answers in time is withdrawn and the tool use denied, so a run never
