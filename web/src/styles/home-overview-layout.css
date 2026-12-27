@@ -1,6 +1,6 @@
 .home-page {
   --home-completed: var(--ok);
-  --home-data-hue: var(--brand-lead);
+  --home-data-hue: var(--signature);
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -75,6 +75,8 @@ html[data-theme="light"] .home-page {
 
 .home-brief-status[data-tone="warn"] {
   --tone: var(--warn);
+}
+a.home-brief-status[data-tone="warn"] {
   text-decoration: underline;
   text-underline-offset: var(--sp-1);
 }
@@ -86,7 +88,7 @@ html[data-theme="light"] .home-page {
   flex-shrink: 0;
   width: var(--dot-sm);
   height: var(--dot-sm);
-  border-radius: var(--r-1);
+  border-radius: var(--r-full);
   background: var(--tone);
 }
 

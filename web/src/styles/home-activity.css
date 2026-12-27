@@ -4,8 +4,7 @@
 
 .home-focus {
   border-bottom: var(--hairline-soft);
-  background: var(--row-hover);
-  box-shadow: inset var(--accent-bar-block-w) 0 0 var(--signature);
+  background: var(--action-soft);
 }
 
 .home-focus-heading {

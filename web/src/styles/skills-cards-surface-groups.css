@@ -123,7 +123,7 @@
 }
 
 .skills-group-card[data-current="true"] {
-  border-color: var(--brand-lead);
+  border-color: var(--signature);
 }
 
 .skills-group-card-head {
@@ -221,7 +221,7 @@
 
 .skills-group-preview-chip[data-selected="true"] {
   background: var(--action-soft);
-  border-color: var(--brand-lead);
+  border-color: var(--line-strong);
   color: var(--ink-1);
 }
 

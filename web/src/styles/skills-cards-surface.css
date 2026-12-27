@@ -78,7 +78,6 @@
 }
 
 .skills-sub-card[data-selected="true"] {
-  border-color: var(--brand-lead);
   background: var(--action-soft);
 }
 

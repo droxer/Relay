@@ -133,23 +133,10 @@
     border-radius: calc(var(--r-3) - var(--sp-hairline));
   }
 
-  /* Selected / confirming row: copper leading track links the picked
-     suggestion to the focused composer directly below, which wears the same
-     --signature. Drawn as an inset bar rather than a box-shadow. */
-  .next-steps-row[data-selected] {
+  /* Selected / confirming row carries the calm --action-soft wash alone. */
+  .next-steps-row[data-selected],
+  .next-steps-row[data-confirming] {
     background: var(--action-soft);
-  }
-
-  .next-steps-row[data-selected]::before,
-  .next-steps-row[data-confirming]::before {
-    content: "";
-    position: absolute;
-    inset-block: var(--sp-1-5);
-    inset-inline-start: 0;
-    width: var(--accent-bar-w);
-    border-radius: var(--r-full);
-    background: var(--signature);
-    pointer-events: none;
   }
 
   /* Two-column alignment: suggestion owns the full left track, secondary task

@@ -142,7 +142,6 @@
   color: var(--live);
 }
 
-.conversation-status[data-tone="queued"],
 .conversation-status[data-tone="attn"] {
   color: var(--warn);
 }

@@ -130,13 +130,20 @@ export const ThreadRow = memo(function ThreadRow({
   const status: { text: string; tone: "attn" | "run" | "queued" | "err" | "idle" } | null =
     queued
       ? {
-          tone: "queued",
+          tone: "idle",
           text: queued.cause === "offline"
             ? t("thread.queued_offline")
             : queueWait ? t("thread.queued_for", { duration: queueWait }) : t("thread.execution_queued"),
         }
       : executionPhase && executionPhase !== "terminal" && executionPhase !== "running"
-      ? { tone: executionPhase === "starting" ? "run" : "attn", text: t(`thread.execution_${executionPhase}`) }
+      ? {
+          tone: executionPhase === "starting" || executionPhase === "finalizing"
+            ? "run"
+            : executionPhase === "unresponsive" || executionPhase === "recovery_required"
+              ? "err"
+              : "attn",
+          text: t(`thread.execution_${executionPhase}`),
+        }
       : executionPhase === "running" || tone === "run"
       ? {
           tone: "run",

@@ -218,7 +218,7 @@
   }
 
   .check {
-    color: var(--live);
+    color: var(--signature);
   }
 
   .chevron {

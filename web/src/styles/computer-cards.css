@@ -341,7 +341,7 @@
 
 .computer-load-track > div {
   height: 100%;
-  background: var(--ok);
+  background: var(--signature);
 }
 
 .computer-load-track > [data-high="true"] {
