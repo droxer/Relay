@@ -30,6 +30,15 @@ Mutation observers belong to individual actions under `web/src/hooks/mutations/`
 Their domain cache helpers are plain functions; callers must not initialize
 unrelated mutations.
 
+### Batch actions
+
+Backlog, Issues and Automations pass visible selections from `useTaskSelection`
+to `task-board/TaskBatchBar.tsx`. Keep confirmation, pending state, feedback
+and retry handling in that component. Issues supplies its own project move
+operation and eligible records. Add edit choices to `BatchTaskActions.tsx`
+and their eligibility rules to `lib/batchTaskActions.ts`. Exercise the flow in
+`web/interaction-tests/batchTaskActions.test.tsx`, including partial failures.
+
 ### Browser read
 
 ```text

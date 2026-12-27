@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  planBatchUpdate,
   batchAssignmentChoices,
   batchTagSummary,
   buildAssignmentBatchUpdates,
@@ -265,5 +266,25 @@ describe("batchTaskActions", () => {
       { taskId: "t3", input: { dueDate: "" } },
     ]);
     assert.equal(clearPlan.skipped, 1);
+  });
+});
+
+describe("planBatchUpdate", () => {
+  it("keeps task status and due dates separate from automation state", () => {
+    const tasks = [makeTask({ isRoutine: true, routineState: "paused" })];
+    const skipped = { updates: [], skipped: 1 };
+    assert.deepEqual(planBatchUpdate(tasks, { kind: "status", status: "assigned" }, true), skipped);
+    assert.deepEqual(planBatchUpdate(tasks, { kind: "dueDate", dueDate: "2026-10-01" }, true), skipped);
+    assert.deepEqual(planBatchUpdate(tasks, { kind: "routineState", routineState: "active" }, false), skipped);
+  });
+
+  it("uses the same eligibility rules for shared actions on both surfaces", () => {
+    const tasks = [makeTask(), makeTask({ id: "second", priority: "high" })];
+    for (const routine of [false, true]) {
+      assert.deepEqual(planBatchUpdate(tasks, { kind: "priority", priority: "high" }, routine), {
+        updates: [{ taskId: "task_1", input: { priority: "high" } }],
+        skipped: 1,
+      });
+    }
   });
 });
