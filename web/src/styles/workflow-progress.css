@@ -9,9 +9,18 @@
   display: grid;
   gap: var(--sp-4);
   margin: 0;
-  padding: var(--sp-3) var(--sp-3) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
   border-top: var(--hairline);
   list-style: none;
+}
+
+/* The ledger's small ring takes the micro rung so "10"–"20" stay inside it. */
+.workflow-timeline .workflow-step-index {
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+  font: var(--type-micro);
+  letter-spacing: var(--type-micro-track);
+  font-variant-numeric: tabular-nums;
 }
 
 .workflow-timeline-step {
@@ -33,7 +42,7 @@
 .workflow-timeline-step:not(:last-child)::before {
   content: "";
   position: absolute;
-  inset-block: calc(var(--band) + var(--mark) + var(--sp-1)) calc(var(--sp-1) - var(--sp-4) + var(--band));
+  inset-block: calc(var(--band) + (1lh - var(--mark)) / 2 + var(--mark) + var(--sp-1)) calc(var(--sp-1) - var(--sp-4) + var(--band) + (1lh - var(--mark)) / 2);
   inset-inline-start: calc(var(--band) - var(--band-edge) + var(--mark) / 2 - var(--sp-hairline) / 2);
   border-inline-start: var(--hairline);
 }
@@ -74,10 +83,11 @@
 
 /* One tone per state; the mark and the word beside it both read it, and the
    word still says the state. */
-.workflow-timeline-step[data-state="done"] { --tone: var(--ok); }
-.workflow-timeline-step[data-state="current"] { --tone: var(--live); }
-.workflow-timeline-step[data-state="waiting"] { --tone: var(--warn); }
-.workflow-timeline-step[data-state="blocked"] { --tone: var(--err); }
+.workflow-timeline-step[data-state="done"] { --tone: var(--ok); --tone-mark: var(--ok-mark); }
+.workflow-timeline-step[data-state="current"] { --tone: var(--live); --tone-mark: var(--live-mark); }
+.workflow-timeline-step[data-state="queued"] { --tone: var(--ink-3); --tone-mark: var(--ink-3); }
+.workflow-timeline-step[data-state="waiting"] { --tone: var(--warn); --tone-mark: var(--warn-mark); }
+.workflow-timeline-step[data-state="blocked"] { --tone: var(--err); --tone-mark: var(--err-mark); }
 
 .workflow-timeline-step[aria-current="step"] .workflow-step-index {
   position: relative;
@@ -86,9 +96,9 @@
 }
 
 /* A stopped step's mark fills with its tone's tint; a running one keeps a
-   ring and wears the shared live-ring (tokens/base.css), the beat every
-   live dot in Relay shares. Waiting marks step to --warn-badge over the 8%
-   tint so the numeral clears 4.5:1 in light mode. */
+   ring with a calm static halo contained inside the active band. Waiting
+   marks step to --warn-badge over the tint so the numeral clears 4.5:1 in
+   light mode. */
 .workflow-timeline-step:is([data-state="waiting"], [data-state="blocked"]) .workflow-step-index {
   background: var(--tone-tint);
 }
@@ -97,15 +107,19 @@
   --tone: var(--warn-badge);
 }
 
+.workflow-timeline-step[data-state="queued"] .workflow-step-index {
+  border-style: dashed;
+  border-color: var(--tone);
+  color: var(--tone);
+}
+
 .workflow-timeline-step[data-state="current"] .workflow-step-index::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * (var(--sp-0-5) + var(--stroke-w)));
   border-radius: var(--r-full);
   border: 1.5px solid var(--tone);
-  /* Calm, still halo matching every other live dot. */
   opacity: var(--opacity-ghost);
-  transform: scale(1.6);
   pointer-events: none;
 }
 
@@ -132,8 +146,75 @@
   letter-spacing: var(--type-label-track);
 }
 
+.workflow-timeline-meta {
+  margin: 0;
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  overflow-wrap: anywhere;
+}
+
+.workflow-timeline-owner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-1-5);
+  color: var(--ink-3);
+}
+
+.workflow-timeline-owner > .workflow-agent-face {
+  width: var(--avatar-xs);
+  height: var(--avatar-xs);
+}
+
+.workflow-timeline-note,
 .workflow-timeline-reason {
-  color: var(--err);
+  margin: 0;
+  color: var(--ink-2);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  overflow-wrap: anywhere;
+}
+
+.workflow-timeline-reason { color: var(--err); }
+
+.workflow-timeline-verification {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+}
+
+.workflow-timeline-verification-status {
+  margin: 0;
+  color: var(--ink-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.workflow-timeline-verification[data-status="passed"] .workflow-timeline-verification-status { color: var(--ok); }
+.workflow-timeline-verification:is([data-status="failed"], [data-status="error"]) .workflow-timeline-verification-status { color: var(--err); }
+
+.workflow-timeline-code,
+.workflow-timeline-pre {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-code);
+  letter-spacing: var(--type-code-track);
+}
+
+.workflow-timeline-code { color: var(--ink-2); }
+.workflow-timeline-pre { max-height: 12rem; overflow-y: auto; }
+
+.workflow-timeline-decision {
+  display: grid;
+  gap: var(--sp-0-5);
+  min-width: 0;
+  padding-top: var(--sp-1-5);
+  border-top: var(--hairline);
 }
 
 /* One attempt: its line, then what it recorded, set off from the step's
@@ -174,9 +255,9 @@
 .workflow-timeline-output dd {
   margin: 0;
   padding: var(--sp-1-5) var(--sp-2);
-  border: var(--hairline-soft);
+  border: var(--hairline);
   border-radius: var(--r-2);
-  background: var(--surface-0);
+  background: var(--surface-2);
   color: var(--ink-1);
   font: var(--type-code);
   letter-spacing: var(--type-code-track);
@@ -184,15 +265,30 @@
   overflow-wrap: anywhere;
 }
 
-/* Highlight selected step card / ledger row when clicked from the graph */
-.workflow-detail-step[data-selected="true"] .workflow-detail-card,
+/* Highlight ledger row when selected from the graph while preserving the
+   active step's leading state bar. */
 .workflow-timeline-step[data-selected="true"] {
-  border-color: var(--signature);
-  box-shadow: 0 0 0 var(--stroke-w) var(--signature);
+  --band: var(--sp-2);
+  margin: calc(-1 * var(--band));
+  padding: var(--band);
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, var(--signature) 10%, transparent);
+}
+
+.workflow-timeline-step[aria-current="step"][data-selected="true"] {
+  padding-inline-start: calc(var(--band) - var(--band-edge));
+  border-inline-start: var(--band-edge) solid var(--tone);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  box-shadow: inset 0 0 0 var(--stroke-w) color-mix(in srgb, var(--signature) 55%, transparent);
 }
 
 .workflow-timeline-step:focus-visible {
   border-radius: var(--r-2);
+}
+
+.workflow-timeline-step[data-selected="true"]:focus-visible {
+  box-shadow: none;
 }
 
 .workflow-timeline-waiting,
@@ -227,7 +323,7 @@
   gap: var(--sp-1-5);
   margin: 0;
   padding: var(--sp-2) 0 0;
-  border-top: var(--hairline-soft);
+  border-top: var(--hairline);
   list-style: none;
 }
 
@@ -246,5 +342,6 @@
   min-width: 0;
   flex: 1 1 14rem;
   font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
   overflow-wrap: anywhere;
 }
