@@ -19,6 +19,8 @@ concurrency:
 env:
   CI: "true"
   NEXT_TELEMETRY_DISABLED: "1"
+  RELAY_TEST_BUILD: "1"
+  RAYON_NUM_THREADS: "2"
   NEXT_PUBLIC_RELAY_CHANNELS_ENABLED: "0"
   UV_LOCKED: "true"
 
@@ -135,11 +137,11 @@ jobs:
         run: npx tsc -p web/tsconfig.tests.json
       - name: Test TypeScript packages
         if: needs.changes.outputs.typescript == 'true'
-        run: node --test dist/packages/relay-core/tests/*.test.js dist/packages/relay-daemon/tests/*.test.js dist/packages/relay-supervisor/tests/*.test.js
+        run: node --test --test-concurrency=2 dist/packages/relay-core/tests/*.test.js dist/packages/relay-daemon/tests/*.test.js dist/packages/relay-supervisor/tests/*.test.js
       - name: Run web unit and React tests
         if: needs.changes.outputs.web == 'true'
         run: |
-          node --test dist/web/tests/*.test.js
+          node --test --test-concurrency=2 dist/web/tests/*.test.js
           npm run test:react -w web -- --maxWorkers=2
 
   web-build:

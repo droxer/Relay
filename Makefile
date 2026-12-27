@@ -105,7 +105,7 @@ daemon-test:
 	npm run build -w relay-core
 	npm run build -w relay-daemon
 	./node_modules/.bin/tsc -p packages/tsconfig.json
-	node --test dist/packages/relay-core/tests/handoff.test.js
+	node --test --test-concurrency=2 dist/packages/relay-core/tests/handoff.test.js
 
 supervisor-install:
 	npm install -w relay-supervisor
@@ -118,7 +118,7 @@ supervisor-test:
 	npm run build -w relay-core
 	npm run build -w relay-supervisor
 	./node_modules/.bin/tsc -p packages/tsconfig.json
-	node --test dist/packages/relay-supervisor/tests/supervisor.test.js
+	node --test --test-concurrency=2 dist/packages/relay-supervisor/tests/supervisor.test.js
 
 serve: $(COMPUTER_BUNDLE)
 	$(if $(filter command line environment,$(origin PORT)),BACKEND_PORT="$(PORT)" )UV_CACHE_DIR=.uv-cache uv run --project backend relay serve
@@ -132,7 +132,7 @@ web:
 web-test:
 	npm run build -w relay-core
 	./node_modules/.bin/tsc -p packages/tsconfig.json
-	node --test dist/web/tests/status.test.js dist/web/tests/messageBlock.test.js
+	node --test --test-concurrency=2 dist/web/tests/status.test.js dist/web/tests/messageBlock.test.js
 
 run-fresh: devbox-oci
 
