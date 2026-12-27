@@ -149,6 +149,11 @@ Run the active test suite:
 npm test
 ```
 
+`npm test` runs suites sequentially. Node, Vitest, pytest and Playwright use
+at most two test workers per invocation by default. Test builds also limit
+Next.js page workers and Rayon threads to two each. Separate invocations,
+CI jobs and browser processes can use additional CPU.
+
 Run only the TypeScript tests:
 
 ```bash
@@ -163,8 +168,8 @@ npm run test:py
 
 `test:py` uses `UV_CACHE_DIR=.uv-cache` so dependency downloads and builds stay
 inside the repository workspace. The backend suite runs in parallel through
-pytest-xdist — `-n auto --dist loadfile` from `backend/pyproject.toml`, one
-worker per CPU with each file's tests kept on one worker. Add `-n0` for a serial
+pytest-xdist — `-n 2 --dist loadfile` from `backend/pyproject.toml`, two
+workers with each file's tests kept on one worker. Add `-n0` for a serial
 run when debugging a failure that only reproduces under load, for example
 `npm run test:py -- -n0 backend/tests/api/test_auth.py`.
 

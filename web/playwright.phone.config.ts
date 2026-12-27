@@ -10,6 +10,7 @@ export default defineConfig({
   testDir: "./e2e",
   testMatch: ["skillAuthorization.spec.ts", "surfaceLayout.spec.ts", "routes.spec.ts", "taskStatus.spec.ts"],
   fullyParallel: true,
+  workers: 2,
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     headless: true,
