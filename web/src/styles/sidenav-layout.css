@@ -205,8 +205,8 @@ html[data-theme="light"] .sidenav-panel {
    than `.sidenav-label` ones, so the expanded reveal never reaches them and
    nothing here has to hide them again. */
 .sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn {
-  flex: 1 1 var(--control-h-xs);
-  min-width: var(--control-h-xs);
+  flex: 1 1 var(--control-h-2xs);
+  min-width: var(--control-h-2xs);
   max-width: var(--control-h-sm);
   width: auto;
   height: var(--control-h-sm);
