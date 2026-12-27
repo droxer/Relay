@@ -72,7 +72,12 @@ def test_task_attachment_limits_and_type_validation(monkeypatch):
         assert upload(client, "diagram.png", b"not an image", "image/png").status_code == 400
         assert upload(client, "file.html", b"<html>", "text/html").status_code == 400
         assert upload(client, "../notes.txt", b"notes", "text/plain").status_code == 400
-        assert upload(client, "notes.txt", b"x" * (10 * 1024 * 1024 + 1), "text/plain").status_code == 413
+        oversized = 10 * 1024 * 1024 + 1
+        assert upload(client, "notes.txt", b"x" * oversized, "text/plain").status_code == 413
+        assert client.post("/api/v1/task-attachments?filename=notes.txt", content=b"short", headers={
+            "Content-Length": str(oversized),
+        }).status_code == 413
+        assert upload(client, "notes.txt", iter([b"x" * (oversized - 1), b"y"]), "text/plain").status_code == 413
         assert client.post("/api/v1/tasks", json={
             "title": "Invalid inputs", "attachmentIds": ["not-an-id"],
         }).status_code == 400

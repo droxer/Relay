@@ -1,5 +1,18 @@
 import type { TaskAttachment } from "relay-core";
 
+/** One lane per drawer, including retries and additional file selections. */
+export function createAttachmentQueue() {
+  let tail = Promise.resolve();
+  return <T>(signal: AbortSignal, upload: () => Promise<T>) => {
+    const result = tail.then(() => {
+      signal.throwIfAborted();
+      return upload();
+    });
+    tail = result.then(() => {}, () => {});
+    return result;
+  };
+}
+
 export const MAX_TASK_ATTACHMENTS = 4;
 export const MAX_TASK_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 

@@ -40,6 +40,7 @@ import { useComposerTargetStore } from "./lib/composerTargetStore";
 import { useStableCallback as useStableEvent } from "./hooks/useStableCallback";
 import { useClientMounted } from "./hooks/useClientMounted";
 import { useActiveSession } from "./hooks/useActiveSession";
+import { useThreadGoalMatches } from "./hooks/useThreadGoalMatches";
 import { useThreadDirectory } from "./hooks/useThreadDirectory";
 import { THREAD_PROJECT_FILTER_ALL, type ThreadProjectFilter } from "./lib/threadProjectFilter";
 import { THREAD_KIND_FILTER_ALL, type ThreadKindFilter } from "./lib/threadKindFilter";
@@ -558,12 +559,14 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     && Boolean(activeSession);
 
   const directoryMode = threadDirectoryMode(route, routedSessionId, composingNew);
+  const beyondPreview = useThreadGoalMatches(myThreads, threadQuery);
   const { directoryProjects, directoryThreads, threadItems, projectFilterOptions, projectFilter } = useThreadDirectory({
     route: directoryMode === "threads" ? "main" : route,
     myThreads,
     projects: projectRows,
     routedProjectId,
     threadQuery,
+    beyondPreview,
     threadProjectFilter,
     threadKindFilter,
     tasks,

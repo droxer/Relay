@@ -357,7 +357,8 @@ def test_thread_activity_reads_one_origin_per_thread_with_many_linked_tasks(page
 
     def record_links(_conn, cursor, statement, *_args):
         if statement.startswith("SELECT") and "FROM task_sessions JOIN tasks" in statement:
-            link_queries.append(cursor.rowcount)
+            aggregate = "string_agg(" in statement or "group_concat(" in statement
+            link_queries.append(("revision" if aggregate else "links", cursor.rowcount))
 
     def bounded(session_ids, user_id):
         origins, waits = lookup(session_ids, user_id)
@@ -365,15 +366,22 @@ def test_thread_activity_reads_one_origin_per_thread_with_many_linked_tasks(page
         return origins, waits
 
     monkeypatch.setattr(store, "thread_list_task_links", bounded)
+    path = "/api/v1/threads?view=summary&include=activity&limit=2"
+    # psycopg reports the rows returned by SELECT, while sqlite3 reports -1.
+    postgres = store.engine.dialect.name == "postgresql"
+    revision = ("revision", 1 if postgres else -1)
     event.listen(store.engine, "after_cursor_execute", record_links)
     try:
-        response = client.get("/api/v1/threads?view=summary&include=activity&limit=2")
+        response = client.get(path)
+        assert response.status_code == 200
+        assert link_queries == [revision, ("links", 80 if postgres else -1)]
+        link_queries.clear()
+        validator = {"If-None-Match": response.headers["etag"]}
+        assert client.get(path, headers=validator).status_code == 304
+        assert link_queries == [revision]
     finally:
         event.remove(store.engine, "after_cursor_execute", record_links)
-    assert response.status_code == 200
     assert reads == [(2, 2)]
-    # psycopg reports the rows returned by SELECT, while sqlite3 reports -1.
-    assert link_queries == ([80] if store.engine.dialect.name == "postgresql" else [-1])
     rows = response.json()["sessions"]
     winner = store.get_task(candidates[0])
     assert [row["taskActivity"]["origin"] for row in rows] == [
@@ -382,6 +390,10 @@ def test_thread_activity_reads_one_origin_per_thread_with_many_linked_tasks(page
     ] * 2
     assert all(len(row["taskActivity"]["relatedTasks"]) == 39 for row in rows)
     assert [row["taskActivity"]["awaitsHuman"] for row in rows] == [False, True]
+    store.update_task(parent["id"], {"title": "Updated Automation"})
+    changed = client.get(path, headers=validator)
+    assert changed.status_code == 200
+    assert [row["taskActivity"]["origin"]["title"] for row in changed.json()["sessions"]] == ["Updated Automation"] * 2
 
 
 def test_summary_thread_moved_to_top_is_not_served_twice(paged_threads):

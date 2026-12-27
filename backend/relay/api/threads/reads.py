@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from datetime import UTC, datetime
 from hashlib import sha256
 from threading import Lock
@@ -10,15 +11,18 @@ from typing import Any, TypedDict
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from ...persistence.workspace import ThreadListFilter, ThreadSummaryPosition
+from ...persistence.sql import names_no_uuid_row
+from ...persistence.task.list_revision import thread_activity_revision
+from ...persistence.workspace import THREAD_GOAL_PREVIEW_LENGTH, ThreadListFilter, ThreadSummaryPosition
 from ...security.actor import Actor
 from ...sessions.deliberation_export import export_discussion
 from ..actors import get_session_header_for_actor, request_actor, request_actor_or_sandbox
+from ..bodies import JsonBodyDep
 from ..conditional_get import CACHE_CONTROL, etag_matches, request_validator, weak_etag
 from ..deps import AppContext, AppContextDep
 from ..projects.access import owned_workspace_project
 from ..record_cursor import decode_record_cursor, decode_thread_summary_cursor, encode_record_cursor
-from .activity import ThreadListActivity, apply_thread_list_activity, read_thread_list_activity
+from .activity import apply_thread_list_activity, read_thread_list_activity
 from .projections import (
     agent_for_workspace,
     agent_supervisor_user_id,
@@ -100,6 +104,8 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
             raise HTTPException(400, "projectId must not be blank.")
         owned_workspace_project(ctx, actor, project_id)
         thread_filter = _project_thread_filter(request)
+    if summary_view and request.query_params.get("relayPreview") == "1":
+        thread_filter = replace(thread_filter or ThreadListFilter("", "all"), preview=True)
     scope: ThreadListScope = {"project_id": project_id, "thread_filter": thread_filter}
     if summary_view:
         before = decode_thread_summary_cursor(cursor) if cursor else None
@@ -111,23 +117,22 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
             if stamp is not None:
                 ids, revision, legacy_ids = stamp
                 identities = ctx.registry.daemon_store.historical_managed_node_ids(legacy_ids) if legacy_ids else {}
-                activity = (
-                    read_thread_list_activity(ctx, actor, ids, include_home_count=before is None and project_id is None)
-                    if include_activity else None
-                )
-                activity_revision = (
-                    [sorted(activity[0], key=lambda link: str(link["sessionId"])), sorted(activity[1]), activity[2]]
-                    if activity is not None else None
-                )
+                home = before is None and project_id is None
+                activity_revision = None
+                if include_activity:
+                    activity_revision = [
+                        thread_activity_revision(ctx.task_store.engine, actor["userId"], ids, home=home),
+                        actor.get("account", {}).get("homeSnoozes") if home else None,
+                    ]
                 etag = weak_etag(json.dumps(
                     [_SUMMARY_REPRESENTATION, actor["userId"], project_id,
-                     (thread_filter.query, thread_filter.kind) if thread_filter else None, revision, identities, activity_revision],
+                     (thread_filter.query, thread_filter.kind, thread_filter.preview) if thread_filter else None, revision, identities, activity_revision],
                     default=str, sort_keys=True,
                 ).encode())
                 headers = {"ETag": etag.decode("ascii"), "Cache-Control": CACHE_CONTROL.decode("ascii")}
                 if etag_matches(request_validator(request), etag):
                     return Response(status_code=304, headers=headers)
-                payload = _session_summary_page(ctx, actor, limit, before, include_activity, scope, activity, identities)
+                payload = _session_summary_page(ctx, actor, limit, before, include_activity, scope, identities)
                 # A final live-to-settled update can still use the previous rows.
                 if reuse and request_validator(request):
                     return _summary_delta(request, actor["userId"], payload, etag)
@@ -169,9 +174,16 @@ def _summary_delta(request: Request, owner: str, payload: dict[str, Any], etag: 
     return JSONResponse(payload, headers=headers)
 
 
+def _mark_goal_previews(rows: list[dict[str, Any]]) -> None:
+    for row in rows:
+        if len(row["taskGoal"]) > THREAD_GOAL_PREVIEW_LENGTH:
+            row["taskGoal"] = row["taskGoal"][:THREAD_GOAL_PREVIEW_LENGTH]
+            row["taskGoalTruncated"] = True
+
+
 def _session_summary_page(
     ctx: AppContext, actor: Actor, limit: int, before: ThreadSummaryPosition | None,
-    include_activity: bool, scope: ThreadListScope, activity: ThreadListActivity | None = None,
+    include_activity: bool, scope: ThreadListScope,
     identities: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     summaries, next_position = ctx.session_store.list_session_summary_page(
@@ -179,15 +191,40 @@ def _session_summary_page(
     )
     sessions = ctx.execution_lifecycle.annotate(ensure_sessions_managed_affinity(ctx, summaries, identities=identities))
     rows = [session_brief_item(session) for session in with_chat_providers(ctx, sessions)]
-    if include_activity and activity is None:
+    filters = scope["thread_filter"]
+    if filters and filters.preview:
+        _mark_goal_previews(rows)
+    activity = None
+    if include_activity:
         activity = read_thread_list_activity(
-            ctx, actor, [row["id"] for row in rows], include_home_count=before is None and scope["project_id"] is None,
+            ctx, actor, [row["id"] for row in rows], include_home_count=(
+                before is None and scope["project_id"] is None and not (filters and filters.ids)
+            ),
         )
     return {
         "sessions": rows,
         "nextCursor": encode_record_cursor(next_position) if next_position else None,
         **(apply_thread_list_activity(rows, activity) if activity is not None else {}),
     }
+
+
+@router.post("/threads/summary-lookup")
+def lookup_summaries(request: Request, ctx: AppContextDep, body: JsonBodyDep) -> dict[str, Any]:
+    """Reconcile older active rows or search beyond previews without sending prompts."""
+    actor = request_actor(request, ctx.auth_store)
+    ids = body.get("ids")
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 50 or any(
+        not isinstance(key, str) or not key or len(key) > 128 or "\0" in key
+        or names_no_uuid_row(ctx.task_store.engine, key) for key in ids
+    ):
+        raise HTTPException(400, "Expected 1–50 Thread IDs.")
+    if "query" in body:
+        query = body["query"]
+        if not isinstance(query, str) or not query.strip():
+            raise HTTPException(400, "Expected search text.")
+        return {"ids": ctx.session_store.matching_thread_goals(actor["userId"], tuple(ids), query.strip())}
+    filters = ThreadListFilter("", "all", preview=True, ids=tuple(ids))
+    return _session_summary_page(ctx, actor, len(ids), None, True, {"project_id": None, "thread_filter": filters})
 
 
 ARTIFACT_INDEX_DEFAULT_LIMIT = 200
@@ -309,10 +346,13 @@ def _workspace_activity(
     team_id = team["id"] if team else None
     project_id = project["id"] if project else None
     limit, before = _workspace_thread_page(request)
+    preview = request.query_params.get("relayPreview") == "1"
     sessions, next_position = ctx.session_store.list_workspace_threads(
         owner_user_id=user_id, project_id=project_id, team_id=team_id, agent_id=agent_id,
-        limit=limit, before=before,
+        limit=limit, before=before, preview=preview,
     )
+    if preview:
+        _mark_goal_previews(sessions)
     page: dict[str, Any] = {"sessions": sessions}
     if next_position or before or "threadLimit" in request.query_params:
         page["nextThreadCursor"] = encode_record_cursor(next_position) if next_position else None
@@ -323,7 +363,7 @@ def _workspace_activity(
         computer_id=project.get("computerId") if project else None,
     )
     tasks = ctx.task_store.list_task_summaries(
-        user_id=user_id, limit=10, project_id=project_id,
+        user_id=user_id, limit=10, project_id=project_id, activity_view=True,
         assigned_agent_id=agent_id, assigned_team_id=team_id, statuses=ACTIVE_TASK_STATUSES,
     )
     return {

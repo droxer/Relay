@@ -433,3 +433,29 @@ test("all thread routes share list controls, geometry, search and creation", asy
     await expect(page).toHaveURL(/\/threads\/new$/);
   }
 });
+
+test("directory search checks only unmatched truncated prompts and restores the full list", async ({ page }) => {
+  await serveRouteWork(page);
+  const requests: unknown[] = [];
+  await page.route("**/api/v1/threads?*", route => route.fulfill({ json: {
+    sessions: routeThreads.map(row => row.id === "chat"
+      ? { ...row, taskGoal: "opening ".repeat(64), taskGoalTruncated: true } : row),
+    homeTaskNeedsYou: 0,
+  } }));
+  await page.route("**/api/v1/threads/summary-lookup", async route => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    await route.fulfill({ json: { ids: body.query === "hidden phrase" ? ["chat"] : [] } });
+  });
+  await page.goto("/threads");
+  const rail = page.locator("#thread-panel");
+  const search = rail.locator('input[name="thread-search"]');
+  await expect(rail.locator(".conversation-row")).toHaveCount(7);
+  await search.fill("opening");
+  await expect(rail.locator(".conversation-name strong")).toHaveText(["Route chat"]);
+  await search.fill("Hidden phrase");
+  await expect.poll(() => requests).toEqual([{ ids: ["chat"], query: "hidden phrase" }]);
+  await expect(rail.locator(".conversation-name strong")).toHaveText(["Route chat"]);
+  await search.fill("");
+  await expect(rail.locator(".conversation-row")).toHaveCount(7);
+});

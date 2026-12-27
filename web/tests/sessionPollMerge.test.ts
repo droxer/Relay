@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   appendOlderSessionPage,
+  activeThread, olderActiveIds, reconcileOlderThreads,
   mergeSessionHeadPage,
   mergeSessionSnapshotIntoSessions,
   mergeSessionSummaries,
@@ -347,5 +348,30 @@ describe("thread list pages", () => {
     assert.deepEqual(appended.map((item) => item.id), ["a", "b"]);
     assert.equal(appended[0], cached);
     assert.equal(appendOlderSessionPage(current, [summary({ id: "a" })]), current);
+  });
+});
+
+describe("directory load controls", () => {
+  it("never replaces a full opening prompt with its preview", () => {
+    const preview = summary({ taskGoal: "stream", taskGoalTruncated: true });
+    const [directory] = mergeSessionSummaries([], [preview]);
+    assert.equal(directory.taskGoalTruncated, true);
+    const [detail] = mergeSessionSummaries([session()], [preview]);
+    assert.equal(detail.taskGoal, "stream smoothly");
+    assert.equal(detail.taskGoalTruncated, undefined);
+  });
+
+  it("separately reconciles active history without overwriting newer stream updates", () => {
+    const head = Array.from({ length: 20 }, (_, i) => summary({ id: String(i), status: "completed" }));
+    const old = session({ id: "old" });
+    const rows = [...mergeSessionSummaries([], head), old];
+    assert.equal(head.some(activeThread), false);
+    assert.deepEqual(olderActiveIds(rows), ["old"]);
+    const requested = new Map([[old.id, old]]);
+    const page = [summary({ id: old.id, status: "completed" })];
+    assert.deepEqual(olderActiveIds(reconcileOlderThreads(rows, requested, page)), []);
+    const advanced = { ...old };
+    assert.equal(reconcileOlderThreads([advanced], requested, page)[0], advanced);
+    assert.deepEqual(reconcileOlderThreads([old], requested, []), []);
   });
 });

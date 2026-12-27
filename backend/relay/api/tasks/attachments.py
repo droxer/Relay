@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from io import BytesIO
 from urllib.parse import quote
 from uuid import UUID
 
@@ -23,11 +24,17 @@ async def upload_task_attachment(request: Request, ctx: AppContextDep) -> TaskAt
     actor = await run_in_threadpool(request_actor, request, ctx.auth_store)
     filename = request.query_params.get("filename") or ""
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    content = bytearray()
+    try:
+        declared = int(request.headers.get("content-length", "0"))
+    except ValueError as error:
+        raise HTTPException(400, "Invalid Content-Length.") from error
+    if declared > MAX_TASK_ATTACHMENT_BYTES:
+        raise HTTPException(413, "Attachments must be at most 10 MiB.")
+    content = BytesIO()
     async for chunk in request.stream():
-        if len(content) + len(chunk) > MAX_TASK_ATTACHMENT_BYTES:
+        if content.tell() + len(chunk) > MAX_TASK_ATTACHMENT_BYTES:
             raise HTTPException(413, "Attachments must be at most 10 MiB.")
-        content.extend(chunk)
+        content.write(chunk)
     retry_after = ctx.thread_image_rate_limiter.consume(f"task-attachment:{actor['userId']}")
     if retry_after is not None:
         raise HTTPException(
@@ -35,7 +42,7 @@ async def upload_task_attachment(request: Request, ctx: AppContextDep) -> TaskAt
         )
     try:
         return await run_in_threadpool(
-            ctx.task_store.stage_task_attachment, actor["userId"], filename, bytes(content), media_type,
+            ctx.task_store.stage_task_attachment, actor["userId"], filename, content.getvalue(), media_type,
         )
     except TaskAttachmentError as error:
         raise HTTPException(400, str(error)) from error
