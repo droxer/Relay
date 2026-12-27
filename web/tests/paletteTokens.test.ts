@@ -162,9 +162,8 @@ describe("Relay palette tokens", () => {
   });
 
   it("marks live work in signal blue, legible as small text in both registers", () => {
-    // Two accents beyond the neutrals: the copper signature and its complement,
-    // a signal blue for liveness, so "working" can never be mistaken for
-    // "press this". Assert the hue family (blue leads, red trails), not an
+    // Two accents beyond the neutrals: the Mineral Teal signature and signal
+    // blue for liveness, so "working" can never be mistaken for "press this". Assert the hue family (blue leads, red trails), not an
     // exact hex — and the AA floor, because an elapsed timer set in --live is
     // legible, not decorative.
     for (const [label, register] of [["dark", darkRegister], ["light", lightRegister]] as const) {
@@ -629,11 +628,11 @@ describe("surface ladder", () => {
 describe("focus contract", () => {
   const roles = readStyle("tokens/roles.css");
 
-  it("draws the ring with outline in signature copper, which no ancestor's overflow can clip", () => {
+  it("draws the ring with outline in Mineral Teal signature, which no ancestor's overflow can clip", () => {
     // A box-shadow ring is painted inside the nearest overflow:hidden ancestor
     // and gets sliced off by it. This app is built out of scrollers and clipped
     // rows, so the ring silently lost an edge against container boundaries.
-    // The ring is the SIGNATURE orange, not the action fill, so a focused
+    // The ring is the Mineral Teal --signature, not the action fill, so a focused
     // primary button rings in a visibly different colour than its own plate.
     assert.match(roles, /--focus-outline:\s*var\(--focus-w\) solid var\(--signature\);/);
     assert.match(roles, /--focus-offset:\s*\d+px;/);

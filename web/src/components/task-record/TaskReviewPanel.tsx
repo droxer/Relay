@@ -25,7 +25,7 @@ function verificationTone(verification: TaskReview["verification"]): string {
 function reportStatusTone(status: string): string {
   if (status === "done") return "tone-good";
   if (status === "blocked" || status === "failed") return "tone-bad";
-  if (status === "continue" || status === "cancelled" || status === "unreported") return "tone-warn";
+  if (status === "continue" || status === "unreported") return "tone-warn";
   return "tone-neutral";
 }
 
@@ -38,7 +38,6 @@ function acceptanceTone(state: string): string {
 function runStatusTone(status: string): string {
   if (status === "completed") return "tone-good";
   if (status === "failed") return "tone-bad";
-  if (status === "cancelled") return "tone-warn";
   return "tone-neutral";
 }
 

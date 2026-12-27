@@ -3,10 +3,9 @@
 
 @media (max-width: 820px) {
   /* The tab bar, Linear's way: a flat strip of glyph-over-label tabs with
-     no plates. The active tab is told apart by ink alone — full-strength
-     icon and label against the muted rest — so the bar never carries a
-     second "selected" shape (the old boxed tile, accent tick, AND the
-     desktop rail's left accent bar all stacked on one tab). */
+     no plates. The active tab is told apart by full-strength ink and a 2px
+     --signature underline against the muted rest — no box or vertical
+     separator line. */
   .sidenav-panel {
     grid-row: 3;
     position: relative;
@@ -76,6 +75,9 @@
   .sidenav-panel .sidenav-btn.active:hover {
     background: transparent;
     border-color: transparent;
+  }
+
+  .sidenav-panel .sidenav-btn:hover {
     box-shadow: none;
   }
 
@@ -86,13 +88,15 @@
     color: inherit;
   }
 
-  /* Ink is the whole selection signal, so the two states sit far apart on
-     the ramp. Through the panel to outrank the expanded-rail selectors. */
+  /* Active tab uses full-strength ink and the shared 2px --signature underline
+     (matching .sec-nav--tabs and .roster-tab) instead of a vertical separator
+     bar. Through the panel to outrank the expanded-rail selectors. */
   .sidenav-panel .sidenav-btn:not(.active) { color: var(--ink-4); }
 
   .sidenav-panel .sidenav-btn.active,
   .sidenav-panel .sidenav-btn.active:hover {
     color: var(--ink-1);
+    box-shadow: inset 0 -2px 0 var(--signature);
   }
 
   /* Touch feedback: the tab dims under the finger — the press reads at once,

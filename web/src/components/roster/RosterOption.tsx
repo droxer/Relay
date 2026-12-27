@@ -33,10 +33,10 @@ export type TeamView = Pick<AgentTeam, "name" | "profileImageUrl" | "members" | 
 // indicator), never by a text label. Map availability onto the shared
 // `.agent-state` tone classes so agents and teams read the same status
 // language as the backlog/routine boards.
-export function availabilityTone(availability: LogicalAgentAvailability): "tone-good" | "tone-info" | "tone-warn" | "tone-bad" {
+export function availabilityTone(availability: LogicalAgentAvailability): "tone-good" | "tone-info" | "tone-warn" | "tone-neutral" {
   if (availability === "ready") return "tone-good";
   if (availability === "busy") return "tone-info";
-  if (availability === "offline") return "tone-bad";
+  if (availability === "offline") return "tone-neutral";
   return "tone-warn";
 }
 
@@ -68,7 +68,7 @@ export function RosterTeamMark({ team }: { team: TeamView }) {
   const availability = teamAvailability(team);
   const stateLabel = `${team.name} · ${t(`status.${availability}`, { defaultValue: availability })}`;
   return (
-    <span className={cn("agent-state", availabilityTone(availability))} role="img" aria-label={stateLabel} title={stateLabel}>
+    <span className={cn("agent-state", availabilityTone(availability))} data-availability={availability} role="img" aria-label={stateLabel} title={stateLabel}>
       <ProfileImage src={team.profileImageUrl} alt="" fallback={<IdentityMark kind="team" />} />
     </span>
   );

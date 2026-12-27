@@ -94,6 +94,7 @@ function AssignmentSummary({
       id={id}
       className="task-assignment-summary"
       data-tone={availability ? availabilityTone(availability).replace("tone-", "") : undefined}
+      data-availability={availability}
       aria-live="polite"
     >
       <span className="task-assignment-summary-mark" role="img" aria-label={`${name} · ${statusLabel}`}>
