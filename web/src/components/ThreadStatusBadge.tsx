@@ -38,7 +38,7 @@ export function ThreadStatusBadge({ session, compact = false, iconOnly = false, 
   const state = threadActivityState(session, reading);
   const variant = state === "failed" || state === "recovery_required" || state === "unresponsive" ? "danger"
     : state === "waiting_for_human" || state === "stopping" ? "warning"
-    : state === "running" || state === "starting" || state === "finalizing" ? "info" : "neutral";
+    : state === "running" || state === "starting" || state === "finalizing" ? "live" : "neutral";
   const label = t(threadStatusLabelKey(session, reading));
   return (
     <Badge

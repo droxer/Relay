@@ -97,15 +97,16 @@
 }
 
 .task-assignment-summary[data-tone="good"] .task-assignment-summary-mark::after { background: var(--ok); }
-/* Busy agents emit data-tone="info" (AssignmentField availabilityTone); without
-   this rule the pip fell back to the neutral --ink-4 default. Order matches
-   .agent-state.tone-* above. */
-.task-assignment-summary[data-tone="info"] .task-assignment-summary-mark::after { background: var(--info); }
+/* Busy agents emit data-tone="info" (AssignmentField availabilityTone) and draw
+   signal blue (--live) to match .agent-state[data-availability="busy"]. */
+.task-assignment-summary[data-tone="info"] .task-assignment-summary-mark::after { background: var(--live); }
 .task-assignment-summary[data-tone="warn"] .task-assignment-summary-mark::after { background: var(--warn); }
+.task-assignment-summary[data-availability="offline"] .task-assignment-summary-mark::after,
 .task-assignment-summary[data-tone="bad"] .task-assignment-summary-mark::after {
   background: transparent;
-  box-shadow: inset 0 0 0 var(--stroke-w) var(--err);
+  box-shadow: inset 0 0 0 var(--stroke-w) var(--tone-local, var(--ink-4));
 }
+.task-assignment-summary[data-tone="bad"] .task-assignment-summary-mark::after { --tone-local: var(--err); }
 
 .task-assignment-summary.is-empty .task-assignment-summary-mark {
   border-style: dashed;

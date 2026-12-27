@@ -36,7 +36,7 @@ type TonePillProps = {
  */
 export function TonePill({ tone, label, live = false, title, className }: TonePillProps) {
   return (
-    <Badge variant={TONE_VARIANT[tone]} title={title} className={cn(className)}>
+    <Badge variant={live ? "live" : TONE_VARIANT[tone]} title={title} className={cn(className)}>
       <StateMark tone={live ? "live" : tone} />
       {label}
     </Badge>

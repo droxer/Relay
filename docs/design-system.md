@@ -459,7 +459,8 @@ print-like document previews. Add a pin only with a caller. Tests check each
 pinned token against its live counterpart.
 
 Artifact chips are **monochrome** — kind is carried by the icon and the mono
-kind label, not by hue.
+kind label, not by hue. File format icons (`FileFormatIcon.tsx`) keep their
+official third-party format colors as a documented recognition carve-out.
 
 ### The accent scope rule
 
@@ -497,20 +498,17 @@ use the same amber attention tone as the task's status icon.
 It is an ink, a mark, a hairline, or a ring — never a fill or a wash. It may
 be static where it labels a running thing (the running status icon, a
 running row's accent, a "Busy" badge, the running composer's hairline, the
-dashboard's running count), but a blue DOT always moves: every live dot
-wears `live-ring`. Passive presence (online dot, idle node, login readiness)
-stays neutral — a `--t-pulse-calm` loop never takes `--live`. The tab icon uses blue only during a run.
+dashboard's running count). Passive presence (online dot, idle node, login
+readiness) stays neutral — a `--t-pulse-calm` loop never takes `--live`. The
+tab icon uses blue only during a run.
 
-**Every live dot moves the same way.** The `live-ring` keyframe
-(`tokens/base.css`) is Relay's signature beat: a hairline `--live` ring leaves
-the dot's edge and fades as it grows — the handoff the logo draws. State
-marks, avatar presence, and the dashboard's running count all wear it, on
-transform and opacity only. Its static style is the settled halo, so under
-reduced motion the ring rests visibly and "working" is still told by shape,
-not colour alone. The thread-rail pip is the one exception: its subline is
-`overflow: hidden` and would slice the ring, so it breathes in place on the
-same `--t-pulse`. Larger live objects (the transcript rail node) keep
-`pulse-ring` / `agent-rail-pulse`.
+**Every live dot shares the same halo.** State marks, running dots, avatar
+presence, and the dashboard's running count wear a calm, still hairline
+`--live` ring (`opacity: 0.4; transform: scale(1.6)`) so working state is
+told by shape as well as hue without competing pulsing loops across a busy
+workspace. The thread-rail pip omits the outer halo because its subline is
+`overflow: hidden` and would slice the ring. Larger live objects (the
+transcript rail node and team handoff cue) keep `pulse-ring` at `--t-pulse`.
 
 "Hue for meaning" is a claim about **meaning**, not pigment. The carve-outs, all
 deliberate — a reader who takes the rule literally will file them as bugs:
@@ -886,8 +884,9 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
   `--action-soft` wash alone, and the checked box is the row's mark where the
   surface has one.
 - Don't introduce a hue without a meaning. Ink is the action, selection, and
-  wayfinding; blue is liveness, gold a person needed, crimson a failure, green
-  done; the orange is the mark.
+  wayfinding; Mineral Teal (`--signature`) is focus, active navigation/tabs,
+  and inline `@agent` mentions; blue is liveness, gold a person needed,
+  crimson a failure, green done; Orbit colors belong to the mark.
 - Don't give app controls pill corners (`--r-full` / `--r-pill` /
   `rounded-full`) or introduce radii beyond the 8/12/16px ladder.
 - Don't set text or dots in a status tone taken straight from the source
@@ -1123,14 +1122,14 @@ explains it is in parentheses.
    derived colours are `color-mix()` over tokens. (Token architecture)
 2. **One primary per view.** At most one filled default `Button`
    (the ink `--primary` plate); its siblings are `outline` / `ghost` /
-   `destructive`. `--cta-fill` appears only on the composer send and the
-   profile-image hover disc. (Overview)
+   `destructive`. (Overview)
 3. **Accent scope.** `--action` only for the primary fill and selection
    (checked control, current page, `::selection`, skip link); selected rows use
    `--action-soft` alone — never a solid fill, never a leading bar. `--live`
-   only beside `--t-pulse`.
-   `--link` only for prose anchors (underlined) and the focus ring.
-   Keep Orbit colors within the mark. (Accent scope rule)
+   only for work in flight (never a fill or wash).
+   `--signature` (Mineral Teal) for focus rings, active tabs/nav, workflow
+   selection, and `@agent` mentions. `--link` only for prose anchors
+   (underlined). Keep Orbit colors within the mark. (Accent scope rule)
 4. **Status.** Status tones as text, dots, and borders; fills only in the
    documented exceptions. `--info` for neutral notices. (Colors)
 5. **Type.** Text set with a `--type-*` role and its paired `-track`, or a

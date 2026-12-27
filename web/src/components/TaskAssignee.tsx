@@ -10,6 +10,7 @@ import { predefinedStyle } from "../lib/workflowSelection";
 import { PredefinedWorkflowIcon } from "./workflow/PredefinedWorkflowIcon";
 import { agentRoleLabel, type AgentRoleIdentity } from "../lib/agentRoleLabel";
 import { AgentRoleMeta } from "./RoleLevelBadge";
+import { agentAvailabilityTone } from "../lib/adminHelpers";
 
 /** Every task shows its assigned agent/team as a visible name. */
 export function TaskAssignee({
@@ -68,22 +69,13 @@ function TaskExecutionBadge({
     // A team the roster no longer returns (deleted or scoped out) falls back
     // to the same placeholder the task drawer draws — never the raw team id.
     const name = displayName ?? t("backlog.assignment_unavailable_team");
-    // Mirror AgentStateBadge: the team's default profile image (name monogram
-    // on its identity hue) carries identity, the readiness pip carries status
-    // (same tri-state mapping — busy = info, pending = warn, never collapsed
-    // to bad while healthy), and the full label is sr-only text + tooltip so
-    // cards stay scannable.
+    // Mirror AgentStateBadge via agentAvailabilityTone so teams and agents
+    // share one status language (offline = neutral, busy = info/--live).
     const tone = availability
-      ? availability === "ready"
-        ? "tone-good"
-        : availability === "offline"
-          ? "tone-bad"
-          : availability === "busy"
-            ? "tone-info"
-            : "tone-warn"
+      ? `tone-${agentAvailabilityTone(availability)}`
       : ready
         ? "tone-good"
-        : "tone-bad";
+        : "tone-neutral";
     const stateLabel = availability
       ? t(`status.${availability}`, { defaultValue: availability })
       : ready
@@ -91,7 +83,7 @@ function TaskExecutionBadge({
         : t("backlog.not_ready");
     const label = `${t("teams.assignment_badge", { name })} · ${stateLabel}`;
     return (
-      <span className={cn("agent-state", "agent-state--team", tone)} title={label}>
+      <span className={cn("agent-state", "agent-state--team", tone)} data-availability={availability} title={label}>
         <ProfileImage src={imageUrl} alt="" fallback={<IdentityMark kind="team" />} />
         <span className="sr-only">{label}</span>
       </span>

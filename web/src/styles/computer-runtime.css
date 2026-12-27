@@ -252,7 +252,7 @@ button.computer-run-open:hover {
 }
 
 .computer-usage-meter {
-  --usage-fill: var(--brand-lead);
+  --usage-fill: var(--signature);
   --usage-track: color-mix(in srgb, var(--ink-1) 11%, transparent);
   display: block;
   appearance: none;

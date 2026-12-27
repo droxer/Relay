@@ -43,7 +43,12 @@
 }
 
 /* Offline keeps its neutral tone, with a hollow center to distinguish
-   absence from a ready agent even without color. */
+   absence from a ready agent even without color. Busy wears --live so active
+   work reads distinctly from an idle/neutral state. */
+.agent-state[data-availability="busy"]::after {
+  background: var(--live);
+}
+
 .agent-state[data-availability="offline"]::after,
 .agent-state.tone-bad::after {
   background: var(--agent-pip-surface, var(--surface-0));

@@ -122,7 +122,7 @@
 }
 
 .workflow-run-summary:is([data-state="awaiting_approval"], [data-state="awaiting_input"]) .workflow-progress-status { --tone: var(--warn); }
-.workflow-run-summary[data-state="ready"] .workflow-progress-status { --tone: var(--live); }
+.workflow-run-summary[data-state="ready"] .workflow-progress-status { --tone: var(--ink-3); }
 .workflow-run-summary[data-state="blocked"] .workflow-progress-status { --tone: var(--err); }
 .workflow-run-summary[data-state="completed"] .workflow-progress-status { --tone: var(--ok); }
 
