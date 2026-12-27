@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta, tzinfo
+from datetime import date
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 
 from ...security.request_auth import require_admin_session
+from ..dashboard_range import resolve_dashboard_period, resolve_dashboard_zone
 from ..deps import AppContextDep
 from .dashboard_cache import DashboardCache
 
@@ -34,8 +34,8 @@ def dashboard_sessions(
     end: date | None = None, tz: str | None = None, all_time: bool = False,
 ) -> dict[str, Any]:
     require_admin_session(request, ctx.auth_store)
-    zone = _dashboard_zone(tz)
-    period = _dashboard_period(start, end, zone, all_time=all_time)
+    zone = resolve_dashboard_zone(tz)
+    period = resolve_dashboard_period(start, end, zone, all_time=all_time)
 
     def build() -> dict[str, Any]:
         metrics = ctx.session_store.dashboard_session_metrics(date_range=period, zone=zone, all_time=all_time)
@@ -62,8 +62,8 @@ def dashboard_tokens(
     agent run's total while costing a tenth of input.
     """
     require_admin_session(request, ctx.auth_store)
-    zone = _dashboard_zone(tz)
-    period = _dashboard_period(start, end, zone, all_time=all_time)
+    zone = resolve_dashboard_zone(tz)
+    period = resolve_dashboard_period(start, end, zone, all_time=all_time)
     return DASHBOARD_CACHE.get_or_build(
         ctx.session_store,
         ("tokens", str(zone), period),
@@ -80,8 +80,8 @@ def dashboard_work(
 ) -> dict[str, Any]:
     """Project, task, and conversation totals for the admin Dashboard view."""
     require_admin_session(request, ctx.auth_store)
-    zone = _dashboard_zone(tz)
-    period = _dashboard_period(start, end, zone, all_time=all_time)
+    zone = resolve_dashboard_zone(tz)
+    period = resolve_dashboard_period(start, end, zone, all_time=all_time)
     zone_key = str(zone)
     projects = DASHBOARD_CACHE.get_or_build(
         ctx.project_store,
@@ -105,30 +105,3 @@ def dashboard_work(
         ),
     )
     return {"projects": projects, "tasks": tasks, "conversations": conversations}
-
-
-def _dashboard_zone(name: str | None) -> tzinfo:
-    if not name or len(name) > 64:
-        return UTC
-    try:
-        return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
-        return UTC
-
-
-def _dashboard_period(
-    start: date | None, end: date | None, zone: tzinfo, *, all_time: bool = False,
-) -> tuple[date, date] | None:
-    if all_time:
-        if start is not None or end is not None:
-            raise HTTPException(422, "All time cannot be combined with explicit dates.")
-        return None
-    if start is None and end is None:
-        end = datetime.now(zone).date()
-        return end - timedelta(days=6), end
-    if (
-        start is None or end is None or not date.min < start <= end < date.max
-        or not 0 <= (end - start).days < 366
-    ):
-        raise HTTPException(422, "Choose both dates in order, covering at most 366 days.")
-    return start, end

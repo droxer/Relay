@@ -1,7 +1,4 @@
-import type { HomeStatsPeriod } from "../api-client/home.ts";
 import type { RuntimeUsageRow, TokenCounts } from "../api-client/admin.ts";
-
-export const HOME_STATS_PERIODS: readonly HomeStatsPeriod[] = ["today", "week", "30d", "all"];
 
 export interface TokenChartScale {
   max: number;

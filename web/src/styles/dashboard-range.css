@@ -1,0 +1,17 @@
+/* Quiet reporting toolbar. Shared controls retain their focus/touch behavior. */
+
+.adm-dash-range-custom {
+  align-items: end;
+}
+
+.adm-dash-range-field {
+  flex: 0 1 11rem;
+}
+
+@media (max-width: 640px) {
+  .adm-dash-range-custom {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-dash-range-apply { grid-column: 2; justify-self: end; }
+}

@@ -176,10 +176,6 @@
     outline: var(--stroke-w) solid GrayText;
   }
 
-  .home-stats-period[aria-pressed="true"] {
-    border-color: Highlight;
-  }
-
   .home-chart-col[aria-pressed="true"] {
     outline: 2px solid Highlight;
     outline-offset: -1px;
