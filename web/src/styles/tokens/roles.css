@@ -131,11 +131,11 @@ html[data-theme="light"] {
   --skeleton-fill: color-mix(in srgb, var(--ink-1) 6%, transparent);
   --line-strong: color-mix(in srgb, var(--ink-1) 18%, var(--line-1));
   --line-drag: color-mix(in srgb, var(--ink-1) 30%, var(--line-1));
-  --control-border: color-mix(in srgb, var(--ink-1) 15%, transparent);
-  --control-border-hover: color-mix(in srgb, var(--ink-1) 28%, transparent);
-  --control-fill: color-mix(in srgb, var(--ink-1) 5%, transparent);
-  --control-fill-active: color-mix(in srgb, var(--ink-1) 8%, transparent);
-  --control-fill-hover: color-mix(in srgb, var(--ink-1) 11%, transparent);
+  --control-border: color-mix(in srgb, var(--ink-1) 26%, transparent);
+  --control-border-hover: color-mix(in srgb, var(--ink-1) 36%, transparent);
+  --control-fill: color-mix(in srgb, var(--ink-1) 6%, transparent);
+  --control-fill-active: color-mix(in srgb, var(--ink-1) 9%, transparent);
+  --control-fill-hover: color-mix(in srgb, var(--ink-1) 12%, transparent);
 }
 
 /* OS “increase contrast” — boost hairlines, body copy and the focus ring.

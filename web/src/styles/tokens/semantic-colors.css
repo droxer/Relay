@@ -14,11 +14,11 @@
   --radius-container: var(--r-3);
 
   /* Work-sheet canvas — the plane a route's content sits on.
-     In dark mode the sheet IS the lunar canvas (--surface-0); in light mode's
-     Framed Sheet register, the stone frame is --surface-0 and every work sheet
-     lifts onto crisp white (--surface-1). Sticky headers, filter bars, group
-     bands, and avatar pip cutouts inside a work sheet read this plane so they
-     never paint a stone-gray island on top of a white sheet. */
+     In dark mode the sheet IS the cool obsidian canvas (--surface-0); in light
+     mode's Framed Sheet register, the cool-mist frame is --surface-0 and every
+     work sheet lifts onto crisp white (--surface-1). Sticky headers, filter
+     bars, group bands, and avatar pip cutouts inside a work sheet read this
+     plane so they never paint a tinted island on top of a white sheet. */
   --surface-sheet: var(--surface-0);
 
   /* Info is not a color — neutral notice text. */
@@ -42,7 +42,7 @@
      the translucency keeps the ruled hairlines visible through the hover.
      4% measures 1.08–1.13 against every plane in both registers.
      Was hand-mixed identically in backlog.css, teams.css, and admin-v2-views.css. */
-  --row-hover: color-mix(in srgb, var(--ink-1) 4%, transparent);
+  --row-hover: color-mix(in srgb, var(--ink-1) 6%, transparent);
 
   /* Loading skeleton bar fill. Translucent ink rather than a fixed surface
      step so skeleton placeholders stay legible on every plane in both dark
@@ -103,8 +103,8 @@
      select and Cancel button carried a near-text-weight frame and the forms
      read heavy. Fields stay identifiable by their label, fill and placeholder;
      hover firms the edge and focus draws the 2px ring. */
-  --control-border: color-mix(in srgb, var(--ink-1) 16%, transparent);
-  --control-border-hover: color-mix(in srgb, var(--ink-1) 28%, transparent);
+  --control-border: color-mix(in srgb, var(--ink-1) 24%, transparent);
+  --control-border-hover: color-mix(in srgb, var(--ink-1) 36%, transparent);
 
   /* Text-field boundary (input, textarea, select trigger). Kept light and
      architectural at rest (--field-border-strength: 18% dark, 22% light);
@@ -140,18 +140,17 @@
      in one register and darken in the other, which is the direction a raised
      control wants in each.
 
-     8% rest / 16% hover. Measured across both registers on all three planes,
-     8%/16% puts the resting fill at 1.17–1.26:1 against its plane and the
-     hover step at 1.19–1.29:1 against that rest — perceptible everywhere,
-     while still reading as a flat, low-chrome control. */
-  --control-fill: color-mix(in srgb, var(--ink-1) 6%, transparent);
-  --control-fill-active: color-mix(in srgb, var(--ink-1) 10%, transparent);
-  --control-fill-hover: color-mix(in srgb, var(--ink-1) 13%, transparent);
+     6% rest / 10% active / 13% hover on dark (5% / 8% / 11% on light).
+     Mixing toward --ink-1 keeps the resting control and hover step
+     perceptible on every plane while reading as a flat, low-chrome control. */
+  --control-fill: color-mix(in srgb, var(--ink-1) 8%, transparent);
+  --control-fill-active: color-mix(in srgb, var(--ink-1) 11%, transparent);
+  --control-fill-hover: color-mix(in srgb, var(--ink-1) 14%, transparent);
 
   /* Text fields sitting on a --surface-3 overlay (drawer, dialog, modal):
-     one quiet step below the dark drawer (--surface-2) so inputs never look
-     like deep black cutouts, and crisp white (--surface-1) on light sheets. */
-  --field-on-overlay: var(--surface-2);
+     flush with the overlay plane in both registers (--surface-3 on dark,
+     --surface-1 on light), separated by --field-border. */
+  --field-on-overlay: var(--surface-3);
 
   /* The section-header step, shared by the sec-* rails (/admin, /settings,
      /tasks, /automations) so every column's header aligns on --header-h. */

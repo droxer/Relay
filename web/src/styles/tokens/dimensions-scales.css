@@ -83,7 +83,7 @@
      visual construct expressed as spacing: padding that lets a hairline
      border show past a fill, or the hairline channel between segments that
      reads as a drawn divider. Never use it to separate content. */
-  --sp-hairline: 0.5px;
+  --sp-hairline: 1px;
   /* --stroke-w (1px) is the hairline's one sanctioned sibling: a full-pixel
      edge for strokes a 0.5px line cannot carry — tone rings on state badges,
      dashes (a 0.5px dash rasterises as a dotted smear), rotated or
@@ -183,6 +183,7 @@
   --icon-sm: 14px;
   --icon-md: 16px;
   --icon-lg: 18px;
+  --icon-nav: 20px;
   --icon-xl: 24px;
   --icon-hero: 40px;
 

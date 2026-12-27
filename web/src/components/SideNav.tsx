@@ -197,7 +197,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
         onFocus={(e) => showNavTooltip(commandMenuHint, e.currentTarget)}
         onBlur={hideNavTooltip}
       >
-        <ActionSearch size={ICON.sm} />
+        <ActionSearch size={ICON.md} />
         <span className="sidenav-search-label">{t("nav.search_short")}</span>
         <kbd className="sidenav-search-kbd" aria-hidden="true">{commandShortcutLabel()}</kbd>
       </button>
@@ -215,7 +215,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.home"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavHome size={ICON.lg} />
+            <NavHome size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.home")}</span>
             {homeBadge ? <span className="count-badge sidenav-count tnum" aria-hidden="true">{homeBadge}</span> : null}
           </a>
@@ -231,7 +231,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.threads"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavThreads size={ICON.lg} />
+            <NavThreads size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.threads")}</span>
           </a>
         </div>
@@ -249,7 +249,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.backlog"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavBacklog size={ICON.lg} />
+            <NavBacklog size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.backlog")}</span>
           </a>
           <a
@@ -264,7 +264,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.routine"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavRoutine size={ICON.lg} />
+            <NavRoutine size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.routine")}</span>
           </a>
           <a
@@ -279,7 +279,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("project.projects"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavProjects size={ICON.lg} />
+            <NavProjects size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("project.projects")}</span>
           </a>
         </div>
@@ -297,7 +297,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.agents"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavAgents size={ICON.lg} />
+            <NavAgents size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.agents")}</span>
           </a>
           <a
@@ -312,7 +312,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(event) => showNavTooltip(t("nav.workflows"), event.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavWorkflows size={ICON.lg} />
+            <NavWorkflows size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.workflows")}</span>
           </a>
         </div>
@@ -330,7 +330,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.computers"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavComputer size={ICON.lg} />
+            <NavComputer size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.computers")}</span>
           </a>
           <a
@@ -345,7 +345,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.skills"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavSkills size={ICON.lg} />
+            <NavSkills size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.skills")}</span>
           </a>
           <a
@@ -360,7 +360,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("connections.title"), e.currentTarget)}
             onBlur={hideNavTooltip}
           >
-            <NavConnections size={ICON.lg} />
+            <NavConnections size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("connections.title")}</span>
           </a>
           {CHANNELS_ENABLED ? (
@@ -376,7 +376,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
               onFocus={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
               onBlur={hideNavTooltip}
             >
-              <NavChannels size={ICON.lg} />
+              <NavChannels size={ICON.nav} />
               <span className="sidenav-label sr-only">{t("nav.channels")}</span>
             </a>
           ) : isAdmin && (
@@ -390,7 +390,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
               onFocus={(e) => showNavTooltip(t("nav.channels"), e.currentTarget)}
               onBlur={hideNavTooltip}
             >
-              <NavChannels size={ICON.lg} />
+              <NavChannels size={ICON.nav} />
               <span className="sidenav-label sr-only">{t("nav.channels")}</span>
             </Button>
           )}
@@ -408,7 +408,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             aria-expanded={moreOpen}
             onClick={() => onMoreOpenChange(true)}
           >
-            <NavMore size={ICON.lg} />
+            <NavMore size={ICON.nav} />
             <span className="sidenav-label sr-only">{t("nav.more")}</span>
           </Button>
         </div>
@@ -466,7 +466,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
           onFocus={(e) => showNavTooltip(t("nav.settings"), e.currentTarget, true)}
           onBlur={hideNavTooltip}
         >
-          <NavPreferences size={ICON.md} />
+          <NavPreferences size={ICON.lg} />
           <span className="sr-only">{t("nav.settings")}</span>
         </a>
         {isAdmin ? (
@@ -482,7 +482,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("nav.admin"), e.currentTarget, true)}
             onBlur={hideNavTooltip}
           >
-            <NavAdmin size={ICON.md} />
+            <NavAdmin size={ICON.lg} />
             <span className="sr-only">{t("nav.admin")}</span>
           </a>
         ) : null}
@@ -502,7 +502,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
           onFocus={(e) => showNavTooltip(t("nav.logout"), e.currentTarget, true)}
           onBlur={hideNavTooltip}
         >
-          <NavLogout size={ICON.md} />
+          <NavLogout size={ICON.lg} />
           <span className="sr-only">{t("nav.logout")}</span>
         </Button>
         {!compactRail ? (
@@ -521,7 +521,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
             onBlur={hideNavTooltip}
           >
-            {sidenavExpanded ? <NavSidebarCollapse size={ICON.md} /> : <NavSidebarExpand size={ICON.md} />}
+            {sidenavExpanded ? <NavSidebarCollapse size={ICON.lg} /> : <NavSidebarExpand size={ICON.lg} />}
             <span className="sr-only">{sidenavExpanded ? t("nav.collapse") : t("nav.expand")}</span>
           </Button>
         ) : null}

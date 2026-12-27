@@ -130,9 +130,9 @@
    register-varying --surface-0. They read the pinned --dark-* / --light-*
    register tokens in palette.css instead, which resolve to the same values
    both registers use and stay in sync with them by definition. The action
-   dot is pinned the same way: the accent is tuned per register (bright orange
-   on dark, deep on light), so --action would paint the live register's
-   accent on both canvases. */
+   dot is pinned the same way: the action ink is tuned per register (crisp chalk
+   on dark obsidian, charcoal on cool mist), so --action would paint the live
+   register's accent on both canvases. */
 .pref-theme-swatch[data-tone="light"] {
   background: var(--light-canvas);
 }

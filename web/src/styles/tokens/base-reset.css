@@ -88,6 +88,11 @@ html {
 }
 
 ::selection {
+  background: color-mix(in srgb, var(--signature) 24%, transparent);
+  color: var(--ink-1);
+}
+
+html[data-theme="light"] ::selection {
   background: var(--action);
   color: var(--on-action);
 }
