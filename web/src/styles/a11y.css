@@ -194,6 +194,27 @@
     min-height: var(--chip-h);
   }
 
+  /* Inline workflow dependency links live inside a running sentence; a 44px
+     min-height tears the line apart vertically. Keep the 24px WCAG 2.5.8 floor. */
+  .workflow-dependency-link {
+    min-height: var(--chip-h);
+  }
+
+  /* Workflow graph group headers and rows are positioned by JS geometry
+     (GROUP_TAB_H=24, GROUP_ROW_H=40, GROUP_COLLAPSED_BODY_H=68 in
+     workflowGraph.ts). Expanding them to 44px overflows their measured box. */
+  [data-workflow-graph-control="tab"] {
+    min-height: var(--control-h-2xs);
+  }
+
+  [data-workflow-graph-control="row"] {
+    min-height: var(--control-h-lg);
+  }
+
+  [data-workflow-graph-control="expand"] {
+    min-height: var(--control-h-sm);
+  }
+
   /* The command expander is a text label, not a glyph: it takes the same 32px
      height as the glyph buttons above but keeps its own width, because a
      square box would crop "Show 12 more lines" to two characters. */
