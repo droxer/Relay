@@ -34,6 +34,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params, result } = JSON.parse(line);
   switch (method) {
     case "initialize":
+      if (process.env.RELAY_AGY_FIXTURE_STALL_SETUP === "1") break;
       if (params.protocolVersion !== 1) throw new Error("Expected ACP version 1");
       respond(id, { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } } });
       break;
@@ -66,8 +67,19 @@ for await (const line of createInterface({ input: process.stdin })) {
         break;
       }
       if (task.includes("RELAY_AGY_DELAY_FIRST_UPDATE")) {
-        await new Promise(resolve => setTimeout(resolve, 16_000));
+        await new Promise(resolve => setTimeout(resolve, 31_000));
         finish(id, resumed ? "resumed" : "fresh");
+        break;
+      }
+      if (task.includes("RELAY_AGY_SHORT_DELAY_FIRST_UPDATE")) {
+        await new Promise(resolve => setTimeout(resolve, 1_000));
+        finish(id, "fresh");
+        break;
+      }
+      if (task.includes("RELAY_AGY_DELAY_AFTER_FIRST_UPDATE")) {
+        emit({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Thinking" } });
+        await new Promise(resolve => setTimeout(resolve, 1_000));
+        finish(id, "fresh");
         break;
       }
       if (steering) {
