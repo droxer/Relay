@@ -222,7 +222,7 @@ test("idle Home revalidates each compact collection once per poll", async ({ pag
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250));
   const initial = [
     { path: "/api/v1/tasks", query: expect.stringMatching(/^\?view=summary&scope=home&today=\d{4}-\d{2}-\d{2}$/), validator: null },
-    { path: "/api/v1/threads", query: "?view=summary&limit=20&include=activity&relayRows=1", validator: null },
+    { path: "/api/v1/threads", query: "?view=summary&limit=20&include=activity&relayPreview=1&relayRows=1", validator: null },
   ];
   expect(reads).toEqual(expect.arrayContaining(initial));
   await page.clock.runFor(24_000);

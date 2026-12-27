@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Connection, Text, cast, func, literal, literal_column, or_, select
+from sqlalchemy import Connection, Text, and_, cast, func, literal, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from ..engine import store_transaction
@@ -12,8 +12,10 @@ from ..tables.auth import users
 from ..tables.daemon import nodes
 from ..tables.projects import projects
 from ..tables.sessions import sessions
-from ..tables.tasks import task_prerequisites, tasks
+from ..tables.tasks import task_prerequisites, task_sessions, tasks
 from ..tables.teams import teams
+from ..workspace import workspace_task_scope
+from .visibility import live_owned_tasks
 from ...tasks.flow import wip_limit
 from .flow import wip_count_query
 
@@ -35,6 +37,34 @@ def _table_digest(conn: Connection, table: Any, where: Any, *fields: Any) -> Any
     if conn.dialect.name == "postgresql":
         fields = (cast(literal_column(f"{table.name}.xmin"), Text),)
     return _digest(conn, table, (table.c.id,), where, fields)
+
+
+def thread_activity_revision(engine: Any, owner: str, ids: list[str], *, home: bool) -> list[Any]:
+    """One round trip for link ordering, origins, parent titles, waits and Home eligibility."""
+    links = task_sessions.c
+    parent = tasks.alias("source")
+    task = tasks.c
+    linked = task_sessions.join(tasks, links.task_id == task.id).outerjoin(
+        parent, (cast(parent.c.id, Text) == task.snapshot["sourceRoutineId"].as_string())
+        & and_(*live_owned_tasks(parent, owner)),
+    )
+    with store_transaction(engine) as conn:
+        stamps = []
+        if ids:
+            stamps.append(_digest(
+                conn, linked, (links.session_id, links.task_id),
+                links.session_id.in_(ids) & and_(*workspace_task_scope(tasks, owner, include_deleted=True)),
+                (links.created_at, task.version, task.deleted_at, parent.c.title),
+            ))
+        if home or ids:
+            relevant = task.status == "waiting_for_human"
+            if home:
+                relevant = relevant | (task.status == "review")
+            stamps.append(_table_digest(
+                conn, tasks, and_(*live_owned_tasks(tasks, owner), task.is_routine.is_(False), relevant),
+                task.version, task.status, task.assignee_user_id, task.updated_at,
+            ))
+        return list(conn.execute(select(*stamps)).one()) if stamps else []
 
 
 def directory_revision(

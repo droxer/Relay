@@ -13,7 +13,7 @@ const headValidators = new WeakMap<Query, SessionHeadCache>();
 type DiscussionHead = { page: SessionSummariesResponse; displaced: SessionSummary[] };
 
 function discussionPage(projectId: string, query: string) {
-  return { projectId, query, kind: "chats", limit: THREAD_PAGE_SIZE, includeActivity: true } as const;
+  return { projectId, query, kind: "chats", limit: THREAD_PAGE_SIZE, includeActivity: true, preview: true } as const;
 }
 
 function projectDiscussionsOptions(projectId: string, query: string) {

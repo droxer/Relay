@@ -54,7 +54,12 @@ retains its parsed head page on `304`, including the cursor used to fetch older 
 For live heads of up to 20 Threads, `relayRows` opts into reuse by digest of the
 final projected row. The server retains only hashes for up to 512 live pages.
 Validate the base revision and each index against that request's cached page.
-After two consecutive 304s poll idle lists every 60s.
+After two consecutive 304s poll idle lists every 60s. Only the current head
+and Computer runs drive fast polling. Older active rows reconcile in separate
+batches of up to 50 once a minute. A truncated goal must never overwrite a
+hydrated prompt. Debounced directory search checks the full text of otherwise
+unmatched previews on the server. Settled head validators check Task link,
+wait and Home revisions before building the Activity projection.
 Transcript file chips use metadata and can reuse a body already in the cache.
 Opening a file in the viewer starts its body request.
 

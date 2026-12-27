@@ -296,7 +296,15 @@ Home can offer them without opening each thread. The summary view
 page — is passed back as `cursor` for the next page. The page boundary is a
 keyset on the thread's last update, so a thread that moves to the top between
 two page loads is neither repeated nor skipped. The web rail loads 20 at a
-time.
+time. The rail and Workspace Activity opt into `relayPreview=1`, which caps
+`taskGoal` at 512 characters and sets `taskGoalTruncated` when shortened.
+Detail reads retain the entire prompt.
+
+The signed-in browser can send `POST /api/v1/threads/summary-lookup` with
+`ids` (1–50 Thread IDs) to refresh older active rows. With a nonempty
+`query`, the response contains only matching IDs from a case-insensitive
+search of the original prompts. Both forms use the caller's global Thread
+directory scope and exclude private bot discussions.
 
 Thread detail retains each finished Agent Run's bounded `nextSteps` on
 `agentRuns[]` and its `agent.completed` event, including unsuccessful exits.

@@ -19,6 +19,7 @@ export type ThreadTaskActivity = {
 export interface SessionSummary {
   /** Thread summaries omit individual runs. */
   hasCompletedRun?: boolean;
+  taskGoalTruncated?: boolean;
   taskActivity?: ThreadTaskActivity;
   workOutcome?: RelaySession["workOutcome"] | null;
   execution?: RelaySession["execution"];

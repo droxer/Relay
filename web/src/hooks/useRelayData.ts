@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useQueries, useQueryClient, type Query, type QueryStatus, type UseQueryResult } from "@tanstack/react-query";
-import { listDaemonNodes, listSessionSummaries, listTasks } from "../api";
+import { useQuery, useQueries, useQueryClient, type Query, type QueryStatus, type UseQueryResult } from "@tanstack/react-query";
+import { listDaemonNodes, listSessionSummaries, listTasks, lookupThreadSummaries } from "../api";
 import type { DaemonNodeMonitorRecord, ProjectListItem, RelaySession, RelayTaskSummary, SessionSummary, TasksResponse } from "../types";
 import { queryCollectionStatus, type ProjectCollectionStatus } from "../lib/projectPage";
-import { appendOlderSessionPage, mergeSessionHeadPage, SESSIONS_QUERY_KEY, THREAD_PAGE_SIZE } from "../lib/sessionPollMerge";
+import { activeThread, olderActiveIds, reconcileOlderThreads, appendOlderSessionPage, mergeSessionHeadPage, SESSIONS_QUERY_KEY, THREAD_PAGE_SIZE } from "../lib/sessionPollMerge";
 import { RELAY_POLL_INTERVALS_MS, sessionsPollIntervalMs } from "../lib/relayPolling";
 import { relayApiEndpoint } from "../lib/apiOrigin";
 import { shareSessions } from "../lib/sessionEvents";
@@ -199,11 +199,11 @@ export function useRelayData(
         enabled,
         refetchInterval: () => {
           if (!workspaceVisible) return 60_000;
-          const rows = queryClient.getQueryData<RelaySession[]>(SESSIONS_KEY);
-          const active = rows?.some(session => session.execution
-            ? !["terminal", "recovery_required"].includes(session.execution.phase)
-            : session.status === "running");
-          return sessionsPollIntervalMs(streamConnected, Boolean(active) || computersHaveRuns(), sessionHeadCache.current.unchanged);
+          // Read live cache state so local sends and SSE transitions take effect
+          // immediately, but never let appended history drive the head timer.
+          const rows = queryClient.getQueryData<RelaySession[]>(SESSIONS_KEY) ?? [];
+          const active = rows.slice(0, THREAD_PAGE_SIZE).some(activeThread);
+          return sessionsPollIntervalMs(streamConnected, active || computersHaveRuns(), sessionHeadCache.current.unchanged);
         },
         // Keep an unchanged session's identity across polls without walking
         // its events, so an identical poll re-renders no row.
@@ -219,7 +219,7 @@ export function useRelayData(
         // stay in the cache below it (mergeSessionHeadPage).
         queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RelaySession[]> => {
           const atRequestStart = queryClient.getQueryData<RelaySession[]>(SESSIONS_KEY) ?? [];
-          const page = await listSessionSummaries(signal, { limit: THREAD_PAGE_SIZE, includeActivity: true }, sessionHeadCache.current);
+          const page = await listSessionSummaries(signal, { limit: THREAD_PAGE_SIZE, includeActivity: true, preview: true }, sessionHeadCache.current);
           setHomeTaskNeedsYou(typeof page.homeTaskNeedsYou === "number" ? page.homeTaskNeedsYou : null);
           const next = typeof page.nextCursor === "string" ? page.nextCursor : null;
           setHeadCursor(next);
@@ -261,6 +261,34 @@ export function useRelayData(
         refetchInterval: RELAY_POLL_INTERVALS_MS.projects,
       },
     ],
+  });
+
+  // Historical rows are outside the polled page. Recheck only those still active,
+  // independently of the head's cadence, and stop once they settle.
+  const olderIds = useMemo(() => enabled && workspaceVisible && headCursor
+    ? olderActiveIds(sessions) : [], [enabled, workspaceVisible, headCursor, sessions]);
+  useQuery({
+    queryKey: ["older-active-threads", olderIds],
+    enabled: olderIds.length > 0,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const idsToCheck = new Set(olderIds);
+      // Compare identities against the raw cache. The combined observer can share older objects.
+      const currentRows = queryClient.getQueryData<RelaySession[]>(SESSIONS_KEY) ?? [];
+      const requested = new Map(currentRows.filter(row => idsToCheck.has(row.id)).map(row => [row.id, row]));
+      const refreshed: SessionSummary[] = [];
+      for (let start = 0; start < olderIds.length; start += 50) {
+        const ids = olderIds.slice(start, start + 50);
+        const page = await lookupThreadSummaries(ids, signal);
+        if (signal.aborted) return false;
+        refreshed.push(...page.sessions);
+      }
+      queryClient.setQueryData<RelaySession[]>(SESSIONS_KEY, current =>
+        current && reconcileOlderThreads(current, requested, refreshed));
+      return true;
+    },
   });
 
   const previouslyVisible = useRef(taskListVisible);
@@ -360,7 +388,7 @@ export function useRelayData(
     loadingMoreRef.current = true;
     setLoadingMoreSessions(true);
     try {
-      const page = await listSessionSummaries(undefined, { limit: THREAD_PAGE_SIZE, cursor: nextSessionCursor, includeActivity: true });
+      const page = await listSessionSummaries(undefined, { limit: THREAD_PAGE_SIZE, cursor: nextSessionCursor, includeActivity: true, preview: true });
       queryClient.setQueryData<RelaySession[]>(SESSIONS_KEY, (current) =>
         current ? appendOlderSessionPage(current, page.sessions ?? []) : current);
       setOlderCursor(typeof page.nextCursor === "string" ? page.nextCursor : null);

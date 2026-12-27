@@ -65,6 +65,7 @@ export type {
 export type RelaySession = CoreSession & {
   /** Thread summaries omit individual runs. */
   hasCompletedRun?: boolean;
+  taskGoalTruncated?: boolean;
   artifactIndexStatus?: NonNullable<CoreSession["artifactIndexStatus"]> & {
     /** Runs with workspace files still being indexed by the backend. */
     pendingRunIds?: string[];
