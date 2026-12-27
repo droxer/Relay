@@ -51,6 +51,10 @@ state. Returning to the
 latest output restores the small mounted window while keeping those pages in
 the cache. After a failure the button can retry the same page. The thread list
 retains its parsed head page on `304`, including the cursor used to fetch older pages.
+For live heads of up to 20 Threads, `relayRows` opts into reuse by digest of the
+final projected row. The server retains only hashes for up to 512 live pages.
+Validate the base revision and each index against that request's cached page.
+After two consecutive 304s poll idle lists every 60s.
 Transcript file chips use metadata and can reuse a body already in the cache.
 Opening a file in the viewer starts its body request.
 

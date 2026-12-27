@@ -222,7 +222,7 @@ test("idle Home revalidates each compact collection once per poll", async ({ pag
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250));
   const initial = [
     { path: "/api/v1/tasks", query: expect.stringMatching(/^\?view=summary&scope=home&today=\d{4}-\d{2}-\d{2}$/), validator: null },
-    { path: "/api/v1/threads", query: "?view=summary&limit=20&include=activity", validator: null },
+    { path: "/api/v1/threads", query: "?view=summary&limit=20&include=activity&relayRows=1", validator: null },
   ];
   expect(reads).toEqual(expect.arrayContaining(initial));
   await page.clock.runFor(24_000);
@@ -233,6 +233,13 @@ test("idle Home revalidates each compact collection once per poll", async ({ pag
     { ...initial[0], validator: taskValidator },
     { ...initial[1], validator: threadValidator },
   ]));
+  const threadReads = () => reads.filter(read => read.path === "/api/v1/threads").length;
+  await page.clock.runFor(30_000);
+  await expect.poll(threadReads).toBe(3);
+  await page.clock.runFor(35_000);
+  expect(threadReads()).toBe(3);
+  await page.clock.runFor(30_000);
+  await expect.poll(threadReads).toBe(4);
   await expect(queue(page)).toContainText("Add retry budget to webhook sender");
 });
 

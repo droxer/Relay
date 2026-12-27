@@ -1060,15 +1060,18 @@ test('receipt cleanup rides the next report and flushes after a bounded idle int
       ({ id, digest, status: 200, releaseToken: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' })) });
   };
   const replay = () => outbox.replay(send, 'http://backend/events', 'token');
-  for (const digit of ['1', '2']) {
+  for (const digit of ['1', '2', '3']) {
     outbox.retain({ type: 'run.cancelled', commandId: digit + 'aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', leaseId: 'lease' });
     await replay();
-    t.mock.timers.tick(1_000);
+    t.mock.timers.tick(7_000);
     await replay();
   }
-  assert.deepEqual(batches, [[1, 0], [1, 1]]);
-  t.mock.timers.tick(4_000);
+  assert.deepEqual(batches, [[1, 0], [1, 1], [1, 1]]);
+  t.mock.timers.tick(7_999);
   await replay();
-  assert.deepEqual(batches, [[1, 0], [1, 1], [0, 1]]);
+  assert.deepEqual(batches, [[1, 0], [1, 1], [1, 1]]);
+  t.mock.timers.tick(1);
+  await replay();
+  assert.deepEqual(batches, [[1, 0], [1, 1], [1, 1], [0, 1]]);
   assert.deepEqual(readdirSync(root), []);
 });

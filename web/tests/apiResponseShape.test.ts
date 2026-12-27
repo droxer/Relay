@@ -103,6 +103,31 @@ describe("API response shape validation", () => {
     assert.equal(first.nextCursor, "older");
   });
 
+  it("reuses verified rows across reordering and rejects mismatched or cross-scope rows", async () => {
+    const cache = {};
+    const baseRevision = 'W/"head"';
+    const first = sessionSummary();
+    const second = sessionSummary({ id: "ses_2" });
+    globalThis.fetch = async () => Response.json({ sessions: [first, second] }, { headers: { ETag: baseRevision } });
+    const page = await listSessionSummaries(undefined, { limit: 20 }, cache);
+    globalThis.fetch = async input => {
+      assert.equal(new URL(String(input), "http://relay.local").searchParams.get("relayRows"), "1");
+      return Response.json({ sessions: [1, { ...first, title: "Updated" }],
+        baseRevision, nextCursor: "new", homeTaskNeedsYou: 4 }, { headers: { ETag: 'W/"second"' } });
+    };
+    const next = await listSessionSummaries(undefined, { limit: 20 }, cache);
+    assert.equal(next.sessions[0], page.sessions[1]);
+    assert.equal(next.sessions[1].title, "Updated");
+    assert.equal(next.nextCursor, "new");
+    assert.equal(next.homeTaskNeedsYou, 4);
+    respondWith({ sessions: [0], baseRevision });
+    await assert.rejects(listSessionSummaries(undefined, { limit: 20 }, cache), RelayApiShapeError);
+    respondWith({ sessions: [99], baseRevision: 'W/"second"' });
+    await assert.rejects(listSessionSummaries(undefined, { limit: 20 }, cache), RelayApiShapeError);
+    respondWith({ sessions: [0], baseRevision: 'W/"second"' });
+    await assert.rejects(listSessionSummaries(undefined, { limit: 20, projectId: "other" }, cache), RelayApiShapeError);
+  });
+
   it("reconstructs a compact transcript from cached events and retains it on 304", async () => {
     const cache = {};
     const firstEvent = { id: "one", type: "agent.completed", runId: "run", agentLog: "previous output" };

@@ -64,8 +64,8 @@ export interface NodeAvailabilityInput {
   agents?: Partial<Record<string, string>>;
 }
 
-export function sessionsPollIntervalMs(streamConnected: boolean, hasActiveWork: boolean): number {
-  if (!hasActiveWork) return RELAY_POLL_INTERVALS_MS.idleCollections;
+export function sessionsPollIntervalMs(streamConnected: boolean, hasActiveWork: boolean, unchanged = 0): number {
+  if (!hasActiveWork) return unchanged >= 2 ? 60_000 : RELAY_POLL_INTERVALS_MS.idleCollections;
   return streamConnected ? RELAY_POLL_INTERVALS_MS.sessionsWhileStreaming : RELAY_POLL_INTERVALS_MS.sessions;
 }
 

@@ -53,6 +53,7 @@ def test_mcp_protocol_is_hosted_and_requires_a_bearer_even_with_a_cookie(setup_e
         assert response.headers["X-Relay-MCP-Stateless"] == "1"
         listed = _rpc(client, grant["token"], "tools/list")
         assert listed.status_code == 200, listed.text
+        assert listed.headers["X-Relay-MCP-Stateless"] == "1"
         assert listed.headers["cache-control"] == "no-store"
         tools = listed.json()["result"]["tools"]
         names = {tool["name"] for tool in tools}
@@ -177,6 +178,7 @@ def test_discovery_probe_returns_method_not_found(setup_env):
     with TestClient(app) as client:
         response = _rpc(client, grant['token'], 'server/discover', request_id='probe')
         assert response.status_code == 200
+        assert response.headers["X-Relay-MCP-Stateless"] == "1"
         assert response.json() == {'jsonrpc': '2.0', 'id': 'probe',
                                    'error': {'code': -32601, 'message': 'Method not found'}}
         assert response.headers['cache-control'] == 'no-store'

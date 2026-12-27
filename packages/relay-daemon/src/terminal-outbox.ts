@@ -351,7 +351,7 @@ export class TerminalOutbox {
       try {
         const first = this.releases.size === 0;
         this.bytes -= this.releases.acknowledge(key, proof, record.bytes);
-        if (first) this.flushReleasesAt = Date.now() + 5_000;
+        if (first) this.flushReleasesAt = Date.now() + 15_000;
       }
       catch (error) { this.fail(error); throw error; }
     } else {

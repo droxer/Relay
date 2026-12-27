@@ -223,3 +223,34 @@ test('run proxy consumes only the next empty ready notice on a negotiated statel
  await ready();
  assert.deepEqual(methods,['initialize','notifications/initialized','initialize','notifications/initialized']);
 });
+
+test('only concurrent identical stateless probes share a run request, preserving caller ids', async () => {
+ const {createRunMcpProxy}=await import('../src/relay-mcp-managed.js');
+ let sent=0, sessionful=false;
+ const invoke=createRunMcpProxy({
+  backendUrl:'https://relay.example',sandboxId:'node',nodeToken:'node',commandId:'command',signal:new AbortController().signal,
+  fetchFn:async(url,init)=>{
+   if(String(url).endsWith('/mcp-token'))return Response.json({token:'relay_mcp_run'});
+   const {id}=JSON.parse(String(init?.body));
+   sent++;
+   return Response.json({jsonrpc:'2.0',id,result:{protocolVersion:'2025-11-25'}},{
+    headers:{'X-Relay-MCP-Stateless':'1',...(sessionful?{'MCP-Session-Id':'session'}:{})},
+   });
+  },
+ });
+ const call=(method:string,id:number,params={})=>invoke('mcp',{message:{jsonrpc:'2.0',id,method,params}});
+ for(const method of ['initialize','server/discover','tools/list']) {
+  sent=0;
+  const results=await Promise.all([call(method,1),call(method,2)]);
+  assert.deepEqual(results.map(reply=>reply?.id),[1,2]);
+  assert.equal(sent,1);
+  await call(method,3);
+  assert.equal(sent,2);
+ }
+ sent=0;
+ await Promise.all([call('tools/list',1),call('tools/list',2,{cursor:'next'})]);
+ await Promise.all([call('tools/call',1),call('tools/call',2)]);
+ sessionful=true;
+ await Promise.all([call('initialize',1),call('initialize',2)]);
+ assert.equal(sent,6);
+});

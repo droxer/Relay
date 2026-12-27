@@ -38,7 +38,7 @@ request is still finishing, ingestion waits up to 150 ms for one successor
 per Computer before returning the existing busy response.
 
 With `gzip-reports`, a daemon can gzip event and batch JSON of at least
-64 KiB when it saves bytes. The digest still covers the original JSON.
+16 KiB when it saves bytes. The digest still covers the original JSON.
 Ingestion bounds both wire and decoded bytes, rejects incomplete or
 concatenated gzip members, and authenticates before decompression. During
 a rolling update an older ingestion service can reject compressed JSON
@@ -54,7 +54,7 @@ report inspection and retry commands apply. A permanent rejection of a
 nonterminal report uses the existing quarantine immediately.
 
 With batching enabled, new receipt releases can ride the next report.
-An idle replay flushes them after five seconds from the first proof. Recovered
+An idle replay flushes them after 15 seconds from the first proof. Recovered
 proofs, full batches and disk pressure bypass this wait. Only a confirmed
 release removes the durable marker.
 

@@ -18,7 +18,9 @@ managed run: runtime transport -> daemon-held command token -> same endpoint
 ```
 
 The stateless Python endpoint advertises `X-Relay-MCP-Stateless: 1` on
-initialization. After successful negotiation the bridge may consume the
+initialization, discovery and tool listing. Within one run credential the proxy
+can share identical concurrent probes only with this marker and no session ID.
+It keeps no completed responses. After successful negotiation the bridge may consume the
 immediately following empty `notifications/initialized` for that credential.
 Sessionful responses, extended frames and tool requests still go to Python.
 
