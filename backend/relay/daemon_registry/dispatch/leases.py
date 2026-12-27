@@ -9,7 +9,7 @@ from .. import config
 from ..state import RegistryState
 
 
-HEARTBEAT_FEATURES = ("poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports")
+HEARTBEAT_FEATURES = ("poll-liveness", "state", "durable-reports", "transport-status", "report-batches", "admission-retry", "report-receipt-release", "computer-load", "gzip-reports", "memory-pressure")
 HEARTBEAT_STATES = ("ready", "draining", "stopped")
 
 

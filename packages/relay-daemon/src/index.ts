@@ -1078,7 +1078,9 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       () => heartbeatFeatures.has("computer-load") && Boolean(registeredComputerId?.startsWith("device:")),
       async load => {
         const response = await postJsonRequest(input.fetchFn, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/load`),
-          load, token, AbortSignal.any([runtimeSignal, AbortSignal.timeout(3000)]));
+          heartbeatFeatures.has("memory-pressure") ? load
+            : { cpuPercent: load.cpuPercent, usedBytes: load.usedBytes, totalBytes: load.totalBytes },
+          token, AbortSignal.any([runtimeSignal, AbortSignal.timeout(3000)]));
         await consumeResponseBody(response);
         return response.headers.get("X-Relay-Load-Idle") === "1" ? "idle" : undefined;
       },

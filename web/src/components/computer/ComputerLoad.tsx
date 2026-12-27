@@ -72,16 +72,17 @@ function Metric({
   history,
   detail,
   secondary,
+  tone = loadTone(percent),
 }: {
   label: string;
   percent: number;
   history: readonly number[];
   detail: string;
   secondary?: string;
+  tone?: LoadTone;
 }) {
   const clamped = clampPercent(percent);
   const rounded = Math.round(clamped);
-  const tone = loadTone(clamped);
 
   return (
     <div className="computer-load-metric">
@@ -152,8 +153,11 @@ export function ComputerLoadSection({ load, online, version, t }: {
   const waiting = online && !legacy && load === undefined && !sample;
 
   const memPercent = sample ? (100 * sample.usedBytes) / sample.totalBytes : 0;
+  const memoryTone = sample && sample.memoryPressure !== undefined
+    ? (sample.memoryPressure ? "warn" : "normal")
+    : loadTone(memPercent);
   const overallTone = sample
-    ? worstTone(loadTone(sample.cpuPercent), loadTone(memPercent))
+    ? worstTone(loadTone(sample.cpuPercent), memoryTone)
     : "idle";
 
   const history = sample ? (load.history ?? [{
@@ -195,6 +199,7 @@ export function ComputerLoadSection({ load, online, version, t }: {
           <Metric
             label={t("computer.load_memory")}
             percent={memPercent}
+            tone={memoryTone}
             history={memSeries}
             detail={t("computer.load_used", { used: formatGb(sample.usedBytes), total: formatGb(sample.totalBytes) })}
             secondary={t("computer.load_free", { free: formatGb(Math.max(0, sample.totalBytes - sample.usedBytes)) })}
