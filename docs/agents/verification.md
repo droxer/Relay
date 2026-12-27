@@ -8,7 +8,7 @@ same layout contracts (`web/e2e/surfaceLayout.spec.ts`) on WebKit as an iPhone
 and Chromium as an Android phone, against the already-built export.
 
 The backend suite runs under pytest-xdist by default (`addopts` in
-`backend/pyproject.toml`: `-n auto --dist loadfile`, one worker per CPU, a
+`backend/pyproject.toml`: `-n 2 --dist loadfile`, two workers, a
 file's tests kept together). Every test owns its `tmp_path`, its SQLite file,
 or its own Postgres schema, so parallel workers do not collide. Run it with
 `make backend-test` or `uv run --project backend --extra dev pytest backend/tests`;

@@ -14,10 +14,10 @@
     "build:computer": "npm run build -w relay-core && npm run build -w relay-daemon && node tools/build-computer.mjs",
     "build": "npm run build -w relay-core && npm run build -w relay-daemon && npm run build -w relay-supervisor && node tools/build-computer.mjs && npm run build -w web && tsc -p packages/tsconfig.json",
     "test": "npm run test:security-dependencies && npm run test:ts && npm run test:py",
-    "test:security-dependencies": "node --test tools/vendor/braces/test/*.cjs tools/vendor/deepmerge/test/*.cjs",
-    "test:ts": "npm run build && node --test dist/packages/relay-core/tests/*.test.js dist/packages/relay-daemon/tests/*.test.js dist/packages/relay-supervisor/tests/*.test.js dist/web/tests/*.test.js && npm run test:react -w web",
+    "test:security-dependencies": "node --test --test-concurrency=2 tools/vendor/braces/test/*.cjs tools/vendor/deepmerge/test/*.cjs",
+    "test:ts": "RELAY_TEST_BUILD=1 RAYON_NUM_THREADS=2 npm run build && node --test --test-concurrency=2 dist/packages/relay-core/tests/*.test.js dist/packages/relay-daemon/tests/*.test.js dist/packages/relay-supervisor/tests/*.test.js dist/web/tests/*.test.js && npm run test:react -w web",
     "test:py": "UV_CACHE_DIR=.uv-cache uv run --project backend --extra dev pytest -c backend/pyproject.toml backend/tests",
-    "test:integration": "npm run build && UV_CACHE_DIR=.uv-cache uv run --project backend --extra dev pytest -c backend/pyproject.toml backend/tests -m integration",
+    "test:integration": "RELAY_TEST_BUILD=1 RAYON_NUM_THREADS=2 npm run build && UV_CACHE_DIR=.uv-cache uv run --project backend --extra dev pytest -c backend/pyproject.toml backend/tests -m integration",
     "web": "npm run dev -w web"
   },
   "overrides": {

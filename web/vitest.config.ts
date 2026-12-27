@@ -5,6 +5,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   oxc: { jsx: { runtime: "automatic" } },
   test: {
+    maxWorkers: 2,
     environment: "jsdom",
     // Cold imports in setup hooks can take longer than individual interactions.
     hookTimeout: 30_000,

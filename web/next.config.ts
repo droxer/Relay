@@ -86,7 +86,10 @@ const backendProxyRewrites = () => [
 const nextConfig = (phase: string): NextConfig => {
   const isDev = phase === PHASE_DEVELOPMENT_SERVER;
   const proxyToBackend = !isDev && process.env.RELAY_WEB_HOST === "proxy";
-  const experimental = { agentUpgrade: "security" as const };
+  const experimental = {
+    agentUpgrade: "security" as const,
+    ...(process.env.RELAY_TEST_BUILD === "1" ? { cpus: 2 } : {}),
+  };
 
   if (isDev) {
     return {
