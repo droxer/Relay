@@ -720,16 +720,15 @@ test("identical polls do not re-render the app or the thread rail", async ({ pag
   await expect(page.locator(".conversation-name").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Home, 2 items need attention" })).toBeVisible();
   await expect(page.getByText("#41", { exact: true })).toBeVisible();
-  // Let first-load commits settle, then watch 10s of identical polls: two
-  // sessions polls (5s) plus a nodes poll (10s) — see
-  // RELAY_POLL_INTERVALS_MS. The sessions query shares unchanged records
-  // across polls (shareSessions), so even the first refetch moves no row.
+  // Let startup settle, then watch ten seconds of active Thread polls.
+  // A 304 should retain the Home count without scheduling metadata updates.
   await page.waitForTimeout(4_000);
   await page.evaluate(() => Object.assign((window as unknown as { __commits: object }).__commits, { commits: 0, rowRenders: 0 }));
   await page.waitForTimeout(10_000);
   const { commits, rowRenders } = await page.evaluate(() => (window as unknown as { __commits: { commits: number; rowRenders: number } }).__commits);
   expect({ commits, rowRenders }, "thread rows re-rendered on unchanged data").toMatchObject({ rowRenders: 0 });
   expect(revalidations).toBeGreaterThan(0);
+  await expect(page.getByRole("link", { name: "Home, 2 items need attention" })).toBeVisible();
   expect(taskListReads).toBe(0);
   // Before: ~18 app-wide commits in 10s, one per fetch start and end.
   expect(commits, "app-wide commits while idle").toBeLessThanOrEqual(2);
