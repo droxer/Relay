@@ -250,7 +250,7 @@ export function LandingScreen({
               <img
                 src={LANDING_PHOTOS.hardwareMacro.src}
                 srcSet={LANDING_PHOTOS.hardwareMacro.srcSet}
-                sizes="(min-width: 1041px) 40vw, 100vw"
+                sizes={LANDING_PHOTOS.hardwareMacro.sizes}
                 width={LANDING_PHOTOS.hardwareMacro.width}
                 height={LANDING_PHOTOS.hardwareMacro.height}
                 alt={t("landing.bento_photo_alt")}

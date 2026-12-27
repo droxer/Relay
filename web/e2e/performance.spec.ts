@@ -976,6 +976,8 @@ test("scrolling toward older messages fetches one history page without moving th
 });
 
 for (const { viewport, language, colorScheme, heroPath, action, alt } of [
+  { viewport: { width: 320, height: 800 }, language: "en", colorScheme: "light", heroPath: "/landing/home-mobile-light.webp",
+    action: "Sign in", alt: /Relay Home on a phone/ },
   { viewport: { width: 390, height: 800 }, language: "en", colorScheme: "light", heroPath: "/landing/home-mobile-light.webp",
     action: "Sign in", alt: /Relay Home on a phone/ },
   { viewport: { width: 1920, height: 900 }, language: "en", colorScheme: "light", heroPath: "/landing/home-light.webp",
@@ -997,6 +999,8 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
       const { pathname } = new URL(request.url());
       if (pathname.startsWith("/landing/")) imageRequests.push(pathname);
     });
+    const heroTop = () => page.locator(".landing-hero-media").evaluate(el => el.getBoundingClientRect().top);
+    let previewTop: number;
     let releaseScripts = () => {};
     let scriptRequested = false;
     const scripts = new Promise<void>(resolve => { releaseScripts = resolve; });
@@ -1012,15 +1016,33 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
       await expect.poll(() => imageRequests).toEqual([heroPath]);
       await expect(page.locator("#landing-headline")).toBeVisible({ timeout: 2500 });
       await expect(page.locator(".landing-hero").getByRole("link", { name: action })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      previewTop = await heroTop();
     } finally {
       releaseScripts();
     }
 
     const hero = page.locator(".landing-hero").getByRole("img", { name: alt });
     await expect.poll(() => hero.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    expect(Math.abs(await heroTop() - previewTop)).toBeLessThan(1);
     expect(imageRequests.filter(path => path.startsWith("/landing/home"))).toEqual([heroPath]);
   });
 }
+
+test("tablet tour uses thumbnails until a screenshot is opened", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 840 });
+  await page.route("**/api/**", route => route.fulfill({ json: { authenticated: false } }));
+  await page.goto("/");
+  const tour = page.locator(".landing-tour-grid");
+  await tour.scrollIntoViewIfNeeded();
+  const images = tour.locator("img");
+  await expect(images).toHaveCount(4);
+  for (const image of await images.all()) {
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.currentSrc)).toMatch(/-800w\.webp$/);
+  }
+  await images.first().click();
+  await expect(page.getByRole("dialog").getByRole("img")).toHaveAttribute("src", /\/threads(-light)?\.webp$/);
+});
 
 test("landing keeps one hero action and offers sign-in in the header for waitlisted visitors", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -1343,6 +1365,7 @@ test("the eager bundle ships no markdown pipeline, syntax grammars or unused loc
     // (landing, sign-in, waitlist, password reset) is eager.
     "app English catalogue": appSignature,
     "artifact viewer": "artifact-viewer-body",
+    "message fallback": "msg-mention-sigil",
   }).filter(([, signature]) => eager.includes(signature)).map(([name]) => name);
   expect(leaked, "modules found in the eager bundle").toEqual([]);
 
