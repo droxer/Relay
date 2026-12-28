@@ -6,18 +6,19 @@
 
 /* Roster tabs pinned at the top of the picker popup. Agents and teams are two
    rosters, so the popup switches between them instead of stacking both into
-   one scroll. Same segmented-control language as .view-toggle —
-   line-1 border, gapless segments, surface-0 active fill — sized to the popup
-   and split evenly so neither roster reads as the primary one. A surface that
-   can only offer one roster renders no strip at all. */
+   one scroll. Same segmented-control language as .view-toggle and
+   .home-sections — recessed --surface-2 track, raised --surface-3 active pill
+   with --ring-hairline — sized to the popup and split evenly so neither roster
+   reads as the primary one. A surface that can only offer one roster renders no
+   strip at all. */
 .roster-tabs {
   display: flex;
-  gap: 0;
+  gap: var(--sp-0-5);
   margin: var(--sp-1) var(--sp-1) 0;
   padding: var(--sp-0-5);
   border: var(--hairline);
   border-radius: var(--r-2);
-  background: var(--surface-1);
+  background: var(--surface-2);
 }
 
 .roster-tab {
@@ -43,17 +44,17 @@
     box-shadow var(--t-fast) var(--ease);
 }
 
-.roster-tab:hover {
+.roster-tab[aria-checked="true"] {
+  background: var(--surface-3);
+  box-shadow: var(--ring-hairline);
+}
+
+.roster-tab:hover,
+.roster-tab[aria-checked="true"] {
   color: var(--ink-1);
 }
 
-.roster-tab[aria-selected="true"] {
-  background: var(--surface-0);
-  color: var(--ink-1);
-  box-shadow: inset 0 -2px 0 var(--signature);
-}
-
-.roster-tab[aria-selected="true"] .roster-tab-count {
+.roster-tab[aria-checked="true"] .roster-tab-count {
   color: var(--ink-2);
 }
 

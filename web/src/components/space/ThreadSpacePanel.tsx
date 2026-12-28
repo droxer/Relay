@@ -248,7 +248,7 @@ export function ThreadSpacePanel({
           </header>
         )}
         {showTabs ? (
-          <TabsList className="thread-space-tabs" aria-label={t("space.tabs_label")}>
+          <TabsList className="thread-space-tabs" stripKey={activeTab} aria-label={t("space.tabs_label")}>
             {SPACE_TABS.map((name) => (
               <TabsTrigger
                 key={name}

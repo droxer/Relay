@@ -45,7 +45,7 @@ describe("Task assignment discoverability", () => {
     assert.match(tabsSource, /event\.key === "ArrowRight"/);
     // Opening on the roster the current assignment came from.
     assert.match(pickerSource, /onOpenChange=\{\(open\) => \{\s*if \(open\) roster\.resetTab\(\);/);
-    assert.match(rosterStyles, /\.roster-tab\[aria-selected="true"\]/);
+    assert.match(rosterStyles, /\.roster-tab\[aria-checked="true"\]/);
   });
 
   it("lets the drawer open focused on the assignment picker", async () => {

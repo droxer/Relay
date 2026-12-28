@@ -42,7 +42,7 @@ export function TargetOsTabs({ children }: TargetOsTabsProps) {
   const [os, setOs] = useState<TargetOs>(detectTargetOs);
   return (
     <Tabs value={os} onValueChange={(next) => setOs(next as TargetOs)} className="computer-os flex flex-col gap-(--sp-4)">
-      <TabsList className="computer-os-tabs" aria-label={t("computer.os_tabs_label")}>
+      <TabsList className="computer-os-tabs" stripKey={os} aria-label={t("computer.os_tabs_label")}>
         {TARGET_OSES.map((option) => (
           <TabsTrigger key={option} value={option} className="computer-os-tab">
             {OS_NAMES[option]}

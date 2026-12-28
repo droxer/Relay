@@ -71,7 +71,7 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--page-gutter) 0;
-  border-bottom: var(--hairline-soft);
+  border-bottom: var(--hairline);
   min-width: 0;
   background: var(--surface-header-bg);
 }
@@ -118,7 +118,7 @@
 
 .computer-workspace-tabs a[aria-current="page"] {
   color: var(--ink-1);
-  border-bottom-color: var(--ink-1);
+  border-bottom-color: var(--signature);
 }
 
 @media (pointer: coarse) {
@@ -182,13 +182,5 @@
 
   .computer-tasks .computer-workspace-tabs {
     grid-column: 1 / -1;
-    gap: var(--sp-6);
-  }
-
-  .computer-tasks .computer-workspace-tabs a { min-height: var(--control-h-lg); }
-
-  .computer-tasks .computer-workspace-tabs a[aria-current="page"] {
-    color: var(--ink-1);
-    border-bottom-color: var(--signature);
   }
 }

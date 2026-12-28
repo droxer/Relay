@@ -48,6 +48,7 @@ function TabsList({
     <TabsPrimitive.List
       ref={stripRef}
       data-slot="tabs-list"
+      data-strip={stripKey !== undefined ? "" : undefined}
       activateOnFocus={activateOnFocus}
       className={cn("flex items-center", className)}
       {...props}

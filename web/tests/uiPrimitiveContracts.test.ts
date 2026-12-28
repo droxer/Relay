@@ -334,6 +334,8 @@ describe("segmented controls", () => {
   const controls = [
     ["admin-v2-provision.css", ".adm-profile-segment", `.adm-profile-segment-btn[data-active="true"]`],
     ["view-toggle.css", ".view-toggle", `.view-toggle-btn[data-active="true"]`],
+    ["roster-select.css", ".roster-tabs", `.roster-tab[aria-checked="true"]`],
+    ["home-overview.css", ".home-sections", `.home-section-tab[aria-selected="true"]`],
   ] as const;
 
   it("raises the selected segment off a recessed track in both registers", async () => {
