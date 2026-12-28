@@ -16,7 +16,7 @@ import { useAutomationPage } from "../hooks/useAutomationPage";
 import { useClientMounted } from "../hooks/useClientMounted";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useMutationError } from "../hooks/useMutationError";
-import { useBatchUpdateTasksMutation, useStartTaskMutation, useUpdateTaskMutation, useCreateTaskMutation, useDeleteTaskMutation, useDeleteTasksMutation } from "../hooks/mutations/useTaskMutations";
+import { useStartTaskMutation, useUpdateTaskMutation, useCreateTaskMutation, useDeleteTaskMutation } from "../hooks/mutations/useTaskMutations";
 import { useUrlFilters } from "../hooks/useUrlFilters";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { taskRecordQueryOptions } from "../hooks/useTaskRecord";
@@ -54,15 +54,8 @@ import {
   RoutineStateNav,
 } from "./task-board/RoutineChrome";
 import { RoutineTable } from "./task-board/RoutineRecords";
-import { BatchRecovery, type BatchFailures, type BatchUpdateAction } from "./task-board/BatchFailures";
-import { BatchEditMenus } from "./task-board/BatchTaskActions";
-import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
-import {
-  buildAssignmentBatchUpdates,
-  buildPriorityBatchUpdates,
-  buildRoutineStateBatchUpdates,
-  buildTagBatchUpdates,
-} from "../lib/batchTaskActions";
+import { TaskBatchBar } from "./task-board/TaskBatchBar";
+import { TaskSelectAllCheckbox } from "./task-board/TaskSelection";
 import { useTaskSelection } from "../hooks/useTaskSelection";
 import { ContextHelp } from "./ContextHelp";
 import { PageHeader } from "./PageHeader";
@@ -115,8 +108,6 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
   const updateTaskMutation = useUpdateTaskMutation({ onTaskSaveError: setSaveErrorKey });
   const createTaskMutation = useCreateTaskMutation({ onTaskSaveError: setSaveErrorKey });
   const deleteTaskMutation = useDeleteTaskMutation();
-  const batchUpdateMutation = useBatchUpdateTasksMutation();
-  const deleteTasksMutation = useDeleteTasksMutation();
   // The filters live in the query string — same reasoning as the backlog's.
   const [filters, setFilters] = useUrlFilters(initialRoutineFilters, ROUTINE_FILTER_SPEC);
   const [form, setForm] = useState<RoutineTaskFormState | null>(null);
@@ -132,9 +123,6 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
-  const [failures, setFailures] = useState<BatchFailures | null>(null);
-  const [batchAction, setBatchAction] = useState<"update" | "delete" | null>(null);
-  const deletingSelection = batchAction !== null;
   const startInFlight = useRef<string | null>(null);
   const assignmentTarget = useRef<string | null>(null);
   const formDirty = Boolean(form && formBaseline && !taskBoardFormsEqual(form, formBaseline));
@@ -339,73 +327,6 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
     }
   }
 
-  async function applyBatchUpdate(action: BatchUpdateAction, targets = selectedList) {
-    if (readOnly || targets.length === 0 || deletingSelection) return;
-    const plan = action.kind === "routineState"
-      ? buildRoutineStateBatchUpdates(targets, action.routineState)
-      : action.kind === "priority"
-        ? buildPriorityBatchUpdates(targets, action.priority)
-        : action.kind === "assignment"
-          ? buildAssignmentBatchUpdates(targets, action.change)
-          : action.kind === "tags"
-            ? buildTagBatchUpdates(targets, action.mode, action.tag)
-            : { updates: [], skipped: targets.length };
-    if (plan.updates.length === 0) return;
-    setBatchAction("update");
-    try {
-      const { succeeded, failed } = await batchUpdateMutation.mutateAsync({ updates: plan.updates });
-      setFailures(failed.length ? { failed, update: action } : null);
-      if (!failed.length && succeeded.length > 0) {
-        const message = action.kind === "routineState"
-          ? t(action.routineState === "active" ? "routine.toast_bulk_enabled" : "routine.toast_bulk_paused", { count: succeeded.length })
-          : action.kind === "priority"
-            ? t("backlog.toast_bulk_priority", { count: succeeded.length, priority: t(`backlog.priorities.${action.priority}`) })
-            : action.kind === "assignment"
-              ? action.change.kind === "none"
-                ? t("backlog.toast_bulk_unassigned", { count: succeeded.length })
-                : t("backlog.toast_bulk_assigned", { count: succeeded.length, name: action.label ?? "" })
-              : action.kind === "tags"
-                ? t(action.mode === "add" ? "backlog.toast_bulk_tag_added" : "backlog.toast_bulk_tag_removed", { count: succeeded.length, tag: action.tag })
-                : "";
-        if (message) {
-          announce({
-            message: plan.skipped > 0 ? `${message} ${t("backlog.toast_bulk_skipped", { count: plan.skipped })}` : message,
-            tone: "success",
-          });
-        }
-      }
-    } catch {
-      // mutation onError surfaces a toast; the selection stays put for a retry.
-    } finally {
-      setBatchAction(null);
-    }
-  }
-
-  async function deleteSelectedRoutines(targets = selectedList) {
-    if (readOnly || targets.length === 0 || deletingSelection) return;
-    const confirmed = await confirm({
-      title: t("routine.bulk_delete_title", { count: targets.length }),
-      message: t("routine.bulk_delete_body", { count: targets.length }),
-      confirmLabel: t("routine.delete_selected"),
-      cancelLabel: t("dialog.cancel"),
-      tone: "danger",
-    });
-    if (!confirmed) return;
-    setBatchAction("delete");
-    try {
-      const { succeeded, failed } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
-      setFailures(failed.length ? { failed } : null);
-      dropFromSelection(succeeded);
-      if (!failed.length && succeeded.length > 0) {
-        announce({ message: t("routine.toast_bulk_deleted", { count: succeeded.length }), tone: "success" });
-      }
-    } catch {
-      // mutation onError surfaces a toast; the selection stays put for a retry.
-    } finally {
-      setBatchAction(null);
-    }
-  }
-
   function taskAssignmentDisplay(task: RelayTaskListItem): { name?: string; imageUrl?: string | null; ready: boolean; agentRole?: AgentRoleIdentity } {
     const team = teams.find((candidate) => candidate.id === task.assignedTeamId);
     if (team) {
@@ -591,30 +512,18 @@ export function RoutinesPage({ projectId, computerId, readOnly = false, projects
           )}
         </div>
 
-        <TaskSelectionBar
+        <TaskBatchBar
+          routine
+          readOnly={readOnly}
           count={readOnly ? 0 : visibleSelection.size}
-          deleting={deletingSelection}
-          moving={batchAction === "update"}
-          recovery={<BatchRecovery result={failures} busy={deletingSelection}
-            targets={selectedList}
-            onRetry={tasks => { void (failures?.update ? applyBatchUpdate(failures.update, tasks) : deleteSelectedRoutines(tasks)); }}
-          />}
-          actions={(
-            <BatchEditMenus
-              routine
-              tasks={selectedList}
-              projects={projects}
-              agents={logicalAgents}
-              teams={teams}
-              assigneeUserId={currentUser.userId ?? currentUser.username}
-              suggestions={tagOptions}
-              disabled={deletingSelection}
-              onUpdate={applyBatchUpdate}
-            />
-          )}
-          deleteLabel={t("routine.delete_selected")}
-          onDelete={() => { void deleteSelectedRoutines(); }}
-          onClear={() => { setFailures(null); clearSelection(); }}
+          tasks={selectedList}
+          projects={projects}
+          agents={logicalAgents}
+          teams={teams}
+          assigneeUserId={currentUser.userId ?? currentUser.username}
+          suggestions={tagOptions}
+          dropFromSelection={dropFromSelection}
+          clearSelection={clearSelection}
         />
 
         {form ? (

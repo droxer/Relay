@@ -37,13 +37,13 @@ import { TagBadge, TagMark } from "../TaskTags";
 import { RosterAgentMark, RosterTeamMark } from "../roster/RosterOption";
 import { TASK_PRIORITIES } from "../../lib/backlog";
 import {
+  type BatchUpdateAction,
   BATCH_TASK_STATUSES,
   batchAssignmentChoices,
   batchTagSummary,
   buildPriorityBatchUpdates,
   buildStatusBatchUpdates,
 } from "../../lib/batchTaskActions";
-import type { BatchUpdateAction } from "./BatchFailures";
 import type { TaskAssignmentChange } from "../../lib/taskAssignment";
 import type {
   AgentTeam,

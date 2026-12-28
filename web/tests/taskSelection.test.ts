@@ -90,24 +90,14 @@ describe("task selection", () => {
   });
 });
 
-describe("batch delete surface", () => {
-  it("confirms the batch and only unselects what actually deleted", async () => {
-    for (const page of ["BacklogPage", "RoutinesPage"]) {
-      const source = await readFile(resolve(`web/src/components/${page}.tsx`), "utf8");
-      assert.match(source, /deleteTasksMutation\.mutateAsync/, `${page} must delete through the batch mutation`);
-      assert.match(source, /tone: "danger"/, `${page} must confirm a batch delete`);
-      assert.match(source, /dropFromSelection\(succeeded\)/, `${page} must keep failed records selected`);
-      assert.match(source, /<TaskSelectionBar/, `${page} must offer the batch action bar`);
-    }
-  });
-
+describe("batch action surfaces", () => {
   it("uses the shared selection and batch actions on every board", async () => {
     for (const page of ["BacklogPage", "IssuesPage", "RoutinesPage"]) {
       const source = await readFile(resolve(`web/src/components/${page}.tsx`), "utf8");
       assert.match(source, /useTaskSelection\(\w+, visibleIds\)/, page);
-      assert.match(source, /useBatchUpdateTasksMutation/, page);
-      assert.match(source, /<BatchEditMenus/, page);
-      assert.equal(/<BatchEditMenus\s+routine\b/.test(source), page === "RoutinesPage", page);
+      assert.match(source, /<TaskBatchBar/, page);
+      assert.doesNotMatch(source, /useBatchUpdateTasksMutation|useDeleteTasksMutation/, page);
+      assert.equal(/<TaskBatchBar\b[^>]*\sroutine\b/.test(source), page === "RoutinesPage", page);
     }
   });
 
