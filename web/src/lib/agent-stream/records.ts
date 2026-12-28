@@ -42,7 +42,7 @@ export function streamRecords(raw: string): StreamRecord[] {
   const out: StreamRecord[] = [];
   let i = 0;
 
-  while (i < raw.length) {
+  records: while (i < raw.length) {
     const char = raw[i];
     if (/\s/.test(char)) {
       i += 1;
@@ -62,9 +62,17 @@ export function streamRecords(raw: string): StreamRecord[] {
     let inString = false;
     let escaped = false;
     let end = -1;
+    let nextLine = -1;
 
     for (let j = i; j < raw.length; j += 1) {
       const c = raw[j];
+      // A raw newline cannot occur inside a JSON string. Resume at the
+      // next record instead of swallowing the remainder of a damaged log.
+      if (c === "\n" && inString) {
+        i = j + 1;
+        continue records;
+      }
+      if (c === "\n" && nextLine < 0 && raw[j + 1] === "{") nextLine = j + 1;
       if (escaped) {
         escaped = false;
         continue;
@@ -88,6 +96,12 @@ export function streamRecords(raw: string): StreamRecord[] {
       }
     }
 
+    // Preserve valid multiline objects. If an earlier line never closed,
+    // an independent JSONL frame can still start at column zero.
+    if (end === -1 && nextLine >= 0) {
+      i = nextLine;
+      continue;
+    }
     if (end === -1) {
       // Unterminated object: this is almost always a JSON frame still being
       // streamed in. Drop it rather than flashing the partial as raw text;
