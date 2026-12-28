@@ -81,10 +81,10 @@ _COPY = {
 
 
 _ORBIT = b64encode(Path(__file__).with_name("orbit.png").read_bytes()).decode("ascii")
-BRAND_ACTION = "#192225"
+BRAND_ACTION = "#121a1c"
 BRAND_ON_ACTION = "#ffffff"
-BRAND_INK = "#192225"
-BRAND_MUTED = "#4b5563"
+BRAND_INK = "#121a1c"
+BRAND_MUTED = "#3f4a4e"
 
 _FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 
