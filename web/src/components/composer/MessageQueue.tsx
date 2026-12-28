@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { IdentityMark } from "../IdentityMark";
 import { ProfileImage } from "../ProfileImage";
-import { ActionFollowUp, ActionRemove, DisclosureChevron, ICON } from "../icons";
+import { ActionEdit, ChevronDownIcon, NavMore, ActionRemove, DisclosureChevron, ICON } from "../icons";
 
 /** Pills before the rest fold into a "+N" chip, so the message text keeps the row. */
 const MAX_RECIPIENT_PILLS = 2;
@@ -26,13 +26,13 @@ function RecipientPills({
   const overflow = recipientIds.slice(maxPills).map(id => recipients[id]?.name ?? t("queue.recipient_unavailable"));
   if (!shown.length && !showRoomFallback) return null;
   return (
-    <span className="message-queue-recipients">
+    <span className="message-queue-recipients inline-flex items-center gap-(--sp-1) min-w-0">
       {shown.length ? shown.map(id => {
         const recipient = recipients[id];
         return (
           <span
             key={id}
-            className="message-queue-recipient"
+            className="message-queue-recipient inline-flex items-center gap-(--sp-1) min-w-0 whitespace-nowrap"
             data-agent={recipient?.kind === "agent" ? true : undefined}
             data-unavailable={recipient ? undefined : true}
           >
@@ -45,18 +45,18 @@ function RecipientPills({
               />
             ) : null}
             <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis" translate={recipient ? "no" : undefined}>
-              {recipient?.kind === "agent" ? <span className="message-queue-recipient-sigil" aria-hidden="true">@</span> : null}
+              {recipient?.kind === "agent" ? <span aria-hidden="true">@</span> : null}
               {recipient?.name ?? t("queue.recipient_unavailable")}
             </span>
           </span>
         );
       }) : (
-        <span className="message-queue-recipient" data-room>
+        <span className="message-queue-recipient inline-flex items-center gap-(--sp-1) min-w-0 whitespace-nowrap" data-room>
           <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis">{t("queue.room_recipient")}</span>
         </span>
       )}
       {overflow.length ? (
-        <span className="message-queue-recipient" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
+        <span className="message-queue-recipient inline-flex items-center gap-(--sp-1) min-w-0 whitespace-nowrap" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
           +{overflow.length}
         </span>
       ) : null}
@@ -65,7 +65,7 @@ function RecipientPills({
 }
 
 /** Future instructions stay on the composer; inspecting them never changes their schedule. */
-export function MessageQueue({ messages, running, chat, discussionPaused, pending, paused, waiting, sending, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRevise, onRemove }: {
+export function MessageQueue({ messages, running, chat, discussionPaused, pending, paused, waiting, sending, failed, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRevise, onRemove }: {
   messages: readonly QueuedMessage[];
   running: boolean;
   chat?: boolean;
@@ -74,6 +74,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   paused?: boolean;
   waiting?: boolean;
   sending?: string;
+  failed?: string;
   error?: string | null;
   recipients?: Record<string, QueueRecipient>;
   removedAt?: string;
@@ -87,6 +88,10 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [foldedRows, setFoldedRows] = useState<string | null>(null);
+  // A changed queue or a newly held row should be visible even after folding.
+  const rowKey = JSON.stringify([failed, ...messages.map(m => [m.id, m.deliveryUnknown])]);
+  const folded = foldedRows === rowKey;
   const [expiredRemoval, setExpiredRemoval] = useState<string | undefined>();
   const regionId = useId();
   const deadline = removedAt ? Date.parse(removedAt) + 5000 : 0;
@@ -106,8 +111,12 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   return (
     <section className="message-queue" data-chat={chat || undefined} aria-label={t("queue.title", { count: messages.length })}>
       {messages.length > 0 ? (
-        <div className="message-queue-status" role="status">
-          <span>{t(status, { count: messages.length })}</span>
+        <div className="message-queue-status flex items-center justify-between gap-(--sp-2) sub-label" role="status">
+          <button type="button" className="message-queue-toggle flex min-w-0 flex-1 items-center justify-between gap-(--sp-1) text-start"
+            aria-expanded={!folded} aria-controls={regionId} onClick={() => setFoldedRows(folded ? null : rowKey)}>
+            {t(status, { count: messages.length })}
+            <ChevronDownIcon size={ICON.sm} className={folded ? undefined : "rotate-180"} aria-hidden="true" />
+          </button>
           {paused && messages.some(message => !message.deliveryUnknown) ? (
             <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>
               {t("queue.resume")}
@@ -115,14 +124,18 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
           ) : null}
         </div>
       ) : null}
-      {running && !chat && messages.length > 0 && !sending ? (
-        <p className="message-queue-guidance">{t("queue.guidance")}</p>
+      {running && !chat && messages.length > 0 && !sending && !folded ? (
+        <p className="message-queue-guidance detail-hint">{t("queue.guidance")}</p>
       ) : null}
       {error ? <p className="message-queue-error" role="alert">{error}</p> : null}
       {messages.length > 0 ? (
-        <ol className="message-queue-list">
+        <ol id={regionId} hidden={folded} className="message-queue-list">
           {messages.map((message, index) => {
             const open = expanded === message.id;
+            const toggle = () => {
+              setExpanded(open ? null : message.id);
+              setEditingId(null);
+            };
             const editing = open && editingId === message.id;
             const recipientIds = message.addressTeamId ? [message.addressTeamId] : message.addressAgentIds ?? [];
             const displayText = chat ? message.text : stripLeadingQueueMentions(message.text, recipientIds, recipients);
@@ -130,18 +143,15 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
             const showRowRecipients = !chat || (open && recipientIds.length > 0);
             return (
               <li key={message.id} className="message-queue-item" data-expanded={open || undefined}>
-                <ActionFollowUp size={ICON.sm} className="message-queue-glyph" aria-hidden="true" />
-                <div className="message-queue-content">
+                <span className="message-queue-glyph grid place-items-center rounded-full" aria-hidden="true">{index + 1}</span>
+                <div className="min-w-0">
                   <button
                     type="button"
-                    className="message-queue-text"
+                    className="message-queue-text flex items-center gap-(--sp-1-5) w-full min-w-0 overflow-hidden text-start"
                     aria-expanded={open}
                     aria-controls={open ? previewId : undefined}
                     aria-label={`${t(open ? "queue.collapse_item" : "queue.preview_item", { number: index + 1 })}: ${message.text}`}
-                    onClick={() => {
-                      setExpanded(open ? null : message.id);
-                      if (open && editingId === message.id) setEditingId(null);
-                    }}
+                    onClick={toggle}
                   >
                     {showRowRecipients ? (
                       <RecipientPills
@@ -152,15 +162,22 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                       />
                     ) : null}
                     {!open && displayText ? (
-                      <span className="message-queue-summary" dir="auto">{displayText}</span>
+                      <span className="message-queue-summary block flex-1 min-w-0 truncate" dir="auto">{displayText}</span>
                     ) : null}
                     <DisclosureChevron size={ICON.xs} className="message-queue-chevron shrink-0 text-(--ink-4) transition-transform duration-(--t-fast) ease-(--ease)" aria-hidden="true" />
                   </button>
                 </div>
-                <div className="message-queue-actions">
-                  {message.deliveryUnknown ? (
+                {!chat && (
+                  <Button type="button" size="icon-xs" variant="icon" className="message-queue-more"
+                    aria-label={t(open ? "queue.collapse_item" : "queue.preview_item", { number: index + 1 })}
+                    aria-expanded={open} onClick={toggle}><NavMore size={ICON.sm} /></Button>
+                )}
+                <div className="message-queue-actions flex items-center gap-(--sp-1)">
+                  {sending === message.id ? (
+                    <span className="message-queue-held sub-label">{t("composer.sending")}</span>
+                  ) : message.deliveryUnknown || failed === message.id ? (
                     <>
-                      <span className="message-queue-held sub-label whitespace-nowrap">{t("queue.uncertain")}</span>
+                      <span className="message-queue-held sub-label whitespace-nowrap">{t(message.deliveryUnknown ? "queue.uncertain" : "queue.failed")}</span>
                       <Button
                         type="button"
                         size="xs"
@@ -185,14 +202,24 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                       {running ? t("queue.steer") : t("queue.send_now")}
                     </Button>
                   )}
+                  {!chat && !open && !message.deliveryUnknown && (
+                    <Button type="button" size="icon-xs" variant="icon"
+                      aria-label={t(recipientIds.length ? "queue.edit" : "queue.edit_item", { number: index + 1 })}
+                      tooltip={t(recipientIds.length ? "queue.edit" : "queue.move_to_draft")}
+                      disabled={pending || !!sending} onClick={() => {
+                        if (!recipientIds.length) return onEdit(message.id);
+                        setExpanded(message.id);
+                        setEditingId(message.id);
+                      }}><ActionEdit size={ICON.sm} /></Button>
+                  )}
                   <Button
                     type="button"
                     size={chat ? "xs" : "icon-xs"}
                     variant={chat ? "ghost" : "icon"}
                     aria-label={t("queue.remove_item", { number: index + 1 })}
                     tooltip={t("queue.remove")}
-                    disabled={pending || sending === message.id}
-                    onClick={() => onRemove(message.id)}
+                    disabled={pending || !!sending}
+                    onClick={() => { if (open) toggle(); onRemove(message.id); }}
                   >
                     {chat ? t("queue.remove") : <ActionRemove size={ICON.sm} />}
                   </Button>
@@ -203,10 +230,11 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                     {!message.deliveryUnknown && (recipientIds.length ? (
                       <AddressedEditor
                         key={message.id}
+                        startEditing={editing}
                         message={message}
                         onRevise={onRevise}
                         onEditingChange={(active) => setEditingId(active ? message.id : null)}
-                        disabled={!!pending || sending === message.id}
+                        disabled={!!pending || !!sending}
                       />
                     ) : (
                       <Button
@@ -214,7 +242,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                         size="xs"
                         variant="ghost"
                         aria-label={t("queue.edit_item", { number: index + 1 })}
-                        disabled={pending || sending === message.id}
+                        disabled={pending || !!sending}
                         onClick={() => onEdit(message.id)}
                       >
                         {t("queue.move_to_draft")}
@@ -228,7 +256,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
         </ol>
       ) : null}
       {undoAvailable ? (
-        <div className="message-queue-undo" role="status">
+        <div className="message-queue-undo flex items-center justify-between gap-(--sp-2)" role="status">
           <span>{t("queue.removed")}</span>
           <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onUndo}>
             {t("queue.undo")}
@@ -239,14 +267,15 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   );
 }
 
-function AddressedEditor({ message, disabled, onRevise, onEditingChange }: {
+function AddressedEditor({ message, disabled, onRevise, onEditingChange, startEditing }: {
+  startEditing: boolean;
   message: QueuedMessage;
   disabled: boolean;
   onRevise?: (id: string, text: string, revision: number) => Promise<boolean>;
   onEditingChange?: (editing: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<{ text: string; revision: number } | null>(null);
+  const [draft, setDraft] = useState<{ text: string; revision: number } | null>(startEditing ? { text: message.text, revision: message.revision ?? 0 } : null);
   if (!onRevise) return null;
   if (!draft) return (
     <Button
@@ -268,7 +297,7 @@ function AddressedEditor({ message, disabled, onRevise, onEditingChange }: {
     onEditingChange?.(false);
   };
   return (
-    <div className="message-queue-editor" onKeyDown={event => event.stopPropagation()}>
+    <div className="message-queue-editor grid gap-(--sp-2)" onKeyDown={event => event.stopPropagation()}>
       <Textarea
         rows={3}
         className="message-queue-editor-input"

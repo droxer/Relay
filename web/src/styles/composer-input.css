@@ -129,13 +129,17 @@
   margin-left: auto;
 }
 
-/* Queue rides beside Stop, so the pair sits together at the trailing edge. */
-.composer-footer > .composer-queue-button {
-  flex: none;
-  margin-left: auto;
+.composer-footer > :is(.composer-queue-button, .composer-send-now) { flex: none; }
+.composer-footer:has(.composer-send-now) .send-button-cancel {
+  background: transparent;
+  color: var(--ink-2);
 }
+.composer-footer:has(.composer-send-now) .send-button-cancel:hover { background: var(--control-fill-hover); }
 
-.composer-footer > .composer-queue-button + .send-button { margin-left: 0; }
+@media (max-width: 640px) {
+  .composer-footer:has(.composer-send-now) { flex-wrap: wrap; }
+  .composer-footer:has(.composer-send-now) .composer-targets { flex-basis: 100%; }
+}
 
 /* Send — a 32px disc in the neutral inverted fill (near-black on light,
    near-white on dark), the commit control of every agent app it is modelled

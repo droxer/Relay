@@ -1165,6 +1165,7 @@ export function ThreadsView({
           onCancelRun={onCancelRun}
           groupChat={conversation}
           onQueue={queueEnabled && (!latestRound?.deliberation || conversation) ? threadQueue.enqueue : undefined}
+          onSendNow={threadQueue.sending ? undefined : threadQueue.sendNow}
           queuePending={threadQueue.pending}
           queue={queueEnabled ? (
             <MessageQueue
@@ -1182,6 +1183,7 @@ export function ThreadsView({
               paused={threadQueue.paused}
               waiting={threadQueue.waiting}
               sending={threadQueue.sending}
+              failed={threadQueue.failed}
               error={threadQueue.error}
               onResume={threadQueue.resume}
               running={running}

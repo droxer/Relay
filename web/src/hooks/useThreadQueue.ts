@@ -140,14 +140,24 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
     try {
       const accepted = await change("enqueue", id, text, { addressAgentIds, addressTeamId },
         (error) => delivery.reject(message, error, initial));
-      if (accepted) unsaved.current.delete(queueKey);
+      if (!accepted) return false;
+      unsaved.current.delete(queueKey);
+      // Admission owns the draft. A failed live handoff must leave only the
+      // acknowledged row for recovery, never another copy in the composer.
+      if (message.immediate) {
+        const latest = client.getQueryData<QueueState>(key);
+        const row = latest?.messages.find(item => item.id === id);
+        if (latest && row && !row.deliveryUnknown && !row.revision && outgoingMessageId(latest) !== id) {
+          await change(running ? "steer" : "promote", id);
+        }
+      }
       return accepted;
     } finally {
       if (initial) delivery.finishInitial(id);
     }
   }
 
-  async function enqueue(text: string, address: QueueAddress = {}) {
+  async function enqueue(text: string, address: QueueAddress = {}, immediate = false) {
     const saved = delivery.read();
     const previous = saved?.kind === "enqueue" ? saved : unsaved.current.get(queueKey);
     const sameAddress = JSON.stringify([previous?.addressAgentIds, previous?.addressTeamId])
@@ -156,7 +166,7 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
     if (saved && !sameMessage) return false;
     const id = sameMessage ? previous.id : `q_${crypto.randomUUID()}`;
     const message: PendingQueueMessage = {
-      kind: "enqueue", text, ...address, id,
+      kind: "enqueue", text, ...address, id, immediate,
       deliveryUnconfirmed: saved?.kind === "enqueue" ? saved.deliveryUnconfirmed : undefined,
     };
     unsaved.current.set(queueKey, message);
@@ -192,7 +202,10 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
   const revise = useCallback((id: string, text: string, revision: number) =>
     change("revise", id, text, { revision }), [change]);
   const steer = useCallback(async (id: string) => { await change(running ? "steer" : "promote", id); }, [change, running]);
-  return { messages: state.messages, enqueue, messageRetry, steer, edit, revise, remove,
+  const sendNow = (text: string, address: QueueAddress) => enqueue(text, address, true);
+  return { messages: state.messages, enqueue, sendNow,
+    failed: state.error && state.error !== "live_delivery_unknown" ? state.messages[0]?.id : undefined,
+    messageRetry, steer, edit, revise, remove,
     removedAt: state.removed?.removedAt, undoRemove,
     pending, paused: state.paused, sending: outgoingMessageId(state), waiting: awaitsPerson && !running,
     error: error ? t(error) : state.error ? t(state.error === "live_delivery_unknown" ? "queue.errors.live_delivery_unknown" : "queue.errors.dispatch") : query.isError ? t("queue.errors.unavailable") : null,

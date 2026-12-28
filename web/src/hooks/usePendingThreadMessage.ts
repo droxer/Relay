@@ -10,7 +10,7 @@ export type PendingDirectMessage = MessagePreview & (
   | { kind: "create"; input: AgentRunInput }
 );
 
-export type PendingQueueMessage = QueuedMessage & MessagePreview & { kind: "enqueue" };
+export type PendingQueueMessage = QueuedMessage & MessagePreview & { kind: "enqueue"; immediate?: boolean };
 
 export type ThreadMessageRetry = {
   text: string;
@@ -65,7 +65,7 @@ function parse(raw: string | null): PendingDirectMessage | PendingQueueMessage |
       if (addressAgentIds !== undefined && (!Array.isArray(addressAgentIds) || !addressAgentIds.every(id => typeof id === "string"))) return null;
       if (addressTeamId !== undefined && typeof addressTeamId !== "string") return null;
       return {
-        kind: "enqueue", id: message.id, text: message.text, addressAgentIds, addressTeamId,
+        kind: "enqueue", immediate: message.immediate === true, id: message.id, text: message.text, addressAgentIds, addressTeamId,
         deliveryUnconfirmed: message.deliveryUnconfirmed === false ? false : undefined,
       };
     }

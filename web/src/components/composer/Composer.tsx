@@ -142,6 +142,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   /** Takes a draft written while the run is going. Without it, the box
    *  cannot send until the run ends. */
   onQueue?: (text: string, address: QueueAddress) => boolean | void | Promise<boolean>;
+  onSendNow?: (text: string, address: QueueAddress) => Promise<boolean>;
   queuePending?: boolean;
   /** Docked on the card's top edge — what the thread is waiting to hear. */
   prompt?: ReactNode;
@@ -157,7 +158,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
   running, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
-  mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, queuePending = false,
+  mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, onSendNow, queuePending = false,
   prompt, queue, discussionProgress, placeholder,
 }, ref) {
   const { t } = useTranslation();
@@ -338,9 +339,12 @@ const ComposerView = forwardRef<ComposerHandle, {
   // A draft written mid-run waits in the queue. Text only: an image is an
   // upload bound to this box, so a draft carrying one waits here instead.
   const canQueue = !groupIssue && !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
-  const triggerSend = async (intent?: ThreadMessageInput["intent"], literal = false, approve = false, userMessageId?: string): Promise<boolean> => {
+  const triggerSend = async ({ intent, literal, approve, userMessageId, immediate }: {
+    intent?: ThreadMessageInput["intent"]; literal?: boolean; approve?: boolean; userMessageId?: string; immediate?: boolean;
+  } = {}): Promise<boolean> => {
     if (sendingKeys.current.has(sendScope) || queuePending || !mounted.current) return false;
-    const enqueue = !literal && canQueue ? onQueue : undefined;
+    const enqueue = !literal && canQueue ? (immediate ? onSendNow : onQueue) : undefined;
+    if (immediate && !enqueue) return false;
     if (!enqueue) {
       if (running) return false;
       if (literal ? cannotSendAsWritten : cannotSend) return false;
@@ -421,7 +425,7 @@ const ComposerView = forwardRef<ComposerHandle, {
     const queued = queuedSendRef.current;
     if (!queued || queued.text !== composerText) return;
     queuedSendRef.current = null;
-    void triggerSendRef.current(queued.intent, queued.literal, queued.approve === true, queued.userMessageId).then(queued.resolve);
+    void triggerSendRef.current(queued).then(queued.resolve);
   }, [composerText]);
   useEffect(() => () => {
     queuedSendRef.current?.resolve(false);
@@ -455,7 +459,7 @@ const ComposerView = forwardRef<ComposerHandle, {
       const previous = composerText;
       const draft = composerText.trim() && composerText !== text ? composerText : null;
       const sent = text === composerText
-        ? triggerSendRef.current(intent, literal, approve, options?.userMessageId)
+        ? triggerSendRef.current({ intent, literal, approve, userMessageId: options?.userMessageId })
         : new Promise<boolean>((resolve) => {
           queuedSendRef.current = { text, intent, approve, userMessageId: options?.userMessageId, literal, resolve };
           setComposerText(text);
@@ -708,14 +712,6 @@ const ComposerView = forwardRef<ComposerHandle, {
                 />
               ) : null}
             </div>
-            {/* Mid-run, Enter queues the draft; the button says so beside
-                Stop, which keeps its place so focus survives the run. */}
-            {canQueue || (groupChat && running && onQueue && !readOnly) ? (
-              <Button variant="outline" type="submit" size="sm" className="composer-queue-button" disabled={sendPending || !canQueue || parsed.blocked}
-                tooltip={groupChat ? undefined : t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
-                {t(groupChat ? "deliberation.queue" : "composer.queue")}
-              </Button>
-            ) : null}
             {/* Keep one element mounted across Send and Stop so focus survives.
                 Group chat labels both actions beside the recipient list. */}
             <Button variant="default"
@@ -741,6 +737,21 @@ const ComposerView = forwardRef<ComposerHandle, {
               )}
               {running ? <span className="send-button-label">{t("composer.stop")}</span> : null}
             </Button>
+            {canQueue || (groupChat && running && onQueue && !readOnly) ? (
+              <Button variant="outline" type="submit" size="sm" className="composer-queue-button" disabled={sendPending || !canQueue || parsed.blocked}
+                tooltip={groupChat ? undefined : t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
+                {t(groupChat ? "deliberation.queue" : "composer.queue")}
+                {!groupChat && <span aria-hidden="true">↵</span>}
+              </Button>
+            ) : null}
+            {canQueue && !groupChat && (
+              <Button type="button" size="sm" className="composer-send-now"
+                disabled={sendPending || parsed.blocked || !onSendNow}
+                aria-label={t("queue.send_now")} tooltip={t("queue.steer_hint")}
+                onClick={() => void triggerSend({ immediate: true })}>
+                {t("queue.send_now")}
+              </Button>
+            )}
           </div>
         </div>
       </div>

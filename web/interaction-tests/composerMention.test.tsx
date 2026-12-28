@@ -84,7 +84,7 @@ it.each([
   const { field } = setup({ running: true, onQueue });
   await user.type(field, text);
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: /queue/i }));
+  await user.click(screen.getByRole("button", { name: "composer.queue_shortcut" }));
   expect(onQueue).toHaveBeenCalledWith(text, expected);
 });
 
@@ -160,7 +160,7 @@ it.each([
       : { projectName: "Project", projectRoomSelected: true, projectRoom: { agentIds: ["a1", "a2"], crewAgentIds: ["a1", "a2"] } as any }),
   });
   await user.type(field, "Continue");
-  await user.click(screen.getByRole("button", { name: /queue/i }));
+  await user.click(screen.getByRole("button", { name: "composer.queue_shortcut" }));
   expect(onQueue).toHaveBeenCalledWith("Continue", expected);
 });
 
@@ -383,4 +383,18 @@ it("queues a named reply only for the mentioned Agent during a consultation", as
   fireEvent.change(field, { target: { value: "@Alan What about mobile?" } });
   await userEvent.click(screen.getByRole("button", { name: "deliberation.queue" }));
   expect(onQueue).toHaveBeenCalledWith("@Alan What about mobile?", { addressAgentIds: ["a2"] });
+});
+
+it("sends now to the selected agent while Enter still queues", async () => {
+  const onQueue = vi.fn(async () => true);
+  const onSendNow = vi.fn(async () => true);
+  const { field } = setup({ running: true, onQueue, onSendNow });
+  fireEvent.change(field, { target: { value: "@Alan Check now" } });
+  await userEvent.click(screen.getByRole("button", { name: "queue.send_now" }));
+  expect(onSendNow).toHaveBeenCalledWith("@Alan Check now", { addressAgentIds: ["a2"] });
+  expect(onQueue).not.toHaveBeenCalled();
+  expect(field.value).toBe("");
+  await userEvent.type(field, "Later{Enter}");
+  expect(onQueue).toHaveBeenCalledTimes(1);
+  expect(onSendNow).toHaveBeenCalledTimes(1);
 });
