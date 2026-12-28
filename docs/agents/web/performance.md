@@ -45,7 +45,14 @@ array. Inactive detail/history entries expire after two minutes. Directory
 records keep only summary fields, and pure output deltas do not invalidate the
 directory. For sequence streams with `catchup=snapshot`, a backlog larger
 than a page triggers a `snapshot` control frame without advancing the
-cursor. Resume from the reconciled HTTP window. A stalled catch-up must
+cursor. Resume from the reconciled HTTP window. Resume ordinary reconnects
+at the committed detail boundary. Ignore overlapping sequence positions,
+including buffered events covered by a newer snapshot before paint. On a
+gap, invalid sequenced event or repeated ID at a new position, flush only
+the contiguous prefix and retry from that boundary. Discard a rejected
+window only when both a server control frame and an HTTP read confirm
+that its cursor exceeds the log and the window has not advanced.
+A stalled catch-up must
 not permanently close the stream. Older pages prepend without replaying their events into current
 state. Returning to the
 latest output restores the small mounted window while keeping those pages in
