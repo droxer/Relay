@@ -32,7 +32,8 @@ export function parseSequenceCursor(cursor: string | undefined): number | undefi
   if (!cursor || !cursor.startsWith(SEQ_CURSOR_PREFIX)) return undefined;
   const raw = cursor.slice(SEQ_CURSOR_PREFIX.length);
   if (!/^\d+$/.test(raw)) return undefined;
-  return Number(raw) + 1;
+  const next = Number(raw) + 1;
+  return Number.isSafeInteger(next) ? next : undefined;
 }
 
 export function sessionEventsUrl(
@@ -45,4 +46,31 @@ export function sessionEventsUrl(
     return `${base}?afterSequence=${afterSequence}&cursor=sequence`;
   }
   return afterEventId ? `${base}?after=${encodeURIComponent(afterEventId)}` : base;
+}
+
+type RelayEvent = RelaySession["events"][number];
+
+function validOutput(entry: { stream: string; text: string }) {
+  return (entry?.stream === "stdout" || entry?.stream === "stderr") && typeof entry.text === "string";
+}
+
+/** Reject missing inputs before the reducers or transcript consume a position.
+ * Unknown event types remain forward-compatible with newer servers. */
+export function usableSessionEvent(event: RelayEvent, sessionId: string): boolean {
+  if (typeof event?.id !== "string" || !event.id || typeof event.type !== "string" || !event.type
+    || event.sessionId !== sessionId) return false;
+  switch (event.type) {
+    case "agent.output": return !!event.runId && validOutput(event);
+    case "agent.output.batch": return !!event.runId && Array.isArray(event.entries) && event.entries.every(validOutput);
+    case "agent.permission_requested": return !!event.request?.id;
+    case "agent.collaboration": return !!event.collaboration;
+    case "artifact.created": return !!event.artifact?.id;
+    case "collaboration.round.started": return !!event.manifest?.roundId;
+    case "workflow.started": return Array.isArray(event.assignments) && event.assignments.every(Boolean);
+    case "human.decision": return !!event.decision?.id;
+    case "system.notice": return Array.isArray(event.skillsSkipped);
+    case "user.message":
+    case "user.live_message": return typeof event.text === "string";
+    default: return true;
+  }
 }

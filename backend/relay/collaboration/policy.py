@@ -245,6 +245,7 @@ def next_work_transition(
     next_state: dict[str, Any],
     *,
     max_repairs: int = MAX_REPAIRS,
+    has_reply: bool = False,
 ) -> WorkTransition:
     """Choose the next turn of an evidence-gated round after a successful run.
 
@@ -304,6 +305,15 @@ def next_work_transition(
     repair = repair_transition(assignments, index, state, max_repairs=max_repairs)
     if repair:
         return WorkTransition(*repair)
+    # A standalone reply skips the replay but still lacks evidence at closeout.
+    manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+    if (
+        has_reply and work_result is None and ROUND_RESULT_STATE_KEY not in state
+        and not run_request.get("taskId") and len(assignments) == 1
+        and not (assignment.get("teamSnapshot") or manifest.get("teamSnapshot"))
+        and (manifest.get("workScope") or {}).get("kind", "thread") == "thread"
+    ):
+        return WorkTransition(None, state)
     reminder = report_reminder_transition(
         run_request, assignment, state, unreported=work_result is None
     )
@@ -373,12 +383,9 @@ def report_reminder_transition(
 ) -> tuple[int, dict[str, Any]] | None:
     """Rerun a required step that owed a report and filed none, once per round.
 
-    ``unreported`` is the caller's reading of what this turn owed: a work
-    report under the work protocol, else the round's verdict. A verdict the
-    daemon refused was filed, and an answer turn keeps the contribution it
-    answers for; neither is reminded. An overall done/continue verdict does
-    not replace a required work report. A blocked verdict still waits for
-    the human instead of automatically repeating the step.
+    The caller checks for a missing work report or aggregate verdict. An
+    overall done/continue verdict cannot replace required work evidence.
+    Refused verdicts, blocked turns and consultation answers never retry.
     """
     index = run_request.get("currentIndex", 0)
     reminded = list(state.get(REPORT_REMINDED_STATE_KEY) or [])

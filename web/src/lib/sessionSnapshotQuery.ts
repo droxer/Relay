@@ -4,9 +4,10 @@ export { fetchSessionSnapshot } from "./sessionSnapshotRequest";
 import { readOlderTranscript } from "../api-client/sessions";
 import type { RelaySession } from "../types";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "./sessionEvents";
-import { mergeSessionSnapshotIntoSessions, observedSessionEventCount, summaryEventCountOf } from "./sessionPollMerge";
+import { SESSIONS_QUERY_KEY, mergeSessionSnapshotIntoSessions, observedSessionEventCount, summaryEventCountOf } from "./sessionPollMerge";
 
-import { publishThreadDirectory, readThreadDetail, threadDetailKey, threadHistoryKey, THREAD_DETAIL_GC_MS } from "./threadDetailQuery";
+import { EMPTY_THREAD_QUEUE, THREAD_QUEUE_QUERY_KEY } from "./threadQueue";
+import { threadDirectoryRecord, publishThreadDirectory, readThreadDetail, threadDetailKey, threadHistoryKey, THREAD_DETAIL_GC_MS } from "./threadDetailQuery";
 
 /** A request that predates a write can have the same event count and an
  * older lease phase. Wait for it before reading the committed execution. */
@@ -66,4 +67,24 @@ export async function reconcileSessionSnapshot(client: QueryClient, snapshot: Re
   client.setQueryData(threadDetailKey(snapshot.id), merged);
   publishThreadDirectory(client, merged);
   return merged;
+}
+
+/** A cursor beyond the server log cannot be reconciled by replaying the
+ * cached suffix. Only discard it when both the stream and a new HTTP read
+ * confirm the shorter log and the rejected window has not advanced. */
+export function reconcileRejectedCursor(client: QueryClient, snapshot: RelaySession, rejected: RelaySession, version: number) {
+  const id = snapshot.id;
+  const current = readThreadDetail(client, id);
+  const count = observedSessionEventCount(snapshot);
+  const previous = observedSessionEventCount(rejected);
+  const previousSummary = Math.max(previous, summaryEventCountOf(rejected) ?? 0);
+  if (!current || current.events !== rejected.events || (summaryEventCountOf(current) ?? 0) > previousSummary
+    || count < version || count >= previous) return false;
+  client.removeQueries({ queryKey: ["transcript-history", id] });
+  client.setQueryData(threadHistoryKey(id), { eventStart: snapshot.eventStart ?? 0, events: [] });
+  client.setQueryData(threadDetailKey(id), snapshot);
+  client.setQueryData<RelaySession[]>(SESSIONS_QUERY_KEY, rows =>
+    rows?.map(row => row.id === id ? threadDirectoryRecord(snapshot) : row));
+  client.setQueryData([...THREAD_QUEUE_QUERY_KEY, id], { ...(snapshot.messageQueue ?? EMPTY_THREAD_QUEUE), eventCount: count });
+  return true;
 }

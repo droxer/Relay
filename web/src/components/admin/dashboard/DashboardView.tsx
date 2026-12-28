@@ -3,7 +3,7 @@
 import "../../../styles/dashboard.css";
 
 import { useState } from "react";
-import { DashboardRangePicker } from "./DashboardRangePicker";
+import { DashboardRangePicker } from "../../DashboardRangePicker";
 import { dashboardPresetRange, type DashboardRangeSelection, type DashboardDateRange } from "../../../lib/dashboardRange";
 import { useQuery } from "@tanstack/react-query";
 import { getDashboardAgents } from "../../../api";
@@ -69,6 +69,7 @@ export function DashboardView({
   return (
     <div className="adm-dash">
       <DashboardRangePicker preset={preset} range={range}
+        description={t("admin.v2.dash_range_inventory_note")}
         onPreset={(next) => {
           if (next === "custom") setCustomRange(range === "all" ? dashboardPresetRange("7d") : range);
           setPreset(next);

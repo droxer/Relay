@@ -1,3 +1,4 @@
+@import "./dashboard-range.css";
 @import "./home-overview-layout.css";
 
 /* ── Personal stats ────────────────────────────────────────────────── */
@@ -57,17 +58,12 @@ button.home-runtime-row:hover {
   grid-column: 1 / -1;
 }
 
-.home-stats-heading,
 .home-runtime-name {
   flex-wrap: wrap;
 }
 
 .home-stats-heading {
   min-height: var(--control-h-sm);
-}
-
-.home-stats-window {
-  color: var(--ink-2);
 }
 
 .home-board {
@@ -136,50 +132,6 @@ button.home-runtime-row { cursor: pointer; }
   .home-runtime-row[aria-pressed="true"] {
     border: var(--stroke-w) solid Highlight;
   }
-}
-
-.home-stats-periods {
-  order: 1;
-  margin-inline-start: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-0-5);
-  padding: var(--sp-0-5);
-  border: var(--hairline);
-  border-radius: var(--r-2);
-  background: var(--surface-2);
-  user-select: none;
-}
-
-.home-stats-period {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-h-2xs);
-  padding: 0 var(--sp-3);
-  border: var(--sp-hairline) solid transparent;
-  border-radius: var(--r-1);
-  background: transparent;
-  color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
-}
-
-.home-stats-period:hover:not([aria-pressed="true"]) {
-  background: var(--row-hover);
-  color: var(--ink-1);
-}
-
-.home-stats-period[aria-pressed="true"] {
-  background: var(--surface-3);
-  color: var(--ink-1);
-  box-shadow: var(--ring-hairline);
 }
 
 .home-stats-strip {

@@ -85,6 +85,47 @@ def test_home_stats_requires_auth_and_validates_period(monkeypatch) -> None:
         _bootstrap_admin(client)
         assert client.get("/api/v1/home/stats", params={"period": "quarter"}).status_code == 422
         assert client.get("/api/v1/home/stats", params={"runtime": " "}).status_code == 422
+        assert client.get("/api/v1/home/stats", params={"start": "2026-12-01"}).status_code == 422
+        assert client.get("/api/v1/home/stats", params={"start": "2026-12-10", "end": "2026-12-01"}).status_code == 422
+        assert client.get("/api/v1/home/stats", params={"start": "2025-01-01", "end": "2026-01-02"}).status_code == 422
+        assert client.get("/api/v1/home/stats", params={"all_time": "true", "start": "2026-12-01", "end": "2026-12-02"}).status_code == 422
+        assert client.get("/api/v1/home/stats", params={"all_time": "true", "period": "today"}).status_code == 422
+        assert client.get("/api/v1/home/stats", params={"period": "today", "start": "2026-12-01", "end": "2026-12-02"}).status_code == 422
+
+
+def test_home_stats_supports_explicit_date_range_and_all_time(monkeypatch) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    with TemporaryDirectory() as root:
+        app = create_app(root)
+        client = TestClient(app)
+        _bootstrap_admin(client)
+        session = client.post("/api/v1/threads", json={
+            "taskGoal": "Usage", "assignments": [{"agent": "codex"}], "workspacePath": "/workspace",
+        }).json()["id"]
+        usage_in = {"input": 100, "output": 25, "cacheWrite": 0, "cacheRead": 0, "cache": 0, "total": 125}
+        usage_out = {"input": 900, "output": 100, "cacheWrite": 0, "cacheRead": 0, "cache": 0, "total": 1000}
+        _record_run(app, session, "in-range", usage_in, timestamp="2026-12-10T08:00:00Z")
+        _record_run(app, session, "out-of-range", usage_out, timestamp="2026-11-20T08:00:00Z")
+
+        custom = client.get("/api/v1/home/stats", params={
+            "start": "2026-12-09", "end": "2026-12-11", "tz": "UTC",
+        })
+        assert custom.status_code == 200
+        body = custom.json()
+        assert body["period"] == "custom"
+        assert body["startDate"] == "2026-12-09"
+        assert body["endDate"] == "2026-12-11"
+        assert body["runs"]["total"] == 1
+        assert body["tokens"]["fresh"] == 125
+
+        all_time = client.get("/api/v1/home/stats", params={"all_time": "true", "tz": "UTC"})
+        assert all_time.status_code == 200
+        all_body = all_time.json()
+        assert all_body["period"] == "all"
+        assert all_body["startDate"] is None
+        assert all_body["endDate"] is None
+        assert all_body["runs"]["total"] == 2
+        assert all_body["tokens"]["fresh"] == 1125
 
 
 def test_home_stats_scopes_tasks_conversations_runs_and_tokens_per_user(monkeypatch) -> None:

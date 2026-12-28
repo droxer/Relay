@@ -56,6 +56,7 @@ from ...core.daemon_capabilities import (
 from ...core.project_roles import project_member_ids
 from ...core.thread_attachments import IMAGE_ATTACHMENT_AGENTS
 from ...projects.setup_result import completed_setup
+from ...sessions.bridge import extract_last_assistant_text
 from ...sessions.controller import SessionController
 from ...sessions.handoff_context import capture_handoff_context
 from .run_cursor import advanced_run_cursor
@@ -195,7 +196,11 @@ class RunTransitionMixin(RegistryState):
         direct_question = _direct_consultation_question(assignment, work_result)
         if direct_question is not None:
             return self._adopt_direct_consultation(run_request, controller, direct_question, next_state)
-        transition = next_work_transition(run_request, assignment, work_result, next_state)
+        logs = next_state.get("agent_logs") or []
+        transition = next_work_transition(
+            run_request, assignment, work_result, next_state,
+            has_reply=bool(work_result is None and logs and extract_last_assistant_text(logs[-1])),
+        )
         next_state = transition.state
         if transition.plan is not None:
             assignments, next_state = self._adopt_lead_plan(

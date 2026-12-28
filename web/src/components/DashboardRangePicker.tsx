@@ -1,23 +1,41 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { dashboardPresetRange, validDashboardRange, type DashboardDateRange, type DashboardRange, type DashboardRangeSelection } from "@/lib/dashboardRange";
+import {
+  dashboardPresetRange,
+  validDashboardRange,
+  type DashboardDateRange,
+  type DashboardPreset,
+  type DashboardRange,
+  type DashboardRangeSelection,
+} from "@/lib/dashboardRange";
 
-export function DashboardRangePicker({ preset, range, onPreset, onApply }: {
+export function DashboardRangePicker({
+  preset,
+  range,
+  onPreset,
+  onApply,
+  fallbackPreset = "7d",
+  description,
+  trailing,
+}: {
   preset: DashboardRangeSelection;
   range: DashboardRange;
   onPreset: (preset: DashboardRangeSelection) => void;
   onApply: (range: DashboardDateRange) => void;
+  fallbackPreset?: DashboardPreset;
+  description?: string;
+  trailing?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const helpId = useId();
   const errorId = useId();
-  const [draft, setDraft] = useState(() => range === "all" ? dashboardPresetRange("7d") : range);
+  const [draft, setDraft] = useState(() => range === "all" ? dashboardPresetRange(fallbackPreset) : range);
   const valid = validDashboardRange(draft);
   const items = [
     { value: "today", label: t("admin.v2.dash_range_today") },
@@ -40,10 +58,10 @@ export function DashboardRangePicker({ preset, range, onPreset, onApply }: {
       <div className="adm-dash-range-controls flex flex-wrap items-center gap-(--sp-3)">
         <Select items={items} value={preset} onValueChange={(next) => {
           if (!next) return;
-          setDraft(range === "all" ? dashboardPresetRange("7d") : range);
+          setDraft(range === "all" ? dashboardPresetRange(fallbackPreset) : range);
           onPreset(next as DashboardRangeSelection);
         }}>
-          <SelectTrigger size="sm" aria-label={t("admin.v2.dash_range")} aria-describedby={helpId}
+          <SelectTrigger size="sm" aria-label={t("admin.v2.dash_range")} aria-describedby={description ? helpId : undefined}
             className="w-auto border-transparent bg-transparent px-2 font-normal text-body hover:border-transparent hover:bg-(--control-fill-hover) aria-expanded:bg-(--control-fill-hover)">
             <SelectValue />
           </SelectTrigger>
@@ -54,6 +72,7 @@ export function DashboardRangePicker({ preset, range, onPreset, onApply }: {
         <output className={range === "all" ? "sr-only" : "meta-text tnum"} aria-live="polite">
           {summary}
         </output>
+        {trailing}
       </div>
       {preset === "custom" ? <div className="adm-dash-range-custom flex flex-wrap items-center gap-(--sp-3)">
         <Field className="adm-dash-range-field" label={t("admin.v2.dash_range_start")}>
@@ -69,7 +88,7 @@ export function DashboardRangePicker({ preset, range, onPreset, onApply }: {
         <Button className="adm-dash-range-apply" type="submit" variant="ghost" size="sm" disabled={!valid}>{t("admin.v2.dash_range_apply")}</Button>
       </div> : null}
       {preset === "custom" && !valid ? <FieldError id={errorId}>{t("admin.v2.dash_range_invalid")}</FieldError> : null}
-      <p id={helpId} className="sr-only">{t("admin.v2.dash_range_inventory_note")}</p>
+      {description ? <p id={helpId} className="sr-only">{description}</p> : null}
     </form>
   );
 }

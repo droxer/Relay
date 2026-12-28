@@ -21,9 +21,11 @@ export function parseClaude(raw: string): AgentSegment[] {
   const streamedTextByIndex = new Map<number, string>();
   const streamedTextWithoutIndex = new Set<string>();
   const toolSegmentById = new Map<string, number>();
+  const seenResults = new Set<string>();
   const seenAssistantFrameIds = new Set<string>();
   let activeTextIndex: number | undefined;
   let turnStartIndex = 0;
+  let resultStartIndex = 0;
 
   const flushStreamedText = (index = activeTextIndex): void => {
     const blockText = text.drain();
@@ -86,6 +88,9 @@ export function parseClaude(raw: string): AgentSegment[] {
       const frameId = claudeAssistantFrameId(event);
       if (frameId && seenAssistantFrameIds.has(frameId)) {
         out.splice(turnStartIndex);
+        text.drain();
+        thinking.drain();
+        activeTextIndex = undefined;
         resetTurnState();
         continue;
       }
@@ -112,6 +117,10 @@ export function parseClaude(raw: string): AgentSegment[] {
       continue;
     }
     if (event.type === "result") {
+      if (typeof event.uuid === "string" && event.uuid) {
+        if (seenResults.has(event.uuid)) continue;
+        seenResults.add(event.uuid);
+      }
       flushStreamedText();
       thinking.flush(out, "thinking");
       if (event.is_error) {
@@ -126,11 +135,12 @@ export function parseClaude(raw: string): AgentSegment[] {
         // copy of a successful answer.
         const resultText = typeof event.result === "string" ? event.result.trimEnd() : "";
         const alreadyRendered = resultText
-          ? out.some((segment) => segment.kind === "text" && sameRenderedText(segment.text.trimEnd(), resultText))
+          ? out.slice(resultStartIndex).some((segment) => segment.kind === "text" && sameRenderedText(segment.text.trimEnd(), resultText))
           : false;
         if (resultText && !alreadyRendered) out.push({ kind: "text", text: resultText });
         out.push(narration("agent_stream.claude_finished", undefined, "good"));
       }
+      resultStartIndex = out.length;
       // A result frame closes the turn even when no assistant event carried
       // one (result-only builds). Reset replay suppression so the next turn's
       // text blocks are never mistaken for replays of this one.

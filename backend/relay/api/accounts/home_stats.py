@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException, Request
 
 from ...security.request_auth import require_user_session
+from ..dashboard_range import resolve_dashboard_period, resolve_dashboard_zone
 from ..deps import AppContextDep
 
 router = APIRouter()
@@ -20,7 +20,10 @@ HOME_STATS_PERIODS = frozenset({"today", "week", "30d", "all"})
 def home_stats(
     request: Request,
     ctx: AppContextDep,
-    period: str = "week",
+    period: str | None = None,
+    start: date | None = None,
+    end: date | None = None,
+    all_time: bool = False,
     tz: str | None = None,
     runtime: str | None = None,
 ) -> dict[str, Any]:
@@ -29,13 +32,25 @@ def home_stats(
     user_id = account.get("userId")
     if not isinstance(user_id, str) or not user_id:
         raise HTTPException(409, "This account has no linked user.")
-    if period not in HOME_STATS_PERIODS:
-        raise HTTPException(422, "period must be one of: today, week, 30d, all.")
     if runtime is not None and (not runtime.strip() or len(runtime) > 128):
         raise HTTPException(422, "Invalid runtime.")
-    zone = _resolve_zone(tz)
-    all_time = period == "all"
-    date_range = None if all_time else _period_range(period, zone)
+    zone = resolve_dashboard_zone(tz)
+    if all_time:
+        if period is not None and period != "all":
+            raise HTTPException(422, "All time cannot be combined with period.")
+        date_range = resolve_dashboard_period(start, end, zone, all_time=True)
+        effective_period = "all"
+    elif start is not None or end is not None:
+        if period is not None:
+            raise HTTPException(422, "Explicit dates cannot be combined with period.")
+        date_range = resolve_dashboard_period(start, end, zone, all_time=False)
+        effective_period = "custom"
+    else:
+        effective_period = "week" if period is None else period
+        if effective_period not in HOME_STATS_PERIODS:
+            raise HTTPException(422, "period must be one of: today, week, 30d, all.")
+        all_time = effective_period == "all"
+        date_range = None if all_time else _period_range(effective_period, zone)
 
     tasks = ctx.task_store.user_home_task_stats(
         user_id, date_range=date_range, zone=zone, all_time=all_time,
@@ -52,7 +67,7 @@ def home_stats(
     reported_runs = sum(int(row["reportedRuns"]) for row in selected)
 
     return {
-        "period": period,
+        "period": effective_period,
         "runtime": runtime,
         "startDate": date_range[0].isoformat() if date_range else None,
         "endDate": date_range[1].isoformat() if date_range else None,
@@ -86,15 +101,6 @@ def home_stats(
             "unreportedRuns": token_metrics["unreportedRuns"],
         },
     }
-
-
-def _resolve_zone(name: str | None) -> tzinfo:
-    if not name or len(name) > 64:
-        return UTC
-    try:
-        return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
-        return UTC
 
 
 def _period_range(period: str, zone: tzinfo, *, now: datetime | None = None) -> tuple[date, date]:

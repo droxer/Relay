@@ -13,7 +13,7 @@ import { preloadRouteChunks } from "../lib/routeChunks";
 import { configurePersonalQueryCache } from "../lib/personalQueryCache";
 import { preloadSessionSnapshot } from "../lib/sessionSnapshotRequest";
 import { AuthChecking } from "./AuthChecking";
-import { preloadMarkdown } from "./LazyMarkdown";
+import { preloadMarkdown } from "./markdownLoader";
 
 const loadApp = () => import("../App");
 const loadAuthScreens = () => import("./AuthScreens");

@@ -254,11 +254,19 @@ def test_a_blocked_answer_does_not_resume_the_requester():
 
 def test_missing_required_report_asks_the_same_agent_to_file_it_once():
     transition = next_work_transition(
-        request(1), assignments()[1], None, {}, max_repairs=2
+        request(1), assignments()[1], None, {}, max_repairs=2, has_reply=True
     )
 
     assert transition.next_index == 1
     assert transition.state[REPORT_REMINDER_TARGET_STATE_KEY] == "build"
+    assert transition.state[REPORT_REMINDED_STATE_KEY] == ["build"]
+
+
+def test_task_reply_still_needs_a_report():
+    assignment = assignments()[1]
+    task = _request(assignments=[assignment], currentIndex=0)
+    transition = next_work_transition(task, assignment, None, {}, has_reply=True)
+    assert transition.next_index == 0
     assert transition.state[REPORT_REMINDED_STATE_KEY] == ["build"]
 
 

@@ -38,7 +38,7 @@
      dragged and remembered --thread-w, and viewport cap — and the detail
      pane's left edge never shifts moving between them. Declared here, on
      the element AppShell writes --thread-w onto, for the same reason as the
-     tracks above: as a :root token it froze at the 360px default and every
+     tracks above: as a :root token it froze at the 400px default and every
      roster ignored the stored width. */
   --roster-track: minmax(var(--thread-w-min), min(var(--thread-w), var(--thread-w-cap)));
   grid-template-columns:

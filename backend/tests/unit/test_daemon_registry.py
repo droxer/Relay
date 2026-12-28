@@ -15,6 +15,7 @@ from uuid import UUID
 
 import pytest
 from relay.core.daemon_records import RUNTIME_STARTED_COMMAND_STATE_KEY
+from relay.core.models import AGENT_NAMES
 from relay.daemon_registry.registry import DaemonNodeRegistry
 from relay.daemon_registry.records import daemon_active_run
 from relay.daemon_registry.node_backend import ServerDaemonNodeBackend
@@ -4680,7 +4681,9 @@ def test_daemon_run_timeout_waits_for_stop_acknowledgement(monkeypatch) -> None:
     asyncio.run(run_flow())
 
 
-def _pipeline_registry(root: str, *, work_results: bool = False) -> tuple[Any, Any, Any]:
+def _pipeline_registry(
+    root: str, *, work_results: bool = False, agents: tuple[str, ...] = ("codex", "claude"),
+) -> tuple[Any, Any, Any]:
     session_store = make_session_store(root)
     daemon_store = make_daemon_store(root)
     registry = DaemonNodeRegistry(
@@ -4693,7 +4696,7 @@ def _pipeline_registry(root: str, *, work_results: bool = False) -> tuple[Any, A
             "token": "node_token",
             "workspacePath": "/workspace/alice",
             "protocolVersion": 1,
-            "supportedAgents": ["codex", "claude"],
+            "supportedAgents": list(agents),
             "capabilities": ["task-workspaces", "workspace-scope", "thread-workspaces", "round-result", *(["work-results"] if work_results else [])],
             "status": "ready",
         },
@@ -4742,6 +4745,41 @@ def test_single_agent_work_outcome_is_independent_of_execution(task_bound, repor
                 if expected == "unfinished":
                     assert updated["continuationSessionId"] == session["id"]
     asyncio.run(flow())
+
+
+@pytest.mark.parametrize("agent", AGENT_NAMES)
+@pytest.mark.parametrize("streamed", [False, True])
+def test_standalone_thread_answer_does_not_dispatch_a_second_turn(agent, streamed):
+    answer = "我是 Newton。"
+    message = {"role": "assistant", "content": [{"type": "text", "text": answer}]}
+    frame = {
+        "pi": {"type": "message_end", "message": message},
+        "claude": {"type": "assistant", "message": message},
+        "codex": {"type": "item.completed", "item": {"type": "agent_message", "text": answer}},
+        "opencode": {"type": "text", "part": {"text": answer}},
+        "antigravity": {"type": "text", "delta": True, "part": {"text": answer}},
+        "grok": {"type": "text", "delta": True, "part": {"text": answer}},
+    }[agent]
+    with TemporaryDirectory() as root:
+        sessions, _, registry = _pipeline_registry(root, work_results=True, agents=(agent,))
+        session = asyncio.run(ServerDaemonNodeBackend(registry).run("sbx_alice", {
+            "taskGoal": "你是谁？", "assignments": [{"agent": agent}],
+        }))
+        [command] = registry.take_commands("sbx_alice", "node_token")
+        _start_run(registry, command)
+        transcript = json.dumps(frame) + "\n"
+        if streamed:
+            registry.handle_event("sbx_alice", {
+                "type": "run.output", "commandId": command["id"], "sessionId": session["id"],
+                "runId": command["runId"], "agent": agent, "stream": "stdout",
+                "text": transcript, "sequence": 0,
+            }, "node_token")
+        _complete_round_turn(registry, command, agent=agent, agentLog="" if streamed else transcript)
+        assert registry.take_commands("sbx_alice", "node_token") == []
+        finished = sessions.get_session(session["id"])
+        assert finished["status"] == "completed"
+        assert len(finished["agentRuns"]) == 1
+        assert finished["workOutcome"] == "blocked"
 
 
 def test_missing_work_report_follows_up_and_finishes_without_a_user_message():
