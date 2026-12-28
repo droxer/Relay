@@ -222,7 +222,7 @@ summary:focus-visible,
    reverted 29 times over. Matching the attribute makes the contract cover
    what it always claimed to. */
 [tabindex]:focus-visible,
-[data-slot="number-field-group"]:has(input:focus-visible) {
+:is([data-slot="number-field-group"], [data-slot="cascader-chips"]):has(input:focus-visible) {
   outline: var(--focus-outline);
   outline-offset: var(--focus-offset);
 }
@@ -242,8 +242,8 @@ summary:focus-visible,
 button[data-variant="destructive"]:focus-visible,
 button[data-danger]:focus-visible,
 [aria-invalid="true"]:focus-visible,
-[data-slot="number-field-group"]:has(input[aria-invalid="true"]:focus-visible),
-[data-slot="number-field-group"][aria-invalid="true"]:has(input:focus-visible) {
+:is([data-slot="number-field-group"], [data-slot="cascader-chips"]):has(input[aria-invalid="true"]:focus-visible),
+:is([data-slot="number-field-group"], [data-slot="cascader-chips"])[aria-invalid="true"]:has(input:focus-visible) {
   outline: var(--focus-outline-danger);
   outline-offset: var(--focus-offset);
 }
@@ -260,15 +260,15 @@ button[data-danger]:focus-visible,
   select:focus-visible,
   summary:focus-visible,
   [tabindex]:focus-visible,
-  [data-slot="number-field-group"]:has(input:focus-visible) {
+  :is([data-slot="number-field-group"], [data-slot="cascader-chips"]):has(input:focus-visible) {
     outline: var(--focus-w) solid CanvasText;
     outline-offset: var(--focus-offset);
   }
 }
 
-/* Compound numeric fields expose one ring around the complete field. Scoped
+/* Compound fields expose one ring around the complete field. Scoped
    to the group so a standalone input never loses its ring. */
-[data-slot="number-field-group"] [data-slot="number-field-input"]:focus-visible {
+:is([data-slot="number-field-group"], [data-slot="cascader-chips"]) input:focus-visible {
   outline: none;
 }
 

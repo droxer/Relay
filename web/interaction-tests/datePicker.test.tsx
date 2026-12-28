@@ -6,6 +6,7 @@ import { DatePicker } from "../src/components/ui/date-picker";
 
 function DueField({ initial = "", onChange = vi.fn(), ...rest }: {
   initial?: string;
+  "aria-invalid"?: boolean;
   onChange?: (value: string) => void;
   required?: boolean;
   readOnly?: boolean;
@@ -28,6 +29,13 @@ it("names the trigger by its field label and the chosen day", () => {
   render(<DueField initial="2026-07-19" />);
   expect(trigger().getAttribute("aria-labelledby")?.split(" ")).toHaveLength(2);
   expect(screen.getByRole("button", { name: /^Due .*2026/ })).toBeTruthy();
+});
+
+it("exposes validation on the focusable date trigger", () => {
+  const { rerender } = render(<DueField aria-invalid />);
+  expect(trigger().getAttribute("aria-invalid")).toBe("true");
+  rerender(<DueField />);
+  expect(trigger().hasAttribute("aria-invalid")).toBe(false);
 });
 
 it("shows a placeholder when empty", () => {

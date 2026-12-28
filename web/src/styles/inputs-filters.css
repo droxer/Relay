@@ -1,14 +1,5 @@
 /* ============================ search / inputs ============================ */
 
-/* Search fields keep a visible focus cue without the spaced, heavy ring
-   used by other controls. Set it on both the wrapper and input so standalone
-   fields and bare rail searches share the same treatment. */
-[data-slot="search"],
-[data-slot="search"] input {
-  --focus-outline: var(--stroke-w) solid var(--link);
-  --focus-offset: 0px;
-}
-
 /* Shared search field — thread connect, admin roster filters, etc. */
 .relay-search,
 .adm-search {
@@ -35,7 +26,7 @@
 }
 
 .relay-search input,
-.adm-search-input {
+.adm-search input {
   /* The whole box is the target: the field fills its height, so a click
      anywhere in the bordered row lands in the input, not on padding. */
   align-self: stretch;
@@ -61,8 +52,6 @@
    after base.css in @layer relay, so only one ring is ever drawn. */
 .relay-search:focus-within,
 .adm-search:focus-within {
-  border-color: var(--ink-4);
-  background: var(--surface-sheet);
   outline: var(--focus-outline);
   outline-offset: var(--focus-offset);
 }

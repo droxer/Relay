@@ -33,6 +33,7 @@ function formatDay(date: Date, language: string): string {
    and if the browser focuses it to report the error, focus moves to the
    trigger the reader can act on. */
 function DatePicker({
+  "aria-invalid": invalid,
   labelId,
   name,
   value,
@@ -44,6 +45,7 @@ function DatePicker({
 }: {
   /** The id of the field's label element. */
   labelId: string
+  "aria-invalid"?: boolean | "true" | "false"
   name: string
   value: string
   onValueChange: (value: string) => void
@@ -70,10 +72,11 @@ function DatePicker({
           data-slot="date-picker-trigger"
           ref={triggerRef}
           aria-labelledby={`${labelId} ${valueId}`}
+          aria-invalid={invalid}
           aria-disabled={readOnly || undefined}
           data-readonly={readOnly || undefined}
           className={cn(
-            "flex h-(--control-h) w-full min-w-0 items-center gap-2 rounded-md border border-field bg-surface-sheet px-3 text-start text-sm text-foreground transition-[color,box-shadow,border-color] outline-none hover:border-field-hover focus-visible:border-ring focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled) aria-invalid:border-destructive aria-invalid:[outline:var(--focus-outline-danger)] aria-invalid:[outline-offset:var(--focus-offset)]",
+            "flex h-(--control-h) w-full min-w-0 items-center gap-2 rounded-md border border-field bg-surface-sheet px-3 text-start text-sm text-foreground transition-[color,box-shadow,border-color] outline-none hover:border-field-hover focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled) aria-invalid:border-destructive",
             // Read-only reads as a value, not a control: dashed edge, no field fill, no hover firming.
             "data-readonly:cursor-default data-readonly:border-dashed data-readonly:bg-transparent data-readonly:text-muted-foreground data-readonly:hover:border-field",
             canClear && "pe-9"

@@ -30,6 +30,23 @@ function stripComments(source: string): string {
 }
 
 describe("UI primitive contracts", () => {
+  it("keeps field edges independent of the shared keyboard outline", async () => {
+    for (const file of [
+      "ui/input", "ui/textarea", "ui/select", "ui/date-picker", "ui/checkbox",
+      "agents/AgentModelField", "reui/number-field", "reui/cascader/cascader",
+    ]) {
+      const source = stripComments(await readFile(resolve("web/src/components", file + ".tsx"), "utf8"));
+      assert.match(source, /aria-invalid:border-destructive/, file);
+      assert.doesNotMatch(source, /focus-(?:visible|within):border-ring|aria-invalid:\[outline/, file);
+    }
+    const filters = stripComments(readStyleSource(resolve("web/src/styles/inputs-filters.css")));
+    assert.doesNotMatch(filters, /--focus-(?:outline|offset)\s*:/);
+    const wrapper = filters.match(/\.relay-search:focus-within,\s*\.adm-search:focus-within\s*\{([^}]*)\}/)?.[1] ?? "";
+    assert.match(wrapper, /outline:\s*var\(--focus-outline\)/);
+    assert.match(wrapper, /outline-offset:\s*var\(--focus-offset\)/);
+    assert.doesNotMatch(wrapper, /border-color:/);
+  });
+
   it("keeps selection-control tracks light at rest and at 3:1 in high-contrast", async () => {
     const palette = readStyleSource(resolve("web/src/styles/tokens/palette.css"));
     const roles = readStyleSource(resolve("web/src/styles/tokens/roles.css"));
