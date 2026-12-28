@@ -337,9 +337,9 @@ export function DesignSystemSpecimen() {
 
     <Section title="Tabs">
       <Tabs value={tab} onValueChange={(value) => setTab(String(value))} className="flex min-w-0 flex-col gap-3">
-        <TabsList className="gap-1" aria-label="Example tabs">
-          <TabsTrigger value="first" className="rounded-md px-3 py-1.5 text-sm data-selected:bg-surface-recessed">First</TabsTrigger>
-          <TabsTrigger value="second" className="rounded-md px-3 py-1.5 text-sm data-selected:bg-surface-recessed">Second</TabsTrigger>
+        <TabsList className="gap-5 border-b border-hairline" aria-label="Example tabs">
+          <TabsTrigger value="first" className="-mb-px min-h-(--control-h-sm) border-b-2 border-transparent [font:var(--type-label-strong)] tracking-(--type-label-strong-track) text-muted-foreground hover:text-ink data-active:border-b-(--signature) data-active:text-ink">First</TabsTrigger>
+          <TabsTrigger value="second" className="-mb-px min-h-(--control-h-sm) border-b-2 border-transparent [font:var(--type-label-strong)] tracking-(--type-label-strong-track) text-muted-foreground hover:text-ink data-active:border-b-(--signature) data-active:text-ink">Second</TabsTrigger>
         </TabsList>
         <TabsContent value="first" className="text-sm text-body">First panel</TabsContent>
         <TabsContent value="second" className="text-sm text-body">Second panel</TabsContent>

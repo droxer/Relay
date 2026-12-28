@@ -13,7 +13,7 @@
   gap: var(--sp-5);
   width: 100%;
   max-width: 56rem;
-  border-bottom: var(--hairline-soft);
+  border-bottom: var(--hairline);
 }
 
 .project-settings-tab {
@@ -38,7 +38,7 @@
 .project-settings-tab[aria-selected="true"],
 .project-settings-tab[data-active] {
   color: var(--ink-1);
-  border-bottom-color: var(--ink-1);
+  border-bottom-color: var(--signature);
 }
 
 .project-settings-tab--danger:hover,

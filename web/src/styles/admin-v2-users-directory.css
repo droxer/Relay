@@ -34,7 +34,7 @@
 
 .adm-users-tabs .sec-nav .sec-nav-btn {
   height: auto;
-  min-height: var(--control-h-lg);
+  min-height: var(--control-h-sm);
   padding: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -53,7 +53,7 @@
 }
 
 .adm-users-tabs .sec-nav .sec-nav-btn[data-active="true"] {
-  border-bottom-color: var(--ink-1);
+  border-bottom-color: var(--signature);
 }
 
 @media (max-width: 820px) {

@@ -109,8 +109,9 @@
 /* The target OS — underline tabs, the record-tab grammar (.workspace-page-tab). */
 
 .computer-os-tabs {
+  align-items: stretch;
   gap: var(--sp-5);
-  border-bottom: var(--hairline-soft);
+  border-bottom: var(--hairline);
 }
 
 .computer-os-tab {
@@ -134,7 +135,7 @@
 
 .computer-os-tab[aria-selected="true"] {
   color: var(--ink-1);
-  border-bottom-color: var(--ink-1);
+  border-bottom-color: var(--signature);
 }
 
 /* A ghost button's text sits a padding-width in from its box; pulling the

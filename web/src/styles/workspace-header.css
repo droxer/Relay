@@ -1,7 +1,6 @@
 /* =====================================================================
    Agent workspace — inspection surface for one logical agent home.
-   Browse pane · preview desk · activity pulse. Tab chrome lives in
-   atelier.css (segmented control); only workspace-specific pieces here.
+   Browse pane · preview desk · activity pulse.
    ===================================================================== */
 
 .workspace-page {
@@ -82,12 +81,10 @@
    surface's sections (Profile / Skills / Activities, the thread space's
    Project / Thread, a file browser's Artifacts / Activity); they are
    navigation, and a bordered track with a raised active chip dressed them as
-   a toggle. ONE recipe for all three tab rows, because the thread space had
-   grown a pill copy and the file browser a segmented copy of the same idea.
-   The genuine toggles (.view-toggle, the roster picker) keep the
-   segmented language. The rail carries one hairline the tabs sit on; the
-   active tab's 2px rule overlaps it. The record tabs are scoped under
-   .workspace-page so they beat the shared atelier.css selectors. */
+   a toggle. ONE recipe for all underline tab rows. The genuine toggles
+   (.view-toggle, .home-sections, .roster-tabs) keep the segmented language.
+   The rail carries one --hairline the tabs sit on; the active tab's 2px
+   --signature rule overlaps it. */
 .workspace-page .workspace-page-tabs {
   display: inline-flex;
   align-items: stretch;
@@ -134,7 +131,57 @@
 .thread-space-tab.is-active,
 .workspace-files-tab.is-active {
   color: var(--ink-1);
-  border-bottom-color: var(--ink-1);
+  border-bottom-color: var(--signature);
+}
+
+@media (max-width: 640px) {
+  /* Tabs keep their own width and the strip scrolls sideways with a fade mask
+     whenever more tabs sit behind an edge. Shared across all underline tab
+     strips (record, settings, thread space, target OS). */
+  .workspace-page .workspace-page-tabs,
+  .project-settings-tabs,
+  .thread-space-tabs,
+  .computer-os-tabs {
+    --strip-fade-start: 0px;
+    --strip-fade-end: 0px;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Scroll-edge overflow fade mask, not a surface gradient. */
+    mask-image: linear-gradient( /* taste-skill-ignore */
+      to right,
+      transparent 0,
+      black var(--strip-fade-start),
+      black calc(100% - var(--strip-fade-end)),
+      transparent 100%
+    );
+  }
+
+  .workspace-page .workspace-page-tabs[data-more-start],
+  .project-settings-tabs[data-more-start],
+  .thread-space-tabs[data-more-start],
+  .computer-os-tabs[data-more-start] { --strip-fade-start: var(--sp-8); }
+
+  .workspace-page .workspace-page-tabs[data-more-end],
+  .project-settings-tabs[data-more-end],
+  .thread-space-tabs[data-more-end],
+  .computer-os-tabs[data-more-end] { --strip-fade-end: var(--sp-8); }
+
+  .workspace-page .workspace-page-tabs::-webkit-scrollbar,
+  .project-settings-tabs::-webkit-scrollbar,
+  .thread-space-tabs::-webkit-scrollbar,
+  .computer-os-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workspace-page .workspace-page-tab,
+  .project-settings-tab,
+  .thread-space-tab,
+  .computer-os-tab {
+    flex: none;
+  }
 }
 
 /* The one tab-count treatment: caption size, quiet ink, one step up on the
