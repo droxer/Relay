@@ -84,30 +84,57 @@ export function ResizeHandle({
   const startResize = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     const handle = event.currentTarget;
+    const pointerId = event.pointerId;
     const startX = event.clientX;
     const startWidth = measureWidth?.() ?? width;
     const limit = ceiling();
-    handle.setPointerCapture(event.pointerId);
+    try {
+      handle.setPointerCapture(pointerId);
+    } catch {
+      // Capture can fail on synthetic or interrupted pointers; window listeners still finish the drag.
+    }
     onResizeActive(true);
 
+    let finished = false;
+    let lastClientX: number | null = null;
     const widthAt = (clientX: number) => clamp(startWidth + sign * (clientX - startX), limit);
-    const move = (moveEvent: PointerEvent) => onResize(widthAt(moveEvent.clientX), false);
+    const move = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return;
+      lastClientX = moveEvent.clientX;
+      onResize(widthAt(moveEvent.clientX), false);
+    };
     const finish = (finalX: number | null) => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
+      if (finished) return;
+      finished = true;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
       handle.removeEventListener("pointercancel", cancel);
-      handle.removeEventListener("lostpointercapture", cancel);
+      handle.removeEventListener("lostpointercapture", lostCapture);
       releaseDragRef.current = null;
       if (finalX !== null) onResize(widthAt(finalX), true);
       onResizeActive(false);
     };
-    const up = (upEvent: PointerEvent) => finish(upEvent.clientX);
-    const cancel = () => finish(null);
+    const up = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== pointerId) return;
+      finish(upEvent.clientX);
+    };
+    const cancel = (cancelEvent: PointerEvent) => {
+      if (cancelEvent.isTrusted && cancelEvent.pointerId !== pointerId) return;
+      finish(null);
+    };
+    // Only explicit pointercancel discards the drag; if pointer capture drops
+    // after a real move (trackpad/focus edge cases), commit the last width.
+    const lostCapture = (lostEvent: PointerEvent) => {
+      if (lostEvent.isTrusted && lostEvent.pointerId !== pointerId) return;
+      finish(lastClientX);
+    };
 
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
     handle.addEventListener("pointercancel", cancel);
-    handle.addEventListener("lostpointercapture", cancel);
+    handle.addEventListener("lostpointercapture", lostCapture);
     releaseDragRef.current = () => finish(null);
   }, [ceiling, clamp, measureWidth, onResize, onResizeActive, sign, width]);
 
