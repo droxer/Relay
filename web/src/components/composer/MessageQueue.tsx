@@ -44,7 +44,7 @@ function RecipientPills({
                 className="message-queue-recipient-mark"
               />
             ) : null}
-            <span className="message-queue-recipient-name" translate={recipient ? "no" : undefined}>
+            <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis" translate={recipient ? "no" : undefined}>
               {recipient?.kind === "agent" ? <span className="message-queue-recipient-sigil" aria-hidden="true">@</span> : null}
               {recipient?.name ?? t("queue.recipient_unavailable")}
             </span>
@@ -52,7 +52,7 @@ function RecipientPills({
         );
       }) : (
         <span className="message-queue-recipient" data-room>
-          <span className="message-queue-recipient-name">{t("queue.room_recipient")}</span>
+          <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis">{t("queue.room_recipient")}</span>
         </span>
       )}
       {overflow.length ? (
@@ -154,13 +154,13 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                     {!open && displayText ? (
                       <span className="message-queue-summary" dir="auto">{displayText}</span>
                     ) : null}
-                    <DisclosureChevron size={ICON.xs} className="message-queue-chevron" aria-hidden="true" />
+                    <DisclosureChevron size={ICON.xs} className="message-queue-chevron shrink-0 text-(--ink-4) transition-transform duration-(--t-fast) ease-(--ease)" aria-hidden="true" />
                   </button>
                 </div>
                 <div className="message-queue-actions">
                   {message.deliveryUnknown ? (
                     <>
-                      <span className="message-queue-held">{t("queue.uncertain")}</span>
+                      <span className="message-queue-held sub-label whitespace-nowrap">{t("queue.uncertain")}</span>
                       <Button
                         type="button"
                         size="xs"
@@ -278,7 +278,7 @@ function AddressedEditor({ message, disabled, onRevise, onEditingChange }: {
         onChange={event => setDraft({ ...draft, text: event.target.value })}
       />
       {stale && <p className="message-queue-alert" role="alert">{t("queue.errors.changed")}</p>}
-      <div className="message-queue-editor-actions">
+      <div className="message-queue-editor-actions flex flex-wrap items-center gap-(--sp-2)">
         <Button
           type="button"
           size="xs"
