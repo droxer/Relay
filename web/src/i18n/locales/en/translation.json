@@ -849,8 +849,8 @@
       "unavailable": "unavailable",
       "unknown": "unknown agent"
     },
-    "placeholder_queue": "Queue a follow-up for the next turn…",
-    "queue": "Next turn",
+    "placeholder_queue": "Write a follow-up…",
+    "queue": "Queue",
     "queue_full": "The queue is full. Remove a queued message, then try again.",
     "queue_shortcut": "{{shortcut}} to queue for the next turn"
   },
@@ -859,7 +859,8 @@
     "waiting": "Queue waiting for your reply",
     "paused_one": "Queue paused · {{count}} message",
     "paused_other": "Queue paused · {{count}} messages",
-    "saved": "{{count}} queued · Waiting for the current run to finish",
+    "saved": "{{count}} queued · After current run",
+    "failed": "Send failed",
     "ready": "{{count}} queued · Waiting to send",
     "resume": "Resume queue",
     "title_one": "{{count}} queued message",

@@ -80,3 +80,19 @@ it("keeps a paused group follow-up queued without offering to interrupt", () => 
   fireEvent.click(screen.getByText("queue.remove"));
   expect(remove).toHaveBeenCalledWith("q");
 });
+
+it("expands a folded queue when a row fails and retries that row only", () => {
+  const onSteer = vi.fn();
+  const props = { messages: [{ id: "first", text: "First" }, { id: "second", text: "Second" }],
+    running: true, onSteer, onEdit: vi.fn(), onRemove: vi.fn() };
+  const view = render(<MessageQueue {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "queue.saved" }));
+  expect(screen.queryByRole("list")).toBeNull();
+  view.rerender(<MessageQueue {...props} paused failed="first" />);
+  expect(screen.getByRole("list")).toBeTruthy();
+  fireEvent.click(screen.getByText("queue.retry"));
+  expect(onSteer).toHaveBeenCalledWith("first");
+  view.rerender(<MessageQueue {...props} sending="first" />);
+  expect(screen.getByText("composer.sending").closest("li")?.textContent).toContain("First");
+  expect(screen.queryByText("queue.failed")).toBeNull();
+});

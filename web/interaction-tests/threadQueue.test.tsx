@@ -430,3 +430,53 @@ it("keeps an unconfirmed queued send after a later request is rejected", async (
   expect(hook.result.current.messageRetry?.text).toBe("Keep going");
   expect(enqueue.mock.calls[1]).toEqual(enqueue.mock.calls[0]);
 });
+
+it("targets only the newly acknowledged row and keeps it after a failed live send", async () => {
+  saved.messages.push({ id: "older", text: "Later" });
+  const hook = open();
+  await waitFor(() => expect(hook.result.current.messages).toHaveLength(1));
+  const api = vi.mocked(apiJson);
+  const original = api.getMockImplementation()!;
+  const attempts: string[] = [];
+  api.mockImplementation((path, options) => {
+    const body = options?.body as { action: string; id: string } | undefined;
+    if (body?.action === "steer") {
+      attempts.push(body.id);
+      return Promise.reject(new Error("Connection lost"));
+    }
+    return original(path, options);
+  });
+  await act(async () => {
+    expect(await hook.result.current.sendNow("Urgent", { addressAgentIds: ["a"] })).toBe(true);
+  });
+  expect(attempts).toEqual([saved.messages[1].id]);
+  expect(hook.result.current.messageRetry).toBeNull();
+  expect(hook.result.current.error).toBe("queue.errors.change_failed");
+  expect(saved.messages.map(m => m.text)).toEqual(["Later", "Urgent"]);
+});
+
+it("does not automatically steer a held message on admission retry", async () => {
+  const hook = open();
+  await waitFor(() => expect(hook.client.isFetching()).toBe(0));
+  const api = vi.mocked(apiJson);
+  api.mockClear().mockRejectedValueOnce(new TypeError("Lost receipt"));
+  await act(async () => { await hook.result.current.sendNow("Check", {}); });
+  const body = api.mock.calls[0][1]?.body as { id: string };
+  api.mockResolvedValueOnce({ messages: [{ id: body.id, text: "Check", deliveryUnknown: true }], paused: true });
+  await act(async () => { await hook.result.current.messageRetry!.retry(); });
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(api.mock.calls[1][1]?.body).toEqual(api.mock.calls[0][1]?.body);
+});
+
+it("preserves immediate delivery intent and the same ID when retrying a lost receipt", async () => {
+  const hook = open();
+  await waitFor(() => expect(hook.client.isFetching()).toBe(0));
+  const api = vi.mocked(apiJson);
+  api.mockClear().mockRejectedValueOnce(new TypeError("Lost receipt"));
+  await act(async () => { await hook.result.current.sendNow("Now", { addressAgentIds: ["a"] }); });
+  const body = api.mock.calls[0][1]?.body as { id: string };
+  await act(async () => { await hook.result.current.messageRetry!.retry(); });
+  expect(api.mock.calls[1][1]?.body).toEqual(body);
+  expect(api.mock.calls[2][1]?.body).toMatchObject({ action: "steer", id: body.id });
+  expect(hook.result.current.messageRetry).toBeNull();
+});

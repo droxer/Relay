@@ -26,6 +26,7 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
     let queue: { messages: { id: string; text: string; addressAgentIds?: string[] }[]; paused: boolean; removed?: { message: { id: string; text: string; addressAgentIds?: string[] }; beforeId: string | null; removedAt: string } } = { messages: [], paused: false };
     let fail = false;
+    const delivered: string[] = [];
     async function serve(page: Page) {
       await page.route("**/api/**", async route => {
         const path = new URL(route.request().url()).pathname;
@@ -44,6 +45,10 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
             if (action === "enqueue") {
               expect(addressAgentIds).toEqual([agent.id]);
               queue.messages.push({ id, text, addressAgentIds });
+            }
+            if (action === "steer") {
+              delivered.push(queue.messages.find(message => message.id === id)!.text);
+              queue.messages = queue.messages.filter(message => message.id !== id);
             }
             if (action === "revise") {
               expect(route.request().postDataJSON().revision).toBe(0);
@@ -82,7 +87,7 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     await expect(a.locator(".composer-working-text")).toHaveText(catalog.thread.agent_working.replace("{{agent}}", agent.displayName));
     const editor = a.locator("textarea").first();
     await editor.fill("Then check the release notes on mobile");
-    await a.locator(".composer-queue-button").click();
+    await editor.press("Enter");
     await expect(a.locator(".message-queue")).toContainText(copy.saved.replace("{{count}}", "1"));
     await expect(a.locator(".composer-working-text")).toBeHidden();
     await serve(b);
@@ -94,6 +99,8 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     }
     await expect(b.locator(".message-queue-recipient")).toContainText("Reviewer");
     await expect(b.locator(".message-queue-recipient-mark")).toHaveCSS("width", "20px");
+    await expect(a.locator(".message-queue-actions")).toHaveCSS("opacity", "1");
+    await b.locator(".message-queue-more").click();
     await expect(b.getByRole("button", { name: label(copy.steer_item), exact: true })).toBeVisible();
     await b.getByRole("button", { name: label(copy.remove_item), exact: true }).click();
     await b.screenshot({ path: info.outputPath("queue-undo-phone.png") });
@@ -140,6 +147,12 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
       await page.waitForTimeout(400);
       await page.screenshot({ path: info.outputPath(`queue-${theme}-${name}.png`) });
     }
+    await composer.fill("Urgent correction");
+    await b.screenshot({ path: info.outputPath("queue-composer-phone.png") });
+    await b.locator(".composer-send-now").click();
+    await expect(composer).toHaveValue("");
+    expect(delivered).toEqual(["Urgent correction"]);
+    expect(queue.messages.map(message => message.text)).toEqual(["Then check the release notes on mobile"]);
     await laptop.close(); await phone.close();
   });
 }

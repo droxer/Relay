@@ -832,8 +832,8 @@
       "unavailable": "不可用",
       "unknown": "未知智慧體"
     },
-    "placeholder_queue": "排隊一條訊息，下一輪發送…",
-    "queue": "加入下一輪",
+    "placeholder_queue": "撰寫後續訊息…",
+    "queue": "加入佇列",
     "queue_full": "佇列已滿。請移除一條排隊訊息後重試。",
     "queue_shortcut": "{{shortcut}} 加入佇列，下一輪發送"
   },
@@ -841,7 +841,8 @@
     "sending": "正在傳送下一條排隊訊息…",
     "waiting": "佇列正在等待您的回覆",
     "paused": "佇列已暫停 · {{count}} 條訊息",
-    "saved": "{{count}} 條排隊訊息 · 等待目前的執行結束",
+    "saved": "{{count}} 條排隊訊息 · 目前執行結束後傳送",
+    "failed": "傳送失敗",
     "ready": "{{count}} 條排隊訊息 · 等待傳送",
     "resume": "繼續佇列",
     "title_other": "{{count}} 條排隊訊息",

@@ -832,8 +832,8 @@
       "unavailable": "不可用",
       "unknown": "未知智能体"
     },
-    "placeholder_queue": "排队一条消息，下一轮发送…",
-    "queue": "加入下一轮",
+    "placeholder_queue": "写一条后续消息…",
+    "queue": "加入队列",
     "queue_full": "队列已满。请移除一条排队消息后重试。",
     "queue_shortcut": "{{shortcut}} 加入队列，下一轮发送"
   },
@@ -841,7 +841,8 @@
     "sending": "正在发送下一条排队消息…",
     "waiting": "队列正在等待您的回复",
     "paused": "队列已暂停 · {{count}} 条消息",
-    "saved": "{{count}} 条排队消息 · 等待当前运行结束",
+    "saved": "{{count}} 条排队消息 · 当前运行结束后发送",
+    "failed": "发送失败",
     "ready": "{{count}} 条排队消息 · 等待发送",
     "resume": "继续队列",
     "title_other": "{{count}} 条排队消息",

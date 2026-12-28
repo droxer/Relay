@@ -1,12 +1,6 @@
-/* ============================= message queue ============================= */
-/* Messages written while a run is going, docked on the composer card's top
-   edge — they belong to the next round, not the transcript. Kept light: no
-   heading, one line per message, and the row actions stay out of sight until
-   a pointer or keyboard reaches the row (touch screens always show them). */
-
+/* Keep follow-ups attached to the composer and out of the transcript. */
 .message-queue {
-  --queue-inset: var(--composer-radius, var(--sp-5));
-  width: min(100% - var(--queue-inset) * 2, var(--thread-measure) - var(--queue-inset) * 2);
+  width: min(100%, var(--thread-measure));
   min-width: 0;
   margin: 0 auto calc(-1 * var(--stroke-w));
   padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + var(--stroke-w));
@@ -42,7 +36,30 @@
 
 .message-queue-item:hover { background: var(--control-fill-hover); }
 
-.message-queue-glyph { color: var(--ink-4); }
+.message-queue-glyph {
+  display: grid;
+  place-items: center;
+  width: var(--avatar-xs);
+  aspect-ratio: 1;
+  border-radius: var(--r-full);
+  background: var(--control-fill);
+  color: var(--ink-2);
+  font: var(--type-meta);
+}
+.message-queue-list[hidden], .message-queue .message-queue-more { display: none; }
+.message-queue-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  gap: var(--sp-1);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.message-queue-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 .message-queue-text {
   display: flex;
@@ -71,20 +88,6 @@
 }
 
 .message-queue-text:hover { color: var(--ink-1); }
-
-@media (hover: hover) and (pointer: fine) {
-  .message-queue-actions { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
-
-  .message-queue[data-chat] .message-queue-actions,
-  .message-queue-item:hover .message-queue-actions,
-  .message-queue-item:has(.message-queue-held) .message-queue-actions,
-  .message-queue-item:focus-within .message-queue-actions,
-  .message-queue-item[data-expanded] .message-queue-actions { opacity: 1; }
-}
-
-@media (max-width: 640px) {
-  .message-queue { --queue-inset: var(--sp-3); }
-}
 
 .message-queue-status {
   display: flex;
@@ -184,20 +187,23 @@
   overflow-wrap: anywhere;
 }
 .message-queue-status > span { min-width: 0; overflow-wrap: anywhere; }
-.message-queue-status > button { flex-shrink: 0; }
+.message-queue-status > button:not(.message-queue-toggle) { flex-shrink: 0; }
 @media (max-width: 640px) {
-  .message-queue:not([data-chat]) .message-queue-item { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--sp-1); padding-block: var(--sp-1); }
-  .message-queue:not([data-chat]) .message-queue-actions { grid-column: 2; justify-self: end; flex-wrap: wrap; }
+  .message-queue:not([data-chat]) .message-queue-item { row-gap: var(--sp-1); }
+  .message-queue .message-queue-more { display: inline-flex; }
+  .message-queue:not([data-chat]) .message-queue-actions { grid-column: 2 / -1; justify-self: end; flex-wrap: wrap; }
+  .message-queue:not([data-chat]) .message-queue-item:not([data-expanded]) .message-queue-actions:not(:has(.message-queue-held)) { display: none; }
   .message-queue:not([data-chat]) .message-queue-item[data-expanded] .message-queue-actions { grid-row: 3; }
   .message-queue-preview { grid-row: 2; }
 }
 
-.composer-dock > .message-queue[data-chat] {
+.composer-dock > .message-queue {
   width: 100%;
   margin: 0;
   border: 0;
   background: transparent;
 }
+.composer-dock > * + .message-queue { border-top: var(--hairline-soft); }
 
 .message-queue[data-chat] .message-queue-status {
   font: var(--type-label);
