@@ -1554,17 +1554,17 @@ function renderedWidth(page: Page, selector: string) {
 }
 
 test("a dragged rail width reaches the rendered grid track", async ({ browser }) => {
-  // Both widths sit above the defaults (228 / 360) and below the viewport caps
-  // at 1440 (18vw = 259, 26vw = 374), so this isolates the override reaching
+  // Both widths sit above the defaults (228 / 400) and below the viewport caps
+  // at 1440 (18vw = 259, 32vw = 461), so this isolates the override reaching
   // the track from the capping behaviour tested below.
   const page = await openPage(browser, "/threads/review-thread", false, {
     "relay-web.sidenavExpanded": "true",
     "relay-web.sidenavWidth": "250",
-    "relay-web.threadListWidth": "372",
+    "relay-web.threadListWidth": "420",
   });
   await expect(page.locator(RAIL_WIDTHS.rail).first()).toBeVisible();
   expect(await renderedWidth(page, RAIL_WIDTHS.sidenav)).toBe(250);
-  expect(await renderedWidth(page, RAIL_WIDTHS.rail)).toBe(372);
+  expect(await renderedWidth(page, RAIL_WIDTHS.rail)).toBe(420);
   await page.context().close();
 });
 
@@ -1574,11 +1574,11 @@ test("the viewport cap overrides a dragged width that no longer fits", async ({ 
   const page = await openPage(browser, "/threads/review-thread", false, {
     "relay-web.sidenavExpanded": "true",
     "relay-web.sidenavWidth": "320",
-    "relay-web.threadListWidth": "480",
+    "relay-web.threadListWidth": "560",
   });
   await expect(page.locator(RAIL_WIDTHS.rail).first()).toBeVisible();
   expect(await renderedWidth(page, RAIL_WIDTHS.sidenav)).toBe(Math.round(0.18 * 1440));
-  expect(await renderedWidth(page, RAIL_WIDTHS.rail)).toBe(Math.round(0.26 * 1440));
+  expect(await renderedWidth(page, RAIL_WIDTHS.rail)).toBe(Math.round(0.32 * 1440));
   await page.context().close();
 });
 
@@ -2092,8 +2092,8 @@ test("dragging the thread rail moves the rail, and stops where CSS stops it", as
      declared on :root and never saw the width AppShell writes inline.
 
      Two things have to hold at once. The rail must land on its ceiling — at
-     1600px that is the 26vw cap (416), not the 480px absolute maximum — and
-     the viewport has to be wide enough that the 360px default starts BELOW
+     1600px that is the 32vw cap (512), not the 560px absolute maximum — and
+     the viewport has to be wide enough that the 400px default starts BELOW
      that cap, or there is no room to drag into and "it moved" proves nothing.
      And the stored width must not exceed what CSS will render, or the handle
      climbs away from the edge it is dragging and the gesture feels broken
@@ -2116,7 +2116,7 @@ test("dragging the thread rail moves the rail, and stops where CSS stops it", as
 
   const after = await railWidth();
   expect(after).toBeGreaterThan(before);           // it moved at all
-  expect(after).toBe(Math.round(0.26 * viewportWidth)); // and stopped at the viewport cap
+  expect(after).toBe(Math.round(0.32 * viewportWidth)); // and stopped at the viewport cap
 
   // The handle rides the rail's edge, not the pointer: past the ceiling the
   // pointer keeps going and the handle must not.
@@ -2147,7 +2147,7 @@ test("dragging a roster remembers the width for every list rail", { tag: "@layou
   const page = await openPage(browser, "/agents", false, undefined, undefined, { agents: [collectionAgent] });
   const handle = page.locator(".agents-roster .list-rail-resize");
   await expect(handle).toBeVisible();
-  await expect.poll(() => renderedWidth(page, ".agents-roster")).toBe(360);
+  await expect.poll(() => renderedWidth(page, ".agents-roster")).toBe(400);
   const before = await renderedWidth(page, ".agents-roster");
   const box = (await handle.boundingBox())!;
   const y = box.y + box.height / 2;
@@ -2634,31 +2634,31 @@ for (const [path, scope] of [["/tasks", "tasks"], ["/automations", "automations"
     try {
       const handle = page.locator(".section-rail-resize");
       await expect(handle).toBeVisible();
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(320);
       const box = (await handle.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + 100);
       await page.mouse.down();
       await page.mouse.move(box.x + box.width / 2 + 20, box.y + 100, { steps: 4 });
       await page.mouse.up();
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(300);
-      expect(await page.evaluate(() => localStorage.getItem("relay-web.sectionRailWidth"))).toBe("300");
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(340);
+      expect(await page.evaluate(() => localStorage.getItem("relay-web.sectionRailWidth"))).toBe("340");
       await page.reload();
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(300);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(340);
       await handle.focus();
       await page.keyboard.press("ArrowRight");
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(316);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(356);
       for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
-      // Capped at min(360, round(0.22 * 1440)) = 317 at 1440px viewport.
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(Math.round(0.22 * 1440));
+      // Capped at min(480, round(0.28 * 1440)) = 403 at 1440px viewport.
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(Math.round(0.28 * 1440));
       for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowLeft");
       await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(240);
       await page.keyboard.press("Home");
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(320);
       await page.keyboard.press("ArrowRight");
       await page.goto(scope === "settings" ? "/tasks" : "/settings/appearance");
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(296);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(336);
       await page.goto(path);
-      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(296);
+      await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(336);
       if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${scope}-desktop.png` });
       await page.setViewportSize({ width: 1024, height: 768 });
       await expect(handle).toBeHidden();
@@ -2672,15 +2672,15 @@ for (const [path, scope] of [["/tasks", "tasks"], ["/automations", "automations"
 test("section rail ignores invalid storage and keeps working when saving is blocked", async ({ browser }) => {
   const page = await openPage(browser, "/settings/appearance", false, { "relay-web.sectionRailWidth": "not-a-width" });
   try {
-    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(320);
     await page.evaluate(() => {
       Storage.prototype.setItem = () => { throw new DOMException("Blocked", "SecurityError"); };
     });
     await page.locator(".section-rail-resize").focus();
     await page.keyboard.press("ArrowRight");
-    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(296);
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(336);
     await page.reload();
-    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(280);
+    await expect.poll(() => renderedWidth(page, ".sec-rail")).toBe(320);
   } finally { await page.context().close(); }
 });
 
