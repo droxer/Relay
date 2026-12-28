@@ -62,7 +62,9 @@
   [data-slot="tabs-list"][data-strip] {
     --strip-fade-start: 0px;
     --strip-fade-end: 0px;
+    flex: none;
     width: 100%;
+    min-height: fit-content;
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
