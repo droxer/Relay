@@ -27,7 +27,7 @@
 
      Which is why only the SHARE lives here and shell.css writes the min():
      a custom property is substituted where it is DECLARED. A `--thread-w-fit:
-     min(var(--thread-w), 26vw)` token on :root reads :root's 318px default and
+     min(var(--thread-w), 32vw)` token on :root reads :root's 318px default and
      inherits the computed result downward, straight past the inline width
      AppShell sets on .messenger-shell — every rail rendered at its default and
      dragging did nothing at all, while the CSS still read correctly. The min()
@@ -40,12 +40,12 @@
   --sidenav-w-open: 228px;
   --sidenav-w-min: 180px;
   --sidenav-w-cap: 18vw;
-  --thread-w: 360px;
+  --thread-w: 400px;
   --thread-w-min: 240px;
-  --thread-w-cap: 26vw;
-  --sec-rail-w: 280px;
+  --thread-w-cap: 32vw;
+  --sec-rail-w: 320px;
   --sec-rail-min: 240px;
-  --sec-rail-cap: 22vw;
+  --sec-rail-cap: 28vw;
   /* The record rosters' track (--roster-track) is written in shell.css on
      .messenger-shell, beside the thread rail's, for the reason above: here it
      read :root's default and ignored the dragged width. */
