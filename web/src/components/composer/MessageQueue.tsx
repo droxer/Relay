@@ -26,13 +26,13 @@ function RecipientPills({
   const overflow = recipientIds.slice(maxPills).map(id => recipients[id]?.name ?? t("queue.recipient_unavailable"));
   if (!shown.length && !showRoomFallback) return null;
   return (
-    <span className="message-queue-recipients">
+    <span className="message-queue-recipients inline-flex items-center gap-(--sp-1) min-w-0">
       {shown.length ? shown.map(id => {
         const recipient = recipients[id];
         return (
           <span
             key={id}
-            className="message-queue-recipient"
+            className="message-queue-recipient inline-flex items-center gap-(--sp-1) min-w-0 whitespace-nowrap"
             data-agent={recipient?.kind === "agent" ? true : undefined}
             data-unavailable={recipient ? undefined : true}
           >
@@ -45,18 +45,18 @@ function RecipientPills({
               />
             ) : null}
             <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis" translate={recipient ? "no" : undefined}>
-              {recipient?.kind === "agent" ? <span className="message-queue-recipient-sigil" aria-hidden="true">@</span> : null}
+              {recipient?.kind === "agent" ? <span aria-hidden="true">@</span> : null}
               {recipient?.name ?? t("queue.recipient_unavailable")}
             </span>
           </span>
         );
       }) : (
-        <span className="message-queue-recipient" data-room>
+        <span className="message-queue-recipient inline-flex items-center gap-(--sp-1) min-w-0 whitespace-nowrap" data-room>
           <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis">{t("queue.room_recipient")}</span>
         </span>
       )}
       {overflow.length ? (
-        <span className="message-queue-recipient" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
+        <span className="message-queue-recipient inline-flex items-center gap-(--sp-1) min-w-0 whitespace-nowrap" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
           +{overflow.length}
         </span>
       ) : null}
@@ -111,7 +111,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   return (
     <section className="message-queue" data-chat={chat || undefined} aria-label={t("queue.title", { count: messages.length })}>
       {messages.length > 0 ? (
-        <div className="message-queue-status" role="status">
+        <div className="message-queue-status flex items-center justify-between gap-(--sp-2) sub-label" role="status">
           <button type="button" className="message-queue-toggle flex min-w-0 flex-1 items-center justify-between gap-(--sp-1) text-start"
             aria-expanded={!folded} aria-controls={regionId} onClick={() => setFoldedRows(folded ? null : rowKey)}>
             {t(status, { count: messages.length })}
@@ -125,7 +125,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
         </div>
       ) : null}
       {running && !chat && messages.length > 0 && !sending && !folded ? (
-        <p className="message-queue-guidance">{t("queue.guidance")}</p>
+        <p className="message-queue-guidance detail-hint">{t("queue.guidance")}</p>
       ) : null}
       {error ? <p className="message-queue-error" role="alert">{error}</p> : null}
       {messages.length > 0 ? (
@@ -143,11 +143,11 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
             const showRowRecipients = !chat || (open && recipientIds.length > 0);
             return (
               <li key={message.id} className="message-queue-item" data-expanded={open || undefined}>
-                <span className="message-queue-glyph" aria-hidden="true">{index + 1}</span>
-                <div className="message-queue-content">
+                <span className="message-queue-glyph grid place-items-center rounded-full" aria-hidden="true">{index + 1}</span>
+                <div className="min-w-0">
                   <button
                     type="button"
-                    className="message-queue-text"
+                    className="message-queue-text flex items-center gap-(--sp-1-5) w-full min-w-0 overflow-hidden text-start"
                     aria-expanded={open}
                     aria-controls={open ? previewId : undefined}
                     aria-label={`${t(open ? "queue.collapse_item" : "queue.preview_item", { number: index + 1 })}: ${message.text}`}
@@ -162,7 +162,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                       />
                     ) : null}
                     {!open && displayText ? (
-                      <span className="message-queue-summary" dir="auto">{displayText}</span>
+                      <span className="message-queue-summary block flex-1 min-w-0 truncate" dir="auto">{displayText}</span>
                     ) : null}
                     <DisclosureChevron size={ICON.xs} className="message-queue-chevron shrink-0 text-(--ink-4) transition-transform duration-(--t-fast) ease-(--ease)" aria-hidden="true" />
                   </button>
@@ -172,7 +172,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                     aria-label={t(open ? "queue.collapse_item" : "queue.preview_item", { number: index + 1 })}
                     aria-expanded={open} onClick={toggle}><NavMore size={ICON.sm} /></Button>
                 )}
-                <div className="message-queue-actions">
+                <div className="message-queue-actions flex items-center gap-(--sp-1)">
                   {sending === message.id ? (
                     <span className="message-queue-held sub-label">{t("composer.sending")}</span>
                   ) : message.deliveryUnknown || failed === message.id ? (
@@ -256,7 +256,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
         </ol>
       ) : null}
       {undoAvailable ? (
-        <div className="message-queue-undo" role="status">
+        <div className="message-queue-undo flex items-center justify-between gap-(--sp-2)" role="status">
           <span>{t("queue.removed")}</span>
           <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onUndo}>
             {t("queue.undo")}
@@ -297,7 +297,7 @@ function AddressedEditor({ message, disabled, onRevise, onEditingChange, startEd
     onEditingChange?.(false);
   };
   return (
-    <div className="message-queue-editor" onKeyDown={event => event.stopPropagation()}>
+    <div className="message-queue-editor grid gap-(--sp-2)" onKeyDown={event => event.stopPropagation()}>
       <Textarea
         rows={3}
         className="message-queue-editor-input"
