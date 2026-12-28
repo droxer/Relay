@@ -68,6 +68,9 @@
   min-width: 0;
 }
 
+/* Reserve the controls' height before the interactive header loads. */
+.landing-nav .landing-brand { min-height: var(--control-h-sm); }
+
 .landing-brand {
   display: inline-flex;
   align-items: center;

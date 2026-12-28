@@ -14,7 +14,7 @@ vi.mock("react-markdown", () => ({
 }));
 
 import { AgentStream } from "../src/components/AgentStream";
-import { preloadMarkdown } from "../src/components/LazyMarkdown";
+import { preloadMarkdown } from "../src/components/markdownLoader";
 
 function piDeltas(...deltas: string[]): string {
   return [

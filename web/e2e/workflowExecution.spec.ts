@@ -461,6 +461,9 @@ test.describe("parallel workflow visual snapshots", () => {
       await expect(dialog.locator('.workflow-timeline-step[data-workflow-step-id="step-0"]')).toBeFocused();
       await expect(dialog.getByText("Evidence from support", { exact: true })).toBeVisible();
       expect(await dialog.getByRole("region", { name: "Run steps" }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      // Classic scrollbars reserve 15px here on some macOS runners. Compare
+      // the same content width as overlay scrollbars after testing real overflow.
+      await page.addStyleTag({ content: ".workflow-run-scroll { scrollbar-width: none; scrollbar-gutter: auto; }" });
       await compareAppearance(dialog, `workflow-${theme}`);
       await page.screenshot({ path: testInfo.outputPath("parallel-workflow.png") });
       await page.keyboard.press("Escape");

@@ -27,6 +27,11 @@
     --ld-fs-subhead: max(1.125rem, 18px);
   }
 
+  /* The optional sign-in link uses one line and vertical button padding. */
+  .landing-nav .landing-brand {
+    min-height: calc(var(--ld-fs-ui) * var(--leading-reading) + 2 * var(--sp-1));
+  }
+
   .landing-nav-links {
     display: none;
   }
@@ -58,6 +63,11 @@
   .landing-nav-github span {
     display: none;
   }
+}
+
+@media (max-width: 360px) {
+  /* The compact language picker occupies a full touch target. */
+  .landing-nav .landing-brand { min-height: var(--touch-target); }
 }
 
 /* The shared export can be reached at both public and private addresses. */
