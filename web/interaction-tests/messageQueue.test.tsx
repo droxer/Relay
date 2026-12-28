@@ -76,7 +76,8 @@ it("keeps a paused group follow-up queued without offering to interrupt", () => 
   expect(screen.queryByText("queue.guidance")).toBeNull();
   expect(screen.queryByText("queue.steer")).toBeNull();
   fireEvent.click(screen.getByText("@Sam Mobile first"));
-  expect(screen.getByText(/Ada.*Sam/)).toBeTruthy();
+  expect(screen.getByText("Ada")).toBeTruthy();
+  expect(screen.getByText("Sam")).toBeTruthy();
   fireEvent.click(screen.getByText("queue.remove"));
   expect(remove).toHaveBeenCalledWith("q");
 });

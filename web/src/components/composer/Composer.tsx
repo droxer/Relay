@@ -738,7 +738,7 @@ const ComposerView = forwardRef<ComposerHandle, {
               {running ? <span className="send-button-label">{t("composer.stop")}</span> : null}
             </Button>
             {canQueue || (groupChat && running && onQueue && !readOnly) ? (
-              <Button variant="outline" type="submit" size="xs" className="composer-queue-button" disabled={sendPending || !canQueue || parsed.blocked}
+              <Button variant="outline" type="submit" size="sm" className="composer-queue-button" disabled={sendPending || !canQueue || parsed.blocked}
                 tooltip={groupChat ? undefined : t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
                 {t(groupChat ? "deliberation.queue" : "composer.queue")}
                 {!groupChat && <span aria-hidden="true">↵</span>}
