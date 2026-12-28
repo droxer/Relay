@@ -38,7 +38,13 @@ Older discussions without an archive retain transcript-based summaries.
 
 ## Consequences
 
-No schema migration, new broker or daemon capability is required. Existing
-turn limits, live roster checks, owner controls and sequential dispatch
-still apply. A message grants no execution authority. The mailbox is
+No schema migration, new broker or daemon capability is required. The registry
+reserves a prepared parent and runs up to five opening questions together
+on one Computer, bounded by its capacity. It joins replies in roster order
+using the assignment IDs, so recovery can resume a partial group. A peer
+still running after five minutes receives a cancellation request and keeps
+its reservation until it exits. Single-slot Computers, mixed placements
+and follow-ups use sequential turns. Live roster and owner controls apply
+to both paths. Drain older dispatch workers before enabling parallel rounds
+because older workers interpret the parallel marker as a boolean. A message grants no execution authority. The mailbox is
 internal to a discussion and cannot deliver work into another Thread.

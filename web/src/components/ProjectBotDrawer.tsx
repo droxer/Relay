@@ -59,12 +59,14 @@ export function ProjectBotDrawer({
   const feishu = useProjectChannel("feishu", initial);
   const telegram = useProjectChannel("telegram", initial);
   const channels = [feishu, telegram];
+  const [taskUpdates, setTaskUpdates] = useState(initial.taskUpdatesEnabled ?? false);
   const [reporting, setReporting] = useState(initial.automationReportsEnabled ?? true);
   const { data: reports } = useQuery({
     queryKey: ["project-report-count", initial.id],
     queryFn: () => apiJson<{ count: number }>(`/projects/${initial.id}/manager/reports`),
   });
-  const channelChanged = feishu.changed || telegram.changed || reporting !== (initial.automationReportsEnabled ?? true);
+  const channelChanged = taskUpdates !== (initial.taskUpdatesEnabled ?? false)
+    || feishu.changed || telegram.changed || reporting !== (initial.automationReportsEnabled ?? true);
   const isLoading = feishu.isLoading || telegram.isLoading;
   const errorMessage = feishu.errorMessage ?? telegram.errorMessage;
   const hasAnyOptions = channels.some(
@@ -130,12 +132,20 @@ export function ProjectBotDrawer({
       feishuIntegrationId: feishu.value,
       telegramIntegrationId: telegram.value,
       automationReportsEnabled: reporting,
+      taskUpdatesEnabled: taskUpdates,
     });
     if (!agent) onClose();
   }
 
   const settings = <>
     {channelField}
+    <div className="routine-toggle">
+      <span className="routine-toggle-text label-stack">
+        {t("reports.task_updates")}
+        <span className="adm-form-hint">{t("reports.task_updates_hint")}</span>
+      </span>
+      <Switch checked={taskUpdates} onCheckedChange={setTaskUpdates} aria-label={t("reports.task_updates")} />
+    </div>
     <div className="routine-toggle">
       <span className="routine-toggle-text label-stack">
         {t("reports.master")}

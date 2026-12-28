@@ -1,5 +1,14 @@
 {
   "deliberation": {
+    "continue_group": "繼續群組討論",
+    "stop": "停止討論",
+    "progress": "專案機器人討論 · 已回覆 {{answered}} / {{total}}",
+    "delivery_pending": "等待中",
+    "delivery_delivered": "已送達",
+    "delivery_acknowledged": "已回覆",
+    "delivery_failed": "未回覆",
+    "delivery_cancelled": "已取消",
+    "progress_error": "無法載入討論進度。",
     "chatting": "討論中…",
     "replying": "{{speaker}} 正在回覆",
     "finishing": "{{speaker}} 發言後暫停",
@@ -3841,6 +3850,8 @@
     "toast_moved_other": "已將 {{count}} 個任務移入 {{project}}。"
   },
   "reports": {
+    "task_updates": "任務動態",
+    "task_updates_hint": "讓機器人在 Relay 中報告任務完成、失敗和受阻情況。這會消耗代理程式執行次數。",
     "title": "通知",
     "report": "自動化報告",
     "enable": "透過專案機器人傳送頻道通知",

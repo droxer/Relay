@@ -1,4 +1,5 @@
-import { discussionStage } from "../lib/discussion";
+import { conversationFor, discussionBot, discussionStage } from "../lib/discussion";
+import { BotDiscussionProgress } from "./BotDiscussionProgress";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -100,7 +101,8 @@ function resolveParticipants(
   })).filter((entry) => Boolean(plan.participantNames?.[entry.agentId] || logicalAgentNames?.[entry.agentId] || (plan.assignments?.length ?? 0) > 0));
 }
 
-export function DiscussionProgress({ session, readOnly, queueCause }: {
+export function DiscussionProgress({ session, readOnly, queueCause, onStop }: {
+  onStop?: () => void;
   session: RelaySession;
   readOnly?: boolean;
   queueCause?: import("../lib/queuedRun").QueueCause;
@@ -148,6 +150,10 @@ export function DiscussionProgress({ session, readOnly, queueCause }: {
             }
           }}>{t(paused ? "deliberation.resume" : "deliberation.pause")}</Button>
       ) : null}
+      {discussionBot(plan) && !readOnly && onStop && (
+        <Button type="button" size="xs" variant="outline" onClick={onStop}>{t("deliberation.stop")}</Button>
+      )}
+      {discussionBot(plan) && <BotDiscussionProgress thread={session.id} round={plan.roundId} names={plan.participantNames} />}
       {failed && <span role="alert">{t("deliberation.pause_error")}</span>}
     </div>
   );
@@ -392,7 +398,8 @@ export function ConversationEnd({ session, busy, readOnly, onContinue, onSummari
   if (!summary && !reason) return null;
   const failed = summary && (session.status !== "completed" || session.workOutcome === "blocked");
   const unanswered = reason ? ending?.unanswered ?? [] : [];
-  const canSummarize = Boolean(summary || session.agentRuns.some(run =>
+  const bot = discussionBot(conversationFor(session));
+  const canSummarize = (!bot || session.workOutcome === "blocked") && Boolean(summary || session.agentRuns.some(run =>
     run.status === "completed" && !run.rewound && last.assignments.some(a => a.assignmentId === run.assignmentId)));
   async function summarize() {
     setSending(true);
@@ -418,11 +425,11 @@ export function ConversationEnd({ session, busy, readOnly, onContinue, onSummari
       {!readOnly && <div className="deliberation-result-head">
         <Button type="button" variant="outline" disabled={sending} onClick={() =>
           onContinue([t("deliberation.continue_text"), ...unanswered].join("\n"))}>
-          {t("deliberation.continue_chat")}
+          {t(bot ? "deliberation.continue_group" : "deliberation.continue_chat")}
         </Button>
         {canSummarize && (!summary || failed) && (
           <Button type="button" variant="outline" loading={sending} onClick={summarize}>
-            {t(failed || rejected ? "deliberation.retry_summary" : "deliberation.summarize")}
+            {t(bot || failed || rejected ? "deliberation.retry_summary" : "deliberation.summarize")}
           </Button>
         )}
       </div>}

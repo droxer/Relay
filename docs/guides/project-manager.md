@@ -366,3 +366,21 @@ from local dotenv files, and an older migration test needed to seed rows before
 downgrading away the new writer's column. Those test fixtures were corrected
 and their owning targets rerun. No user configuration or live database was
 migrated as part of this change.
+
+## Consulting other Agents
+
+Mention the Project Bot and the Agents you want to consult. The bot frames
+the question and gathers replies. Agents can answer together when the
+Computer has capacity. Check delivery and answer previews above the composer.
+Pause holds new turns while current replies finish. Stop ends the discussion.
+
+A plain follow-up goes to the Project Bot. Mention an Agent to address
+that Agent directly, or choose **Continue with group** to ask the same
+participants again. **Retry summary** uses the recorded discussion.
+
+## Task updates
+
+Turn on **Task updates** in Project Bot settings to receive a private update
+when a Task finishes, fails, becomes blocked or needs your input. This setting
+starts off. Updates stay in the Project Conversation. Automation reports and
+Channel delivery have separate settings.

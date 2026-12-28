@@ -340,3 +340,18 @@ it("allows switching an idle group to its first Agent", async () => {
   expect(onLogicalAgentPicked).toHaveBeenCalledWith(AGENTS[0]);
   expect(field.getAttribute("aria-label")).toBe("composer.aria_label");
 });
+
+it("addresses a bare follow-up to the Project Bot after a consultation", async () => {
+  const user = userEvent.setup();
+  const onSend = vi.fn(async () => true);
+  const { field } = setup({
+    sessionId: "thread", onSend,
+    groupChat: {
+      roundId: "r", assignments: [{ agentId: "a1" }, { agentId: "a2" }],
+      deliberation: { conversational: true, coordinatorAgentId: "a1" },
+    },
+  });
+  await user.type(field, "What next?");
+  await user.click(screen.getByRole("button", { name: "composer.send" }));
+  expect(onSend).toHaveBeenCalledWith(undefined, undefined, { toProjectBot: true });
+});

@@ -601,6 +601,11 @@ moderator or fixed speaking order. Ending a conversation
 does not imply consensus. The owner can ask a participant to summarize
 agreements, disagreements, evidence and open decisions without starting work.
 
+**Task update**:
+A private Project Bot message about a Task that finished, failed, became
+blocked or needs the owner’s input. The owner enables these per Project.
+Automations have separate reporting settings.
+
 **Agent message**:
 A question or response exchanged between the Project Bot and one invited
 Logical Agent in a discussion. Each response links to its question. An

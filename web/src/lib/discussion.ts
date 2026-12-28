@@ -17,3 +17,9 @@ export function conversationFor(session?: RelaySession | null) {
   const source = last.deliberation.summaryOfRoundId;
   return source ? rounds?.find(round => round.roundId === source && round.deliberation?.conversational) : last;
 }
+
+export function discussionBot(plan?: { deliberation?: { conversational?: boolean } }) {
+  const config = plan?.deliberation;
+  return config?.conversational && "coordinatorAgentId" in config && typeof config.coordinatorAgentId === "string"
+    ? config.coordinatorAgentId : undefined;
+}

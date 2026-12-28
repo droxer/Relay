@@ -34,6 +34,7 @@ from ...persistence.events import relay_task_event
 from ..runs.run_cursor import CLEARED_RUN_CURSOR
 from ..state import RegistryState
 from .discussion import resume_legacy_openings
+from .consultation import WAVE, resume_group
 from ..workflow.guard import assert_workflow_runtime_supported
 
 
@@ -308,10 +309,11 @@ class RunAdmissionMixin(RegistryState):
                 manifest = activation_state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
                 if (manifest.get("deliberation") or {}).get("mode") == "open":
                     session = self.store.get_session_header(request["sessionId"])
+                    if isinstance(activation_state.get(WAVE), dict):
+                        return resume_group(self, request)
                     if session.get("discussionPaused") or session.get("activeRoundId") != manifest["roundId"]:
                         return request
-                    # Drain child requests persisted by older servers. New discussions
-                    # use the ordinary single cursor regardless of Computer capacity.
+                    # Drain the boolean marker used by older servers.
                     if activation_state.get("_relay_parallel_discussion"):
                         return resume_legacy_openings(self, request)
                 activated = self.daemon_store.update_run_request_if_status(

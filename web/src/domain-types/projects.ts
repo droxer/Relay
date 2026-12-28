@@ -154,6 +154,7 @@ export interface ProjectRecord {
   /** The existing directory on the computer the project links, when it links one. */
   workspaceHostPath?: string;
   automationReportsEnabled?: boolean;
+  taskUpdatesEnabled?: boolean;
   feishuIntegrationId?: string | null;
   telegramIntegrationId?: string | null;
   /** A dedicated delegate cannot execute this Project’s Tasks. */
@@ -175,7 +176,7 @@ export type ProjectSetupSummary = Pick<ProjectSetup, "state" | "mode" | "threadI
 
 export interface ProjectDirectoryEntry extends Pick<ProjectRecord,
   "id" | "ownerUserId" | "name" | "computerId" | "workspaceLayout" | "workspaceSubpath"
-  | "automationReportsEnabled" | "feishuIntegrationId" | "telegramIntegrationId"
+  | "taskUpdatesEnabled" | "automationReportsEnabled" | "feishuIntegrationId" | "telegramIntegrationId"
   | "botAgentId" | "botName" | "botAgent" | "managerAgentId" | "managerThreadId" | "enabled" | "version"
   | "createdAt" | "updatedAt" | "archivedAt" | "contextSummary" | "predefinedWorkflows"
 > {

@@ -1,5 +1,14 @@
 {
   "deliberation": {
+    "continue_group": "继续群组讨论",
+    "stop": "停止讨论",
+    "progress": "项目机器人讨论 · 已回复 {{answered}} / {{total}}",
+    "delivery_pending": "等待中",
+    "delivery_delivered": "已送达",
+    "delivery_acknowledged": "已回复",
+    "delivery_failed": "未回复",
+    "delivery_cancelled": "已取消",
+    "progress_error": "无法加载讨论进度。",
     "chatting": "讨论中…",
     "replying": "{{speaker}} 正在回复",
     "finishing": "{{speaker}} 发言后暂停",
@@ -3841,6 +3850,8 @@
     "toast_moved_other": "已将 {{count}} 个任务移入 {{project}}。"
   },
   "reports": {
+    "task_updates": "任务动态",
+    "task_updates_hint": "让机器人在 Relay 中报告任务完成、失败和受阻情况。这会消耗智能体运行次数。",
     "title": "通知",
     "report": "自动化报告",
     "enable": "通过项目机器人发送频道通知",

@@ -3,7 +3,7 @@ import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
 import { lazy, Suspense, forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
+import { discussionBot, OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
 import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
 import { ComposerImagePreviews, useComposerImages } from "./ComposerImages";
 import {
@@ -74,7 +74,7 @@ export type ComposerSendOptions = {
  *  `questionId`: the wait this message answers (see `AwaitingInput`).
  *  `approve`: the answer approves that wait's held step. */
 export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; requesterId: string; sessionId: string };
-export type ComposerDispatchOptions = { summaryOfRoundId?: string; replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
+export type ComposerDispatchOptions = { toProjectBot?: boolean; summaryOfRoundId?: string; replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog").then(m => ({ default: m.CreateAgentDialog })));
 
@@ -127,7 +127,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   activeRuntimeNode: DaemonNodeMonitorRecord | null;
   onRuntimeNodeChange: (nodeId: string) => void;
   running: boolean;
-  groupChat?: { roundId: string; participantNames?: Record<string, string>; assignments: { agentId: string }[] };
+  groupChat?: { roundId: string; deliberation?: { conversational?: boolean; coordinatorAgentId?: string }; participantNames?: Record<string, string>; assignments: { agentId: string }[] };
   permissionMode?: ThreadPermissionMode;
   reserveThreadControls?: boolean;
   permissionModePending?: boolean;
@@ -197,9 +197,14 @@ const ComposerView = forwardRef<ComposerHandle, {
   // thread is the exception — creation runs the whole roster, so it keeps
   // naming the team. A started thread sends the mention, so it names the agent.
   const [changedTarget, setChangedTarget] = useState<string>();
-  const replyGroup = groupChat && !initializingThread && !parsed.mentions.length
+  const [continuedRound, setContinuedRound] = useState<string>();
+  const coordinator = discussionBot(groupChat);
+  const botDefault = Boolean(coordinator && !parsed.mentions.length && groupChat
+    && (running || (changedTarget !== groupChat.roundId && continuedRound !== groupChat.roundId)));
+  const replyGroup = groupChat && !initializingThread && !parsed.mentions.length && !botDefault
     && (running || changedTarget !== groupChat.roundId) ? groupChat : undefined;
-  const recipientsInDraft = running && groupChat
+  const recipientsInDraft = botDefault && coordinator ? [projectRoom?.botAgentId ?? coordinator]
+    : running && groupChat && !coordinator
     ? Array.from(new Set([...groupChat.assignments.map(item => item.agentId), ...parsed.addressAgentIds]))
     : replyGroup?.assignments.map(item => item.agentId) ?? parsed.addressAgentIds;
   const addressedLogicalAgentId = activeTeamId && initializingThread && parsed.addressAgentIds.length < 2
@@ -324,7 +329,7 @@ const ComposerView = forwardRef<ComposerHandle, {
   const unsupported = recipientAgents.find(agent => !RUNTIMES.includes(agent.executorKind));
   const groupIssue = recipientsInDraft.length < 2 ? null
     : unsupported ? t("deliberation.unsupported", { name: unsupported.displayName })
-    : recipientsInDraft.length > OPEN_LIMIT ? t("deliberation.limit", { limit: OPEN_LIMIT })
+    : recipientsInDraft.length > OPEN_LIMIT && !(replyGroup && coordinator) ? t("deliberation.limit", { limit: OPEN_LIMIT })
     : imageInput.images.length || connections.grants.length ? t("deliberation.requirements")
     : null;
   const cannotSend = cannotSendAsWritten || !!groupIssue || parsed.blocked || Boolean(action && (
@@ -362,6 +367,7 @@ const ComposerView = forwardRef<ComposerHandle, {
       }
 
       const sent = await onSend(undefined, intent, {
+        ...(!literal && botDefault ? { toProjectBot: true } : {}),
         ...(!literal && replyGroup ? { replyToRoundId: replyGroup.roundId } : {}),
         ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),
         ...(userMessageId ? { userMessageId } : {}),
@@ -430,6 +436,7 @@ const ComposerView = forwardRef<ComposerHandle, {
     continueDiscussion: (text: string) => {
       if (!composerText.trim()) {
         setChangedTarget(undefined);
+        setContinuedRound(groupChat?.roundId);
         setComposerText(text);
       }
       textareaRef.current?.focus();
@@ -461,7 +468,7 @@ const ComposerView = forwardRef<ComposerHandle, {
         return ok;
       });
     },
-  }), [composerText, imageInput, queuePending, sendScope, setComposerText, textareaRef]);
+  }), [composerText, groupChat?.roundId, imageInput, queuePending, sendScope, setComposerText, textareaRef]);
 
   const [creatingAgent, setCreatingAgent] = useState(false);
   if (setupUserId && !contextPending && !logicalAgents.length && !composerText

@@ -35,7 +35,8 @@ from ...collaboration.policy import (
 from ...core.ids import new_relay_id
 from ...core.task_verification import CHECK_REVISION_FIELD, CHECK_STATE_KEY, RESULT_FIELD, recorded_check_result
 from ...persistence.events import relay_event
-from ...collaboration.conversation.turns import advance, stopped_chat
+from ...collaboration.conversation.turns import MAX_TEXT, advance, stopped_chat
+from ..dispatch.consultation import is_peer, resume_group
 from ...collaboration.deliberation import HISTORY, advance_discussion
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...sessions.bridge import extract_last_assistant_text
@@ -194,7 +195,7 @@ class RunProgressionMixin(RegistryState):
             )
             return
         config = (turn.state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}).get("deliberation")
-        if config and turn.event["type"] in ("run.completed", "run.failed"):
+        if config and (turn.event["type"] in ("run.completed", "run.failed") or is_peer(run_request)):
             self._finish_discussion_turn(run_request, turn, terminal_claim_id, controller, config)
             return
         if not turn.already_recorded:
@@ -360,7 +361,9 @@ class RunProgressionMixin(RegistryState):
         if success and not event.get("outputTruncated"):
             # Only the legacy ballot parser accepts a bare JSON log.
             reply = extract_last_assistant_text(log) or ("" if config.get("conversational") else log)
-        if config.get("conversational"):
+        if is_peer(request):
+            index, history, verdict = len(request["assignments"]), turn.state[HISTORY], None
+        elif config.get("conversational"):
             index, history, verdict = advance(request, reply)
         else:
             index, history, verdict = advance_discussion(request, config, reply)
@@ -368,11 +371,13 @@ class RunProgressionMixin(RegistryState):
             controller.record_agent_completed(
                 request["sessionId"], turn.state,
                 _agent_completed_payload(
-                    event, turn.assignment, status="completed" if success else "failed",
+                    event, turn.assignment, status="cancelled" if event["type"] == "run.cancelled" else "completed" if success else "failed",
                     exit_code=event.get("exitCode", 1), agent_log=log or event.get("error", ""),
                 ),
             )
         state = {**turn.state, HISTORY: history}
+        if is_peer(request):
+            state["_relay_peer_result"] = {"text": reply.strip()[:MAX_TEXT], "runId": event["runId"]}
         if verdict:
             state[ROUND_RESULT_STATE_KEY] = verdict
         updated = self.daemon_store.update_run_request_if_claimed(
@@ -381,7 +386,12 @@ class RunProgressionMixin(RegistryState):
                 **({"status": "completed"} if request.get("parentRequestId") else {}),
             },
         )
-        if updated and request.get("parentRequestId"):
+        if updated and is_peer(request):
+            with self.dispatch_lock, self.dispatch_scope([request["nodeId"]]):
+                parent = self.daemon_store.get_run_request(request["parentRequestId"])
+                if parent:
+                    resume_group(self, parent)
+        elif updated and request.get("parentRequestId"):
             self.activate_run_request(request["parentRequestId"])
         elif updated:
             self._follow_up_run_request(updated)

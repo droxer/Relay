@@ -6,8 +6,8 @@ import type { ComposerHandle } from "../components/composer/Composer";
 import type { useSubmitThreadMessageMutation, useRunLogicalAgentsMutation, useRequestThreadRecoveryMutation, useRecordDecisionMutation, useCancelRunMutation } from "./mutations/useThreadMutations";
 import type { useTranscriptPin } from "./useTranscriptPin";
 import type { useThreadTargets } from "./useThreadTargets";
-import { conversationFor } from "../lib/discussion";
-import { parseMentions } from "../lib/mentions";
+import { conversationFor, discussionBot } from "../lib/discussion";
+import { parseMentions, PROJECT_BOT_ADDRESS } from "../lib/mentions";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { chooseSendAction, sendThreadSessionId, suppressActiveSessionDuringPendingSend } from "../lib/sendAction";
 import { canCancelThreadRun, threadCancelNodeId } from "../lib/threadRunning";
@@ -143,7 +143,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
   async function sendMessage(
     requestedStyle?: import("../types").CollaborationStyle,
     intent: import("../types").ThreadMessageInput["intent"] = "accomplish",
-    { summaryOfRoundId, replyToRoundId, mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
+    { summaryOfRoundId, replyToRoundId, toProjectBot, mentionAction, literal = false, questionId, approve = false, attachmentIds = [], connectionGrants, userMessageId: queuedMessageId }: import("../components/composer/Composer").ComposerDispatchOptions = {},
   ) {
     let raw = summaryOfRoundId ? t("deliberation.summarize") : composerRef.current?.getText().trim() ?? "";
     if ((!raw && !attachmentIds.length) || !selectedUser || threadRunning || projectDispatchDisabled || pending.read()) return false;
@@ -233,6 +233,11 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
         ? undefined
         : activeLogicalAgentId),
     });
+    if (toProjectBot && discussionBot(previous) && !literal && !questionId && !approve && !mentionAction
+        && !parseMentions(raw, threadMentionCandidates).mentions.length) {
+      messageAddress.addressAgentIds = [PROJECT_BOT_ADDRESS];
+      messageAddress.blocked = false;
+    }
     if (multiple && continuing) {
       messageAddress.addressAgentIds = continuing;
       messageAddress.blocked = false;
@@ -280,7 +285,8 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           workflowId: !mentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
           questionId,
           approve,
-        }), ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
+        }), ...(continuing && discussionBot(previous) ? { confirmedDiscussionAgentIds: continuing } : {}),
+        ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
       : { kind: "create", id: userMessageId, text: raw, input: {
           taskGoal: goal,
           ...(multiple ? { mode: "ask" as const } : {}),

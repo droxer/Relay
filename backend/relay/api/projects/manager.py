@@ -93,6 +93,12 @@ def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _reque
                 if not isinstance(_request_body["automationReportsEnabled"], bool):
                     raise ManagerError("project_reporting_invalid", 400)
                 patch["automationReportsEnabled"] = _request_body["automationReportsEnabled"]
+            if not patch["botAgent"]:
+                patch["taskUpdatesEnabled"] = False
+            elif "taskUpdatesEnabled" in _request_body:
+                if not isinstance(_request_body["taskUpdatesEnabled"], bool):
+                    raise ManagerError("project_reporting_invalid", 400)
+                patch["taskUpdatesEnabled"] = _request_body["taskUpdatesEnabled"]
             for provider in ("feishu", "telegram"):
                 field = provider + "IntegrationId"
                 if not patch["botAgent"]:

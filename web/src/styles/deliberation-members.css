@@ -20,3 +20,42 @@
   letter-spacing: var(--type-meta-track);
   font-variant-numeric: tabular-nums;
 }
+
+.bot-discussion-progress {
+  flex-basis: 100%;
+  min-width: 0;
+  font: var(--type-label);
+  color: var(--ink-2);
+}
+
+.bot-discussion-progress ul {
+  max-height: 18dvh;
+  overflow-y: auto;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+}
+
+.bot-discussion-progress li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--sp-1) var(--sp-2);
+  padding-block: var(--sp-1);
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line-1);
+}
+
+.bot-discussion-progress li > :first-child {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .bot-discussion-progress li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .bot-discussion-progress li > :last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
