@@ -219,12 +219,16 @@ export function useRelayData(
         // stay in the cache below it (mergeSessionHeadPage).
         queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RelaySession[]> => {
           const atRequestStart = queryClient.getQueryData<RelaySession[]>(SESSIONS_KEY) ?? [];
+          const cachedPage = sessionHeadCache.current.page;
           const page = await listSessionSummaries(signal, { limit: THREAD_PAGE_SIZE, includeActivity: true, preview: true }, sessionHeadCache.current);
-          setHomeTaskNeedsYou(typeof page.homeTaskNeedsYou === "number" ? page.homeTaskNeedsYou : null);
+          // A 304 reuses the same page. Skip React state updates for unchanged
+          // metadata, but still reconcile rows changed by local writes or SSE.
           const next = typeof page.nextCursor === "string" ? page.nextCursor : null;
-          setHeadCursor(next);
-          // The first page is the whole list: nothing older is left to load.
-          if (next === null) setOlderCursor(undefined);
+          if (page !== cachedPage) {
+            setHomeTaskNeedsYou(typeof page.homeTaskNeedsYou === "number" ? page.homeTaskNeedsYou : null);
+            setHeadCursor(next);
+            if (next === null) setOlderCursor(undefined);
+          }
           const result: RelaySession[] = [];
           sessionHeadPages.set(result, { summaries: page.sessions ?? [], hasOlder: next !== null, atRequestStart });
           return result;
