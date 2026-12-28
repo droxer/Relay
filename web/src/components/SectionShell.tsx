@@ -10,10 +10,10 @@ import { viewportCeiling } from "@/lib/threadSpace";
 import { viewportWidth } from "@/lib/shellMetrics";
 import { ResizeHandle } from "./ui/ResizeHandle";
 
-export const SECTION_RAIL_WIDTH_DEFAULT = 280;
+export const SECTION_RAIL_WIDTH_DEFAULT = 320;
 export const SECTION_RAIL_WIDTH_MIN = 240;
-export const SECTION_RAIL_WIDTH_MAX = 360;
-export const SECTION_RAIL_VIEWPORT_SHARE = 0.22;
+export const SECTION_RAIL_WIDTH_MAX = 480;
+export const SECTION_RAIL_VIEWPORT_SHARE = 0.28;
 
 function clampWidth(width: number, max = SECTION_RAIL_WIDTH_MAX): number {
   const ceiling = Math.min(SECTION_RAIL_WIDTH_MAX, Math.max(SECTION_RAIL_WIDTH_MIN, max));
