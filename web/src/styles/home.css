@@ -2,8 +2,6 @@
 @import "./home-activity.css";
 @import "./home-runs.css";
 
-.home-mobile-context { display: none; }
-
 @container (max-width: 920px) {
   .home-usage-charts,
   .home-board {
@@ -21,51 +19,7 @@
   .home-stat:nth-child(n + 3) {
     border-top: var(--hairline-soft);
   }
-
-  .home-mobile-context {
-    display: flex;
-    gap: var(--sp-2);
-    margin-block-end: var(--sp-3);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .home-mobile-context::-webkit-scrollbar {
-    display: none;
-  }
-
-  .home-mobile-context a {
-    position: relative;
-    isolation: isolate;
-    display: flex;
-    flex-shrink: 0;
-    min-height: var(--touch-target);
-    align-items: center;
-    padding-inline: var(--sp-3);
-    color: var(--ink-1);
-    font: var(--type-label);
-    letter-spacing: var(--type-label-track);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-
-  .home-mobile-context a::before {
-    position: absolute;
-    z-index: -1;
-    inset: calc((var(--touch-target) - var(--control-h-sm)) / 2) 0;
-    border: var(--hairline);
-    border-radius: var(--r-2);
-    background: var(--surface-1);
-    content: "";
-  }
-
-  .home-mobile-context a:hover::before {
-    border-color: var(--line-strong);
-    background: var(--surface-2);
-  }
 }
-
-/* ── Touch targets (<= 820px) ────────────────────────────────────────── */
 
 @media (max-width: 820px), (pointer: coarse) {
   .home-body {
@@ -77,14 +31,23 @@
     min-width: var(--touch-target);
   }
 
+  .home-run,
+  .home-agenda-row,
   .home-section-tab,
   a.home-brief-status {
     min-height: var(--touch-target);
   }
 
-  .home-card-header .home-link {
+  .home-link {
+    max-width: 100%;
+    min-width: var(--touch-target);
+    overflow-wrap: anywhere;
     display: inline-flex;
     align-items: center;
+    min-height: var(--touch-target);
+  }
+
+  a.home-item-title {
     min-height: var(--touch-target);
   }
 
@@ -94,31 +57,7 @@
   }
 }
 
-@container (max-width: 600px) {
-  .home-canvas > .page-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .home-canvas > .page-header .page-header-actions {
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .home-sections {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-section-tab {
-    padding-inline: var(--sp-2);
-  }
-
-  .home-stat {
-    padding: var(--sp-3) var(--sp-4);
-  }
-
+@container (max-width: 820px) {
   .home-projects {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -129,6 +68,17 @@
 
   .home-list.home-projects > li:nth-child(even) {
     border-inline-start: 0;
+  }
+}
+
+@container (max-width: 600px) {
+  .home-brief {
+    gap: 0 var(--sp-3);
+    font: var(--type-body-sm);
+  }
+
+  .home-stat {
+    padding: var(--sp-3) var(--sp-4);
   }
 
   .home-chart-card .home-card-header {
@@ -156,7 +106,8 @@
   }
 
   .home-canvas > .page-header {
-    margin-bottom: var(--sp-3);
+    gap: 0;
+    margin-bottom: var(--sp-2);
   }
 
   .home-card-header,

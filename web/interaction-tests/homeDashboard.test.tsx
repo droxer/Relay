@@ -185,25 +185,33 @@ it("shows live runs before the next question and keeps the attention link on the
   const statuses = Array.from(document.querySelectorAll(".home-brief-status")).map((el) => el.textContent);
   expect(statuses).toEqual(["home.brief.running", "home.brief.needs"]);
 
-  const jumpNav = screen.getByRole("navigation", { name: "home.plan.jump_to" });
-  expect(jumpNav.parentElement?.id).toBe("home-work-section");
-  expect(jumpNav.previousElementSibling?.id).toBe("home-work-section-title");
+  expect(screen.queryByRole("navigation", { name: "home.plan.jump_to" })).toBeNull();
+  expect(document.getElementById("home-upcoming-title")).toBeTruthy();
+  expect(document.getElementById("home-ready-title")).toBeNull();
   expect(document.querySelectorAll(".home-context > .home-card")).toHaveLength(1);
   expect(document.querySelector(".home-runtime-options")).toBeNull();
-  const jumpHrefs = Array.from(jumpNav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-  expect(jumpHrefs).toEqual(["#home-upcoming-title"]);
 
   const userActor = userEvent.setup();
   const workTab = screen.getByRole("tab", { name: "home.work" });
   const usageTab = screen.getByRole("tab", { name: "home.stats.title" });
   expect(workTab.getAttribute("aria-selected")).toBe("true");
   expect(usageTab.getAttribute("aria-selected")).toBe("false");
-  await userActor.click(usageTab);
+  const panelFor = (tab: HTMLElement) => document.getElementById(tab.getAttribute("aria-controls")!)!;
+  expect(panelFor(usageTab).hidden).toBe(true);
+  expect(panelFor(workTab).hidden).toBe(false);
+  workTab.focus();
+  await userActor.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(usageTab);
+  expect(panelFor(usageTab).hidden).toBe(false);
+  expect(panelFor(workTab).hidden).toBe(true);
+  expect(usageTab.tabIndex).toBe(0);
+  expect(workTab.tabIndex).toBe(-1);
   expect(usageTab.getAttribute("aria-selected")).toBe("true");
   expect(Array.from(document.querySelectorAll(".home-stats-strip .home-stat-label"), el => el.textContent)).toEqual([
     "home.stats.tokens", "home.stats.agent_runs", "home.stats.tasks_completed", "home.stats.conversations",
   ]);
-  await userActor.click(workTab);
+  await userActor.keyboard("{ArrowLeft}");
+  expect(document.activeElement).toBe(workTab);
   expect(workTab.getAttribute("aria-selected")).toBe("true");
   rerender(home([], [{ ...node, activeRuns: [] }]));
   expect(screen.queryByRole("region", { name: "home.running_now" })).toBeNull();

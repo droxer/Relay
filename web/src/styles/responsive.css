@@ -21,6 +21,7 @@
     overflow: hidden;
   }
 
+  .sidenav-panel > .sidenav-btn.sidenav-toggle,
   .sidenav-brand-row,
   .sidenav-search,
   .sidenav-bottom,
@@ -97,6 +98,12 @@
   .sidenav-panel .sidenav-btn.active:hover {
     color: var(--ink-1);
     box-shadow: inset 0 -2px 0 var(--signature);
+  }
+
+  @media (forced-colors: active) {
+    .sidenav-panel .sidenav-btn.active {
+      border-bottom: 2px solid Highlight;
+    }
   }
 
   /* Touch feedback: the tab dims under the finger — the press reads at once,

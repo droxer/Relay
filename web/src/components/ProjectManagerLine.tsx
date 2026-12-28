@@ -81,8 +81,9 @@ export function ProjectManagerLine({ project, agents, isOwner = false, onManage,
       />
       <span className="project-manager-line-text">
         {project.botName ? <span className="project-manager-line-name">{botLabel}</span> : null}
-        {!project.botAgent ? <a className={project.botName ? "project-manager-line-role" : "project-manager-line-name"} href={href} onClick={openAgent}>{name}</a> : null}
+        {!project.botAgent && !project.botName ? <a className="project-manager-line-name" href={href} onClick={openAgent}>{name}</a> : null}
         <span className="project-manager-line-role">
+          {!project.botAgent && project.botName ? <a href={href} onClick={openAgent}>{name}</a> : null}
           <span>{label}</span>
           {project.botAgent ? <span className="project-bot-private">{t("project_manager.private")}</span> : null}
           {roleIdentity?.defaultRole ? (
@@ -91,14 +92,13 @@ export function ProjectManagerLine({ project, agents, isOwner = false, onManage,
               <AgentRoleMeta identity={roleIdentity} className="" />
             </>
           ) : null}
+          {CHANNELS_ENABLED && (project.feishuIntegrationId || project.telegramIntegrationId) ? (
+            <span className="project-manager-channels" role="group" aria-label={t("nav.channels")}>
+              {project.feishuIntegrationId && <ChannelBadge project={project} provider="feishu" isOwner={isOwner} />}
+              {project.telegramIntegrationId && <ChannelBadge project={project} provider="telegram" isOwner={isOwner} />}
+            </span>
+          ) : null}
         </span>
-        {CHANNELS_ENABLED && (project.feishuIntegrationId || project.telegramIntegrationId) ? (
-          <span className="project-manager-channels" role="group" aria-label={t("nav.channels")}>
-            {project.feishuIntegrationId && <ChannelBadge project={project} provider="feishu" isOwner={isOwner} />}
-            {project.telegramIntegrationId && <ChannelBadge project={project} provider="telegram" isOwner={isOwner} />}
-          </span>
-        ) : null}
-        <span className="project-bot-hint">{t("project_manager.bot_hint")}</span>
       </span>
       {!enabled ? <TonePill tone="neutral" label={t("project.member_disabled")} /> : null}
       {enabled && !available ? <TonePill tone="warn" label={t("project.member_missing")} /> : null}
@@ -108,7 +108,7 @@ export function ProjectManagerLine({ project, agents, isOwner = false, onManage,
           {onDiscuss && enabled ? <LeadDiscussActions onDiscuss={onDiscuss} discussing={discussing} /> : null}
           {onManage ? (
             <Button type="button" variant="ghost" size="dense" onClick={onManage}>
-              {t(project.botAgent ? "project_manager.change" : "project_manager.assign_role")}
+              {t("nav.manage")}
             </Button>
           ) : null}
         </span>
@@ -150,7 +150,7 @@ export function LeadDiscussActions({ onDiscuss, discussing, label }: {
   const actionLabel = label ?? t("project_manager.discuss");
   return (
     <span className="project-manager-line-discuss" role="group" aria-label={actionLabel}>
-      <Button type="button" variant="outline" size="dense" disabled={discussing} aria-busy={discussing || undefined} onClick={() => onDiscuss()}>
+      <Button type="button" size="dense" disabled={discussing} aria-busy={discussing || undefined} onClick={() => onDiscuss()}>
         <NavThreads size={ICON.sm} aria-hidden="true" />
         {actionLabel}
       </Button>

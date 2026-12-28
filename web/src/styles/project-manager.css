@@ -1,5 +1,3 @@
-/* Who manages the project: one quiet line above the dashboard's numbers,
-   shaped like a member tile's head (mark, name, meta) without its card. */
 .project-manager-line {
   display: flex;
   flex-wrap: wrap;
@@ -7,8 +5,6 @@
   gap: var(--sp-3);
   min-width: 0;
   container-type: inline-size;
-  padding-bottom: var(--sp-4);
-  border-bottom: var(--hairline);
 }
 
 .project-manager-line > .agent-state {
@@ -43,18 +39,14 @@ a.project-manager-line-name:hover {
   gap: var(--sp-1);
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
-  color: var(--ink-4);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-bot-hint {
+  flex-wrap: wrap;
   color: var(--ink-3);
   font: var(--type-meta);
-  margin-top: var(--sp-1);
+  letter-spacing: var(--type-meta-track);
+}
+
+.project-manager-line-role > a {
+  color: inherit;
   overflow-wrap: anywhere;
 }
 
@@ -103,6 +95,22 @@ a.project-manager-line-name:hover {
 
   .project-manager-line-discuss > [data-slot="button"]:first-child {
     flex: 1;
+  }
+}
+
+@media (max-width: 820px) {
+  .project-manager-line-actions {
+    flex-basis: 100%;
+  }
+
+  .project-manager-line-discuss,
+  .project-manager-line-discuss > [data-slot="button"]:first-child {
+    flex: 1;
+  }
+
+  .project-manager-line [data-slot="button"] {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
   }
 }
 

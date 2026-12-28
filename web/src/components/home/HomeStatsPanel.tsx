@@ -105,12 +105,7 @@ export function HomeStatsPanel({
   ];
 
   return (
-    <section
-      id="home-usage-section"
-      role="tabpanel"
-      aria-labelledby="home-tab-usage"
-      tabIndex={-1}
-    >
+    <>
       <header className="home-stats-heading">
         <h2 className="sr-only" id="home-usage-section-title">{t("home.stats.title")}</h2>
         <DashboardRangePicker
@@ -170,6 +165,6 @@ export function HomeStatsPanel({
           </>
         )}
       </div>
-    </section>
+    </>
   );
 }

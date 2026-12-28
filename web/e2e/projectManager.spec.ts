@@ -34,7 +34,7 @@ for (const width of [390, 1440]) {
 
 for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:true,zh:true}]) {
   const {mobile,zh}=variant;
-  test(`Project Bot is an Agent role named on the dashboard (${mobile ? 'mobile' : 'desktop'} ${zh ? 'Chinese' : 'English'})`, async ({page}) => {
+  test(`Project Bot is an Agent role named on the dashboard (${mobile ? 'mobile' : 'desktop'} ${zh ? 'Chinese' : 'English'})`, async ({page}, testInfo) => {
     await page.setViewportSize(mobile ? {width:390,height:844} : {width:1440,height:900});
     const stamp='2026-11-06T00:00:00Z';
     const agent={id:'ada',displayName:'Ada',executorKind:'codex',defaultRole:'implementer',supervisorUserId:'u',enabled:true,availability:'ready',version:1,skills:[],placements:[{id:'placement',agentId:'ada',computerId:'computer',daemonNodeId:'node',desiredState:'active',status:'ready'}],createdAt:stamp,updatedAt:stamp};
@@ -73,10 +73,17 @@ for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:tr
     await expect(line).toContainText(zh?'软件工程师':'Software Engineer');
     await expect(page.getByRole('button',{name:zh?'对话':'Chat',exact:true})).toHaveCount(0);
     await expect(line.getByRole('button',{name:zh?'发起讨论':'Discuss',exact:true})).toBeVisible();
-    await expect(line).toContainText(zh?'不承接本项目的任务':'Never takes tasks in this project');
+    await expect(line).not.toContainText(zh?'不承接本项目的任务':'Never takes tasks in this project');
+    if (mobile) {
+      const actions = line.locator(".project-manager-line-actions");
+      await expect(actions).toHaveCSS("width", await line.evaluate(el => getComputedStyle(el).width));
+      for (const button of await actions.getByRole("button").all()) {
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+    }
     expect(managerReads).toBe(0);
     expect(agentReads).toEqual(['badge']);
-    await page.screenshot({path:`../output/playwright/project-manager-line-${mobile?'mobile':'desktop'}-${zh?'zh-dark':'en'}.png`,fullPage:true});
+    await page.screenshot({path:testInfo.outputPath(`project-manager-line-${mobile?'mobile':'desktop'}-${zh?'zh-dark':'en'}.png`),fullPage:true});
     // A quick topic opens a new Thread with its question drafted, unsent.
     await line.getByRole('button',{name:zh?'选择讨论话题':'Start with a topic',exact:true}).click();
     await page.getByRole('menuitem',{name:zh?'下一步任务':'Next tasks',exact:true}).click();
@@ -109,7 +116,7 @@ for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:tr
     const notice=page.getByRole('region',{name:zh?'建议的任务变更':'Proposed task changes'});
     await expect(notice.getByRole('button',{name:new RegExp(`^${zh?'建议的任务变更':'Proposed task changes'}`)})).toHaveCount(0);
     expect(applications).toHaveLength(0);
-    await page.screenshot({path:`../output/playwright/project-manager-${mobile?'mobile':'desktop'}-${zh?'zh-dark':'en'}.png`,fullPage:true});
+    await page.screenshot({path:testInfo.outputPath(`project-manager-${mobile?'mobile':'desktop'}-${zh?'zh-dark':'en'}.png`),fullPage:true});
     await page.getByRole('button',{name:zh?'应用变更':'Apply changes',exact:true}).click();
     // Applied, the proposal shrinks to one line that still says so.
     await expect(notice).toContainText(zh?'已应用变更':'Changes applied');
@@ -151,7 +158,7 @@ test('a legacy Lead Thread ignores a stale Agent target after handover',async({p
 });
 
 for (const width of [390, 1440]) {
-  test(`optional private bot setup, edit and deletion at ${width}px`, async ({ page }) => {
+  test(`optional private bot setup, edit and deletion at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     const stamp = "2026-11-06T00:00:00Z";
     const node = { id: "node", userId: "u", workspaceId: "m", name: "Studio", activeRuns: [], capabilities: ["project-workspaces", "project-manager-mcp"], online: true, status: "ready", agents: { codex: "ready" } };
@@ -194,7 +201,7 @@ for (const width of [390, 1440]) {
     await expect(icons).toHaveCount(6);
     await icons.nth(2).click();
     await expect(save).toBeEnabled();
-    await page.screenshot({ animations: "disabled", path: `../output/playwright/project-bot-setup-${width}.png` });
+    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`project-bot-setup-${width}.png`) });
     await save.click();
     const line = page.getByRole("group", { name: "Project Bot", exact: true });
     await expect(line).toContainText("@Atlas");
@@ -202,8 +209,8 @@ for (const width of [390, 1440]) {
     await expect(line).toContainText("Private");
     await expect(line.getByRole("link")).toHaveCount(0);
     expect(writes[0]).toMatchObject({ expectedVersion: 1, taskUpdatesEnabled: false, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
-    await page.screenshot({ animations: "disabled", path: `../output/playwright/project-bot-dashboard-${width}.png` });
-    const edit = line.getByRole("button", { name: "Edit bot" });
+    await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`project-bot-dashboard-${width}.png`) });
+    const edit = line.getByRole("button", { name: "Manage" });
     await edit.click();
     await expect(name).toHaveValue("Atlas");
     await expect(icons.nth(2)).toBeChecked();

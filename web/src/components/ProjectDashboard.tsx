@@ -93,12 +93,16 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
       {attention.length ? (
         <AttentionCard issues={attention} total={summary?.attentionTotal ?? attention.length} onOpenRecord={onOpenRecord} onOpenBoard={onOpenBoard} />
       ) : null}
-      {steward}
-      {empty ? null : <ProgressRail metrics={metrics} />}
-      {capacity}
-      {emptyState}
-      {!empty && plan ? <div>{plan}</div> : null}
       {proposals}
+      <div className={styles.overview}>
+        {steward}
+        {empty ? null : <ProgressRail metrics={metrics} />}
+        <div className={styles.actions}>
+          {capacity}
+          {empty ? null : plan}
+        </div>
+      </div>
+      {emptyState}
     </div>
   );
 }

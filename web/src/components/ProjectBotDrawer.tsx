@@ -133,6 +133,7 @@ export function ProjectBotDrawer({
   }
 
   const settings = <>
+    <p className="adm-form-hint">{t("project_manager.bot_hint")}</p>
     {channelField}
     <div className="routine-toggle">
       <span className="routine-toggle-text label-stack">

@@ -901,6 +901,10 @@ test("mobile composer keeps agent identity and permission mode compact while run
   expect(roleBox.height).toBeLessThanOrEqual(24);
   expect(footerBox.height).toBeLessThanOrEqual(120);
   expect(modeBox.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator(".sidenav-panel")).toBeHidden();
+  const composer = page.locator(".composer");
+  await composer.evaluate(el => el.style.setProperty("--safe-bottom", "36px"));
+  await expect(composer).toHaveCSS("padding-bottom", "36px");
   expect(modeBox.x + modeBox.width).toBeLessThanOrEqual(stopBox.x);
   expect(await overhang(page, ".chat-agent-select")).toBeLessThanOrEqual(0);
   expect(await overhang(page, ".composer-permission-mode")).toBeLessThanOrEqual(0);
@@ -1599,6 +1603,14 @@ test("the chat column never paints outside itself, however wide the window", asy
   await page.context().close();
 });
 
+test("new chat header blends into the landing page", async ({ browser }) => {
+  const page = await openPage(browser, "/threads/new", false, undefined, undefined, {
+    user: { ...USER, onboarding: { introSeenAt: stamp, dismissedAt: stamp } },
+  });
+  await expect(page.locator(".chat-panel--landing .chat-header")).toHaveCSS("border-bottom-width", "0px");
+  await page.context().close();
+});
+
 test("wide desktop threads use the 1280px editorial workbench stage and collapse cleanly below 900px", async ({ browser }) => {
   const longProse = "Both keys are accepted during cutover so services rolling forward and services rolling back validate tokens cleanly across every worker pool without interruption.";
   const wideReply = [
@@ -1664,6 +1676,15 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   const roundRule = page.locator('.transcript-turn-separator[data-kind="round"]');
   const continuation = page.locator(".msg-agent.grouped");
   await expect(roundRule).toBeVisible();
+  await expect(page.locator(".conversation-rows").first()).toHaveCSS("border-top-width", "0px");
+  const selected = page.locator('.conversation-row[data-selected="true"]').first();
+  await expect(selected).toBeVisible();
+  expect(await selected.evaluate(row => getComputedStyle(row, "::before").borderInlineStartWidth)).toBe("2px");
+  const promptBody = page.locator(".msg-user .turn-body").first();
+  await expect(promptBody).toHaveCSS("border-top-width", "0px");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(promptBody).toHaveCSS("border-top-width", "1px");
+  await page.emulateMedia({ forcedColors: "none" });
   await expect(continuation).toBeVisible();
   const separation = await page.evaluate(() => {
     const round = document.querySelector('.transcript-turn-separator[data-kind="round"]')!;

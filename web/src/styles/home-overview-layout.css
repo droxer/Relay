@@ -28,7 +28,9 @@
 }
 
 .home-canvas > .page-header {
-  margin: 0 0 var(--sp-6);
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-4);
   padding: 0;
   border: 0;
   background: transparent;
@@ -53,7 +55,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1-5);
-  color: var(--tone);
+  color: var(--ink-2);
 }
 
 .home-brief-status[data-tone="warn"] {
@@ -102,8 +104,22 @@ a.home-brief-status[data-tone="warn"] {
   overflow: hidden;
 }
 
+.home-card:focus-visible,
 .home-card :is(a.home-stat, .home-project, .home-run, .home-agenda-row, .home-finished-row):focus-visible {
   outline-offset: calc(-1 * var(--focus-w));
+}
+
+.home-planning .home-card,
+.home-running {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.home-planning .home-card-header,
+.home-running .home-card-header {
+  padding-block: var(--sp-1);
 }
 
 .home-card-header {

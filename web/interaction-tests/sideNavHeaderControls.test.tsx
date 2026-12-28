@@ -33,6 +33,7 @@ it("renders borderless search and collapse buttons in the brand header when expa
   const search = header.querySelector('[data-nav="command"]') as HTMLButtonElement;
   const collapse = header.querySelector('[data-nav="collapse"]') as HTMLButtonElement;
 
+  expect(footer.querySelector(".sidenav-bottom-sep")).toBeNull();
   expect(search).toBeTruthy();
   expect(collapse).toBeTruthy();
   expect(container.querySelectorAll('[data-nav="command"]')).toHaveLength(1);
@@ -56,7 +57,7 @@ it("shows tooltips below the expanded header buttons", () => {
   fireEvent.mouseLeave(search);
 });
 
-it("keeps search below the header and expand in the footer when collapsed", () => {
+it("puts expand between the brand and search when collapsed", () => {
   const onToggle = vi.fn();
   const { container } = renderSideNav(false, { onToggle });
 
@@ -67,8 +68,10 @@ it("keeps search below the header and expand in the footer when collapsed", () =
   expect(header.querySelector('[data-nav="collapse"]')).toBeNull();
   expect(container.querySelector('[data-nav="command"]')).toBeTruthy();
 
-  const expand = footer.querySelector('[data-nav="collapse"]') as HTMLButtonElement;
-  expect(expand).toBeTruthy();
+  const expand = header.nextElementSibling as HTMLButtonElement;
+  expect(expand.dataset.nav).toBe("collapse");
+  expect(expand.nextElementSibling?.getAttribute("data-nav")).toBe("command");
+  expect(footer.querySelector('[data-nav="collapse"]')).toBeNull();
   fireEvent.click(expand);
   expect(onToggle).toHaveBeenCalledWith(true);
 });

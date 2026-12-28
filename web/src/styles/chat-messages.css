@@ -158,7 +158,7 @@
 
 /* Quiet structural hairline between rounds and distinct ungrouped speakers.
    Rendered as a sibling outside .msg so content-visibility: auto on .msg
-   never clips it. Rounds carry a stronger 1px --line-strong rule with extra
+   never clips it. Rounds use a soft rule with extra
    breathing room above (32px above / 20px below); intra-round User->Agent
    hairlines stay hidden on narrow stacked screens and appear on the content
    track in chat-workbench.css when #chat-panel >= 900px. */
@@ -173,7 +173,7 @@
 .transcript-turn-separator[data-kind="round"] {
   height: var(--stroke-w);
   margin: 0 0 calc(var(--sp-5) - var(--sp-7));
-  background: var(--line-strong);
+  background: var(--line-2);
 }
 
 .transcript-turn-separator[data-kind="intra"] {

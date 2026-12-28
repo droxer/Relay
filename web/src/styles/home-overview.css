@@ -4,47 +4,13 @@
 /* ── Personal stats ────────────────────────────────────────────────── */
 
 .home-sections {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-0-5);
-  width: fit-content;
-  padding: var(--sp-0-5);
-  border: var(--hairline);
-  border-radius: var(--r-2);
-  background: var(--surface-2);
-  user-select: none;
+  display: flex;
+  gap: var(--sp-5);
 }
 
-.home-section-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-h-xs);
-  padding-inline: var(--sp-3);
-  border: var(--sp-hairline) solid transparent;
-  border-radius: var(--r-1);
-  background: transparent;
-  color: var(--ink-3);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
-}
-
-.home-section-tab:hover:not([aria-selected="true"]),
 button.home-runtime-row:hover {
   background: var(--row-hover);
   color: var(--ink-1);
-}
-
-.home-section-tab[aria-selected="true"] {
-  background: var(--surface-3);
-  color: var(--ink-1);
-  box-shadow: var(--ring-hairline);
 }
 
 .home-usage-charts {
@@ -138,11 +104,10 @@ button.home-runtime-row { cursor: pointer; }
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-block: var(--sp-3);
-  transition: opacity var(--t-fast) var(--ease);
 }
 
 .home-page [data-updating="true"] {
-  opacity: 0.72;
+  cursor: progress;
 }
 
 .home-stat {

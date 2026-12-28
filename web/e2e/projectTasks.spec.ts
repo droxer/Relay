@@ -292,6 +292,19 @@ for (const [mobile, theme] of projectViews) {
         [rule.id, node.target.join(" "), node.failureSummary].join(" ")));
     });
     expect(violations).toEqual([]);
+    await expect(page.locator(".project-workspace-page .page-header-subtitle")).toHaveCount(0);
+    if (mobile) {
+      const cells = await progress.locator("dl > div").evaluateAll(items =>
+        items.map(item => item.getBoundingClientRect().toJSON()));
+      expect(cells).toHaveLength(4);
+      expect(cells[0].y).toBe(cells[1].y);
+      expect(cells[2].y).toBe(cells[3].y);
+      expect(cells[2].y).toBeGreaterThan(cells[0].y);
+      expect(cells[2].x).toBe(cells[0].x);
+      const strip = page.locator(".project-workspace-page [data-strip]");
+      await expect(strip).toHaveAttribute("data-more-end", "");
+      expect(await strip.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    }
     await compareAppearance(progress, `summary-${view}`);
     await page.screenshot({ path: `test-results/project-dashboard-${view}.png`, fullPage: true });
 

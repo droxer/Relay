@@ -236,7 +236,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
     first,
   ];
   const readyVisible = readyExpanded ? readyRest : readyRest.slice(0, READY_PREVIEW);
-  const hasJumpLinks = Boolean(upcoming.length || readyRest.length || blockers.length);
+
 
   const nextLabel = (row: HomeProjectRow): string => {
     if (row.next) return t("home.project_next", { what: nextSummary(row.next, t) });
@@ -310,22 +310,15 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             )}
           />
 
-          {section === "work" ? (
-            <section
-              id="home-work-section"
-              role="tabpanel"
-              aria-labelledby="home-tab-work"
-              tabIndex={-1}
-            >
-              <h2 className="sr-only" id="home-work-section-title">{t("home.work")}</h2>
-            {dataStatus === "ready" && hasJumpLinks ? (
-              <nav className="home-mobile-context" aria-label={t("home.plan.jump_to")}>
-                {upcoming.length ? <a href="#home-upcoming-title">{t("home.plan.upcoming_jump", { count: upcoming.length })}</a> : null}
-                {readyRest.length ? <a href="#home-ready-title">{t("home.plan.ready_jump", { count: readyRest.length })}</a> : null}
-                {blockers.length ? <a href="#home-blockers-title">{t("home.plan.blockers_jump", { count: blockers.length })}</a> : null}
-              </nav>
-            ) : undefined}
-            {dataStatus === "error" ? (
+          <section
+            id="home-work-section"
+            role="tabpanel"
+            aria-labelledby="home-tab-work"
+            hidden={section !== "work"}
+            tabIndex={-1}
+          >
+            <h2 className="sr-only" id="home-work-section-title">{t("home.work")}</h2>
+            {section !== "work" ? null : dataStatus === "error" ? (
               <div className="home-card home-data-state" role="alert">
                 <p>{t("home.plan.error_detail")}</p>
                 <Button variant="outline" onClick={() => void onRefresh()}>{t("home.plan.retry")}</Button>
@@ -366,31 +359,25 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                   />
                 </div>
 
-                <div className="home-slot-stack">
-                  <section className="home-card" aria-labelledby="home-ready-title">
-                    <CardHeader
-                      id="home-ready-title"
-                      title={t("home.plan.ready_work")}
-                      count={readyRest.length}
-                      more={<HomeLink className="home-link" href={tasksPath()} onOpen={() => void navigateToAppPath(tasksPath())}>{t("home.all_tasks")}</HomeLink>}
-                    />
-                    <div className="home-card-body">
-                      {readyVisible.length > 0 ? (
-                        <>
-                          {readyVisible.map((task) => (
-                            <ReadyTask key={task.id} task={task} onStart={actions.startTask} href={taskPath(task.id)} onOpen={() => onOpenTaskRecord(task.id)} />
-                          ))}
-                          {readyRest.length > READY_PREVIEW
-                            ? <ShowAllToggle count={readyRest.length} expanded={readyExpanded} onToggle={() => setReadyExpanded(!readyExpanded)} />
-                            : null}
-                        </>
-                      ) : (
-                        <p className="home-card-empty">
-                          {t(readyFocus ? "home.plan.no_more_ready" : "home.plan.none_ready")}
-                        </p>
-                      )}
-                    </div>
-                  </section>
+                <div className="home-slot-stack home-planning">
+                  {readyVisible.length > 0 && (
+                    <section className="home-card" aria-labelledby="home-ready-title">
+                      <CardHeader
+                        id="home-ready-title"
+                        title={t("home.plan.ready_work")}
+                        count={readyRest.length}
+                        more={<HomeLink className="home-link" href={tasksPath()} onOpen={() => void navigateToAppPath(tasksPath())}>{t("home.all_tasks")}</HomeLink>}
+                      />
+                      <div className="home-card-body">
+                        {readyVisible.map((task) => (
+                          <ReadyTask key={task.id} task={task} onStart={actions.startTask} href={taskPath(task.id)} onOpen={() => onOpenTaskRecord(task.id)} />
+                        ))}
+                        {readyRest.length > READY_PREVIEW
+                          ? <ShowAllToggle count={readyRest.length} expanded={readyExpanded} onToggle={() => setReadyExpanded(!readyExpanded)} />
+                          : null}
+                      </div>
+                    </section>
+                  )}
                   <UpcomingPanel
                     rows={upcoming}
                     today={today}
@@ -414,15 +401,23 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
                 </div>
               </div>
             )}
-            </section>
-          ) : (
-            <HomeStatsPanel
-              tasksHref={tasksPath()}
-              threadsHref={hrefForRoute("main")}
-              onOpenTasks={() => void navigateToAppPath(tasksPath())}
-              onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
-            />
-          )}
+          </section>
+          <section
+            id="home-usage-section"
+            role="tabpanel"
+            aria-labelledby="home-tab-usage"
+            hidden={section !== "usage"}
+            tabIndex={-1}
+          >
+            {section === "usage" && (
+              <HomeStatsPanel
+                tasksHref={tasksPath()}
+                threadsHref={hrefForRoute("main")}
+                onOpenTasks={() => void navigateToAppPath(tasksPath())}
+                onOpenThreads={() => void navigateToAppPath(hrefForRoute("main"))}
+              />
+            )}
+          </section>
         </div>
       </div>
     </section>
