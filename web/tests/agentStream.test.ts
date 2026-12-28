@@ -1391,3 +1391,45 @@ describe("segment keys", () => {
     assert.equal(segments.filter((segment) => segment.kind === "command").length, 1);
   });
 });
+
+describe("Claude stream recovery", () => {
+  const result = JSON.stringify({ type: "result", result: "Done" });
+  const assistant = JSON.stringify({ type: "assistant", message: { id: "m1", content: [{ type: "text", text: "Done" }] } });
+  const delta = JSON.stringify({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Done" } } });
+
+  it("resumes at the next JSONL frame after a truncated record", () => {
+    for (const broken of ['{"type":"stream_event","event":{"text":"unfinished', '{"type":"stream_event",', '{"type":"stream_event","event":']) {
+      const stream = new AgentStreamAccumulator("claude");
+      assert.deepEqual(stream.update(broken), []);
+      assert.deepEqual(stream.update(broken + "\n" + assistant), [{ kind: "text", text: "Done" }]);
+    }
+  });
+
+  it("does not reparse a settled turn on each follow-up delta", (t) => {
+    const stream = new AgentStreamAccumulator("claude");
+    const settled = [...Array(100).fill(assistant), result].join("\n");
+    stream.update(settled);
+    const parse = t.mock.method(JSON, "parse");
+    const messages = stream.update(settled + "\n" + delta);
+    assert.ok(parse.mock.callCount() < 10);
+    assert.deepEqual(messages.at(-1), { kind: "text", text: "Done" });
+  });
+
+  it("renders a replayed result UUID only once", () => {
+    const settled = JSON.stringify({ type: "result", result: "Done", uuid: "result-1" });
+    const turn = [assistant, settled].join("\n");
+    assert.deepEqual(parseAgentStream("claude", [turn, turn].join("\n")), parseAgentStream("claude", turn));
+  });
+
+  it("preserves identical replies from separate result-only turns", () => {
+    const turn = parseAgentStream("claude", result);
+    assert.deepEqual(parseAgentStream("claude", [result, result].join("\n")), [...turn, ...turn]);
+  });
+
+  it("does not flush buffered replay text a second time on settlement", () => {
+    const stream = new AgentStreamAccumulator("claude");
+    const replay = [delta, assistant, delta, assistant].join("\n");
+    assert.deepEqual(stream.update(replay), [{ kind: "text", text: "Done" }]);
+    assert.deepEqual(stream.update(replay + "\n" + result), parseAgentStream("claude", result));
+  });
+});

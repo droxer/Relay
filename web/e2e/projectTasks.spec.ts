@@ -1,7 +1,7 @@
 import axe from "axe-core";
 import { compareAppearance } from "./visual";
 import { measureCss } from "./cssBudget";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { ProjectRecord, ProjectSetup, RelayTaskSummary } from "../src/types";
 
 for (const scope of ["project", "computer", "intake"] as const) {
@@ -190,6 +190,15 @@ for (const mode of ["plan", "setup"] as const) {
   });
 }
 
+const startupTimeout = 15_000;
+
+async function openProjectDashboard(page: Page, theme: "light" | "dark") {
+  await page.goto("/projects/launch");
+  // The document can still show the device theme until the Account loads.
+  await expect(page.getByRole("tab", { name: "Dashboard", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: startupTimeout });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+}
+
 const projectViews = [
   [false, "light"], [false, "dark"], [true, "light"], [true, "dark"],
 ] as const;
@@ -199,8 +208,6 @@ for (const [mobile, theme] of projectViews) {
   test(`project tabs and issues board (${view})`, { tag: "@visual" }, async ({ page }) => {
     // Visits four tabs, audits accessibility, captures snapshots and reloads a Task deep link.
     test.slow();
-    // Hosted runners can hydrate a cold Project route after the document loads.
-    const startupTimeout = 15_000;
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     const stamp = "2026-09-01T00:00:00Z";
     const project = { id: "launch", name: "Autumn launch", description: "Ship the autumn release: landing page, pricing, and notes.",
@@ -261,9 +268,7 @@ for (const [mobile, theme] of projectViews) {
     });
 
     const checkCss = await measureCss(page, "project");
-    await page.goto("/projects/launch");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(page.getByRole("tab", { name: "Dashboard", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: startupTimeout });
+    await openProjectDashboard(page, theme);
     const progress = page.getByRole("group", { name: "Task summary", exact: true });
     await expect(progress).toBeVisible();
     await expect(page.getByRole("heading", { name: "Flow", exact: true })).toHaveCount(0);
@@ -430,8 +435,7 @@ for (const [mobile, theme] of projectViews) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     });
 
-    await page.goto("/projects/launch");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await openProjectDashboard(page, theme);
     const suggestions = page.getByRole("region", { name: /Suggested by your agents/ });
     await expect(suggestions).toBeVisible();
     // The lead agent manages the project; the dashboard offers no separate ask panel.

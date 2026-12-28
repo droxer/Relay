@@ -11,10 +11,11 @@ import {
   parseSequenceCursor,
   sessionEventSequence,
   sessionEventsUrl,
+  usableSessionEvent,
 } from "../lib/sessionEventStream";
 import { browserFrameSchedulerHost, createFrameScheduler } from "../lib/frameScheduler";
 import { setSessionStreamConnected } from "../lib/sessionStreamStatus";
-import { fetchSessionSnapshot, reconcileSessionSnapshot } from "../lib/sessionSnapshotQuery";
+import { fetchSessionSnapshot, reconcileRejectedCursor, reconcileSessionSnapshot } from "../lib/sessionSnapshotQuery";
 import { cacheThreadQueue, EMPTY_THREAD_QUEUE } from "../lib/threadQueue";
 import { invalidateThreadTaskState } from "./taskStateQueries";
 
@@ -41,25 +42,20 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
   const queryClient = useQueryClient();
   const [connection, setConnection] = useState(0);
   const retryDelay = useRef({ sessionId, milliseconds: FIRST_RETRY_MS });
-  const sequenceCursor = useRef<{ sessionId: string | undefined; nextSequence: number | undefined }>({
-    sessionId,
-    nextSequence: undefined,
-  });
 
   useEffect(() => {
     if (!sessionId || !enabled || typeof window === "undefined") return;
 
     if (retryDelay.current.sessionId !== sessionId) retryDelay.current = { sessionId, milliseconds: FIRST_RETRY_MS };
-    if (sequenceCursor.current.sessionId !== sessionId) {
-      sequenceCursor.current = { sessionId, nextSequence: undefined };
-    }
     const controller = new AbortController();
     queryClient.setQueryDefaults(threadDetailKey(sessionId), { gcTime: THREAD_DETAIL_GC_MS, structuralSharing: false });
     const initial = readThreadDetail(queryClient, sessionId);
     const initialSessions = initial ? [initial] : undefined;
-    const saved = sequenceCursor.current.nextSequence;
-    const cachedEnd = sessionEventSequence(initialSessions, sessionId) ?? (initial ? observedSessionEventCount(initial) : undefined);
-    const afterSequence = saved === undefined ? cachedEnd : Math.max(saved, cachedEnd ?? 0);
+    const afterSequence = sessionEventSequence(initialSessions, sessionId) ?? (initial ? observedSessionEventCount(initial) : undefined);
+    // Track continuity on this connection only. Reconnects always start at
+    // the committed cache boundary, even after a malformed message.
+    let expected = afterSequence;
+    let closed = false;
     const streamUrl = sessionEventsUrl(
       sessionId,
       lastSessionEventId(initialSessions, sessionId),
@@ -71,10 +67,8 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
 
     // Track ids we've already merged so dedup is O(1) per frame rather than a
     // linear scan of the session's growing event list on every streamed delta.
-    const cached = initial;
-    const eventIds = new SessionEventIdIndex(cached?.events ?? []);
-    const queued = new Set<string>();
-    let pending: RelayEvent[] = [];
+    const eventIds = new SessionEventIdIndex(initial?.events ?? []);
+    const pending = new Map<string, { event: RelayEvent; position?: number }>();
     // Frame-aligned when the page paints, timer-backed when it does not — a
     // backgrounded or occluded tab must still commit streamed output.
     const scheduler = createFrameScheduler(browserFrameSchedulerHost());
@@ -87,12 +81,17 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       refreshing = true;
       try {
         let snapshot = await fetchSessionSnapshot(queryClient, sessionId, { reuseRecent: eventCount > 0 });
-        // A detail request already in flight may predate this frame.
-        if (observedSessionEventCount(snapshot) < requiredCount) {
-          snapshot = await fetchSessionSnapshot(queryClient, sessionId);
-        }
-        if (readThreadDetail(queryClient, sessionId)) {
+        // A shared read may predate completion. Retry once per advancing
+        // boundary, including a terminal frame arriving during a retry.
+        let requested = 0;
+        while (readThreadDetail(queryClient, sessionId)) {
+          if (requiredCount > requested && observedSessionEventCount(snapshot) < requiredCount) {
+            requested = requiredCount;
+            snapshot = await fetchSessionSnapshot(queryClient, sessionId);
+            continue;
+          }
           await reconcileSessionSnapshot(queryClient, snapshot);
+          if (requiredCount <= Math.max(requested, observedSessionEventCount(snapshot))) break;
         }
       } catch {
         // The normal detail poll remains the fallback if this read fails.
@@ -103,9 +102,17 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
     };
 
     const flush = () => {
-      if (pending.length === 0) return;
-      const events = pending;
-      pending = [];
+      if (pending.size === 0) return;
+      // HTTP catch-up can replace the window between receipt and paint.
+      // Older ids may no longer be present in the compact event index.
+      const detail = queryClient.getQueryData<RelaySession>(threadDetailKey(sessionId));
+      const end = detail ? observedSessionEventCount(detail) : 0;
+      const events: RelayEvent[] = [];
+      for (const { event, position } of pending.values()) {
+        if (position === undefined || position > end) events.push(event);
+      }
+      pending.clear();
+      if (!events.length) return;
       const merged = queryClient.setQueryData<RelaySession>(threadDetailKey(sessionId), (cached) => {
         const current = readThreadDetail(queryClient, sessionId) ?? cached;
         return mergeSessionEventsIntoSessions(current ? [current] : undefined, sessionId, events,
@@ -136,10 +143,10 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
         if (session && (terminal || workChanged)) invalidateThreadTaskState(queryClient, session);
         if (session && (terminal || runFinished)) void refreshSnapshot(observedSessionEventCount(session));
       }
-      for (const event of events) queued.delete(event.id);
     };
 
     const close = () => {
+      closed = true;
       source.close();
       // Frames already received belong to the cache even if the Thread
       // settles or the reader leaves before the browser paints.
@@ -148,65 +155,73 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       setSessionStreamConnected(false, sessionId);
     };
 
-    const enqueue = (events: RelayEvent[]) => {
-      for (const event of events) {
-        if (!event?.id || eventIds.has(event.id) || queued.has(event.id)) continue;
-        queued.add(event.id);
-        pending.push(event);
+    const enqueue = (message: MessageEvent<string>, batch: boolean) => {
+      if (closed) return;
+      const next = parseSequenceCursor(message.lastEventId);
+      if (next === undefined && message.lastEventId?.startsWith("seq:")) {
+        reconnect(false);
+        return;
       }
-      if (pending.length > 0) scheduler.request(flush);
+      if (next !== undefined && expected !== undefined && next <= expected) return;
+      let events: RelayEvent[];
+      try {
+        const payload = JSON.parse(message.data);
+        events = batch ? payload.events : [payload];
+      } catch {
+        if (next !== undefined) reconnect(false);
+        return;
+      }
+      if (!Array.isArray(events) || !events.length) {
+        if (next !== undefined) reconnect(false);
+        return;
+      }
+      const start = next === undefined ? undefined : next - events.length;
+      if (start !== undefined && (start < 0 || (expected !== undefined && start > expected))) {
+        reconnect(false);
+        return;
+      }
+      for (const [index, event] of events.entries()) {
+        const position = start === undefined ? undefined : start + index + 1;
+        if (position !== undefined && expected !== undefined && position <= expected) continue;
+        if (!usableSessionEvent(event, sessionId) || eventIds.has(event.id) || pending.has(event.id)) {
+          if (position === undefined) continue;
+          reconnect(false);
+          return;
+        }
+        pending.set(event.id, { event, position });
+        if (position !== undefined) expected = position;
+        else if (expected !== undefined) expected++;
+      }
+      if (pending.size > 0) scheduler.request(flush);
     };
 
-    source.onmessage = (message) => {
-      const nextSequence = parseSequenceCursor(message.lastEventId);
-      if (nextSequence !== undefined) {
-        sequenceCursor.current = { sessionId, nextSequence };
-      }
-      if (!message.data) return;
+    source.onmessage = message => enqueue(message, false);
+    source.addEventListener("batch", message => enqueue(message as MessageEvent<string>, true));
+    const catchUp = (event: Event) => {
+      if (closed) return;
+      let version: number | undefined;
       try {
-        enqueue([JSON.parse(message.data) as RelayEvent]);
+        version = JSON.parse((event as MessageEvent<string>).data).version;
       } catch {
-        // Ignore malformed frames; the list poll still reconciles state.
+        // An unreadable control frame still warrants an ordinary refresh.
       }
+      if (event.type === "rewind") pending.clear();
+      reconnect(true, version);
     };
-
-    source.addEventListener("rewind", (event) => {
-      pending = [];
-      queued.clear();
-      scheduler.cancel();
-      try {
-        const payload = JSON.parse((event as MessageEvent<string>).data) as { nextSequence?: number };
-        sequenceCursor.current = {
-          sessionId,
-          nextSequence: typeof payload.nextSequence === "number" ? payload.nextSequence : 0,
-        };
-      } catch {
-        sequenceCursor.current = { sessionId, nextSequence: 0 };
-      }
-      void refreshSnapshot(0);
-    });
-
-    source.addEventListener("batch", (message) => {
-      if (!(message as MessageEvent<string>).data) return;
-      try {
-        const payload = JSON.parse((message as MessageEvent<string>).data) as { events?: RelayEvent[] };
-        if (Array.isArray(payload.events)) enqueue(payload.events);
-      } catch {
-        // Ignore malformed frames; the summary poll and detail fetch reconcile state.
-      }
-    });
+    source.addEventListener("rewind", catchUp);
 
     // The server emits `done` before closing terminal sessions and long-lived
     // timeout windows. Only terminal sessions should stop reconnecting; active
     // runs should let EventSource reconnect with its last event id.
     source.addEventListener("done", (event) => {
+      if (closed) return;
       let status: RelaySession["status"] | undefined;
       try {
         const data = JSON.parse((event as MessageEvent<string>).data) as { status?: RelaySession["status"] };
         status = data.status;
       } catch {
-        // Unknown control frames should not loop forever.
-        close();
+        // A damaged control frame cannot establish that the Thread settled.
+        reconnect(false);
         return;
       }
       if (isTerminalSessionStatus(status)) {
@@ -218,10 +233,10 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
     // failed handshakes. Resume from the last committed event, not a dropped frame.
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let stableTimer: ReturnType<typeof setTimeout> | undefined;
-    const reconnect = (catchup: boolean) => {
+    const reconnect = (catchup: boolean, version?: number) => {
+      if (closed) return;
       clearTimeout(stableTimer);
       close();
-      if (reconnectTimer !== undefined) return;
       const delay = retryDelay.current.milliseconds;
       retryDelay.current.milliseconds = Math.min(MAX_RETRY_MS, delay * 2);
       const retry = () => {
@@ -234,10 +249,13 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       // HTTP remains a fallback when SSE itself is unavailable. Also lets us
       // distinguish a temporary outage from revoked access or a deleted thread.
       void fetchSessionSnapshot(queryClient, sessionId, { reuseRecent: !catchup }).then(async snapshot => {
-        const merged = await reconcileSessionSnapshot(queryClient, snapshot, controller.signal);
+        controller.signal.throwIfAborted();
+        const reset = initial && version !== undefined && Number.isSafeInteger(version) && version >= 0
+          && version < observedSessionEventCount(initial)
+          && reconcileRejectedCursor(queryClient, snapshot, initial, version);
+        const merged = reset ? snapshot : await reconcileSessionSnapshot(queryClient, snapshot, controller.signal);
         if (catchup && !controller.signal.aborted) {
           clearTimeout(reconnectTimer);
-          if (merged) sequenceCursor.current = { sessionId, nextSequence: observedSessionEventCount(merged) };
           retry();
         }
         if (!controller.signal.aborted && merged && !sessionTrailsSummary(merged) && snapshot.transcriptRevision) {
@@ -255,11 +273,9 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       });
     };
     source.onerror = () => reconnect(false);
-    source.addEventListener("snapshot", () => {
-      source.onerror = null;
-      reconnect(true);
-    });
+    source.addEventListener("snapshot", catchUp);
     source.onopen = () => {
+      if (closed) return;
       clearTimeout(stableTimer);
       stableTimer = setTimeout(() => { retryDelay.current.milliseconds = FIRST_RETRY_MS; }, STABLE_STREAM_MS);
       setSessionStreamConnected(true, sessionId);
