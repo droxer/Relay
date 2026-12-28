@@ -75,15 +75,6 @@ const PROJECT_TAB_LABEL: Record<ProjectPageTab, string> = {
   settings: "project.settings_tab",
 };
 
-const PROJECT_TAB_SUBTITLE: Partial<Record<ProjectPageTab, string>> = {
-  dashboard: "project.dashboard_subtitle",
-  members: "project.members_subtitle",
-  tasks: "project.tasks_subtitle",
-  discussions: "project.discussions_subtitle",
-  automations: "project.automations_subtitle",
-  settings: "project.settings_subtitle",
-};
-
 export function ProjectWorkspacePage({
   project,
   agents,
@@ -256,7 +247,6 @@ export function ProjectWorkspacePage({
   const leadMember = project.members.find(member => member.agentId === project.botAgentId);
   const leadAgent = lead === undefined ? agents.find(agent => agent.id === project.botAgentId) : lead ?? undefined;
   const canDiscussWithLead = canDiscuss && leadMember && projectMemberState(leadMember, leadAgent).enabled;
-  const subtitleKey = PROJECT_TAB_SUBTITLE[pageTab];
   const loadingTab = <DetailSkeleton variant="section" label={t("project.loading")} />;
 
   return (
@@ -278,7 +268,6 @@ export function ProjectWorkspacePage({
             {project.name}
           </span>
         )}
-        subtitle={subtitleKey ? t(subtitleKey) : undefined}
         titleVariant="record"
         layout="stacked"
         actions={(

@@ -47,17 +47,19 @@
   }
 }
 
-/* A soft fill with a crisp hairline edge: the side already says whose turn it
-   is, and the structural hairline keeps the bubble clearly legible across both
-   registers so user prompts act as landmarks when scanning long threads. */
 .msg-user .turn-body {
   width: fit-content;
   max-width: min(85%, 48rem);
   gap: var(--sp-1);
   padding: var(--sp-2) var(--sp-4);
   background: var(--surface-2);
-  border: var(--hairline);
   border-radius: var(--radius-container);
+}
+
+@media (forced-colors: active) {
+  .msg-user .turn-body {
+    border: var(--stroke-w) solid CanvasText;
+  }
 }
 
 /* Wide editorial workbench: pair the user prompt with a quiet left speaker

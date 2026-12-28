@@ -189,20 +189,6 @@ html[data-theme="light"] .sidenav-panel {
   padding: var(--sp-2) 0 0;
 }
 
-.sidenav-bottom-sep {
-  width: var(--sp-5);
-  height: var(--sp-hairline);
-  margin: var(--sp-1) 0;
-  background: var(--line-1);
-  flex-shrink: 0;
-}
-
-.sidenav-panel[data-expanded="true"] .sidenav-bottom-sep {
-  width: var(--sp-hairline);
-  height: var(--icon-sm);
-  margin: 0 var(--sp-0-5);
-}
-
 /* `padding: 0` is load-bearing: these <Button> primitives carry Tailwind
    inline padding on their default size tier, which floors the square ~18px
    wider than the width declared here. */

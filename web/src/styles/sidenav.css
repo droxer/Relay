@@ -139,6 +139,20 @@
   color: var(--ink-1);
 }
 
+@media (width > 820px) {
+  .sidenav-btn.active::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--sp-1-5);
+    inset-inline-start: 0;
+    border-inline-start: 2px solid var(--signature);
+  }
+}
+
+.sidenav-panel :is(.sidenav-btn, .sidenav-search, .sidenav-header-btn):focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
 .sidenav-panel .sidenav-btn[data-nav="logout"]:hover {
   color: var(--err);
   background: var(--row-hover);

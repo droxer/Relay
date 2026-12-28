@@ -3,7 +3,8 @@
   .dashboard {
     display: grid;
     align-content: start;
-    gap: var(--sp-6);
+    gap: var(--sp-4);
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     padding: var(--sp-5) var(--page-gutter) var(--sp-7);
   }
@@ -15,12 +16,40 @@
     margin: 0;
   }
 
-  /* The person's cross-project load: one quiet line, link on the right. */
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+    padding: var(--sp-4);
+    background: var(--surface-1);
+    border: var(--hairline);
+    border-radius: var(--r-3);
+  }
+
+  .overview:has(> .actions:only-child:empty),
+  .actions:empty {
+    display: none;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    align-items: center;
+  }
+
+  .actions > .card {
+    flex-basis: 100%;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
   .capacity {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    flex: 1 1 auto;
     gap: var(--sp-2) var(--sp-3);
     color: var(--ink-2);
     font: var(--type-body);
@@ -31,20 +60,12 @@
     margin: 0;
   }
 
-  .capacity button {
-    color: var(--ink-1);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-
   .progress {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-6);
     min-width: 0;
-    padding-block: var(--sp-3);
-    border-block: var(--hairline-soft);
     color: var(--ink-3);
     font: var(--type-meta);
     letter-spacing: var(--type-meta-track);
@@ -284,6 +305,28 @@
     line-clamp: 2;
     font: var(--type-body-sm);
     color: var(--ink-3);
+  }
+
+  @media (max-width: 820px) {
+    .overview {
+      padding: var(--sp-3);
+      gap: var(--sp-3);
+    }
+
+    .progressCounts {
+      display: grid;
+      width: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .progressCounts div {
+      justify-content: space-between;
+    }
+
+    .attentionRow,
+    .actions [data-slot="button"] {
+      min-height: var(--touch-target);
+    }
   }
 
   @media (max-width: 900px) {

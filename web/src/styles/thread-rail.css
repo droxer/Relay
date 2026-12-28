@@ -59,11 +59,6 @@
   color: var(--ink-3);
 }
 
-/* The <ul> that holds each attention/date group's rows. Framed with a crisp
-   outer hairline and softer internal dividers — the same grammar as
-   .project-discussions — so every task or conversation reads as a distinct
-   row without needing heavy card chrome. No overflow: hidden so keyboard
-   focus rings on rows are never clipped; the end rows carry the inner radius. */
 .conversation-rows {
   display: flex;
   flex-direction: column;
@@ -71,8 +66,6 @@
   min-width: 0;
   margin: 0;
   padding: 0;
-  border: var(--hairline);
-  border-radius: var(--r-3);
   list-style: none;
 }
 

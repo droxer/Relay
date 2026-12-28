@@ -107,7 +107,7 @@
 }
 
 /* =================== status and activity sections =================== */
-.conversation-group + .conversation-group {
+.conversation-list .conversation-group + .conversation-group {
   margin-top: var(--sp-4);
 }
 
@@ -121,17 +121,6 @@
   color: var(--ink-3);
 }
 
-/* No pip on the group label: every row beneath it already carries its own,
-   and a second warn dot one line above the first said the same thing twice.
-   The label stays muted so status hue reads only as a row pip. */
-.conversation-group[data-tone="attn"] .conversation-group-label {
-  color: var(--ink-3);
-}
-
 .conversation-group-count {
   color: var(--ink-4);
-}
-
-.conversation-group[data-tone="idle"] + .conversation-group[data-tone="idle"] {
-  margin-top: var(--sp-3);
 }

@@ -33,23 +33,22 @@
      in shell.css; only the row's own sizing and ink live here. */
   align-items: stretch;
   contain-intrinsic-size: auto 57px;
-  border-radius: 0;
-  background: transparent;
   color: var(--ink-1);
 }
 
-.conversation-row:first-child {
-  border-start-start-radius: calc(var(--r-3) - var(--sp-hairline));
-  border-start-end-radius: calc(var(--r-3) - var(--sp-hairline));
+.conversation-row[data-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--sp-2);
+  inset-inline-start: 0;
+  border-inline-start: var(--accent-bar-w) solid var(--signature);
+  pointer-events: none;
 }
 
-.conversation-row:last-child {
-  border-end-start-radius: calc(var(--r-3) - var(--sp-hairline));
-  border-end-end-radius: calc(var(--r-3) - var(--sp-hairline));
-}
-
-.conversation-row + .conversation-row {
-  border-top: var(--hairline-soft);
+@media (forced-colors: active) {
+  .conversation-row[data-selected="true"]::before {
+    border-color: Highlight;
+  }
 }
 
 /* Full-width inner button — carries the grid layout and all interactive content */
@@ -59,10 +58,7 @@
   align-items: center;
   flex: 1;
   min-width: 0;
-  /* Tighter vertical padding inside the hairline-divided group keeps title
-     and meta cohesive within each row while letting the divider separate
-     neighboring items. */
-  min-height: calc(var(--sp-2) * 2 + var(--sp-5));
+  min-height: var(--touch-target);
   /* Geometry beats the Button base utilities: h-(--control-h) would pin the
      row at 40px and clip the meta line (the same override
      .agents-roster-row-select and .teams-list-row-select already carry). */
@@ -85,9 +81,6 @@
   margin-inline-start: auto;
   --stack-ground: var(--surface-2);
 }
-
-/* Selection (wash + leading accent bar) comes from `.rail-row` in
-   tokens/base.css — one definition shared with the agents and teams rails. */
 
 /* <RelayEmptyState> in a 360px rail: the component's --sp-8/--sp-7 padding
    is sized for a full pane and would leave the title two words wide here. */

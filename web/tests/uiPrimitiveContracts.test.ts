@@ -327,6 +327,12 @@ describe("UI primitive contracts", () => {
   });
 });
 
+it("uses the shared compact underline for Home sections", () => {
+  const css = readStyleSource(resolve("web/src/styles/workspace-tabs.css"));
+  assert.match(css, /\.home-section-tab,[^{]*\{[^}]*min-height: var\(--control-h-sm\);[^}]*border-bottom: 2px solid transparent;/);
+  assert.match(css, /\.home-section-tab\[aria-selected="true"\],[^{]*\{[^}]*border-bottom-color: var\(--signature\);/);
+});
+
 describe("segmented controls", () => {
   // A two-way choice reads by its selected segment standing off its track.
   // The track was --surface-1 and the pick --surface-0: #ffffff vs #fafafa in
@@ -335,7 +341,6 @@ describe("segmented controls", () => {
     ["admin-v2-provision.css", ".adm-profile-segment", `.adm-profile-segment-btn[data-active="true"]`],
     ["view-toggle.css", ".view-toggle", `.view-toggle-btn[data-active="true"]`],
     ["roster-select.css", ".roster-tabs", `.roster-tab[aria-checked="true"]`],
-    ["home-overview.css", ".home-sections", `.home-section-tab[aria-selected="true"]`],
   ] as const;
 
   it("raises the selected segment off a recessed track in both registers", async () => {

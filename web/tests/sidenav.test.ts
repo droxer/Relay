@@ -139,16 +139,11 @@ describe("sidenav footer", () => {
   };
 
   it("wraps the expanded footer row instead of clipping squares past the rail edge", () => {
-    // Seven 28px squares need 220px; the open rail leaves ~196px inside its
-    // padding (and less once dragged toward its 180px floor).
     const footer = rule(readWeb("src/styles/sidenav.css"), `.sidenav-panel[data-expanded="true"] .sidenav-bottom`);
     assert.match(footer, /flex-wrap: wrap;/);
   });
 
   it("keeps every footer square on one line down to the rail's floor", () => {
-    // Lines break on the flex basis, so the squares wrap on a 24px basis and
-    // grow back to 32px: six fit the 164px row at the 180px floor, where a
-    // larger basis stranded admin + collapse on a second line.
     const css = readWeb("src/styles/sidenav.css");
     const square = rule(css, `.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn`);
     assert.match(square, /flex: 1 1 var\(--control-h-2xs\);/);
@@ -163,6 +158,11 @@ describe("sidenav footer", () => {
     assert.match(row, /flex: 1 0 100%;/);
     assert.match(row, /order: -1;/);
     assert.match(readWeb("src/components/SideNav.tsx"), /className="sidenav-onboarding-label"[^>]*>\{t\("onboarding\.eyebrow"\)\}/);
+  });
+
+  it("distinguishes the active desktop route from hover", () => {
+    const css = readWeb("src/styles/sidenav.css");
+    assert.match(rule(css, ".sidenav-btn.active::before"), /border-inline-start: 2px solid var\(--signature\);/);
   });
 
   it("places search and collapse as borderless header icon buttons in the open rail", () => {

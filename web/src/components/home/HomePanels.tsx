@@ -84,9 +84,9 @@ export function ProjectsPanel({ rows, nextLabel, hrefFor, onOpen, allHref, onOpe
                 </span>
                 <span className="home-project-facts">
                   <span>{t("home.task_count", { count: row.total })}</span>
-                  {row.progress.running ? <span data-tone="live">{t("home.running_count", { count: row.progress.running })}</span> : null}
-                  {row.waitingOnYou ? <span data-tone="warn">{t("home.waiting_count", { count: row.waitingOnYou })}</span> : null}
-                  {row.progress.blocked ? <span data-tone="err">{t("home.blocked_count", { count: row.progress.blocked })}</span> : null}
+                  {row.progress.running ? <span>{t("home.running_count", { count: row.progress.running })}</span> : null}
+                  {row.waitingOnYou ? <span>{t("home.waiting_count", { count: row.waitingOnYou })}</span> : null}
+                  {row.progress.blocked ? <span>{t("home.blocked_count", { count: row.progress.blocked })}</span> : null}
                 </span>
                 <span className="home-project-next">{nextLabel(row)}</span>
               </HomeLink>
@@ -113,7 +113,7 @@ export function RunningPanel({ rows, title, agentName, computerName, elapsed, hr
   if (rows.length === 0) return null;
   const more = <HomeLink className="home-link" href={allHref} onOpen={onOpenAll}>{t("home.all_threads")}</HomeLink>;
   return (
-    <section className="home-card" aria-labelledby="home-running-title">
+    <section className="home-card home-running" aria-labelledby="home-running-title">
       <CardHeader id="home-running-title" title={t("home.running_now")} count={rows.length} more={more} />
       <ul className="home-list m-0 p-0 list-none home-runs">
         {rows.map((row) => {
@@ -127,7 +127,7 @@ export function RunningPanel({ rows, title, agentName, computerName, elapsed, hr
                   <span className="home-run-title truncate primary-label">{title(row)}</span>
                   <span className="home-run-sub truncate meta-text">
                     {[agent, computer].filter(Boolean).join(" · ")}
-                    {row.paused ? <span className="home-run-paused"> · {t("home.paused_for_permission")}</span> : null}
+                    {row.paused ? <> · {t("home.paused_for_permission")}</> : null}
                   </span>
                 </span>
                 <span className="home-run-time meta-text tnum">{elapsed(row.startedAt)}</span>

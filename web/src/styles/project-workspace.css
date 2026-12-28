@@ -12,8 +12,7 @@
      display:none), matching the other routes' clip-not-remove treatment.
      Only the title clips: the record facts share its row and stay visible. */
   .project-workspace-page .page-header-kicker,
-  .project-workspace-page .page-header-title,
-  .project-workspace-page .page-header-subtitle {
+  .project-workspace-page .page-header-title {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -23,6 +22,10 @@
     clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
+  }
+
+  .project-workspace-page .page-header-lead {
+    max-width: 100%;
   }
 
   .project-workspace-page .page-header-toolbar {
@@ -49,6 +52,22 @@
     width: 100%;
     flex-wrap: nowrap;
   }
+}
+
+/* Above the shared phone strip breakpoint a project can still overflow
+   with seven translated sections. Keep the scroll edges on the list. */
+@media (640px < width <= 820px) {
+  .project-workspace-page [data-strip] {
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient( /* taste-skill-ignore */
+      to right, transparent, black var(--strip-start, 0%),
+      black calc(100% - var(--strip-end, 0%)), transparent
+    );
+  }
+
+  .project-workspace-page [data-more-start] { --strip-start: var(--sp-8); }
+  .project-workspace-page [data-more-end] { --strip-end: var(--sp-8); }
 }
 
 /* Dashboard, Members, and Settings panels take the height under the header
@@ -78,25 +97,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A landscape phone keeps the desktop shell, and the record header took
-   most of its 390px height, leaving the file a 150px window. The subtitle
-   restates the active tab, so it recedes to a screen-reader clip (as the
-   phone tier does) and the header gives back its vertical padding. */
 @media (max-height: 500px) {
   .project-workspace-page .page-header {
-    padding-block: var(--sp-2);
-  }
-
-  .project-workspace-page .page-header-subtitle {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: calc(-1 * var(--stroke-w));
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
+    padding-block: var(--sp-2) 0;
   }
 
   .project-workspace-page .page-header-toolbar {

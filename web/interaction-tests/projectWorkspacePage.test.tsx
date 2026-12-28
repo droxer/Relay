@@ -62,6 +62,8 @@ beforeEach(() => {
 it("opens on the Dashboard, listed first", () => {
   renderPage(project());
   const tabs = screen.getAllByRole("tab");
+  expect(document.querySelector(".project-workspace-page .page-header-subtitle")).toBeNull();
+  expect(tabs[0].closest("[data-strip]")).not.toBeNull();
   expect(tabs[0].textContent).toBe("project.dashboard_tab");
   expect(screen.getByRole("tab", { name: "project.dashboard_tab", selected: true })).toBeTruthy();
   expect(document.querySelector(`.${dashboardStyles.dashboard}`)).not.toBeNull();
@@ -534,6 +536,7 @@ it("creates a private bot from the dashboard without opening Collaboration", asy
   renderPage(record);
   fireEvent.click(screen.getByRole("button", { name: "project_manager.assign_role" }));
   const name = await screen.findByRole("textbox", { name: /project_manager.bot_name/ });
+  expect(screen.getByText("project_manager.bot_hint")).toBeTruthy();
   await waitFor(() => expect(name.hasAttribute("disabled")).toBe(false));
   fireEvent.change(name, { target: { value: "Atlas" } });
   const save = screen.getByRole<HTMLButtonElement>("button", { name: "project.member_save" });

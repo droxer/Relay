@@ -227,6 +227,26 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
           </div>
         ) : null}
       </div>
+      {!compactRail && !sidenavExpanded ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className="sidenav-btn sidenav-toggle"
+          data-nav="collapse"
+          aria-label={t("nav.expand_sidebar")}
+          onClick={() => {
+            hideNavTooltip();
+            setSidenavExpanded(true);
+          }}
+          onMouseEnter={(e) => showNavTooltip(t("nav.expand_sidebar"), e.currentTarget, true)}
+          onMouseLeave={hideNavTooltip}
+          onFocus={(e) => showNavTooltip(t("nav.expand_sidebar"), e.currentTarget, true)}
+          onBlur={hideNavTooltip}
+        >
+          <NavSidebarExpand size={ICON.lg} />
+          <span className="sr-only">{t("nav.expand")}</span>
+        </Button>
+      ) : null}
       {!sidenavExpanded ? (
         <button
           type="button"
@@ -530,7 +550,6 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             <span className="sr-only">{t("nav.admin")}</span>
           </a>
         ) : null}
-        <span className="sidenav-bottom-sep" aria-hidden="true" />
         <Button
           type="button"
           variant="ghost"
@@ -549,26 +568,6 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
           <NavLogout size={ICON.lg} />
           <span className="sr-only">{t("nav.logout")}</span>
         </Button>
-        {!compactRail && !sidenavExpanded ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="sidenav-btn sidenav-toggle"
-            data-nav="collapse"
-            aria-label={t("nav.expand_sidebar")}
-            onClick={() => {
-              hideNavTooltip();
-              setSidenavExpanded(true);
-            }}
-            onMouseEnter={(e) => showNavTooltip(t("nav.expand_sidebar"), e.currentTarget, true)}
-            onMouseLeave={hideNavTooltip}
-            onFocus={(e) => showNavTooltip(t("nav.expand_sidebar"), e.currentTarget, true)}
-            onBlur={hideNavTooltip}
-          >
-            <NavSidebarExpand size={ICON.lg} />
-            <span className="sr-only">{t("nav.expand")}</span>
-          </Button>
-        ) : null}
       </div>
       {isAdmin && !CHANNELS_ENABLED && setupOpen && (
         <Drawer open title={t("nav.channels")} kicker={t("nav.infra")} onClose={() => setSetupOpen(false)}>

@@ -659,13 +659,51 @@ test("reveals all ready work without leaving Home", async ({page}) => {
  await expect(panel.locator(".home-ready-row")).toHaveCount(3);
 });
 
-test("phone users can jump to Upcoming before the queue", async ({page}) => {
- await serve(page,"dark");await page.setViewportSize({width:375,height:812});await page.goto("/home");
- const link=page.getByRole("navigation",{name:"Jump to your work"}).getByRole("link",{name:/Upcoming/});
- await expect(link).toBeVisible();
- const height=await link.evaluate(el=>el.getBoundingClientRect().height);expect(height).toBeGreaterThanOrEqual(44);
- await link.click();
- await expect(page.getByRole("heading",{name:"Upcoming",exact:true})).toBeInViewport();
+test("the narrow desktop rail keeps a single footer row and a visible active marker", async ({ page }) => {
+  await serve(page, "light");
+  await page.addInitScript(() => {
+    localStorage.setItem("relay-web.sidenavExpanded", "true");
+    localStorage.setItem("relay-web.sidenavWidth", "180");
+  });
+  await page.goto("/home");
+  const rail = page.locator(".sidenav-panel");
+  await expect(rail).toHaveCSS("width", "180px");
+  const active = rail.locator('[aria-current="page"]');
+  await expect(active).toBeVisible();
+  const marker = () => active.evaluate(el => getComputedStyle(el, "::before").borderInlineStartWidth);
+  expect(await marker()).toBe("2px");
+  const footer = rail.locator(".sidenav-bottom .sidenav-btn:visible");
+  const tops = await footer.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+  expect(tops.length).toBeGreaterThan(1);
+  expect(new Set(tops).size).toBe(1);
+  await rail.locator('[data-nav="collapse"]').click();
+  const expand = rail.locator('.sidenav-brand-row + [data-nav="collapse"]');
+  await expect(expand).toBeVisible();
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  expect(await marker()).toBe("2px");
+  await expand.press("Enter");
+  await expect(rail).toHaveAttribute("data-expanded", "true");
+});
+
+test("Home exposes the focus item directly and keeps touch targets on phones", async ({ page }) => {
+  await serve(page, "dark");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/home");
+  const selected = page.locator('.home-section-tab[aria-selected="true"]');
+  await expect(selected).toHaveCSS("height", "32px");
+  await expect(selected).toHaveCSS("border-bottom-width", "2px");
+  await expect(page.locator(".home-focus")).toHaveCSS("border-inline-start-width", "3px");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.getByRole("navigation", { name: "Jump to your work" })).toHaveCount(0);
+  await expect(page.locator(".home-focus")).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Upcoming", exact: true })).toBeAttached();
+  const tabs = page.locator(".sidenav-panel .sidenav-btn:visible");
+  await expect(tabs).toHaveCount(5);
+  for (const target of await page.locator(".home-section-tab, .sidenav-panel .sidenav-btn:visible").all()) {
+    const box = await target.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("a first-run account is pointed at setup, not told it is caught up", async ({page}) => {

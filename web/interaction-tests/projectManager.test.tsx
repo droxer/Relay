@@ -65,12 +65,12 @@ it.each([false,true])('keeps the Project Bot visible on the dashboard with tasks
  const view=wrap(<ProjectDashboard tasks={tasks} onOpenRecord={vi.fn()} onOpenBoard={vi.fn()}
   steward={<ProjectManagerLine project={managed()} agents={[ada]} onManage={onManage} />} />);
  const lead=screen.getByRole('group',{name:'project.roles.project_manager'});
- expect(within(lead).getByText('project_manager.bot_hint')).toBeTruthy();
+ expect(within(lead).queryByText('project_manager.bot_hint')).toBeNull();
  expect(within(lead).queryByRole('group',{name:'nav.channels'})).toBeNull();
  expect(lead.querySelector('a')?.textContent).toBe('Ada');
- expect(view.container.querySelector(`.${dashboardStyles.dashboard}`)?.firstElementChild).toBe(lead);
+ expect(view.container.querySelector(`.${dashboardStyles.overview}`)?.firstElementChild).toBe(lead);
  expect(hasTasks?screen.getByRole('group',{name:'backlog.metrics'}):screen.getByText('project.dashboard_empty')).toBeTruthy();
- fireEvent.click(screen.getByRole('button',{name:'project_manager.assign_role'}));
+ fireEvent.click(screen.getByRole('button',{name:'nav.manage'}));
  expect(onManage).toHaveBeenCalledOnce();
 });
 
@@ -84,7 +84,7 @@ it('names the Project Bot on the dashboard and offers no discussion unless asked
  expect(api.get).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('link',{name:'Ada'}));
  expect(nav).toHaveBeenCalledWith('/agents/a');
- fireEvent.click(screen.getByRole('button',{name:'project_manager.assign_role'}));
+ fireEvent.click(screen.getByRole('button',{name:'nav.manage'}));
  expect(onManage).toHaveBeenCalled();
 });
 
@@ -271,7 +271,7 @@ it('says when the role is open, and when its holder cannot work',()=>{
  view.unmount();
  wrap(<ProjectManagerLine project={managed({enabled:false})} agents={[ada]} />);
  expect(screen.getByText('project.member_disabled')).toBeTruthy();
- expect(screen.queryByRole('button',{name:'project_manager.change'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'nav.manage'})).toBeNull();
 });
 
 it('allows editing and selecting proposal items before applying the exact batch',async()=>{
