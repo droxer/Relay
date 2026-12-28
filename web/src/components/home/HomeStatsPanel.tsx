@@ -3,11 +3,16 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import type { HomeStatsPeriod } from "../../api-client/home";
+import {
+  dashboardPresetRange,
+  type DashboardDateRange,
+  type DashboardRange,
+  type DashboardRangeSelection,
+} from "../../lib/dashboardRange";
 import { formatCompact } from "../../lib/compactNumber";
-import { formatStatsWindow, HOME_STATS_PERIODS } from "../../lib/homeStats";
 import { useHomeStats } from "../../hooks/useHomeStats";
 import { runtimeLabel } from "../../lib/runtimeLabel";
+import { DashboardRangePicker } from "../DashboardRangePicker";
 import { HomeRuntimeDistribution } from "./HomeRuntimeDistribution";
 import { HomeLink } from "./HomePanels";
 import { HomeTokenChart } from "./HomeTokenChart";
@@ -28,10 +33,11 @@ export function HomeStatsPanel({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? "en";
 
-  const [period, setPeriod] = useState<HomeStatsPeriod>("week");
+  const [preset, setPreset] = useState<DashboardRangeSelection>("today");
+  const [customRange, setCustomRange] = useState<DashboardDateRange>(() => dashboardPresetRange("today"));
+  const range: DashboardRange = preset === "custom" ? customRange : preset === "all" ? "all" : dashboardPresetRange(preset);
   const [runtime, setRuntime] = useState<string>();
-  const { data: stats, isLoading, isFetching, isError, refetch } = useHomeStats(period, runtime);
-  const windowLabel = formatStatsWindow(stats?.startDate, stats?.endDate, locale);
+  const { data: stats, isLoading, isFetching, isError, refetch } = useHomeStats(range, runtime);
 
   const tasksMeta = stats
     ? stats.period === "all"
@@ -105,36 +111,28 @@ export function HomeStatsPanel({
       aria-labelledby="home-tab-usage"
       tabIndex={-1}
     >
-      <header className="home-stats-heading inline-cluster">
+      <header className="home-stats-heading">
         <h2 className="sr-only" id="home-usage-section-title">{t("home.stats.title")}</h2>
-        <span className="home-stats-window meta-text tnum">{windowLabel ?? t(`home.stats.period_${stats?.period ?? period}`)}</span>
-        <div
-          className="home-stats-periods tnum"
-          role="group"
-          aria-label={t("home.stats.period_label")}
-        >
-          {HOME_STATS_PERIODS.map((option) => (
+        <DashboardRangePicker
+          preset={preset}
+          range={range}
+          fallbackPreset="today"
+          onPreset={(next) => {
+            if (next === "custom") setCustomRange(range === "all" ? dashboardPresetRange("today") : range);
+            setPreset(next);
+          }}
+          onApply={setCustomRange}
+          trailing={runtime ? (
             <button
-              key={option}
               type="button"
-              className="home-stats-period"
-              aria-pressed={period === option}
-              onClick={() => setPeriod(option)}
+              className="home-active-filter inline-cluster"
+              aria-label={t("home.stats.clear_filter", { runtime: runtimeLabel(runtime) })}
+              onClick={() => setRuntime(undefined)}
             >
-              {t(`home.stats.period_${option}`)}
+              {runtimeLabel(runtime)} <span aria-hidden="true">×</span>
             </button>
-          ))}
-        </div>
-        {runtime && (
-          <button
-            type="button"
-            className="home-active-filter inline-cluster"
-            aria-label={t("home.stats.clear_filter", { runtime: runtimeLabel(runtime) })}
-            onClick={() => setRuntime(undefined)}
-          >
-            {runtimeLabel(runtime)} <span aria-hidden="true">×</span>
-          </button>
-        )}
+          ) : null}
+        />
       </header>
       <div data-updating={isFetching && stats ? "true" : undefined} aria-busy={isFetching}>
         {isError ? (

@@ -95,15 +95,20 @@ async function serve(page: Page, theme: Theme, onboarding: Record<string, string
       body = { user: user() };
     }
     if (path.endsWith("/home/stats")) {
-      const period = new URL(request.url()).searchParams.get("period") ?? "week";
-      const runtime = new URL(request.url()).searchParams.get("runtime");
+      const params = new URL(request.url()).searchParams;
+      const start = params.get("start");
+      const end = params.get("end");
+      const allTime = params.get("all_time") === "true" || params.get("period") === "all";
+      const spanDays = start && end ? Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1 : null;
+      const period = allTime ? "all" : spanDays === 1 ? "today" : spanDays === 30 ? "30d" : params.get("period") ?? (start && end ? "custom" : "week");
+      const runtime = params.get("runtime");
       const multiplier = period === "all" ? 4 : period === "30d" ? 2 : 1;
       const todayIso = isoDay(new Date(now));
       const yesterdayIso = isoDay(yesterday);
       body = {
         period, runtime,
-        startDate: period === "all" ? null : period === "today" ? todayIso : yesterdayIso,
-        endDate: todayIso,
+        startDate: period === "all" ? null : start ?? (period === "today" ? todayIso : yesterdayIso),
+        endDate: period === "all" ? null : end ?? todayIso,
         timeZone: "UTC",
         tasks: { completed: 3 * multiplier, created: 5 * multiplier, open: 8, inProgress: 1 },
         conversations: { total: 6 * multiplier, chats: 4 * multiplier, projectChats: 3 * multiplier, standaloneChats: multiplier, taskRuns: 2 * multiplier, automationRuns: 0 },
@@ -441,7 +446,11 @@ for (const width of [320, 768, 1440]) {
     await expect(chart).toBeVisible();
     await expect(usage).toBeInViewport();
     await expect(usage.getByRole("link", { name: /Agent runs.*8/ })).toBeVisible();
-    await usage.getByRole("button", { name: "30 days" }).click();
+    const rangeTrigger = usage.getByRole("combobox", { name: "Date range" });
+    await expect(rangeTrigger).toContainText("Today");
+    await expect(chart.getByRole("button")).toHaveCount(1);
+    await rangeTrigger.click();
+    await page.getByRole("option", { name: "Last 30 days" }).click();
     await expect(usage.getByRole("link", { name: /Tasks completed.*6/ })).toBeVisible();
     const bars = chart.locator(".home-chart-bars");
     await expect(bars.getByRole("button")).toHaveCount(30);
@@ -460,7 +469,8 @@ for (const width of [320, 768, 1440]) {
     await expect(bars.getByRole("button").last()).toHaveAttribute("aria-pressed", "true");
     expect((await header.boundingBox())!.height).toBe(height);
     if (width === 1440) expect((await chart.boundingBox())!.height).toBe((await distribution.boundingBox())!.height);
-    await usage.getByRole("button", { name: "Today" }).press("Enter");
+    await rangeTrigger.click();
+    await page.getByRole("option", { name: "Today" }).click();
     await expect(chart.getByRole("button")).toHaveCount(1);
     expect((await chart.locator(".home-chart-bar").boundingBox())!.width).toBeLessThanOrEqual(48);
     const pi = distribution.getByRole("button", { name: /^Pi/ });
@@ -480,8 +490,11 @@ for (const width of [320, 768, 1440]) {
     await expect(usage.getByRole("link", { name: /Agent runs.*7/ })).toBeVisible();
     const chip = usage.getByRole("button", { name: "Clear Claude filter" });
     if (width === 320) {
-      const periods = (await usage.locator(".home-stats-periods").boundingBox())!;
-      expect((await chip.boundingBox())!.y).toBeGreaterThanOrEqual(periods.y + periods.height);
+      const triggerBox = (await rangeTrigger.boundingBox())!;
+      const chipBox = (await chip.boundingBox())!;
+      const belowTrigger = chipBox.y >= triggerBox.y + triggerBox.height;
+      const besideTrigger = chipBox.x >= triggerBox.x + triggerBox.width && chipBox.x + chipBox.width <= width;
+      expect(belowTrigger || besideTrigger).toBe(true);
     }
     await chip.click();
     await expect(chip).toHaveCount(0);
@@ -502,6 +515,8 @@ test.describe("touch usage", () => {
     await page.emulateMedia({ contrast: "more" });
     await serve(page, "dark", SET_UP, "zh-TW");
     await page.goto("/home?tab=usage");
+    await page.getByRole("combobox", { name: "日期範圍" }).tap();
+    await page.getByRole("option", { name: "最近 7 天" }).tap();
     const columns = page.locator(".home-chart-col");
     await expect(columns).toHaveCount(2);
     await columns.last().tap();
@@ -520,7 +535,7 @@ test("all-time monthly labels fit a narrow Chinese chart", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await serve(page, "light", SET_UP, "zh-CN");
   await page.route("**/home/stats?*", async route => {
-    if (new URL(route.request().url()).searchParams.get("period") !== "all") return route.fallback();
+    if (new URL(route.request().url()).searchParams.get("all_time") !== "true") return route.fallback();
     const daily = Array.from({ length: 120 }, (_, i) => ({
       date: isoDay(new Date(2017, i, 1)), fresh: 90000, input: 60000, output: 30000,
       cacheRead: 0, cacheWrite: 0, cache: 0, total: 90000,
@@ -537,7 +552,8 @@ test("all-time monthly labels fit a narrow Chinese chart", async ({ page }) => {
     } });
   });
   await page.goto("/home?tab=usage");
-  await page.locator(".home-stats-period").last().click();
+  await page.getByRole("combobox", { name: "日期范围" }).click();
+  await page.getByRole("option", { name: "全部时间" }).click();
   await expect(page.locator(".home-chart-col")).toHaveCount(120);
   await expect(page.locator(".home-chart-axis:visible").last()).toHaveText("2026年12月");
   // WebKit rounds scrollWidth up when 120 fractional columns end half a pixel past the plot.
@@ -559,7 +575,7 @@ test("usage can retry independently of work", async ({ page }) => {
   await expect(retry).toBeVisible({ timeout: 20000 });
   fail = false;
   await retry.click();
-  await expect(usage.locator(".home-chart-bar")).toHaveCount(2);
+  await expect(usage.locator(".home-chart-bar")).toHaveCount(1);
 });
 
 test("recommends ready work when urgent items are clear and preserves queued outcomes", async ({page}) => {
@@ -805,13 +821,14 @@ test("Chinese usage stays independent while loading, switching and showing an em
   await page.route(/\/api\/v1\/daemon-nodes(?:\?|$)/, route => route.fulfill({ json: {
     nodes: [{ ...node, agents: { codex: "ready", opencode: "failed" } }],
   } }));
-  let showWeek!: () => void;
+  let showInitial!: () => void;
   let showAll!: () => void;
-  const week = new Promise<void>(resolve => { showWeek = resolve; });
+  const initial = new Promise<void>(resolve => { showInitial = resolve; });
   const all = new Promise<void>(resolve => { showAll = resolve; });
   await page.route("**/home/stats?*", async route => {
-    if (new URL(route.request().url()).searchParams.get("period") === "week") {
-      await week;
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("all_time") !== "true") {
+      await initial;
       return route.fallback();
     }
     await all;
@@ -829,7 +846,7 @@ test("Chinese usage stays independent while loading, switching and showing an em
   await page.getByRole("tab", { name: "用量统计" }).click();
   const usage = page.getByRole("tabpanel", { name: "用量统计" });
   await expect(usage.locator(".home-stat-skeleton")).toHaveCount(4);
-  showWeek();
+  showInitial();
   await expect(usage.locator(".home-chart-footer")).toContainText("1 次运行未上报用量");
   await expect(usage).toContainText("已上报 0/1 次");
   if (await page.evaluate(() => CSS.supports("forced-color-adjust", "none"))) {
@@ -840,8 +857,9 @@ test("Chinese usage stays independent while loading, switching and showing an em
   const chip = usage.getByRole("button", { name: "清除 Claude 筛选" });
   await expect(chip).toHaveCSS("border-style", "solid");
   await chip.click();
-  await usage.getByRole("button", { name: "全部", exact: true }).click();
-  await expect(usage.locator('[data-updating="true"] .home-chart-bar')).toHaveCount(2);
+  await usage.getByRole("combobox", { name: "日期范围" }).click();
+  await page.getByRole("option", { name: "全部时间" }).click();
+  await expect(usage.locator('[data-updating="true"] .home-chart-bar')).toHaveCount(1);
   showAll();
   await expect(usage).toContainText("此期间暂无运行");
   await expect(usage.locator(".home-runtime-row, .home-active-filter")).toHaveCount(0);

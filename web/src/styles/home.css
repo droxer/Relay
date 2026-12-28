@@ -115,17 +115,6 @@
     padding-inline: var(--sp-2);
   }
 
-  .home-stats-periods {
-    order: 0;
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .home-stats-period {
-    padding-inline: 0;
-  }
-
   .home-stat {
     padding: var(--sp-3) var(--sp-4);
   }

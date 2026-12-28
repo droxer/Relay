@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getHomeStats, type HomeStatsPeriod, type HomeStatsResponse } from "../api-client/home";
+import { getHomeStats, type HomeStatsResponse } from "../api-client/home";
+import type { DashboardRange } from "../lib/dashboardRange";
 import { RELAY_POLL_INTERVALS_MS } from "../lib/relayPolling";
 
 export const HOME_STATS_QUERY_KEY = ["home", "stats"] as const;
@@ -12,10 +13,10 @@ export interface UseHomeStatsResult {
   refetch: () => Promise<unknown>;
 }
 
-export function useHomeStats(period: HomeStatsPeriod, runtime?: string): UseHomeStatsResult {
+export function useHomeStats(range: DashboardRange, runtime?: string): UseHomeStatsResult {
   const query = useQuery<HomeStatsResponse>({
-    queryKey: [...HOME_STATS_QUERY_KEY, period, runtime],
-    queryFn: ({ signal }) => getHomeStats(period, signal, undefined, runtime),
+    queryKey: [...HOME_STATS_QUERY_KEY, range, runtime],
+    queryFn: ({ signal }) => getHomeStats(range, signal, undefined, runtime),
     placeholderData: keepPreviousData,
     staleTime: RELAY_POLL_INTERVALS_MS.dashboardMetrics,
     refetchInterval: RELAY_POLL_INTERVALS_MS.dashboardMetrics,
