@@ -2,7 +2,8 @@ import { render } from "@testing-library/react";
 import { createElement } from "react";
 import { expect, it } from "vitest";
 
-import { Markdown, MarkdownContent, preloadMarkdown } from "../src/components/LazyMarkdown";
+import { Markdown, MarkdownContent } from "../src/components/LazyMarkdown";
+import { preloadMarkdown } from "../src/components/markdownLoader";
 
 // A preloaded pipeline must render on the first commit: a Suspense fallback,
 // even for a tick, holds the parsed text back ~300 ms and reflows the turn.

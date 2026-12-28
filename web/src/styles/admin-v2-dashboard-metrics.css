@@ -4,9 +4,9 @@
    The control room, read as one instrument. Chrome stays neutral ink; the
    data carries colour, and each hue keeps one meaning:
 
-     --series-1  cobalt        volume, output tokens
+     --series-1  sky           volume, output tokens
      --ok                      completed threads, ready computers
-     --series-2  sky           input tokens
+     --series-2  moss          input tokens
      --series-3  apricot       cache writes — the bulk, kept quiet
      --series-rest  grey       stopped or still-open threads
      --err                     failed threads, failed computers
@@ -22,8 +22,8 @@
    ===================================================================== */
 
 .adm-dash {
-  --series-1: var(--tag-2);
-  --series-2: var(--tag-8);
+  --series-1: var(--tag-8);
+  --series-2: var(--tag-3);
   --series-3: color-mix(in srgb, var(--tag-1) 75%, var(--surface-1));
   --series-rest: color-mix(in srgb, var(--ink-4) 70%, var(--surface-1));
   display: flex;

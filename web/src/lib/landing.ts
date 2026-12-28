@@ -37,13 +37,14 @@ export const LANDING_PHOTOS = {
   heroDesk: {
     src: "/landing/hero-desk.webp",
     srcSet: "/landing/hero-desk-800w.webp 800w, /landing/hero-desk.webp 1600w",
-    sizes: "(min-width: 1041px) 46vw, 100vw",
+    sizes: "auto, (min-width: 1041px) min(46vw, 37rem), 100vw",
     width: 1600,
     height: 900,
   },
   hardwareMacro: {
     src: "/landing/hardware-macro.webp",
     srcSet: "/landing/hardware-macro-800w.webp 800w, /landing/hardware-macro.webp 1200w",
+    sizes: "auto, (min-width: 1041px) min(40vw, 32rem), 100vw",
     width: 1200,
     height: 750,
   },
@@ -61,11 +62,10 @@ export type LandingTheme = "dark" | "light";
 /** Widths each shot ships at, smallest first; the last is the full cut. */
 export const LANDING_SHOT_WIDTHS = [800, LANDING_SHOT_SIZE.width] as const;
 
-/** How wide a shot renders, for `sizes`: the showcase spans the page measure
-    (72rem), a tour shot two thirds of it beside its copy until the rows stack
-    at 1040px. Slight overestimates only ever pick the sharper cut. */
+/** Only lazy images can use their measured width. The tour fallback follows
+    the two-column grid inside the 80rem container until it stacks at 820px. */
 export const LANDING_SHOWCASE_SIZES = "(min-width: 72rem) 72rem, 100vw";
-export const LANDING_TOUR_SIZES = "(min-width: 1041px) 48rem, 100vw";
+export const LANDING_TOUR_SIZES = "auto, (max-width: 820px) 100vw, min(50vw, 40rem)";
 
 export function landingShotSrc(
   shot: LandingShot,

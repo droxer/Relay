@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="148 135 1255 454" role="img" aria-label="Relay" shape-rendering="geometricPrecision">
   <title>Relay</title>
-  <style>@media (prefers-color-scheme: dark){.letters{fill:#f1f6f6}}</style>
+  <style>@media (prefers-color-scheme: dark){.letters{fill:#f5f9f9}}</style>
   <g>
 <path d="M375 139 A223 223 0 0 1 586 435 Q526 381 470 318 A105 105 0 0 0 312 278 Q343 213 375 139Z" fill="#007c76"/>
 <path d="M568 474 A223 223 0 0 1 207 508 Q284 483 366 467 A105 105 0 0 0 479 349 Q520 409 568 474Z" fill="#0fa192"/>
 <path d="M182 474 A223 223 0 0 1 332 143 Q316 222 289 302 A105 105 0 0 0 334 459 Q262 464 182 474Z" fill="#058e96"/>
   </g>
-  <g class="letters" fill="#192225" fill-rule="evenodd">
+  <g class="letters" fill="#121a1c" fill-rule="evenodd">
     <path d="M658 240H758C847 240 863 349 787 377L843 454H787L735 380H705V454H658ZM705 281V339H754C799 339 799 281 754 281Z"/>
     <path d="M998 386H884C888 423 933 435 957 400L992 414C957 485 837 465 837 375C837 267 1007 262 998 386ZM885 358H953C947 317 893 317 885 358Z"/>
     <path d="M1011 240H1056V454H1011Z"/>

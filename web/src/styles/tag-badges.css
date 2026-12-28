@@ -61,7 +61,7 @@
   flex: none;
   align-items: center;
   gap: var(--sp-0-5);
-  height: var(--avatar-xs);
+  height: var(--chip-h-compact);
   max-width: 18ch;
   padding: 0 var(--sp-1-5);
   border: 0;
@@ -69,6 +69,7 @@
   background: color-mix(in srgb, var(--ink-1) 5%, transparent);
   color: var(--ink-2);
   font: var(--type-meta);
+  font-weight: 500;
   letter-spacing: var(--type-meta-track);
   white-space: nowrap;
 }

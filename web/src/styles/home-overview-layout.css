@@ -6,24 +6,7 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-}
-
-html[data-theme] .home-page {
-  background: var(--surface-0);
-}
-
-html[data-theme="light"] .home-page {
-  margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
-  border: var(--hairline);
-  border-radius: var(--r-sheet);
-}
-
-@media (max-width: 820px) {
-  html[data-theme="light"] .home-page {
-    margin: 0;
-    border-width: 0;
-    border-radius: 0;
-  }
+  background: var(--surface-sheet);
 }
 
 .home-page [data-stage="done"] { --home-stage: var(--ok-mark); }

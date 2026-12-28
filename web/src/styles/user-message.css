@@ -134,10 +134,6 @@
   word-break: break-word;
 }
 
-.msg-user-rail .user-avatar {
-  border-radius: var(--r-full);
-}
-
 .msg-user-rail .user-avatar::after {
   content: none;
 }

@@ -82,7 +82,7 @@ describe("Relay palette tokens", () => {
     }
   });
 
-  it("tunes --action per register: chalk on lunar charcoal, near-black on warm stone", () => {
+  it("tunes --action per register: chalk on cool obsidian, charcoal on cool mist", () => {
     for (const name of ["--action", "--action-hover", "--on-action"]) {
       assert.match(darkRegister, new RegExp(`${name}:\\s*#[0-9a-f]{6};`), `dark register is missing ${name}`);
       assert.match(lightRegister, new RegExp(`${name}:\\s*#[0-9a-f]{6};`), `light register is missing ${name}`);
@@ -583,13 +583,14 @@ describe("composited control contrast", () => {
 });
 
 describe("surface ladder", () => {
-  it("keeps both themes' large surfaces in true neutral Lunar charcoal and warm stone", () => {
-    // True neutral darks (never navy or slate) and low-chroma warm stone light surfaces.
+  it("keeps both themes' large surfaces in cool obsidian and crisp mist", () => {
+    // Low-chroma cool obsidian darks and crisp mist light surfaces.
     for (const register of [darkRegister, lightRegister]) {
       for (const name of ["--surface-0", "--surface-1", "--surface-2", "--surface-3", "--surface-rail", "--surface-list", "--line-1", "--line-2"]) {
+        if (name === "--line-2") continue;
         if (register === darkRegister && name === "--line-1") continue;
         const [r, g, b] = channels(tokenIn(register, name));
-        assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 12, `${name} must remain a true neutral/stone material`);
+        assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 12, `${name} must remain a low-chroma neutral material`);
       }
     }
   });
@@ -597,10 +598,21 @@ describe("surface ladder", () => {
   it("keeps dark structural lines visible across elevations", () => {
     const line = darkRegister.match(/--line-1:\s*color-mix\(in srgb, var\(--ink-1\) (\d+)%, transparent\)/);
     assert.ok(line);
+    const soft = darkRegister.match(/--line-2:\s*color-mix\(in srgb, var\(--ink-1\) (\d+)%, transparent\)/);
+    assert.ok(soft, "dark --line-2 must mix from --ink-1 so it stays visible on --surface-2");
     for (const plane of ["--surface-0", "--surface-1", "--surface-2", "--surface-3"]) {
       const surface = tokenIn(darkRegister, plane);
       const painted = composite(tokenIn(darkRegister, "--ink-1"), surface, Number(line[1]) / 100);
       assert.ok(contrast(painted, surface) >= 1.3, `faint --line-1 on ${plane}`);
+      const paintedSoft = composite(tokenIn(darkRegister, "--ink-1"), surface, Number(soft[1]) / 100);
+      assert.ok(contrast(paintedSoft, surface) >= 1.12, `invisible --line-2 on ${plane}`);
+    }
+    const lightSoft = lightRegister.match(/--line-2:\s*color-mix\(in srgb, var\(--ink-1\) (\d+)%, transparent\)/);
+    assert.ok(lightSoft, "light --line-2 must mix from --ink-1 so it stays visible on --surface-2");
+    for (const plane of ["--surface-0", "--surface-1", "--surface-2", "--surface-3"]) {
+      const surface = tokenIn(lightRegister, plane);
+      const paintedSoft = composite(tokenIn(lightRegister, "--ink-1"), surface, Number(lightSoft[1]) / 100);
+      assert.ok(contrast(paintedSoft, surface) >= 1.12, `invisible light --line-2 on ${plane}`);
     }
   });
 
