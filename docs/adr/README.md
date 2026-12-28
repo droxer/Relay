@@ -30,3 +30,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-026](026-team-and-project-workflow-ownership.md) | Team and Project ownership scopes for reusable Workflows |
 | [ADR-027](027-standalone-task-workflows.md) | User-owned, Computer-bound Workflows for standalone Tasks |
 | [ADR-028](028-runtime-and-collaboration-boundaries.md) | Agent Runtime, collaboration, and execution recovery boundaries |
+| [ADR-029](029-project-bot-discussion-messages.md) | Project Bot discussion inboxes, outboxes and reply correlation |

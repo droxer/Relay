@@ -3,10 +3,18 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from relay.collaboration.conversation.mailbox import inbox, outbox, round_messages
+
 import test_project_manager_api as manager
 
 setup_env = manager.setup_env
 managed_env = manager.managed_env
+
+
+def _archive(app, thread):
+    events = app.state.session_store.get_session(thread)["events"]
+    [messages] = [event["agentMessages"] for event in events if "agentMessages" in event]
+    return messages
 
 
 def _ready(app, node):
@@ -38,11 +46,25 @@ def test_project_bot_frames_and_closes_group_chat(managed_env, follow_up):
         state = cmd["state"]
         assert state["automation_report"] and not state.get("project_manager") and not state.get("project_reader")
         assert instruction in state["task_goal"]
-        assert len(json.loads(state["task_goal"].splitlines()[-1])["messages"]) == index
+        context = json.loads(state["task_goal"].splitlines()[-1])
+        assert len(context["messages"]) == index
+        assert context["inbox"] == ([] if index == 0 else [{
+            "kind": "response" if speaker == bot else "question", "messageIndex": index - 1,
+        }])
         manager._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": reply}))
     detail = client.get(f"/api/v1/threads/{thread}").json()
     assert detail["status"] == "completed"
     assert detail["discussionEnd"]["reason"] == "natural"
+    messages = _archive(app, thread)
+    questions = outbox(messages, bot["id"])
+    answers = inbox(messages, bot["id"])
+    assert questions == inbox(messages, agent["id"])
+    assert len(questions) == len(answers) == (2 if follow_up else 1)
+    assert len({m["id"] for m in messages}) == len(messages)
+    assert [m["inReplyTo"] for m in answers] == [m["id"] for m in questions]
+    assert all(m["status"] == "acknowledged" and "text" not in m for m in messages)
+    assert [m["sourceRunId"] for m in messages] == [run["id"] for run in detail["agentRuns"][:-1]]
+    assert [m["recipientRunId"] for m in messages] == [run["id"] for run in detail["agentRuns"][1:]]
     duplicate = client.post(f"/api/v1/threads/{thread}/messages", json={
         "text": "Summarize", "intent": "discuss", "addressAgentIds": [bot["id"]],
         "deliberation": {"summaryOfRoundId": detail["activeRoundId"]},
@@ -99,8 +121,12 @@ def test_private_bot_coordinates_large_roster_and_skips_removed_member(setup_env
     context = json.loads(cmd["state"]["task_goal"].splitlines()[-1])
     assert context["missing"] == ["Peer4"]
     assert len(context["messages"]) == 7
+    assert [item["messageIndex"] for item in context["inbox"]] == list(range(1, 7))
     manager._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": "Wait for Peer4."}))
     assert client.get(f"/api/v1/threads/{thread}").json()["status"] == "completed"
+    questions = outbox(_archive(app, thread), bot)
+    assert [m["recipientId"] for m in questions] == ids[1:]
+    assert [m["status"] for m in questions] == ["acknowledged"] * 6 + ["failed"]
 
 
 @pytest.mark.parametrize("interrupt", ["queued", "retry", "recovery"])
@@ -124,6 +150,7 @@ def test_bot_closing_turn_respects_owner_controls(managed_env, interrupt):
         manager._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": text}))
     if interrupt == "queued":
         assert client.get(base).json()["discussionEnd"]["reason"] == "queued_message"
+        assert [m["status"] for m in _archive(app, thread)] == ["acknowledged", "cancelled"]
         return
     if interrupt == "recovery":
         assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
@@ -133,6 +160,7 @@ def test_bot_closing_turn_respects_owner_controls(managed_env, interrupt):
     if interrupt == "retry":
         manager._complete(app, node, cmd, thread, agent_log="", exit_code=1)
         assert client.get(base).json()["discussionEnd"]["roundId"] == source
+        assert [m["status"] for m in _archive(app, thread)] == ["acknowledged", "failed"]
         retry = client.post(base + "/messages", json={
             "text": "Summarize", "intent": "discuss", "addressAgentIds": [bot["id"]],
             "deliberation": {"summaryOfRoundId": source},
@@ -259,6 +287,7 @@ def test_stop_bot_discussion_before_peers(managed_env, active_discussion):
     manager._complete(app, node, cmd, thread, agent_log=json.dumps({"type": "result", "result": "@Builder Risks?"}))
     assert client.post(base + "/cancellations", json={}).status_code == 202
     app.state.registry.reap_stale_runs()
+    assert [m["status"] for m in _archive(app, thread)] == ["cancelled"]
     assert client.get(base).json()["discussionEnd"] == {
         "reason": "stopped", "roundId": source, "unanswered": ["@Builder Risks?"],
     }
@@ -325,3 +354,67 @@ def test_asking_project_bot_preserves_waiting_task(setup_env):
     })
     assert resumed.status_code == 202, resumed.text
     assert requests.active_run_request_for_session_any_node(thread)["taskId"] == task_id
+
+
+def test_mailbox_survives_dispatch_and_duplicate_completion(managed_env, active_discussion):
+    app, _, node, _, bot, peer = managed_env
+    thread, _, opening = active_discussion
+    store = app.state.daemon_store
+    log = json.dumps({"type": "result", "result": "What did you find?"})
+    manager._complete(app, node, opening, thread, agent_log=log)
+    request = store.active_run_request_for_session_any_node(thread)
+    [question] = round_messages(request, store.get_command(request["currentCommandId"]))
+    assert question["status"] == "pending"
+    assert question["senderId"] == bot["id"] and question["recipientId"] == peer["id"]
+    command = manager._take_command(app, node)
+    manager._complete(app, node, opening, thread, agent_log=log)
+    reloaded = store.get_run_request(request["id"])
+    assert round_messages(reloaded, store.get_command(opening["id"])) == [question]
+    assert round_messages(reloaded, store.get_command(command["id"])) == [
+        {**question, "status": "delivered", "recipientRunId": command["runId"]},
+    ]
+    manager._complete(app, node, command, thread, agent_log="", exit_code=1)
+    closing = manager._take_command(app, node)
+    manager._complete(app, node, closing, thread, agent_log=json.dumps({"type": "result", "result": "Hold."}))
+    assert _archive(app, thread) == [{**question, "status": "failed", "recipientRunId": command["runId"]}]
+
+
+def test_summary_retry_distinguishes_missing_follow_up_from_first_answer(managed_env, active_discussion):
+    app, client, node, project, bot, peer = managed_env
+    thread, source, command = active_discussion
+    for i, reply in enumerate(["Risks?", "Build passed.", "@Builder What about upgrades?", "", ""]):
+        if i:
+            command = manager._take_command(app, node)
+        manager._complete(app, node, command, thread, exit_code=0 if reply else 1,
+                          agent_log=json.dumps({"type": "result", "result": reply}))
+    store = app.state.session_store
+    messages = store.discussion_messages(thread, source)
+    assert messages == _archive(app, thread)
+    assert [m["status"] for m in inbox(messages, peer["id"])] == ["acknowledged", "failed"]
+    other = client.post(f"/api/v1/projects/{project['id']}/manager/conversation").json()["threadId"]
+    assert store.discussion_messages(other, source) == []
+    retry = client.post(f"/api/v1/threads/{thread}/messages", json={
+        "text": "Summarize", "intent": "discuss", "addressAgentIds": [bot["id"]],
+        "deliberation": {"summaryOfRoundId": source},
+    })
+    assert retry.status_code == 202, retry.text
+    summary = manager._take_command(app, node)
+    context = json.loads(summary["state"]["task_goal"].splitlines()[-1])
+    assert context["messages"][-3:] == [
+        {"speaker": "Builder", "text": "Build passed."},
+        {"speaker": bot["displayName"], "text": "@Builder What about upgrades?"},
+        {"speaker": "Builder", "text": "[No reply to the follow-up question]"},
+    ]
+
+
+def test_failed_dispatch_archives_outstanding_invitations(managed_env, active_discussion):
+    app, client, node, _, _, _ = managed_env
+    thread, source, opening = active_discussion
+    pause = f"/api/v1/threads/{thread}/deliberations/{source}/pause"
+    assert client.put(pause, json={"paused": True}).is_success
+    manager._complete(app, node, opening, thread, agent_log=json.dumps({"type": "result", "result": "Risks?"}))
+    request = app.state.daemon_store.active_run_request_for_session_any_node(thread)
+    [pending] = round_messages(request)
+    assert pending["status"] == "pending"
+    app.state.registry._fail_run_request(request, "Dispatch unavailable")
+    assert app.state.session_store.discussion_messages(thread, source) == [{**pending, "status": "failed"}]

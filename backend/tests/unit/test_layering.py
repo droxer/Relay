@@ -82,6 +82,7 @@ POLICY_MODULES = frozenset(
         "relay.collaboration.contracts",
         "relay.collaboration.conversation",
         "relay.collaboration.conversation.coordination",
+        "relay.collaboration.conversation.mailbox",
         "relay.collaboration.conversation.turns",
         "relay.collaboration.delegation",
         "relay.collaboration.deliberation",

@@ -1,5 +1,14 @@
 {
   "deliberation": {
+    "continue_group": "Continue with group",
+    "stop": "Stop discussion",
+    "progress": "Project Bot discussion · {{answered}} of {{total}} answered",
+    "delivery_pending": "Waiting",
+    "delivery_delivered": "Delivered",
+    "delivery_acknowledged": "Answered",
+    "delivery_failed": "No reply",
+    "delivery_cancelled": "Cancelled",
+    "progress_error": "Could not load discussion progress.",
     "chatting": "Discussing…",
     "replying": "{{speaker}} is replying",
     "finishing": "Pausing after {{speaker}} finishes",
@@ -3942,6 +3951,8 @@
     "toast_moved_other": "Moved {{count}} tasks to {{project}}."
   },
   "reports": {
+    "task_updates": "Task updates",
+    "task_updates_hint": "Ask the bot to report completed Tasks, failures and blockers in Relay. This uses Agent runs.",
     "title": "Notifications",
     "report": "Automation report",
     "enable": "Notify via Project Bot",

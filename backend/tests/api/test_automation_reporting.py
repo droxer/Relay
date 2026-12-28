@@ -279,3 +279,53 @@ def test_channel_delivery_is_optional_even_when_bound(setup_env):
     drain(ctx)
     [entry] = client.get(f"/api/v1/tasks/{key}/automation/reports").json()["reports"]
     assert entry["channels"] == [] and entry["threadId"]
+
+
+@pytest.mark.parametrize("status", ["done", "blocked", "waiting_for_human"])
+def test_project_task_updates_are_opt_in_private_and_tool_free(setup_env, status):
+    app, client, node, *_ = setup_env
+    ctx, _, project = setup(setup_env, telegram=True)
+    url = f"/api/v1/projects/{project['id']}/manager"
+    profile = {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"}
+    ctx.registry.register({
+        "sandboxId": node["id"], "userId": node["userId"], "token": f"token_{node['id']}", "protocolVersion": 1,
+        "supportedAgents": ["codex", "claude"], "capabilities": ["workspace-scope", "thread-workspaces",
+            "project-workspaces", "project-manager-mcp", "automation-report"],
+        "status": "ready", "workspacePath": "/workspace/relay", "workspaceId": node["workspaceId"],
+    })
+
+    def transition():
+        task = client.post("/api/v1/tasks", json={"title": "Check rollout", "projectId": project["id"]}).json()
+        key = task["id"]
+        for _ in range(2):
+            ctx.task_store.append_event(key, relay_task_event("task.status", key, {
+                "status": status, "reason": "Check data", "attention": {"code": "execution_failed"},
+            }))
+        return key
+
+    transition()
+    assert ReportWorker(ctx).store.take() is None
+    saved = client.put(url, json={"expectedVersion": project["version"], "agent": profile,
+                                  "taskUpdatesEnabled": True, "automationReportsEnabled": False}).json()["project"]
+    assert saved["taskUpdatesEnabled"]
+    key = transition()
+    drain(ctx)
+    command = manager._take_command(app, node)
+    assert command["logicalAgentId"] == project["botAgentId"]
+    assert command["state"]["automation_report"] and not command["state"].get("project_manager")
+    assert "Check rollout" in command["state"]["task_goal"]
+    answer = json.dumps({"notify": True, "summary": "Check the release."})
+    log = json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": answer}})
+    manager._complete(app, node, command, command["sessionId"], agent_log=log)
+    with store_transaction(ctx.task_store.engine) as conn:
+        conn.execute(update(reports).values(due=0))
+    drain(ctx)
+    with store_transaction(ctx.task_store.engine) as conn:
+        [row] = conn.execute(reports.select().where(reports.c.occurrence == key)).mappings()
+        assert row["state"] == "delivered" and "Check the release." in row["body"]
+        assert not conn.execute(deliveries.select()).first()
+    transition()
+    assert client.put(url, json={"expectedVersion": saved["version"], "agent": profile,
+                                 "taskUpdatesEnabled": False}).is_success
+    drain(ctx)
+    assert not ctx.registry.take_commands(node["id"], f"token_{node['id']}")

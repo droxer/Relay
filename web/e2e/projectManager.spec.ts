@@ -172,7 +172,7 @@ for (const width of [390, 1440]) {
         writes.push(input);
         const bot = input.agent && { ...input.agent, id: "private", enabled: true, modelPolicy: {}, availability: "ready", placements: [] };
         Object.assign(project, {
-          version: project.version + 1, botAgent: bot, botName: bot?.displayName, botAgentId: bot?.id ?? null,
+          version: project.version + 1, taskUpdatesEnabled: Boolean(bot && input.taskUpdatesEnabled), botAgent: bot, botName: bot?.displayName, botAgentId: bot?.id ?? null,
           members: bot ? [{ agentId: bot.id, enabled: true, role: bot.defaultRole, projectManager: true }] : [],
         });
         json = { project, manager: { candidates: [] }, proposals: [] };
@@ -185,7 +185,11 @@ for (const width of [390, 1440]) {
     const name = page.getByRole("textbox", { name: /Bot name/ });
     const save = page.getByRole("button", { name: "Save", exact: true });
     await name.fill("Atlas");
-    await expect(page.locator(".routine-toggle")).toHaveCSS("display", "flex");
+    const toggles = page.locator(".routine-toggle");
+    await expect(toggles).toHaveCount(2);
+    for (const toggle of await toggles.all()) await expect(toggle).toHaveCSS("display", "flex");
+    const updates = page.getByRole("switch", { name: "Task updates" });
+    await expect(updates).not.toBeChecked();
     const icons = page.getByRole("radio", { name: /Robot avatar/ });
     await expect(icons).toHaveCount(6);
     await icons.nth(2).click();
@@ -197,22 +201,25 @@ for (const width of [390, 1440]) {
     await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-03.svg");
     await expect(line).toContainText("Private");
     await expect(line.getByRole("link")).toHaveCount(0);
-    expect(writes[0]).toMatchObject({ expectedVersion: 1, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
+    expect(writes[0]).toMatchObject({ expectedVersion: 1, taskUpdatesEnabled: false, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
     await page.screenshot({ animations: "disabled", path: `../output/playwright/project-bot-dashboard-${width}.png` });
     const edit = line.getByRole("button", { name: "Edit bot" });
     await edit.click();
     await expect(name).toHaveValue("Atlas");
     await expect(icons.nth(2)).toBeChecked();
     await icons.nth(4).click();
+    await updates.click();
     await name.fill("Atlas II");
     await save.click();
     await expect(line).toContainText("@Atlas II");
     await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-05.svg");
     await edit.click();
+    expect(writes[1]).toMatchObject({ taskUpdatesEnabled: true });
+    await expect(updates).toBeChecked();
     await page.getByRole("button", { name: "Delete bot" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete bot" }).click();
     await expect(create).toBeVisible();
-    expect(writes[2]).toEqual({ expectedVersion: 3, agent: null, automationReportsEnabled: true });
+    expect(writes[2]).toEqual({ expectedVersion: 3, agent: null, automationReportsEnabled: true, taskUpdatesEnabled: true });
     expect(badgeRequests).toEqual([]);
   });
 }

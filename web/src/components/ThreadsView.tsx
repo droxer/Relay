@@ -1133,7 +1133,7 @@ export function ThreadsView({
           showWorkingLine={!liveChat && (transcriptScrolledUp || !hasTranscriptProgressCue)}
           discussionProgress={running && activeSession && (
             <DiscussionProgress key={activeSession.activeRoundId} session={activeSession}
-              readOnly={recordReadOnly} queueCause={activeQueuedRun?.cause} />
+              onStop={onCancelRun} readOnly={recordReadOnly || projectReadOnly} queueCause={activeQueuedRun?.cause} />
           )}
           selectedUser={selectedUser}
           initializingThread={initializingThread}

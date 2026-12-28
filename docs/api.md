@@ -2479,6 +2479,15 @@ configuration, supported runtime adapters, and deployment verification limits.
 
 ## Project Bot management
 
+The owner can set the boolean `taskUpdatesEnabled` on
+`PUT /projects/{projectId}/manager` for a private Project Bot. It defaults
+to false and resets when the bot is removed.
+
+`GET /threads/{threadId}/deliberations/{roundId}/progress` requires Thread
+access. It returns `participants` for the active Project Bot discussion,
+or an empty list when inactive. Each entry has `agentId`, a delivery
+`status` and up to 160 characters of question or response `text`.
+
 The owner can create an optional private Agent on the Project's Computer.
 The Project returns `botAgent`, `botName` and `botAgentId`. The private Agent
 is absent from account Agent endpoints. Task, Automation and Workflow
