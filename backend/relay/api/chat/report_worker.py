@@ -141,7 +141,10 @@ class ReportWorker:
             result: dict[str, Any] = {}
             if details.get("taskUpdate") or job["kind"] in ("done", "review"):
                 relevant = job["kind"] == "done" and details["settings"].get("mode") == "relevant"
-                if "request" in details:
+                if fallback:
+                    result = dict(details.get("assessment") or {})
+                    result.pop("summary", None)
+                elif "request" in details:
                     output = generated(ctx, job)
                     if output is None and time.time() < details["deadline"]:
                         change(conn, job, due=time.time() + 5, lease=None)
@@ -150,7 +153,7 @@ class ReportWorker:
                     if details.get("assessment"):
                         original = details["assessment"]
                         result = {**result, **original, "summary": result.get("summary") or ""}
-                elif not fallback and "prompt" not in details:
+                elif "prompt" not in details:
                     if details.get("taskUpdate"):
                         result, notes = {}, [task.get("blockerReason") or task.get("waitingReason") or "",
                                              (task.get("lastRoundResult") or {}).get("note") or ""]

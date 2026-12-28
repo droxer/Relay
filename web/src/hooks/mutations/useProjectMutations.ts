@@ -122,6 +122,10 @@ export function useSetProjectBotMutation() {
     },
     onError: (error) => {
       if (error instanceof RelayApiError && error.code === "project_bot_name_taken") return;
+      if (error instanceof RelayApiError && error.status === 409) {
+        void invalidateProjects(queryClient);
+        void queryClient.invalidateQueries({ queryKey: ["channel-project"] });
+      }
       onRelayError("Failed to change Project Bot", "errors.save_project")(error);
     },
   });

@@ -51,6 +51,15 @@ projects = Table(
     ),
 )
 
+for provider in ("feishu", "telegram"):
+    channel = f"(snapshot ->> '{provider}IntegrationId')"
+    live = text(f"archived_at IS NULL AND {channel} IS NOT NULL")
+    Index(
+        f"uq_projects_live_{provider}_channel", text(channel), unique=True,
+        postgresql_where=live, sqlite_where=live, _table=projects,
+    )
+
+
 members = Table(
     "project_members",
     metadata,

@@ -39,3 +39,11 @@ export function applyManagerProposal(id: string, proposalId: string, body: Apply
 export function dismissManagerProposal(id: string, proposalId: string): Promise<unknown> {
   return apiJson(`${path(id)}/proposals/${encodeURIComponent(proposalId)}/dismiss`, { method: "POST", body: {} });
 }
+
+export function projectReportCount(id: string, signal?: AbortSignal) {
+  return apiJson<{ count: number }>(`${path(id)}/reports`, { signal });
+}
+
+export function sendProjectTestReport(id: string) {
+  return apiJson<{ relink: string[] }>(`${path(id)}/reports/test`, { method: "POST", body: {} });
+}

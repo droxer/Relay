@@ -3,8 +3,7 @@
 import "../styles/features/backlog-list.css";
 import "../styles/project-bot.css";
 
-import { useQuery } from "@tanstack/react-query";
-import { apiJson } from "../api-client/client";
+import { ProjectReportLink } from "./ProjectReportLink";
 import { useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectChannelBoundProject, ProjectChannelConnection } from "../api-client/project-manager";
@@ -61,10 +60,6 @@ export function ProjectBotDrawer({
   const channels = [feishu, telegram];
   const [taskUpdates, setTaskUpdates] = useState(initial.taskUpdatesEnabled ?? false);
   const [reporting, setReporting] = useState(initial.automationReportsEnabled ?? true);
-  const { data: reports } = useQuery({
-    queryKey: ["project-report-count", initial.id],
-    queryFn: () => apiJson<{ count: number }>(`/projects/${initial.id}/manager/reports`),
-  });
   const channelChanged = taskUpdates !== (initial.taskUpdatesEnabled ?? false)
     || feishu.changed || telegram.changed || reporting !== (initial.automationReportsEnabled ?? true);
   const isLoading = feishu.isLoading || telegram.isLoading;
@@ -149,9 +144,7 @@ export function ProjectBotDrawer({
     <div className="routine-toggle">
       <span className="routine-toggle-text label-stack">
         {t("reports.master")}
-        <a className="adm-form-hint" href={`/projects/${initial.id}?tab=automations`}>
-          {t("reports.manage", { count: reports?.count ?? 0 })}
-        </a>
+        <ProjectReportLink projectId={initial.id} />
       </span>
       <Switch checked={reporting} onCheckedChange={setReporting} aria-label={t("reports.master")} />
     </div>

@@ -164,7 +164,15 @@ def test_channel_delivery_retry_and_reply(setup_env, monkeypatch):
     assert not reply_context(ctx, project, {**calls[0], "replyTo": "123", "conversationId": "7"}, row["thread"])
 
 
-def test_incidents_suppress_duplicate_flare_and_report_recovery(setup_env):
+@pytest.mark.parametrize("reject_generation", [False, True])
+def test_incidents_suppress_duplicate_flare_and_report_recovery(setup_env, monkeypatch, reject_generation):
+    if reject_generation:
+        async def reject(*args, **kwargs):
+            raise ValueError("generation unavailable")
+
+        monkeypatch.setattr(ReportWorker, "supported", lambda *_: True)
+        monkeypatch.setattr("relay.api.chat.report_worker.CollaborationConductor.submit", reject)
+
     ctx, key, _ = setup(setup_env, mode="relevant")
     client = setup_env[1]
     for severity, state in [("high", "open"), ("high", "open"), ("critical", "open"), ("info", "recovered")]:
