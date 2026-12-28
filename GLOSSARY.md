@@ -601,6 +601,12 @@ moderator or fixed speaking order. Ending a conversation
 does not imply consensus. The owner can ask a participant to summarize
 agreements, disagreements, evidence and open decisions without starting work.
 
+**Agent message**:
+A question or response exchanged between the Project Bot and one invited
+Logical Agent in a discussion. Each response links to its question. An
+Agent’s inbox shows messages addressed to it and its outbox shows messages
+it sent in that round. Delivery does not imply agreement or authorize work.
+
 ### Open discussion
 
 A text-only Thread discussion with two to six Logical Agents. Participants take

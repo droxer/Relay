@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from ...collaboration.conversation.turns import failed_chat
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...collaboration.policy import ROUND_RESULT_STATE_KEY
 from ...collaboration.work import QUESTION_ID, QUESTION_NOTE, WORK_RESULTS, resolve_question_entry
@@ -122,7 +123,9 @@ class RunFailureMixin(RegistryState):
             if updated:
                 self._follow_up_run_request(updated)
             return
-        controller.fail_session(run_request["sessionId"], outcome, hydrate=False)
+        controller.fail_session(
+            run_request["sessionId"], outcome, hydrate=False, discussion_end=failed_chat(run_request),
+        )
         self.daemon_store.update_run_request(
             run_request["id"], {"status": "failed", "error": outcome}
         )

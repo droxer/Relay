@@ -166,6 +166,16 @@ class SessionReadRows(SessionStoreState):
     def get_session_for_dispatch(self, session_id: str) -> dict[str, Any]:
         return self._read_session(session_id, DISPATCH_EVENT_TYPES, log_batch_size=4)
 
+    def discussion_messages(self, session_id: str, round_id: str) -> list[dict[str, Any]]:
+        """Read just the archived routing metadata for one round in this Thread."""
+        events = self.events.c
+        with store_transaction(self.engine) as conn:
+            return conn.scalar(select(events.payload["agentMessages"]).where(
+                events.session_id == _canonical_database_session_id(session_id),
+                events.type.in_(("session.completed", "session.failed", "human.decision")),
+                events.payload["discussionEnd"]["roundId"].as_string() == round_id,
+            ).order_by(events.sequence.desc()).limit(1)) or []
+
     def get_session_for_handoff(self, session_id: str) -> dict[str, Any]:
         """Read handoff events at the captured Thread boundary."""
         return self._read_session(session_id, HANDOFF_EVENT_TYPES, include_event_boundary=True, log_batch_size=8)
