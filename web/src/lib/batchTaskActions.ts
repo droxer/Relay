@@ -38,6 +38,30 @@ export interface BatchUpdatePlan {
   readonly skipped: number;
 }
 
+export type BatchUpdateAction =
+  | { kind: "status"; status: TaskStatus }
+  | { kind: "priority"; priority: TaskPriority }
+  | { kind: "assignment"; change: TaskAssignmentChange; label?: string }
+  | { kind: "tags"; mode: "add" | "remove"; tag: string }
+  | { kind: "dueDate"; dueDate: string }
+  | { kind: "routineState"; routineState: Extract<RoutineState, "active" | "paused"> };
+
+export function planBatchUpdate(
+  tasks: readonly RelayTaskListItem[],
+  action: BatchUpdateAction,
+  routine: boolean,
+): BatchUpdatePlan {
+  const unavailable = { updates: [], skipped: tasks.length };
+  switch (action.kind) {
+    case "status": return routine ? unavailable : buildStatusBatchUpdates(tasks, action.status);
+    case "dueDate": return routine ? unavailable : buildDueDateBatchUpdates(tasks, action.dueDate);
+    case "routineState": return routine ? buildRoutineStateBatchUpdates(tasks, action.routineState) : unavailable;
+    case "priority": return buildPriorityBatchUpdates(tasks, action.priority);
+    case "assignment": return buildAssignmentBatchUpdates(tasks, action.change);
+    case "tags": return buildTagBatchUpdates(tasks, action.mode, action.tag);
+  }
+}
+
 export function buildStatusBatchUpdates(
   tasks: readonly RelayTaskListItem[],
   status: TaskStatus,
