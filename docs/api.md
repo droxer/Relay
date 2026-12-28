@@ -518,6 +518,7 @@ PUT    /api/v1/admin/daemon-nodes/{id}/assignment
 DELETE /api/v1/admin/daemon-nodes/{id}/assignment
 POST   /api/v1/chat-integrations/{id}/feishu-links    { code }
 POST   /api/v1/chat-integrations/{id}/telegram-links  { code }
+PUT    /api/v1/chat-integrations/{id}/project-bot     { projectId, expectedSourceProjectId?, expectedDestinationChannelId? }
 POST   /api/v1/chat-integrations/{id}/activations
 POST   /api/v1/chat-integrations/{id}/health-checks
 POST   /api/v1/chat-integrations/{id}/webhook-secret-rotations
@@ -663,6 +664,14 @@ revalidation using `If-None-Match` and stays `no-store`. The browser reads
 deleted managed Computers through `GET /api/v1/admin/managed-nodes?view=history`,
 which filters for completed deletion and returns 20 records by default with
 an optional `nextCursor`.
+
+`PUT /api/v1/chat-integrations/{id}/project-bot` moves the Channel to the
+owner's enabled Project or unbinds it when `projectId` is null. Send the
+current Project ID and the destination's current Channel ID for that provider
+as `expectedSourceProjectId` and `expectedDestinationChannelId`. Use null for
+an empty slot. A mismatch returns 409 without changing either binding.
+Refresh both Projects before confirming another move. Clients that omit
+these fields get a check against the state read during the request.
 
 Chat activation, health checks, and webhook-secret rotation are exclusive per
 integration across PostgreSQL backend replicas. A conflicting operation, or a

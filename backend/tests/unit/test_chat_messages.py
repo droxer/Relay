@@ -1,7 +1,7 @@
 import pytest
 
 from relay.chat.formatting import Message
-from relay.chat.messages import parse_answers, permission_message, reply_parts
+from relay.chat.messages import bot_menu, parse_answers, permission_message, reply_parts
 
 
 @pytest.mark.parametrize(("provider", "limit"), [("telegram", 4096), ("feishu", 5000)])
@@ -57,3 +57,9 @@ def test_mixed_question_types_accept_choices_and_written_answers():
     }
     with pytest.raises(ValueError, match="/answer"):
         parse_answers(questions[1:], "1", numbered=True)
+
+
+def test_bot_menu_describes_one_destination():
+    bot = {"name": "Sales", "botName": "Atlas"}
+    assert "Connected Project Bot\n@Atlas · Sales" in bot_menu([bot]).text
+    assert "select one Project Bot" in bot_menu([bot, bot]).text

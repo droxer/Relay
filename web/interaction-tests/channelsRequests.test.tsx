@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { ProjectReportLink } from "../src/components/ProjectReportLink";
 import { ChannelsPage } from "../src/components/ChannelsPage";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 import { configurePersonalQueryCache } from "../src/lib/personalQueryCache";
@@ -145,7 +146,7 @@ it.each(["feishu", "telegram"])("guides a %s user through setup, pairing and act
   expect(within(success).getByText("admin.v2.channel_next")).toBeTruthy();
 });
 
-function renderDirectory() {
+function renderDirectory(directory?: () => Promise<Response>) {
   const integrations = ["telegram", "telegram", "feishu"].map((provider, index) => ({
     id: "channel_" + index, displayName: "Support", provider, status: "active",
     config: { delivery: "relay", publicBaseUrl: "https://relay.test" }, health: { ok: true, message: "" },
@@ -154,6 +155,7 @@ function renderDirectory() {
   }));
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") return Response.json({ detail: "Invalid token" }, { status: 400 });
+    if (String(input).includes("/projects?") && directory) return directory();
     if (String(input).includes("/projects?")) return Response.json({ projects: [
       { name: "Atlas", telegramIntegrationId: "channel_0", feishuIntegrationId: "channel_2" },
       { name: "Northwind", telegramIntegrationId: "channel_1" },
@@ -223,4 +225,37 @@ it("clears search with Escape or the clear button, jumps to sections from readin
   fireEvent.click(screen.getByRole("button", { name: "admin.copy" }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith("channel_0"));
   Reflect.deleteProperty(navigator, "clipboard");
+});
+
+it("keeps unknown bindings distinct from unbound during a slow or failed directory read", async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { finish = resolve; });
+  const directory = vi.fn().mockReturnValue(pending);
+  renderDirectory(directory);
+  const [row] = await screen.findAllByRole("button", { name: /Support/ });
+  expect(screen.getByText("admin.v2.chat_metric_bound").parentElement?.textContent).toContain("—");
+  fireEvent.click(row);
+  expect(screen.getByText("admin.v2.chat_projects_loading")).toBeTruthy();
+  expect(screen.queryByText("admin.v2.chat_no_project_bots")).toBeNull();
+  finish(new Response("Unavailable", { status: 503 }));
+  expect(await screen.findByText("admin.v2.chat_binding_unavailable")).toBeTruthy();
+  expect(screen.queryByText("admin.v2.chat_unbound")).toBeNull();
+  directory.mockResolvedValueOnce(Response.json({
+    projects: [{ id: "atlas", name: "Atlas", telegramIntegrationId: "channel_0" }],
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "admin.v2.retry" }));
+  expect((await screen.findByRole("link", { name: "admin.v2.chat_open_project" })).getAttribute("href")).toBe("/projects/atlas");
+});
+
+it("keeps the Automation link available without inventing a zero count", async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { finish = resolve; });
+  vi.stubGlobal("fetch", () => pending);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ProjectReportLink projectId="sales" /></QueryClientProvider>);
+  expect(screen.getByRole("link", { name: "reports.loading" })).toBeTruthy();
+  finish(new Response("Unavailable", { status: 503 }));
+  const link = await screen.findByRole("link", { name: "reports.unavailable" });
+  expect(link.getAttribute("href")).toBe("/projects/sales?tab=automations");
+  expect(screen.queryByText("reports.manage")).toBeNull();
 });

@@ -320,14 +320,14 @@ jobs:
         run: |
           npx playwright install --with-deps firefox
           npx playwright test -c playwright.quality.config.ts --project=firefox --workers=2
-      - name: Check the Channels stylesheet budget with Channels enabled
+      - name: Check Channels layout and binding changes with Channels enabled
         if: matrix.shard == 2
         working-directory: web
         env:
           NEXT_PUBLIC_RELAY_CHANNELS_ENABLED: "1"
         run: |
           npm run build
-          npx playwright test -c playwright.recovery.config.ts routes.spec.ts --grep 'Channel summaries fit' --workers=2
+          npx playwright test -c playwright.recovery.config.ts routes.spec.ts --grep 'Channel summaries fit|Channel switch' --workers=2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -15,10 +15,10 @@ from ...tasks.prerequisites import PrerequisiteError
 from ...persistence.engine import store_transaction
 from ...persistence.reporting.history import count_enabled
 from ...persistence.reporting.outbox import enqueue, relink_required
-from ...persistence.project.store import ProjectVersionConflict
+from ...persistence.project.store import ChannelBindingConflict, ProjectVersionConflict
 from ...persistence.sql import names_no_uuid_row
 from ...daemon_registry.records import DeletedDaemonNodeError
-from ...chat.project_bots import choices, find_conflicting_project
+from ...chat.project_bots import choices
 from ..actors import bearer_token, request_actor
 from ..bodies import JsonBodyDep
 from ..deps import AppContextDep
@@ -104,14 +104,6 @@ def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _reque
                         selected not in [item["id"] for item in choices(ctx.chat_store, project["ownerUserId"], provider)]
                     ):
                         raise ManagerError(f"{provider}_connection_unavailable", 409)
-                    if selected is not None and find_conflicting_project(
-                        ctx.project_store,
-                        project["ownerUserId"],
-                        provider,
-                        selected,
-                        exclude_project_id=project_id,
-                    ) is not None:
-                        raise ManagerError(f"{provider}_connection_already_bound", 409)
                     patch[field] = selected
         else:
             if project.get("botAgent"):
@@ -123,6 +115,8 @@ def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _reque
             if "botName" in _request_body:
                 patch["botName"] = bot_name(ctx, project, _request_body["botName"])
         project = ctx.project_store.update_project(project_id, patch, expected_version=version)
+    except ChannelBindingConflict as error:
+        raise HTTPException(409, str(error)) from error
     except ProjectVersionConflict as error:
         raise HTTPException(409, "project_version_conflict") from error
     except (AgentCreationError, ManagerError) as error:

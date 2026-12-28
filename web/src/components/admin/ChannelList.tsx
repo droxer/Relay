@@ -31,8 +31,9 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
   const searchRef = useRef<HTMLInputElement>(null);
   const directory = useQuery(projectDirectoryOptions());
   // The directory is owner-scoped. An empty match says nothing about other owners.
+  const bindingUnknown = directory.isPending || directory.isError;
   const boundProjects = new Map<string, ProjectListItem[]>();
-  for (const project of directory.data ?? []) {
+  for (const project of bindingUnknown ? [] : directory.data ?? []) {
     if (project.archivedAt) continue;
     for (const id of [project.feishuIntegrationId, project.telegramIntegrationId]) {
       if (!id) continue;
@@ -74,7 +75,7 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
         <div className={styles.kpiCell}>
           <span className="micro-label">{t("admin.v2.chat_metric_bound")}</span>
           <span className="metric-number tnum">
-            {boundCount}
+            {bindingUnknown ? "—" : boundCount}
             <span className={styles.kpiSuffix}>/{integrations.length}</span>
           </span>
         </div>
@@ -206,7 +207,7 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
                         </span>
                       ) : (
                         <span className="muted-meta">
-                          {directory.isPending ? "…" : t("admin.v2.chat_unbound")}
+                          {directory.isPending ? "…" : directory.isError ? t("admin.v2.chat_binding_unavailable") : t("admin.v2.chat_unbound")}
                         </span>
                       )}
                     </span>
@@ -224,7 +225,7 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
         </div>
       ) : (
         <div className={styles.emptyFilter}>
-          <p role="status">{t("admin.v2.chat_no_results")}</p>
+          <p role="status">{bindingUnknown && filter.search ? t(directory.isError ? "admin.v2.chat_binding_unavailable" : "admin.v2.chat_projects_loading") : t("admin.v2.chat_no_results")}</p>
           {hasFilters ? (
             <Button variant="outline" size="sm" onClick={() => onFilter({ provider: "all", search: "" })}>
               {t("admin.v2.chat_reset")}

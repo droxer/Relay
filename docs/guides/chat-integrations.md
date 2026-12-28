@@ -30,7 +30,14 @@ the channel. Other owners’ projects stay private.
 Open a row to manage its connection, links and activation. If two channels
 in the same provider have the same name, match the ID in Project Bot settings
 to the ID in the channel list. Each Project Bot can select one channel per
-provider. A channel can serve several Project Bots.
+provider. Each Channel can serve one Project Bot at a time.
+
+Open an active Channel and choose an enabled Project with a Project Bot.
+**Switch Project** moves incoming messages and future Automation reports to
+the new Project. If the destination has a Channel of the same provider,
+confirming the switch replaces it. **Unbind** stops routing without removing
+the linked account. Archiving a Project releases its Channels. Restoring it
+recovers only Channels that are still free.
 
 ## Connect Feishu to Project Bots
 
@@ -49,7 +56,7 @@ provider. A channel can serve several Project Bots.
    Relay links the private chat to your signed-in account.
    Select **Check setup**, then **Activate**. The `/id` command
    remains available for inspecting the open ID and chat ID.
-5. The owner opens each Project Bot's settings, selects the connection under
+5. The owner opens the Project Bot's settings, selects the connection under
    **Feishu** and saves. Each bot starts off. Select **Off** to disconnect it.
    A linked sender acts with the owner's Project Bot permissions, including
    managing Tasks and starting execution.
@@ -64,16 +71,15 @@ provider. A channel can serve several Project Bots.
    reply into **Link account** within 10 minutes. Relay links that Telegram
    account to your signed-in Relay account. Only use your own reply.
    Select **Check setup**, then **Activate**.
-4. In each Project Bot's settings, select this **Telegram** channel and save.
+4. In the Project Bot's settings, select this **Telegram** channel and save.
    Telegram and Feishu are independent and both start off. Only link senders
    you trust with the owner's Project Bot permissions.
 
 ## Messaging a Project Bot
 
-Send `/start` or `/help` for linking instructions or a list of available bots.
-Send a plain text DM when one bot is enabled. With several bots, send
-`@Atlas What is blocking launch?` using the bot's name. An unaddressed message
-lists the choices. Give bots distinct names. Groups and attachments are ignored.
+Send `/start` or `/help` to check which Project Bot is connected.
+Send a plain text DM or address the bot by name, for example
+`@Atlas What is blocking launch?` Groups and attachments are ignored.
 Relay keeps a separate Project Conversation per bot and sender. In Relay, the Discussions list and conversation header show which
 channel started the conversation. Conversations started in Relay have no
 channel label. Replies are
@@ -107,8 +113,7 @@ below it in the same message, in order.
 
 If the preview is shortened, review the full request in Relay before deciding.
 An invalid selection leaves the request open so you can correct it.
-The commands identify the bot and prompt even when several bots
-share a channel. They only work in the linked conversation while the prompt
+The commands identify the bot and prompt. They only work in the linked conversation while the prompt
 is open. After the reply window, follow the Project Conversation in Relay.
 
 ## Identity and access

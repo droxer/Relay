@@ -380,7 +380,7 @@ export function ChannelsView({
             provision={provision}
             confirm={confirm}
             onError={message => {
-              focusAfter.current = "error";
+              focusAfter.current = message ? "error" : null;
               setError(message);
             }}
             onCheck={() => void mutate("check", () => checkChatIntegration(selected.id))}

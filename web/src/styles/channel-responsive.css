@@ -35,6 +35,14 @@
 }
 
 @media (max-width: 640px) {
+  .adm-chat-bound-actions > a {
+    flex-basis: 100%;
+  }
+
+  .adm-chat-bound-actions > :is(a, button) {
+    min-height: var(--control-h-lg);
+  }
+
   .adm-chat-meta-sep {
     display: none;
   }
