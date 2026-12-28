@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 from loguru import logger
+from ...collaboration.conversation.turns import archive_end
 from ...collaboration.deliberation import HISTORY
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
@@ -306,10 +307,11 @@ class RunCompletionMixin(RegistryState):
             self.store.session_status(run_request["sessionId"])
             != "completed"
         ):
+            history = run_request["state"].get(HISTORY, {})
             controller.complete_session(
                 run_request["sessionId"], outcome, task_status=task_status,
                 work_outcome=work_outcome, input_request=input_request,
-                discussion_end=run_request["state"].get(HISTORY, {}).get("discussionEnd"),
+                discussion_end=archive_end(history, history.get("discussionEnd")),
                 next_steps=(run_request.get("state") or {}).get(NEXT_STEPS_STATE_KEY), hydrate=False,
             )
         else:

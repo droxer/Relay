@@ -948,3 +948,32 @@ def test_automation_directory_migration_preserves_unicode_search_and_order(migra
     tasks.update_task(apple["id"], {"description": "Next instructions"})
     rows, _ = tasks.automation_page(AutomationListRequest(owner, datetime.now(UTC), search="next instructions"))
     assert [row["id"] for row in rows] == [apple["id"]]
+
+
+def test_channel_index_upgrade_preserves_legacy_bindings_until_resolved(migrated_schema):
+    from relay.persistence.project.store import ChannelBindingConflict, DatabaseProjectStore
+    from relay.security.auth import DatabaseAccountAuthStore
+
+    url, _ = migrated_schema
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_ROOT / "migrations"))
+    command.downgrade(config, "20261226_0153")
+    owner = DatabaseAccountAuthStore(url).create_account(
+        "channel-owner", "kestrel-vault-7719", user_id="channel-owner", email="channel-owner@example.com"
+    )["userId"]
+    store = DatabaseProjectStore(url)
+    first, second = [
+        store.create_project(owner, {"name": name, "computerId": "device:review", "members": []})
+        for name in ("Marketing", "Sales")
+    ]
+    patch = {"telegramIntegrationId": "shared"}
+    for project in (first, second):
+        store.update_project(project["id"], patch, expected_version=project["version"])
+    with pytest.raises(RuntimeError, match="Multiple live Projects"):
+        command.upgrade(config, "head")
+    assert all(p["telegramIntegrationId"] == "shared" for p in store.list_projects(owner))
+    saved = store.update_project(second["id"], {"telegramIntegrationId": None}, expected_version=2)
+    command.upgrade(config, "head")
+    with pytest.raises(ChannelBindingConflict):
+        store.update_project(second["id"], patch, expected_version=saved["version"])
+    assert store.get_project(second["id"]) == saved

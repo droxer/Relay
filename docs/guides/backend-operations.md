@@ -176,6 +176,28 @@ The backfill retains source data until commit and needs maintenance time/disk
 headroom. Invalid legacy records abort conversion rather than being dropped.
 
 
+## Exclusive Channel bindings
+
+Before upgrading to `20261228_0154`, check for Channels shared by live Projects.
+The migration creates two partial unique indexes on the Project snapshot.
+Schedule the migration when Project writes can wait for the index builds.
+
+```sql
+SELECT provider, channel_id, count(*)
+FROM projects
+CROSS JOIN LATERAL (VALUES
+  ('feishu', snapshot ->> 'feishuIntegrationId'),
+  ('telegram', snapshot ->> 'telegramIntegrationId')
+) AS binding(provider, channel_id)
+WHERE archived_at IS NULL AND channel_id IS NOT NULL
+GROUP BY provider, channel_id HAVING count(*) > 1;
+```
+
+If the query returns rows, have each owner select the intended Project in
+Channels on the previous release, then rerun the check and upgrade. The
+migration refuses duplicates to preserve the owner's routing decision.
+Downgrade drops the indexes and leaves Project history intact.
+
 ## Per-integration chat configuration and credentials
 
 Revision `20261106_0117` replaces the shared configuration array with ordered

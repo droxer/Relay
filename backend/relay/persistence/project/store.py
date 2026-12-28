@@ -20,6 +20,7 @@ from ..engine import create_all_tables, shared_engine, store_transaction
 from ..listeners import ChangeListener
 from ..sql import metadata as shared_metadata
 from ..tables import projects as projects_tables
+from ..tables.chat import integrations
 from .manager import ManagerRows
 from .reads import ProjectReads
 from .tool_reads import ProjectToolReads
@@ -35,6 +36,11 @@ class ProjectValidationError(ValueError):
 
 class ProjectVersionConflict(RuntimeError):
     pass
+
+
+class ChannelBindingConflict(ProjectVersionConflict):
+    def __init__(self, provider: str):
+        super().__init__(f"{provider}_connection_already_bound")
 
 
 class _ProjectWriteConflict(RuntimeError):
@@ -109,6 +115,36 @@ class DatabaseProjectStore(ManagerRows, ProjectToolReads, ProjectReads):
             expected_version=expected_version,
             mutate=mutate,
         )
+
+    def transfer_channel(
+        self, owner: str, provider: str, integration_id: str, target: dict[str, Any] | None,
+        *, expected_source: str | None, expected_destination: str | None,
+    ) -> None:
+        """Apply the confirmed move and both Project events as a single commit."""
+        field = provider + "IntegrationId"
+        with store_transaction(self.engine) as conn:
+            if not conn.scalar(select(integrations.c.integration_id).where(
+                integrations.c.integration_id == integration_id,
+            ).with_for_update()):
+                raise ProjectVersionConflict(integration_id)
+            source = conn.scalar(select(self.projects.c.snapshot).where(
+                self.projects.c.owner_user_id == owner, self.projects.c.archived_at.is_(None),
+                self.projects.c.snapshot[field].as_string() == integration_id,
+            ))
+            if (source and source["id"]) != expected_source or (target and target.get(field)) != expected_destination:
+                raise ProjectVersionConflict(integration_id)
+            if source and target and source["id"] == target["id"]:
+                return
+            if source and target:
+                # Opposite moves across two Channels must lock Projects in
+                # the same order, even though the source is always cleared first.
+                conn.execute(select(self.projects.c.id).where(
+                    self.projects.c.id.in_([source["id"], target["id"]]),
+                ).order_by(self.projects.c.id).with_for_update()).all()
+            if source:
+                self.update_project(source["id"], {field: None}, expected_version=source["version"])
+            if target:
+                self.update_project(target["id"], {field: integration_id}, expected_version=target["version"])
 
     def record_setup(self, project_id: str, setup: dict[str, Any]) -> dict[str, Any]:
         """Record an agent-drafted setup's progress on the project."""
@@ -245,6 +281,17 @@ class DatabaseProjectStore(ManagerRows, ProjectToolReads, ProjectReads):
                 "updatedAt": now_iso(),
                 "version": int(current["version"]) + 1,
             }
+            # An archived Project releases its Channels. Never take one back
+            # from a Project that claimed it in the meantime.
+            with store_transaction(self.engine) as conn:
+                for provider in ("feishu", "telegram"):
+                    field = provider + "IntegrationId"
+                    if restored.get(field) and conn.scalar(select(self.projects.c.id).where(
+                        self.projects.c.archived_at.is_(None),
+                        self.projects.c.snapshot[field].as_string() == restored[field],
+                    )):
+                        restored[field] = None
+                        restored[provider + "BindingRevision"] = restored["version"]
             return restored, {"project": restored}
 
         return self._mutate(
@@ -345,6 +392,9 @@ class DatabaseProjectStore(ManagerRows, ProjectToolReads, ProjectReads):
                 if attempt == 2:
                     raise
             except IntegrityError as error:
+                for provider in ("feishu", "telegram"):
+                    if f"uq_projects_live_{provider}_channel" in str(error):
+                        raise ChannelBindingConflict(provider) from error
                 if _is_name_conflict(error):
                     raise ProjectValidationError("project_name_taken") from error
                 raise
@@ -418,7 +468,7 @@ def _normalize_project_patch(patch: dict[str, Any]) -> dict[str, Any]:
         "botAgentId",
         "botName",
         "botAgent",
-        "automationReportsEnabled",
+        "automationReportsEnabled", "taskUpdatesEnabled",
         "feishuIntegrationId",
         "telegramIntegrationId",
         "members",

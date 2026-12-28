@@ -164,4 +164,16 @@ describe("sidenav footer", () => {
     assert.match(row, /order: -1;/);
     assert.match(readWeb("src/components/SideNav.tsx"), /className="sidenav-onboarding-label"[^>]*>\{t\("onboarding\.eyebrow"\)\}/);
   });
+
+  it("places search and collapse as borderless header icon buttons in the open rail", () => {
+    const css = readWeb("src/styles/sidenav.css");
+    const headerBtn = rule(css, `.sidenav-header-btn,\n.sidenav-bottom .sidenav-btn`);
+    assert.match(headerBtn, /width: var\(--control-h-sm\);/);
+    assert.match(headerBtn, /height: var\(--control-h-sm\);/);
+    assert.match(headerBtn, /padding: 0;/);
+    assert.doesNotMatch(css, /\.sidenav-panel\[data-expanded="true"\] \.sidenav-bottom \.sidenav-toggle/);
+    const icons = readWeb("src/components/icons.tsx");
+    assert.match(icons, /NavSidebarCollapse = withStandardStroke\(PanelLeft,/);
+    assert.match(icons, /NavSidebarExpand = withStandardStroke\(PanelLeft,/);
+  });
 });

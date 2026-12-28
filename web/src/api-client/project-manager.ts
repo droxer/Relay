@@ -26,8 +26,8 @@ export function channelOptions(id: string, provider: "feishu" | "telegram", sign
 }> {
   return apiJson(`/${provider}/projects/${encodeURIComponent(id)}`, { signal });
 }
-export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number, feishuIntegrationId?: string | null, telegramIntegrationId?: string | null, automationReportsEnabled?: boolean): Promise<ProjectManagerResponse> {
-  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled } });
+export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number, feishuIntegrationId?: string | null, telegramIntegrationId?: string | null, automationReportsEnabled?: boolean, taskUpdatesEnabled?: boolean): Promise<ProjectManagerResponse> {
+  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled } });
 }
 /** Starts a new Project Conversation with the current bot as its first Agent. */
 export function openProjectLeadConversation(id: string): Promise<{ threadId: string; agentId: string }> {
@@ -38,4 +38,12 @@ export function applyManagerProposal(id: string, proposalId: string, body: Apply
 }
 export function dismissManagerProposal(id: string, proposalId: string): Promise<unknown> {
   return apiJson(`${path(id)}/proposals/${encodeURIComponent(proposalId)}/dismiss`, { method: "POST", body: {} });
+}
+
+export function projectReportCount(id: string, signal?: AbortSignal) {
+  return apiJson<{ count: number }>(`${path(id)}/reports`, { signal });
+}
+
+export function sendProjectTestReport(id: string) {
+  return apiJson<{ relink: string[] }>(`${path(id)}/reports/test`, { method: "POST", body: {} });
 }

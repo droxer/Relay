@@ -6,6 +6,7 @@ from typing import Any
 
 from loguru import logger
 
+from ..collaboration.conversation.mailbox import discussion_event_fields
 from ..persistence.session.reducer import INPUT_REQUEST_FIELDS
 from ..tasks.flow import acceptance_status
 from ..persistence.events import relay_event
@@ -116,7 +117,7 @@ class SessionCompletionMixin(SessionControllerState):
             relay_event("session.completed", session_id, {
                 "outcome": outcome, "workOutcome": work_outcome,
                 **_session_input_fields(request),
-                **({"discussionEnd": discussion_end} if discussion_end else {}),
+                **discussion_event_fields(discussion_end),
                 # A question or an approval brings its own answers; any other
                 # stop offers what the agent itself suggested doing next.
                 **({"nextSteps": list(next_steps)} if next_steps and not _brings_answers(request) else {}),
@@ -129,7 +130,10 @@ class SessionCompletionMixin(SessionControllerState):
         logger.info("Session completed", session_id=session_id, outcome=outcome)
         return session
 
-    def fail_session(self, session_id: str, outcome: str, *, hydrate: bool = True) -> dict[str, Any]:
+    def fail_session(
+        self, session_id: str, outcome: str, *, hydrate: bool = True,
+        discussion_end: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         # A failed task write must not commit just the session transition when
         # both stores share a database. Replay also repairs file-backed partial
         # writes, fenced by the original task execution owner.
@@ -137,7 +141,9 @@ class SessionCompletionMixin(SessionControllerState):
             session = self.store.get_session_header(session_id)
             if session.get("status") != "failed":
                 session = self._append(
-                    session_id, relay_event("session.failed", session_id, {"outcome": outcome}), hydrate=hydrate,
+                    session_id, relay_event("session.failed", session_id, {
+                        "outcome": outcome, **discussion_event_fields(discussion_end),
+                    }), hydrate=hydrate,
                 )
             elif hydrate:
                 session = self.store.get_session(session_id)

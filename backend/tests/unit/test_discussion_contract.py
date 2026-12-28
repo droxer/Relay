@@ -98,3 +98,27 @@ def test_bot_reserves_a_closing_turn_after_the_last_follow_up():
     assert "Close now" in prompt(request, request["assignments"][0])
     assert send("Hold.", 3)["status"] == "done"
     assert state["_relay_deliberation"]["discussionEnd"]["reason"] == "reply_limit"
+    messages = state["_relay_deliberation"]["agentMessages"]
+    assert len(messages) == 2 * (2 + MAX_REPLIES)
+    assert all(m["status"] == "acknowledged" for m in messages)
+    assert all(m["senderId"] == "a" or m["recipientId"] == "a" for m in messages)
+    assert len({m["id"] for m in messages}) == len(messages)
+
+
+def test_legacy_bot_round_finishes_without_inventing_delivery_receipts():
+    from relay.collaboration.conversation.turns import advance
+
+    manifest = {
+        "roundId": "legacy", "participantNames": {"a": "Atlas", "b": "Ben"},
+        "deliberation": {"conversational": True, "coordinatorAgentId": "a"},
+    }
+    original = {"positions": [{"agentId": "a", "text": "Any risks?"}]}
+    state = {"_relay_collaboration_manifest": manifest, "_relay_deliberation": original}
+    request = {"state": state, "currentIndex": 1, "assignments": [{"agentId": k} for k in "ab"]}
+    index, history, _ = advance(request, "None.")
+    assert len(original["positions"]) == 1
+    state["_relay_deliberation"] = history
+    request["currentIndex"] = index
+    _, closed, verdict = advance(request, "Ship.")
+    assert verdict["status"] == "done"
+    assert "agentMessages" not in closed

@@ -3,6 +3,6 @@
 PROJECT_DIRECTORY_FIELDS = (
     "id", "ownerUserId", "name", "computerId", "workspaceLayout", "workspaceSubpath",
     "botAgentId", "botAgent", "botName", "managerAgentId", "managerThreadId", "enabled", "version",
-    "automationReportsEnabled", "feishuIntegrationId", "telegramIntegrationId",
+    "taskUpdatesEnabled", "automationReportsEnabled", "feishuIntegrationId", "telegramIntegrationId",
     "createdAt", "updatedAt", "archivedAt", "predefinedWorkflows",
 )

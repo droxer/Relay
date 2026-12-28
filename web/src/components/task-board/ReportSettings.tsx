@@ -1,10 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
+import { useProjectTestReport } from "../../hooks/mutations/useProjectTestReport";
 import { useTranslation } from "react-i18next";
 import type { RoutineReporting } from "relay-core";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CHANNELS_ENABLED } from "../../lib/features";
-import { apiJson } from "../../api-client/client";
 import type { RoutineTaskFormState } from "../../lib/taskBoardForm";
 import type { ProjectListItem } from "../../types";
 
@@ -21,9 +20,7 @@ export function ReportSettings({ project, form, onChange }: {
   const { t } = useTranslation();
   const settings = form.routineReporting ?? initial;
   const change = (patch: Partial<RoutineReporting>) => onChange({ ...form, routineReporting: { ...settings, ...patch } });
-  const test = useMutation({
-    mutationFn: () => apiJson<{ relink: string[] }>(`/projects/${project.id}/manager/reports/test`, { method: "POST", body: {} }),
-  });
+  const test = useProjectTestReport(project.id);
   if (!project.botAgent || !project.botAgentId) return null;
   const channels = [project.feishuIntegrationId && "Feishu", project.telegramIntegrationId && "Telegram"].filter(Boolean);
   const connected = CHANNELS_ENABLED && channels.length > 0;

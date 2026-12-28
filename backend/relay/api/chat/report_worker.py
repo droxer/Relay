@@ -14,7 +14,7 @@ from ...collaboration.service import CollaborationConductor
 from ...core.computer_identity import computer_id
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_event
-from ...persistence.reporting.outbox import active
+from ...persistence.reporting.outbox import active, task_update_enabled, task_update_kind
 from ...persistence.reporting.store import ReportStore, change, discussion, incident, locked, mark, preceding, skip
 from ...projects.manager_reads import project_task_page
 from ...projects.manager import create_manager_conversation
@@ -33,6 +33,13 @@ def owned(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
         task = ctx.task_store.get_task_record(job["occurrence"])
     except KeyError:
         return None
+    if job["details"].get("taskUpdate"):
+        if (not project or not task_update_enabled(project, task) or project["botAgentId"] != job["bot"]
+                or project["ownerUserId"] != job["owner"] or task_update_kind(task) != job["kind"]
+                or job["details"].get("question") != (task.get("waitingRequest") or {}).get("questionId")
+                or not user_record(ctx.auth_store, job["owner"])):
+            return None
+        return project, task, task
     if (not project or not active(project, routine) or project["botAgentId"] != job["bot"]
             or task.get("deletedAt") or task.get("projectId") != project["id"] or not routine.get("isRoutine")
             or routine["ownerUserId"] != job["owner"] or task.get("ownerUserId") != job["owner"]
@@ -132,9 +139,12 @@ class ReportWorker:
             project, routine, task = records
             details = job["details"]
             result: dict[str, Any] = {}
-            if job["kind"] in ("done", "review"):
+            if details.get("taskUpdate") or job["kind"] in ("done", "review"):
                 relevant = job["kind"] == "done" and details["settings"].get("mode") == "relevant"
-                if "request" in details:
+                if fallback:
+                    result = dict(details.get("assessment") or {})
+                    result.pop("summary", None)
+                elif "request" in details:
                     output = generated(ctx, job)
                     if output is None and time.time() < details["deadline"]:
                         change(conn, job, due=time.time() + 5, lease=None)
@@ -143,17 +153,22 @@ class ReportWorker:
                     if details.get("assessment"):
                         original = details["assessment"]
                         result = {**result, **original, "summary": result.get("summary") or ""}
-                elif not fallback and "prompt" not in details:
-                    result, notes = evidence(ctx, task)
+                elif "prompt" not in details:
+                    if details.get("taskUpdate"):
+                        result, notes = {}, [task.get("blockerReason") or task.get("waitingReason") or "",
+                                             (task.get("lastRoundResult") or {}).get("note") or ""]
+                    else:
+                        result, notes = evidence(ctx, task)
                     details["assessment"] = result
                     if relevant and (incident(conn, job, result, preview=True) or
                                      (result.get("notify") is False and not result.get("incidentKey"))):
                         skip(conn, job, "No relevant findings")
                         return "stop"
                     if self.supported(project):
-                        previous = preceding(conn, job)
+                        previous = [] if details.get("taskUpdate") else preceding(conn, job)
                         recent = project_task_page(ctx, project, recent=True, limit=6)["tasks"]
-                        details["prompt"] = prompt(project, routine, details["settings"], result, notes, previous, recent)
+                        details["prompt"] = prompt(project, routine, details["settings"], result, notes, previous, recent,
+                                                   task_kind=job["kind"] if details.get("taskUpdate") else None)
                         details["generationThread"] = create_manager_conversation(ctx, project["id"])["threadId"]
                         change(conn, job, details=details)
                     else:

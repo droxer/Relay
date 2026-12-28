@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy import delete, insert, select, update
 
+from ...core.project_roles import project_bot_id
 from ...core.ids import new_database_id
 from ..automation.store import occurrence_outcome
 from ..tables.chat import integrations
@@ -35,15 +36,36 @@ def transition(before: dict[str, Any], task: dict[str, Any]) -> str | None:
     return None
 
 
+def task_update_enabled(project: dict[str, Any], task: dict[str, Any]) -> bool:
+    return bool(project.get("taskUpdatesEnabled") and project.get("botAgent") and project_bot_id(project)
+                and project.get("enabled", True) and not project.get("archivedAt")
+                and project["ownerUserId"] == task.get("ownerUserId") and project["id"] == task.get("projectId")
+                and not task.get("deletedAt") and not task.get("isRoutine") and not task.get("sourceRoutineId"))
+
+
+def task_update_kind(task: dict[str, Any]) -> str | None:
+    if task.get("status") == "blocked":
+        return "failed" if (task.get("attention") or {}).get("code") == "execution_failed" else "blocked"
+    return {"done": "done", "waiting_for_human": "attention", "failed": "failed"}.get(task.get("status", ""))
+
+
 def record_transition(conn: Any, before: dict[str, Any], task: dict[str, Any]) -> None:
     if not task.get("projectId"):
         return
     if task.get("deletedAt"):
-        if task.get("isRoutine") or task.get("sourceRoutineId"):
+        if task.get("id"):
             target = reports.c.routine if task.get("isRoutine") else reports.c.occurrence
             conn.execute(delete(deliveries).where(deliveries.c.report.in_(select(reports.c.id).where(target == task["id"]))))
             conn.execute(delete(reports).where(target == task["id"]))
             conn.execute(delete(incidents).where(incidents.c.routine == task["id"]))
+        return
+    if not task.get("isRoutine") and not task.get("sourceRoutineId"):
+        kind = task_update_kind(task)
+        if kind and (kind != task_update_kind(before) or
+                     (kind == "attention" and before.get("waitingRequest") != task.get("waitingRequest"))):
+            project = conn.scalar(select(projects.c.snapshot).where(projects.c.id == task["projectId"]))
+            if project and task_update_enabled(project, task):
+                enqueue(conn, project, task, task, kind, task_update=True)
         return
     kind = transition(before, task)
     if not kind:
@@ -73,16 +95,16 @@ def active(project: dict[str, Any], routine: dict[str, Any]) -> bool:
                 and project["id"] == routine.get("projectId") and not routine.get("deletedAt"))
 
 
-def enqueue(conn: Any, project: dict[str, Any], routine: dict[str, Any], task: dict[str, Any], kind: str) -> str:
+def enqueue(conn: Any, project: dict[str, Any], routine: dict[str, Any], task: dict[str, Any], kind: str, *, task_update: bool = False) -> str:
     now = time.time()
     key = new_database_id()
-    prefs = routine.get("routineReporting") or {}
+    prefs = {} if task_update else routine.get("routineReporting") or {}
     skipped = kind == "done" and prefs.get("mode") == "exceptions"
     conn.execute(insert(reports).values(
         id=key, owner=project["ownerUserId"], project=project["id"], bot=project["botAgentId"],
         routine=routine["id"], occurrence=task["id"], kind=kind, created=now,
         state="skipped" if skipped else "pending", due=None if skipped else now,
-        details={"settings": prefs, "question": (task.get("waitingRequest") or {}).get("questionId"),
+        details={"settings": prefs, **({"taskUpdate": True} if task_update else {}), "question": (task.get("waitingRequest") or {}).get("questionId"),
                  **({"reason": "Exceptions only"} if skipped else {})},
     ))
     if skipped or (kind != "test" and not prefs.get("notifyChannels")):

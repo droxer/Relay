@@ -107,7 +107,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
 }) {
   const { t } = useTranslation();
   const route = threadOpen && workspaceRoute ? "main" : workspaceRoute;
-  const [navTooltip, setNavTooltip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [navTooltip, setNavTooltip] = useState<{ text: string; x: number; y: number; side: "right" | "bottom" } | null>(null);
   const tooltipSuppressRef = useRef<HTMLElement | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   function openChannelSetup() {
@@ -127,14 +127,18 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [navTooltip]);
 
-  /* `always` is for the footer's chrome controls: they are icon squares in
-     BOTH rail states, so their hint cannot be gated on the rail being
-     collapsed the way a labelled nav row's is. */
-  function showNavTooltip(text: string, el: HTMLElement, always = false) {
+  /* `always` is for chrome icon buttons: they stay unlabelled in BOTH rail
+     states, so their hint cannot be gated on the rail being collapsed the way
+     a labelled nav row's is. */
+  function showNavTooltip(text: string, el: HTMLElement, always = false, side: "right" | "bottom" = "right") {
     if (sidenavExpanded && !always) return;
     if (tooltipSuppressRef.current === el) return;
     const rect = el.getBoundingClientRect();
-    setNavTooltip({ text, x: rect.right + 12, y: rect.top + rect.height / 2 });
+    setNavTooltip(
+      side === "bottom"
+        ? { text, x: rect.left + rect.width / 2, y: rect.bottom + 8, side }
+        : { text, x: rect.right + 12, y: rect.top + rect.height / 2, side },
+    );
   }
   function hideNavTooltip() {
     tooltipSuppressRef.current = null;
@@ -182,25 +186,65 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             <span className="sidenav-brand-word sr-only">Relay</span>
           </span>
         </div>
+        {sidenavExpanded ? (
+          <div className="sidenav-header-actions">
+            <button
+              type="button"
+              className="sidenav-header-btn sidenav-search"
+              data-nav="command"
+              aria-label={t("command.title")}
+              onClick={() => {
+                hideNavTooltip();
+                onOpenCommandMenu();
+              }}
+              onMouseEnter={(e) => showNavTooltip(commandMenuHint, e.currentTarget, true, "bottom")}
+              onMouseLeave={hideNavTooltip}
+              onFocus={(e) => showNavTooltip(commandMenuHint, e.currentTarget, true, "bottom")}
+              onBlur={hideNavTooltip}
+            >
+              <ActionSearch size={ICON.lg} />
+            </button>
+            {!compactRail ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="sidenav-header-btn sidenav-toggle"
+                data-nav="collapse"
+                aria-label={t("nav.collapse_sidebar")}
+                onClick={() => {
+                  hideNavTooltip();
+                  setSidenavExpanded(false);
+                }}
+                onMouseEnter={(e) => showNavTooltip(t("nav.collapse_sidebar"), e.currentTarget, true, "bottom")}
+                onMouseLeave={hideNavTooltip}
+                onFocus={(e) => showNavTooltip(t("nav.collapse_sidebar"), e.currentTarget, true, "bottom")}
+                onBlur={hideNavTooltip}
+              >
+                <NavSidebarCollapse size={ICON.lg} />
+                <span className="sr-only">{t("nav.collapse")}</span>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      <button
-        type="button"
-        className="sidenav-search"
-        data-nav="command"
-        aria-label={t("command.title")}
-        onClick={() => {
-          hideNavTooltip();
-          onOpenCommandMenu();
-        }}
-        onMouseEnter={(e) => showNavTooltip(commandMenuHint, e.currentTarget)}
-        onMouseLeave={hideNavTooltip}
-        onFocus={(e) => showNavTooltip(commandMenuHint, e.currentTarget)}
-        onBlur={hideNavTooltip}
-      >
-        <ActionSearch size={ICON.md} />
-        <span className="sidenav-search-label">{t("nav.search_short")}</span>
-        <kbd className="sidenav-search-kbd" aria-hidden="true">{commandShortcutLabel()}</kbd>
-      </button>
+      {!sidenavExpanded ? (
+        <button
+          type="button"
+          className="sidenav-search"
+          data-nav="command"
+          aria-label={t("command.title")}
+          onClick={() => {
+            hideNavTooltip();
+            onOpenCommandMenu();
+          }}
+          onMouseEnter={(e) => showNavTooltip(commandMenuHint, e.currentTarget)}
+          onMouseLeave={hideNavTooltip}
+          onFocus={(e) => showNavTooltip(commandMenuHint, e.currentTarget)}
+          onBlur={hideNavTooltip}
+        >
+          <ActionSearch size={ICON.lg} />
+        </button>
+      ) : null}
       <nav className="sidenav-nav" aria-label={t("nav.workspace_label")}>
         <div className="sidenav-group" role="group">
           <a
@@ -505,24 +549,24 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
           <NavLogout size={ICON.lg} />
           <span className="sr-only">{t("nav.logout")}</span>
         </Button>
-        {!compactRail ? (
+        {!compactRail && !sidenavExpanded ? (
           <Button
             type="button"
             variant="ghost"
             className="sidenav-btn sidenav-toggle"
             data-nav="collapse"
-            aria-label={sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar")}
+            aria-label={t("nav.expand_sidebar")}
             onClick={() => {
               hideNavTooltip();
-              setSidenavExpanded(!sidenavExpanded);
+              setSidenavExpanded(true);
             }}
-            onMouseEnter={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
+            onMouseEnter={(e) => showNavTooltip(t("nav.expand_sidebar"), e.currentTarget, true)}
             onMouseLeave={hideNavTooltip}
-            onFocus={(e) => showNavTooltip(sidenavExpanded ? t("nav.collapse_sidebar") : t("nav.expand_sidebar"), e.currentTarget, true)}
+            onFocus={(e) => showNavTooltip(t("nav.expand_sidebar"), e.currentTarget, true)}
             onBlur={hideNavTooltip}
           >
-            {sidenavExpanded ? <NavSidebarCollapse size={ICON.lg} /> : <NavSidebarExpand size={ICON.lg} />}
-            <span className="sr-only">{sidenavExpanded ? t("nav.collapse") : t("nav.expand")}</span>
+            <NavSidebarExpand size={ICON.lg} />
+            <span className="sr-only">{t("nav.expand")}</span>
           </Button>
         ) : null}
       </div>
@@ -556,6 +600,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
       {navTooltip ? createPortal(
         <div
           className="sidenav-tooltip"
+          data-side={navTooltip.side}
           role="tooltip"
           style={{ top: navTooltip.y, left: navTooltip.x }}
         >

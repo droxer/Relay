@@ -3,6 +3,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...collaboration.conversation.turns import stopped_chat
+from ...sessions.controller import SessionController
+from ..dispatch.consultation import WAVE, partial_group
 from ...collaboration.workflow.events import current_workflow_run
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
@@ -90,7 +93,11 @@ class WorkflowRecoveryMixin(RegistryState):
         self, parent: dict[str, Any], session: dict[str, Any], actor: str, reason: str,
     ) -> dict[str, Any]:
         sid = session["id"]
-        if session["status"] not in ("completed", "cancelled", "failed"):
+        if isinstance(parent["state"].get(WAVE), dict) and session["status"] == "running":
+            session = SessionController(self.store).cancel_session(
+                sid, reason, actor_user_id=actor, hydrate=False, discussion_end=stopped_chat(partial_group(self, parent)),
+            )
+        elif session["status"] not in ("completed", "cancelled", "failed"):
             session = self.store.append_event(sid, relay_event("session.status", sid, {
                 "status": "cancelled", "phase": "cancelled", "actorUserId": actor,
             }), hydrate_events=False)

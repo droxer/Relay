@@ -12,6 +12,7 @@ from ...persistence.engine import store_transaction
 from ..records import ROUND_RESULT_STATE_KEY
 from ..runs.run_cursor import advanced_run_cursor
 from ..state import RegistryState
+from .consultation import is_peer, start_group
 
 
 def discussion_follow_up(
@@ -35,9 +36,14 @@ def discussion_follow_up(
         return request
     if not queue_can_continue(session):
         if manifest["deliberation"].get("coordinatorAgentId"):
+            if start_group(registry, request):
+                return None
             return _check_project_speakers(registry, request, manifest)
         return request
 
+    if is_peer(request):
+        registry.cancel_run_request_before_delivery(request["id"], "Owner interrupted.")
+        return None
     # Yield to the owner unless another replica already linked the next turn.
     _, history, verdict = finish_chat(request, state[HISTORY], "queued_message")
     patch = advanced_run_cursor(end, {**state, HISTORY: history, ROUND_RESULT_STATE_KEY: verdict})
@@ -54,6 +60,12 @@ def skip_unavailable_speaker(
     manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
     if not (manifest.get("deliberation") or {}).get("coordinatorAgentId"):
         return False
+    if is_peer(request):
+        registry.daemon_store.update_run_request_if_status(
+            request["id"], request["status"], {"status": "failed"}, require_unlinked=not terminalized,
+            observed_turn=request,
+        )
+        return True
     index, history, verdict = unavailable_turn(
         request, bot_unavailable=bot_unavailable or not request.get("currentIndex"),
     )

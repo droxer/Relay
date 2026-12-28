@@ -16,7 +16,8 @@ from ...core.workflow_selection import requested_workflow_style
 from ...collaboration.conversation.roster import valid_confirmation
 from ...collaboration.queue import change_queue, queue_state
 from ...collaboration.thread_queue.dispatcher import ThreadQueueDispatcher
-from ...collaboration.models import MessageIntent, RecoveryIntent
+from ...daemon_registry.dispatch.consultation import progress
+from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY, MessageIntent, RecoveryIntent
 from ...collaboration.errors import CollaborationError
 from ...collaboration.service import CollaborationConductor
 from ...collaboration.styles import CollaborationStyleError, validate_collaboration_style
@@ -405,3 +406,16 @@ async def update_thread_queue(thread_id: str, request: Request, ctx: AppContextD
     if action in ("promote", "steer") and state.get("sendRequested"):
         ThreadQueueDispatcher(ctx).follow_requested_send(thread_id)
     return {**queue_state(latest), "eventCount": latest["eventCount"]} if latest else state
+
+
+@router.get("/threads/{thread_id}/deliberations/{round_id}/progress")
+def discussion_progress(thread_id: str, round_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
+    actor = request_actor(request, ctx.auth_store)
+    session = get_session_header_for_actor(ctx.session_store, thread_id, actor)
+    if session.get("activeRoundId") != round_id or session.get("status") != "running":
+        return {"participants": []}
+    parent = ctx.daemon_store.active_run_request_for_session_any_node(thread_id)
+    plan = (parent or {}).get("state", {}).get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+    if not parent or plan.get("roundId") != round_id or not (plan.get("deliberation") or {}).get("coordinatorAgentId"):
+        return {"participants": []}
+    return {"participants": progress(ctx.registry, parent)}

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from ...collaboration.conversation.turns import failed_chat
 from ...collaboration.models import COLLABORATION_MANIFEST_STATE_KEY
 from ...collaboration.policy import ROUND_RESULT_STATE_KEY
 from ...collaboration.work import QUESTION_ID, QUESTION_NOTE, WORK_RESULTS, resolve_question_entry
@@ -15,6 +16,7 @@ from ...tasks.execution import request_execution_owner
 from ...sessions.agent_state import initial_agent_state
 from ...sessions.controller import SessionController
 from ..dispatch.discussion import skip_unavailable_speaker
+from ..dispatch.consultation import is_peer
 from ..state import RegistryState
 from .run_cursor import advanced_run_cursor
 
@@ -83,6 +85,9 @@ class RunFailureMixin(RegistryState):
                 },
                 fail_task=not bool(assignment.get("delegatedByAgentId")),
             )
+        if is_peer(run_request):
+            skip_unavailable_speaker(self, run_request, terminalized=True)
+            return
         if (command and command.get("status") == "pending"
                 and outcome in ("project_agent_not_member", "project_bot_changed", "project_unavailable")
                 and skip_unavailable_speaker(
@@ -122,7 +127,9 @@ class RunFailureMixin(RegistryState):
             if updated:
                 self._follow_up_run_request(updated)
             return
-        controller.fail_session(run_request["sessionId"], outcome, hydrate=False)
+        controller.fail_session(
+            run_request["sessionId"], outcome, hydrate=False, discussion_end=failed_chat(run_request),
+        )
         self.daemon_store.update_run_request(
             run_request["id"], {"status": "failed", "error": outcome}
         )

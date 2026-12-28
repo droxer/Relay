@@ -7,6 +7,7 @@ from typing import Any
 
 from loguru import logger
 
+from ..collaboration.conversation.mailbox import discussion_event_fields
 from ..core.ids import new_relay_id, now_iso
 from ..core.permission_requests import (
     may_grant_always,
@@ -73,7 +74,7 @@ class SessionDecisionMixin(SessionControllerState):
                 "human.decision",
                 session_id,
                 {
-                    **({"discussionEnd": discussion_end} if discussion_end else {}),
+                    **discussion_event_fields(discussion_end),
                     "decision": {
                         "id": new_relay_id("dec"),
                         "kind": "cancel",
