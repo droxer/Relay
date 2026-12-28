@@ -57,12 +57,9 @@
 
 @media (max-width: 640px) {
   /* Tabs keep their own width and the strip scrolls sideways with a fade mask
-     whenever more tabs sit behind an edge. Shared across all underline tab
-     strips (record, settings, thread space, target OS). */
-  .workspace-page .workspace-page-tabs,
-  .project-settings-tabs,
-  .thread-space-tabs,
-  .computer-os-tabs {
+     whenever more tabs sit behind an edge. Opted into via `stripKey` on
+     TabsList so route-specific tab classes never leak into shared CSS. */
+  [data-slot="tabs-list"][data-strip] {
     --strip-fade-start: 0px;
     --strip-fade-end: 0px;
     width: 100%;
@@ -80,29 +77,10 @@
     );
   }
 
-  .workspace-page .workspace-page-tabs[data-more-start],
-  .project-settings-tabs[data-more-start],
-  .thread-space-tabs[data-more-start],
-  .computer-os-tabs[data-more-start] { --strip-fade-start: var(--sp-8); }
-
-  .workspace-page .workspace-page-tabs[data-more-end],
-  .project-settings-tabs[data-more-end],
-  .thread-space-tabs[data-more-end],
-  .computer-os-tabs[data-more-end] { --strip-fade-end: var(--sp-8); }
-
-  .workspace-page .workspace-page-tabs::-webkit-scrollbar,
-  .project-settings-tabs::-webkit-scrollbar,
-  .thread-space-tabs::-webkit-scrollbar,
-  .computer-os-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .workspace-page .workspace-page-tab,
-  .project-settings-tab,
-  .thread-space-tab,
-  .computer-os-tab {
-    flex: none;
-  }
+  [data-slot="tabs-list"][data-strip][data-more-start] { --strip-fade-start: var(--sp-8); }
+  [data-slot="tabs-list"][data-strip][data-more-end] { --strip-fade-end: var(--sp-8); }
+  [data-slot="tabs-list"][data-strip]::-webkit-scrollbar { display: none; }
+  [data-slot="tabs-list"][data-strip] > [data-slot="tabs-trigger"] { flex: none; }
 }
 
 /* The one tab-count treatment: caption size, quiet ink, one step up on the
