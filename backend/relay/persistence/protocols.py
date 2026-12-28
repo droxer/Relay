@@ -141,6 +141,10 @@ class ProjectStore(Protocol):
         project_ids: Collection[str] | None = None,
         computer_id: str | None = None,
     ) -> list[dict[str, Any]]: ...
+    def transfer_channel(
+        self, owner: str, provider: str, integration_id: str, target: dict[str, Any] | None,
+        *, expected_source: str | None, expected_destination: str | None,
+    ) -> None: ...
     def update_project(
         self,
         project_id: str,

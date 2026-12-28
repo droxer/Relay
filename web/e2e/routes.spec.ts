@@ -459,3 +459,49 @@ test("directory search checks only unmatched truncated prompts and restores the 
   await search.fill("");
   await expect(rail.locator(".conversation-row")).toHaveCount(7);
 });
+
+test("Channel switch confirms both bindings and reconciles a conflict", async ({ page }) => {
+  test.skip(!channelsEnabled, "Requires a Channels-enabled export");
+  let moved = false;
+  let submitted: unknown;
+  await page.route("**/api/**", route => {
+    const request = route.request();
+    if (request.method() === "PUT" && request.url().endsWith("/chat-integrations/channel/project-bot")) {
+      submitted = request.postDataJSON();
+      moved = true;
+      return route.fulfill({ status: 409, json: { detail: "project_version_conflict" } });
+    }
+    return route.fulfill({ json: {
+      authenticated: true, user: { id: "member", userId: "member", username: "member", role: "user", theme: "light", language: "en" },
+      sessions: [], tasks: [], agents: [], teams: [], nodes: [], skills: [], sandboxes: [], notifications: [],
+      projects: [
+        { id: "a", name: "Marketing", botAgent: {}, enabled: true, telegramIntegrationId: moved ? null : "channel" },
+        { id: "b", name: "Sales", botAgent: {}, enabled: true, telegramIntegrationId: moved ? "channel" : "other" },
+        { id: "c", name: "Disabled", botAgent: {}, enabled: false },
+      ],
+      count: 3,
+      integrations: [{
+        id: "channel", displayName: "Production Bot", provider: "telegram", status: "active",
+        config: { delivery: "relay" }, health: { ok: true, message: "" }, secretKeys: [], secretConfigured: true,
+        identityLinkCount: 1, allowedConversationCount: 1, identityLinks: [], allowedConversations: [],
+      }],
+    } });
+  });
+  await page.goto("/channels?channel=channel");
+  const banner = page.getByRole("region", { name: "Project Bot binding" });
+  await expect(banner).toContainText("Marketing");
+  await expect(banner).toContainText("Automations with Channel delivery · 3");
+  expect(await banner.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await banner.getByRole("button", { name: "Switch Project" }).click();
+  await page.getByRole("combobox", { name: "Select Project Bot" }).click();
+  await expect(page.getByRole("option", { name: /Disabled/ })).toHaveCount(0);
+  await page.getByRole("option", { name: /Sales/ }).click();
+  await page.locator('[data-channel-step="project-bot"]').getByRole("button", { name: "Switch Project" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Move Production Bot from Marketing to Sales?");
+  await expect(dialog).toContainText("Sales is already bound");
+  expect(submitted).toBeUndefined();
+  await dialog.getByRole("button", { name: "Switch Project" }).click();
+  await expect(banner).toContainText("Sales");
+  expect(submitted).toEqual({ projectId: "b", expectedSourceProjectId: "a", expectedDestinationChannelId: "other" });
+});

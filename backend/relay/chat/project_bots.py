@@ -41,21 +41,6 @@ def bound_projects_by_channel(
     return bound
 
 
-def find_conflicting_project(
-    project_store: Any,
-    owner: str,
-    provider: str,
-    integration_id: str,
-    *,
-    exclude_project_id: str | None = None,
-) -> dict[str, Any] | None:
-    field = integration_field(provider)
-    for project in project_store.list_projects(owner):
-        if project["id"] != exclude_project_id and project.get(field) == integration_id:
-            return project
-    return None
-
-
 def choices(
     store: DatabaseChatIntegrationStore,
     owner: str,

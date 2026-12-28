@@ -47,19 +47,13 @@
   min-width: 0;
 }
 
-.adm-chat-bound-project-link {
+.adm-chat-bound-project-name {
   color: var(--ink-1);
   font: var(--type-name);
   letter-spacing: var(--type-name-track);
-  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.adm-chat-bound-project-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .adm-chat-bound-bot-pill {

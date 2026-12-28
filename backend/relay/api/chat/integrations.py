@@ -353,16 +353,20 @@ def bind_channel_project_bot(
             raise HTTPException(409, code)
         if not target.get("botAgent"):
             raise HTTPException(409, "project_bot_required")
+    source = _request_body.get("expectedSourceProjectId")
+    destination = _request_body.get("expectedDestinationChannelId", target.get(field) if target else None)
+    if "expectedSourceProjectId" not in _request_body:
+        # Older clients supplied only projectId. Capture their starting state
+        # before acquiring the transfer lock so a racing move cannot overwrite it.
+        source = next((p["id"] for p in ctx.project_store.list_projects(access.owner)
+                       if p.get(field) == integration_id), None)
+    if any(value is not None and not isinstance(value, str) for value in (source, destination)):
+        raise HTTPException(400, "Expected binding IDs must be strings or null.")
     try:
-        for existing in ctx.project_store.list_projects(access.owner):
-            if existing.get(field) == integration_id and existing["id"] != project_id:
-                ctx.project_store.update_project(
-                    existing["id"], {field: None}, expected_version=existing["version"],
-                )
-        if target is not None and target.get(field) != integration_id:
-            target = ctx.project_store.update_project(
-                target["id"], {field: integration_id}, expected_version=target["version"],
-            )
+        ctx.project_store.transfer_channel(
+            access.owner, provider, integration_id, target,
+            expected_source=source, expected_destination=destination,
+        )
     except ProjectVersionConflict as error:
         raise HTTPException(409, "project_version_conflict") from error
     return {

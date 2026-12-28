@@ -48,16 +48,14 @@ def reply_parts(message: Message, provider: str) -> list[Message]:
 def bot_menu(projects: list[dict[str, Any]]) -> Message:
     if not projects:
         return Message("No Project Bot is available here. Connect this channel in your Project Bot settings in Relay.")
-    example = projects[0]["botName"]
-    intro = "Send a message directly or try" if len(projects) == 1 else "Choose a bot by name. Try"
-    menu = Message(intro + "\n")
-    menu.add(f"@{example} What needs my attention?", "code")
-    menu.add("\n\n")
-    menu.add("Available bots", "bold")
-    for project in projects:
-        menu.add("\n")
-        menu.add("@" + project["botName"], "bold")
-        menu.add(" · " + " ".join(project["name"].splitlines()))
+    if len(projects) != 1:
+        return Message("Check the binding in Relay Channels and select one Project Bot.")
+    project = projects[0]
+    menu = Message("Send a message directly or try\n")
+    menu.add(f"@{project['botName']} What needs my attention?", "code")
+    menu.add("\n\nConnected Project Bot\n")
+    menu.add("@" + project["botName"], "bold")
+    menu.add(" · " + " ".join(project["name"].splitlines()))
     return menu
 
 
