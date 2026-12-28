@@ -44,14 +44,14 @@
     box-shadow var(--t-fast) var(--ease);
 }
 
-.roster-tab:hover {
-  color: var(--ink-1);
-}
-
 .roster-tab[aria-checked="true"] {
   background: var(--surface-3);
-  color: var(--ink-1);
   box-shadow: var(--ring-hairline);
+}
+
+.roster-tab:hover,
+.roster-tab[aria-checked="true"] {
+  color: var(--ink-1);
 }
 
 .roster-tab[aria-checked="true"] .roster-tab-count {
