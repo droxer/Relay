@@ -44,6 +44,14 @@ html[data-theme="light"] .sidenav-panel {
 .sidenav-brand-row {
   width: 100%;
   height: var(--header-h);
+  gap: var(--sp-1);
+}
+
+.sidenav-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-0-5);
+  flex-shrink: 0;
 }
 
 .sidenav-brand {
@@ -56,8 +64,9 @@ html[data-theme="light"] .sidenav-panel {
 .sidenav-panel[data-expanded="true"] .sidenav-brand {
   flex: 1;
   width: auto;
+  min-width: 0;
   height: auto;
-  padding: 0 var(--sp-1) 0 var(--sp-2);
+  padding: 0 0 0 var(--sp-2);
   justify-content: flex-start;
 }
 
@@ -95,6 +104,9 @@ html[data-theme="light"] .sidenav-panel {
 
 .sidenav-panel[data-expanded="true"] .sidenav-brand-word {
   opacity: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-brand-copy {
@@ -191,9 +203,10 @@ html[data-theme="light"] .sidenav-panel {
   margin: 0 var(--sp-0-5);
 }
 
-/* `padding: 0` is load-bearing: these three are <Button> primitives, whose
-   default size tier carries Tailwind inline padding that floors the square
-   ~18px wider than the width declared here. */
+/* `padding: 0` is load-bearing: these <Button> primitives carry Tailwind
+   inline padding on their default size tier, which floors the square ~18px
+   wider than the width declared here. */
+.sidenav-header-btn,
 .sidenav-bottom .sidenav-btn {
   width: var(--control-h-sm);
   height: var(--control-h-sm);
@@ -219,7 +232,8 @@ html[data-theme="light"] .sidenav-panel {
     padding-inline: var(--sp-1-5);
   }
 
-  .sidenav-panel:not([data-expanded="true"]) .sidenav-search {
+  .sidenav-panel:not([data-expanded="true"]) .sidenav-search,
+  .sidenav-panel[data-expanded="true"] .sidenav-header-btn {
     width: var(--touch-target);
     height: var(--touch-target);
   }
@@ -230,8 +244,4 @@ html[data-theme="light"] .sidenav-panel {
     max-width: none;
     height: var(--touch-target);
   }
-}
-
-.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-toggle {
-  margin-inline-start: auto;
 }

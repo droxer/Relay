@@ -72,8 +72,7 @@ import {
   Monitor,
   Moon,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
+  PanelLeft,
   PanelRight,
   Paperclip,
   Pause,
@@ -231,8 +230,8 @@ export const NavPreferences = withStandardStroke(Settings, "NavPreferences");
 export const NavLogout = withStandardStroke(LogOut, "NavLogout");
 export const NavNotifications = withStandardStroke(Bell, "NavNotifications");
 export const NavRefresh = withStandardStroke(RefreshCw, "NavRefresh");
-export const NavSidebarCollapse = withStandardStroke(PanelLeftClose, "NavSidebarCollapse");
-export const NavSidebarExpand = withStandardStroke(PanelLeftOpen, "NavSidebarExpand");
+export const NavSidebarCollapse = withStandardStroke(PanelLeft, "NavSidebarCollapse");
+export const NavSidebarExpand = withStandardStroke(PanelLeft, "NavSidebarExpand");
 export const NavMore = withStandardStroke(MoreHorizontal, "NavMore");
 export const NavComputer = withStandardStroke(Monitor, "NavComputer");
 // Compose a new thread (pencil-in-square), the messaging-app convention.
