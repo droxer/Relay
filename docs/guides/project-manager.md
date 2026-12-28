@@ -378,9 +378,35 @@ A plain follow-up goes to the Project Bot. Mention an Agent to address
 that Agent directly, or choose **Continue with group** to ask the same
 participants again. **Retry summary** uses the recorded discussion.
 
+## Task supervision
+
+The current Project Bot follows new Tasks it creates or starts, including
+Tasks created when the owner applies the bot’s proposal. Ask the bot
+“What has changed on the Tasks you started? Which ones need me?”
+It can check the Project overview, then read a specific Task and its
+review evidence. Ordinary Project Tasks still use their saved assignments.
+
+An Agent with Relay MCP can report a milestone at a natural checkpoint.
+For example, it can report that the API contract is ready, three checks
+passed and a deployment decision is pending. The Project Bot can ask for
+status, evidence or blockers. The Agent picks up the question on its next
+progress check. A quiet Agent may never check in. Relay keeps tracking
+execution and never interrupts the run to force an answer.
+
+After 15 minutes without a meaningful change, Relay checks the existing
+execution and Computer. A live run gets a request for progress. A lost
+execution gets a recovery recommendation. Waiting for capacity, prerequisites
+or approval is tracked separately. The bot can identify dependent Tasks
+that are ready for normal scheduling. Backlog Tasks still need assignment,
+and required approvals remain with the owner.
+
 ## Task updates
 
 Turn on **Task updates** in Project Bot settings to receive a private update
 when a Task finishes, fails, becomes blocked or needs your input. This setting
-starts off. Updates stay in the Project Conversation. Automation reports and
+starts off. Supervised Tasks can also report milestones, round results,
+delays and review requests. Relay combines milestones during a quiet window
+of one minute. These private reports may consume Agent runs. Turning off
+updates leaves supervision available when you ask the bot. Updates stay in
+the Project Conversation. Automation reports and
 Channel delivery have separate settings.

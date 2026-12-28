@@ -16,7 +16,8 @@ from .catalog import (
 )
 from .errors import McpError
 from .operations import invoke, list_projects
-from .work import invoke_work, start_project_task, stop_project_task
+from .progress import progress, progress_available
+from .work import invoke_work, request_progress, start_project_task, stop_project_task
 
 CURRENT_GRANT: ContextVar[dict[str, Any] | None] = ContextVar("relay_mcp_grant", default=None)
 MAX_RESULT_BYTES = 1024 * 1024
@@ -33,6 +34,8 @@ def _visible_operations(ctx: Any, grant: dict[str, Any]) -> set[str]:
         except McpError:
             return operations
         operations |= PROJECT_READ_OPERATIONS
+        if progress_available(ctx, grant, project):
+            operations.add("progress")
         if not project_work_error(project):
             operations |= TASK_WRITE_OPERATIONS
             if project_management_allowed(grant, project):
@@ -63,6 +66,10 @@ def create_server(ctx: Any) -> StreamableHTTPSessionManager:
                 raise McpError(400, "Unknown Relay MCP tool.")
             if operation == "projects":
                 result = await run_in_threadpool(list_projects, ctx, grant)
+            elif operation == "request_progress":
+                result = await run_in_threadpool(request_progress, ctx, grant, arguments)
+            elif operation == "progress":
+                result = await run_in_threadpool(progress, ctx, grant, arguments)
             elif operation == "start_task":
                 result = await start_project_task(ctx, grant, arguments)
             elif operation == "stop_task":

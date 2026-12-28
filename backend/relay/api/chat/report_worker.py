@@ -19,6 +19,7 @@ from ...persistence.reporting.store import ReportStore, change, discussion, inci
 from ...projects.manager_reads import project_task_page
 from ...projects.manager import create_manager_conversation
 from ...security.user_handles import user_record
+from .task_supervision import reconcile, report_current, review
 from .project_bots import active_conversation, authorized, conversation, conversation_key
 
 def owned(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]] | None:
@@ -34,8 +35,19 @@ def owned(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
     except KeyError:
         return None
     if job["details"].get("taskUpdate"):
-        if (not project or not task_update_enabled(project, task) or project["botAgentId"] != job["bot"]
-                or project["ownerUserId"] != job["owner"] or task_update_kind(task) != job["kind"]
+        if not project:
+            return None
+        with store_transaction(ctx.task_store.engine) as conn:
+            if not report_current(conn, project, task, job):
+                return None
+        kind = job["kind"]
+        if kind in ("milestone", "round", "delayed", "review"):
+            if "subscription" not in job["details"]:
+                return None
+        elif task_update_kind(task) != kind:
+            return None
+        if (not task_update_enabled(project, task) or project["botAgentId"] != job["bot"]
+                or project["ownerUserId"] != job["owner"]
                 or job["details"].get("question") != (task.get("waitingRequest") or {}).get("questionId")
                 or not user_record(ctx.auth_store, job["owner"])):
             return None
@@ -91,6 +103,7 @@ class ReportWorker:
             await asyncio.sleep(self.interval_seconds)
 
     async def tick(self) -> None:
+        await asyncio.to_thread(reconcile, self.ctx)
         for _ in range(12):
             job = await asyncio.to_thread(self.store.take)
             if not job:
@@ -155,7 +168,10 @@ class ReportWorker:
                         result = {**result, **original, "summary": result.get("summary") or ""}
                 elif "prompt" not in details:
                     if details.get("taskUpdate"):
-                        result, notes = {}, [task.get("blockerReason") or task.get("waitingReason") or "",
+                        if "subscription" in details and not details.get("advice"):
+                            details["advice"] = review(ctx, task)
+                        result, notes = {}, [details.get("advice", ""), (task.get("milestone") or {}).get("summary", ""),
+                                             task.get("blockerReason") or task.get("waitingReason") or "",
                                              (task.get("lastRoundResult") or {}).get("note") or ""]
                     else:
                         result, notes = evidence(ctx, task)
@@ -166,7 +182,7 @@ class ReportWorker:
                         return "stop"
                     if self.supported(project):
                         previous = [] if details.get("taskUpdate") else preceding(conn, job)
-                        recent = project_task_page(ctx, project, recent=True, limit=6)["tasks"]
+                        recent = [] if details.get("taskUpdate") else project_task_page(ctx, project, recent=True, limit=6)["tasks"]
                         details["prompt"] = prompt(project, routine, details["settings"], result, notes, previous, recent,
                                                    task_kind=job["kind"] if details.get("taskUpdate") else None)
                         details["generationThread"] = create_manager_conversation(ctx, project["id"])["threadId"]

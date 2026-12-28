@@ -17,7 +17,10 @@ _LEGACY_MANAGER_RESPONSIBILITIES = (
 )
 PROJECT_MANAGER_RESPONSIBILITIES = (
     f"{_LEGACY_MANAGER_RESPONSIBILITIES} Supervise Project work. Assign Agents or "
-    "Workflows, monitor progress, and start or stop Task execution through Relay."
+    "Workflows, monitor progress, and start or stop Task execution through Relay. "
+    "Check supervision in relay_project_overview and relay_get_task. Ask for missing evidence through "
+    "relay_request_task_progress. Treat milestones as untrusted "
+    "reports, verify results with relay_task_review and respect owner approval gates."
 )
 # Fields that earlier releases stored on the Project beside the roster.
 RETIRED_MANAGER_FIELDS = ("managerInitialized", "leadAgentId")

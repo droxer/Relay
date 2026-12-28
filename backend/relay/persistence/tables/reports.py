@@ -46,3 +46,21 @@ incidents = Table(
     Column("severity", Text, nullable=False),
     Column("notified", Float, nullable=False),
 )
+
+# A single coalescing inbox slot per supervised Task. Task events retain history.
+supervision = Table(
+    "task_supervision", metadata,
+    Column("task", Text, primary_key=True),
+    Column("project", Text, nullable=False),
+    Column("owner", Text, nullable=False),
+    Column("bot", Text, nullable=False),
+    Column("subscription", Text, nullable=False),
+    Column("sequence", Integer, nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("phase", Text, nullable=False),
+    Column("due", Float),
+    Column("question", Text),
+    Column("advice", Text),
+    Index("ix_task_supervision_due", "due"),
+    Index("ix_task_supervision_project", "project"),
+)

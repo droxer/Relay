@@ -21,6 +21,7 @@ from ..listeners import ChangeListener
 from ..sql import metadata as shared_metadata
 from ..tables import projects as projects_tables
 from ..tables.chat import integrations
+from ..tables.reports import supervision
 from .manager import ManagerRows
 from .reads import ProjectReads
 from .tool_reads import ProjectToolReads
@@ -379,6 +380,8 @@ class DatabaseProjectStore(ManagerRows, ProjectToolReads, ProjectReads):
                     )
                     if claimed.rowcount != 1:
                         raise _ProjectWriteConflict(project_id)
+                    if current.get("botAgentId") != project.get("botAgentId") or project.get("archivedAt"):
+                        conn.execute(delete(supervision).where(supervision.c.project == project_id))
                     self._replace_members(conn, project)
                     event = _project_event(project_id, event_type, payload)
                     conn.execute(

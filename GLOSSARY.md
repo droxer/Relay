@@ -601,9 +601,20 @@ moderator or fixed speaking order. Ending a conversation
 does not imply consensus. The owner can ask a participant to summarize
 agreements, disagreements, evidence and open decisions without starting work.
 
+**Task supervision**:
+The Project Bot follows a Task it created, proposed for owner approval
+or started. It can request a milestone from the active Agent, review
+results and identify affected dependents. The subscription belongs to
+the current bot within one Project and grants no execution authority.
+
+**Milestone**:
+A short progress report from a Task’s executing Agent to its supervising
+Project Bot. It can answer a pending question. Verification and owner
+acceptance remain separate.
+
 **Task update**:
-A private Project Bot message about a Task that finished, failed, became
-blocked or needs the owner’s input. The owner enables these per Project.
+A private Project Bot message about a milestone, delay, review, completion,
+failure, blocker or request for input. The owner enables these per Project.
 Automations have separate reporting settings.
 
 **Agent message**:

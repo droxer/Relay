@@ -2586,6 +2586,25 @@ run. It uses the Task's saved assignment and the ordinary Task dispatch path,
 including prerequisites, capacity and Workflow approval gates. The response
 includes `task`, `dispatch` and a nullable `threadId`.
 
+The Project Bot sees supervision details in `relay_get_task` and the
+recent Tasks in `relay_project_overview`. The checkpoint carries the
+execution revision, Task event sequence, phase, outstanding question and
+advice. The Task record retains milestone history in its events.
+
+- `relay_request_task_progress` accepts `taskId`, `requestId` and `topic`
+  (`status`, `blocker` or `evidence`). Only the current Project Bot can ask.
+  One question may be pending at a time, with up to ten explicit requests
+  per execution. Retry with the same request ID and topic.
+- `relay_task_progress` takes an empty object to read the question or a
+  `milestoneId` and plain-text `summary` (up to 500 characters) to report.
+  When a question is pending, answer it and pass the returned `sequence`
+  as `questionSequence`. A stale answer leaves the question open.
+  Relay derives the Task and sender from the active command. Reusing a
+  milestone ID on that run with different text fails. Relay accepts up
+  to 50 milestones per execution. Both ID fields accept 1–64 ASCII
+  letters, digits, underscores or hyphens. Omit credentials, links and logs.
+  The Project Bot receives the latest milestone even with Task updates off.
+
 `relay_stop_task` accepts `taskId`, optional `projectId` and optional `reason`.
 It keeps the Task and its assignment and asks the daemon to stop any active
 execution. The response includes `task`, a nullable `threadId` and `outcome`

@@ -7,6 +7,7 @@ from ..core.ids import now_iso
 from ..core.computer_identity import computer_id
 from ..core.project_roles import project_member_ids
 from ..tasks.review import task_review
+from ..persistence.reporting.supervision import summaries
 from .manager import ManagerError, manager_candidates
 
 
@@ -53,6 +54,7 @@ def manager_overview(
         counts = ctx.project_store.project_task_counts(project["id"], project["ownerUserId"])
         total = sum(counts["counts"].values())
         recent = project_task_page(ctx, project, limit=20, recent=True)["tasks"]
+        watched = summaries(ctx.task_store.engine, project, recent) if include_management_details else {}
         roster = project_member_ids(project)
         flow_policy = {"flowPolicy": {
             "wipLimit": ctx.task_store.wip_limit_for_user(project["ownerUserId"]),
@@ -70,7 +72,7 @@ def manager_overview(
             **flow_policy,
             "computers": [{k: n.get(k) for k in ("id", "computerId", "online", "dispatchable", "status")}
                           for n in ctx.registry.monitor_nodes() if computer_id(n) == project["computerId"]],
-            "recentTasks": [_compact(project, t) for t in recent],
+            "recentTasks": [{**_compact(project, t), **watched.get(t["id"], {})} for t in recent],
             "coverage": {"total": total, "shown": len(recent), "complete": len(recent) == total},
         }
 

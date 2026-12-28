@@ -11,6 +11,7 @@ from ..tables.chat import integrations
 from ..tables.projects import projects
 from ..tables.reports import deliveries, incidents, reports
 from ..tables.tasks import tasks
+from .supervision import current
 
 SWITCH = {"started": "notifyOnStart", "failed": "notifyOnFailure", "attention": "notifyOnAttention",
           "review": "notifyOnAttention", "paused": "notifyOnAutoPause"}
@@ -61,11 +62,14 @@ def record_transition(conn: Any, before: dict[str, Any], task: dict[str, Any]) -
         return
     if not task.get("isRoutine") and not task.get("sourceRoutineId"):
         kind = task_update_kind(task)
-        if kind and (kind != task_update_kind(before) or
-                     (kind == "attention" and before.get("waitingRequest") != task.get("waitingRequest"))):
+        review = task.get("supervision") and task.get("status") == "review" and before.get("status") != "review"
+        if review or (kind and (kind != task_update_kind(before) or
+                     (kind == "attention" and before.get("waitingRequest") != task.get("waitingRequest")))):
             project = conn.scalar(select(projects.c.snapshot).where(projects.c.id == task["projectId"]))
             if project and task_update_enabled(project, task):
-                enqueue(conn, project, task, task, kind, task_update=True)
+                watch = current(conn, task, project)
+                if kind or watch:
+                    enqueue(conn, project, task, task, kind or "review", task_update=True, watch=watch)
         return
     kind = transition(before, task)
     if not kind:
@@ -95,16 +99,20 @@ def active(project: dict[str, Any], routine: dict[str, Any]) -> bool:
                 and project["id"] == routine.get("projectId") and not routine.get("deletedAt"))
 
 
-def enqueue(conn: Any, project: dict[str, Any], routine: dict[str, Any], task: dict[str, Any], kind: str, *, task_update: bool = False) -> str:
+def enqueue(conn: Any, project: dict[str, Any], routine: dict[str, Any], task: dict[str, Any], kind: str, *,
+            task_update: bool = False, watch: dict[str, Any] | None = None) -> str:
     now = time.time()
     key = new_database_id()
     prefs = {} if task_update else routine.get("routineReporting") or {}
+    fence = {"subscription": watch["subscription"], "sequence": watch["sequence"]} if watch else {}
+    if watch and watch.get("advice"):
+        fence.update(phase=watch["phase"], advice=watch["advice"])
     skipped = kind == "done" and prefs.get("mode") == "exceptions"
     conn.execute(insert(reports).values(
         id=key, owner=project["ownerUserId"], project=project["id"], bot=project["botAgentId"],
         routine=routine["id"], occurrence=task["id"], kind=kind, created=now,
         state="skipped" if skipped else "pending", due=None if skipped else now,
-        details={"settings": prefs, **({"taskUpdate": True} if task_update else {}), "question": (task.get("waitingRequest") or {}).get("questionId"),
+        details={"settings": prefs, **fence, **({"taskUpdate": True} if task_update else {}), "question": (task.get("waitingRequest") or {}).get("questionId"),
                  **({"reason": "Exceptions only"} if skipped else {})},
     ))
     if skipped or (kind != "test" and not prefs.get("notifyChannels")):

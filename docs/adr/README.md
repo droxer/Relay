@@ -31,3 +31,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-027](027-standalone-task-workflows.md) | User-owned, Computer-bound Workflows for standalone Tasks |
 | [ADR-028](028-runtime-and-collaboration-boundaries.md) | Agent Runtime, collaboration, and execution recovery boundaries |
 | [ADR-029](029-project-bot-discussion-messages.md) | Project Bot discussion inboxes, outboxes and reply correlation |
+| [ADR-030](030-project-bot-task-supervision.md) | Project Bot supervision across Task execution attempts |

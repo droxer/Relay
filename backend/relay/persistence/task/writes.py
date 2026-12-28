@@ -25,6 +25,7 @@ from ..sql import names_no_uuid_row
 from ...core.ids import new_relay_id
 from ...notifications.rules import task_notification_rows
 from ..reporting.outbox import record_transition
+from ..reporting.supervision import admission, checkpoint
 from ..automation.store import insert_outbox_rows, task_outbox_rows
 from ..notification.store import insert_notification_rows
 from .flow import wip_count_query, user_wip_limit
@@ -145,9 +146,14 @@ class TaskWriteRows(TaskStoreState):
                 partial(self._next_task_number, conn),
             )
             task = materialize_task_events(events)
+            admitted = admission(conn, task, events, creating=True)
+            if admitted is not events:
+                events = admitted
+                task = materialize_task_events(events)
             task_row = task_to_row(task, version=len(events))
             conn.execute(insert(self.tasks).values(**task_row))
             write_issue_search(conn, task_row["id"], task)
+            checkpoint(conn, {}, task, events, len(events))
             for sequence, event in enumerate(events):
                 conn.execute(
                     insert(self.events).values(
@@ -226,6 +232,7 @@ class TaskWriteRows(TaskStoreState):
             events = prepare_execution_events(current, events, execution_owner)
             if not events:
                 return current
+            events = admission(conn, current, events)
             deleting = any(event.get("type") == "task.deleted" for event in events)
             if deleting and current.get("deletedAt"):
                 return current
@@ -316,6 +323,7 @@ class TaskWriteRows(TaskStoreState):
                 project_automation_occurrences(conn, task_pk)
             if self.emit_automation_events:
                 insert_outbox_rows(conn, task_outbox_rows(current, task))
+            checkpoint(conn, current, task, events, sequence + len(events))
             record_transition(conn, current, task)
             insert_notification_rows(conn, task_notification_rows(current, task, events))
             if (owner := task.get("ownerUserId")) and (
