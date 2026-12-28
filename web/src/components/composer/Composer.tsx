@@ -366,7 +366,7 @@ const ComposerView = forwardRef<ComposerHandle, {
         return true;
       }
 
-      const sent = await onSend(undefined, intent, {
+      const sent = await onSend(undefined, intent ?? (botDefault && !literal ? "discuss" : undefined), {
         ...(!literal && botDefault ? { toProjectBot: true } : {}),
         ...(!literal && replyGroup ? { replyToRoundId: replyGroup.roundId } : {}),
         ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),

@@ -41,7 +41,7 @@
   gap: var(--sp-1) var(--sp-2);
   padding-block: var(--sp-1);
   overflow-wrap: anywhere;
-  border-top: 1px solid var(--line-1);
+  border-top: var(--stroke-w) solid var(--line-1);
 }
 
 .bot-discussion-progress li > :first-child {

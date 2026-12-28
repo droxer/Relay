@@ -353,5 +353,34 @@ it("addresses a bare follow-up to the Project Bot after a consultation", async (
   });
   await user.type(field, "What next?");
   await user.click(screen.getByRole("button", { name: "composer.send" }));
-  expect(onSend).toHaveBeenCalledWith(undefined, undefined, { toProjectBot: true });
+  expect(onSend).toHaveBeenCalledWith(undefined, "discuss", { toProjectBot: true });
+});
+
+it("continues with the original roster only when the owner chooses the group", async () => {
+  const ref = createRef<ComposerHandle>();
+  const onSend = vi.fn(async () => true);
+  setup({
+    ref, sessionId: "thread", onSend,
+    groupChat: {
+      roundId: "r", assignments: [{ agentId: "a1" }, { agentId: "a2" }],
+      deliberation: { conversational: true, coordinatorAgentId: "a1" },
+    },
+  });
+  act(() => ref.current?.continueDiscussion("Compare both proposals"));
+  await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
+  expect(onSend).toHaveBeenCalledWith(undefined, undefined, { replyToRoundId: "r" });
+});
+
+it("queues a named reply only for the mentioned Agent during a consultation", async () => {
+  const onQueue = vi.fn(async () => true);
+  const { field } = setup({
+    sessionId: "thread", running: true, onQueue,
+    groupChat: {
+      roundId: "r", assignments: [{ agentId: "a1" }, { agentId: "a2" }],
+      deliberation: { conversational: true, coordinatorAgentId: "a1" },
+    },
+  });
+  fireEvent.change(field, { target: { value: "@Alan What about mobile?" } });
+  await userEvent.click(screen.getByRole("button", { name: "deliberation.queue" }));
+  expect(onQueue).toHaveBeenCalledWith("@Alan What about mobile?", { addressAgentIds: ["a2"] });
 });
