@@ -254,6 +254,8 @@ def test_live_tools_proposals_apply_once_in_backlog(managed_env):
     assert applied.status_code == 200, applied.text
     created = applied.json()["tasks"][1]
     assert created["status"] == "backlog"
+    assert created["supervision"]["reason"] == "proposed"
+    assert not created.get("createdByAgentId")
     assert created["prerequisiteTaskIds"] == [task["id"]]
     assert created["assignedAgentId"] == builder["id"]
     assert client.get(f"/api/v1/tasks/{task['id']}").json()["title"] == "New title"

@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 from ..core.ids import new_database_id, now_iso
+from ..core.project_roles import project_bot_id
+from ..persistence.reporting.supervision import subscription
 from ..security.actor import Actor
 from ..tasks.creation import TaskCreateRequest, create_task
 from ..tasks.prerequisites import PREREQUISITES_MAX
@@ -170,6 +172,11 @@ def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id:
                         title=fields["title"].strip(), owner=actor["userId"], assignee=actor["userId"], project=current,
                         project_session_fields=lambda _p: {},
                     ))
+                    # Applying a plan remains an owner action. The proposing bot
+                    # can follow its work without gaining creator permissions.
+                    bot = project_bot_id(current)
+                    if bot and proposal.get("agentId") == bot:
+                        task = ctx.task_store.append_event(task["id"], subscription(task, bot, "proposed"))
                     created[op["key"]] = task["id"]
                 else:
                     task = scoped_task(ctx, current, op["taskId"])

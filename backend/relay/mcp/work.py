@@ -13,6 +13,8 @@ from ..automations.model import without_legacy_fields
 from ..collaboration.queue import change_queue
 from ..core.connections import ConnectionError
 from ..persistence.engine import store_transaction
+from ..persistence.events import relay_task_event
+from ..persistence.reporting.supervision import current, subscription
 from ..projects.runtime import project_work_error
 from ..projects.manager_reads import task_revision
 from ..security.actor import Actor
@@ -28,7 +30,7 @@ from ..tasks.update import TaskPatchRequest, update_task
 from .access import (
     active_command, assert_project_manage, assert_standalone, may_manage, project_management_allowed, scoped_project,
 )
-from .catalog import START_TASK_INPUT, STOP_TASK_INPUT, tool_definitions
+from .catalog import REQUEST_PROGRESS_INPUT, START_TASK_INPUT, STOP_TASK_INPUT, tool_definitions
 from .errors import McpError
 
 
@@ -146,11 +148,62 @@ def _prepare_project_task_start(
             task, _, assignments = prepared
             dispatcher = TaskDispatcher(ctx, task, actor, assignments=assignments, record_pending=True, retry_blocked=True)
             node, result = dispatcher.prepare()
+            project = scoped_project(ctx, grant, task["projectId"])
+            with store_transaction(ctx.task_store.engine) as conn:
+                watching = current(conn, task, project)
             if node is not None:
+                if not watching and dispatcher.claim_id:
+                    dispatcher.task = ctx.task_store.append_event(task["id"], relay_task_event(
+                        "task.supervision_requested", task["id"],
+                        {"claimId": dispatcher.claim_id, "botAgentId": grant["agentId"]},
+                    ))
                 return dispatcher, node
+            if result and not watching and (result["dispatch"]["state"] == "started" or
+                    result["dispatch"].get("code") in ("agent_offline", "configuration_pending", "task_wip_limit")):
+                result["task"] = ctx.task_store.append_event(task["id"], subscription(task, grant["agentId"], "started"))
             return result or {"task": task, "session": None, "dispatch": dict(INVALID_STATE_DISPATCH)}
     except TaskRequestError as error:
         raise McpError(error.status, str(error.detail)) from error
+
+
+def request_progress(ctx: Any, grant: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any]:
+    try:
+        validate(arguments, REQUEST_PROGRESS_INPUT)
+    except ValidationError as error:
+        raise McpError(400, "Invalid progress request.") from error
+    questions = {
+        "status": "What have you completed and what remains?",
+        "blocker": "What is blocking the next step and which decision do you need?",
+        "evidence": "Which checks have passed and what evidence is still missing?",
+    }
+    question = questions[arguments["topic"]]
+    with _project_task_control(ctx, grant, arguments) as task:
+        project = scoped_project(ctx, grant, task["projectId"])
+        with store_transaction(ctx.task_store.engine) as conn:
+            watch = current(conn, task, project, lock=True)
+        owner = task.get("executionOwner")
+        request = ctx.daemon_store.active_run_request_for_task(task["id"])
+        if (not watch or not owner or not request or request["id"] != owner["requestId"]
+                or request["status"] != "running" or task["status"] not in ("assigned", "running")
+                or not request.get("currentCommandId")):
+            raise McpError(409, "Task is not actively supervised.")
+        # A daemon may already hold the command while its execution-start
+        # receipt is in flight. An undelivered reservation is insufficient.
+        active_command(ctx, request["currentCommandId"])
+        previous = [e for e in task["events"] if e["type"] == "task.progress_requested"
+                    and e["revision"] == owner["revision"]]
+        for event in previous:
+            if event["requestId"] == arguments["requestId"]:
+                if event["question"] != question:
+                    raise McpError(409, "Request ID already used.")
+                return {"requested": True, "duplicate": True}
+        if watch["question"] or len(previous) >= 10:
+            raise McpError(409, "A question is pending or the execution reached its question limit.")
+        ctx.task_store.append_event(task["id"], relay_task_event("task.progress_requested", task["id"], {
+            "botAgentId": grant["agentId"], "question": question, "requestId": arguments["requestId"],
+            "revision": owner["revision"],
+        }), execution_owner=owner)
+        return {"requested": True, "duplicate": False}
 
 
 def stop_project_task(ctx: Any, grant: dict[str, Any], arguments: dict[str, Any]) -> dict[str, Any]:
@@ -214,7 +267,17 @@ def _read_work(
             or source.get("projectId") != task.get("projectId")
         ):
             raise McpError(404, "thread_not_found")
-    return task_review(ctx, task) if operation == "review" else {kind: _public(task)}
+    if operation == "review":
+        return task_review(ctx, task)
+    public = _public(task)
+    if task.get("supervision") and task.get("projectId"):
+        project = scoped_project(ctx, grant, task["projectId"])
+        with store_transaction(ctx.task_store.engine) as conn:
+            watch = current(conn, task, project)
+        public.pop("supervision", None)
+        if watch and project_management_allowed(grant, project):
+            public["supervision"] = {key: watch[key] for key in ("phase", "sequence", "revision", "question", "advice")}
+    return {kind: public}
 
 
 def _assert_assignment_unchanged(task: dict[str, Any], body: dict[str, Any]) -> None:

@@ -10,6 +10,7 @@ from ...core.permission_requests import DEFAULT_TASK_PERMISSION_MODE
 from ...tasks.flow import LEGACY_ACCEPTANCE_POLICY, apply_flow_status
 from ...core.task_verification import CHECK_FIELD, CHECK_REVISION_FIELD
 from ...tasks.prerequisites import PREREQUISITES_EVENT, apply_prerequisites_set
+from ..reporting.supervision import apply_progress, apply_request, apply_subscription
 from .numbering import NUMBERED_EVENT, apply_task_number
 
 
@@ -136,6 +137,9 @@ def _apply_task_updated(task: dict[str, Any], event: dict[str, Any]) -> None:
 
 
 def _apply_task_project_set(task: dict[str, Any], event: dict[str, Any]) -> None:
+    task.pop("supervision", None)
+    task.pop("milestone", None)
+    task.pop("supervisionRequest", None)
     task["projectId"] = event["projectId"]
     task.pop("computerId", None)
     apply_task_number(task, event)
@@ -179,6 +183,7 @@ def _apply_task_dispatch_claimed(task: dict[str, Any], event: dict[str, Any]) ->
 def _apply_task_dispatch_released(task: dict[str, Any], event: dict[str, Any]) -> None:
     if task.get("dispatchClaim", {}).get("id") == event.get("claimId"):
         task.pop("dispatchClaim", None)
+        task.pop("supervisionRequest", None)
 
 
 def _apply_task_dispatch_outcome(task: dict[str, Any], event: dict[str, Any]) -> None:
@@ -272,6 +277,8 @@ TaskEventHandler = Callable[[dict[str, Any], dict[str, Any]], None]
 
 
 def _apply_task_execution_claimed(task: dict[str, Any], event: dict[str, Any]) -> None:
+    task.pop("milestone", None)
+    task.pop("supervisionRequest", None)
     task.setdefault("startedAt", event["timestamp"])
     _apply_task_status(task, {**event, "status": "assigned"})
     task["executionOwner"] = {
@@ -280,6 +287,9 @@ def _apply_task_execution_claimed(task: dict[str, Any], event: dict[str, Any]) -
 
 
 TASK_EVENT_HANDLERS: dict[str, TaskEventHandler] = {
+    "task.progress": apply_progress,
+    "task.supervision_requested": apply_request,
+    "task.supervision_started": apply_subscription,
     "task.execution.claimed": _apply_task_execution_claimed,
     "task.workspace_bound": _apply_task_workspace_bound,
     "task.workspace_wait": _apply_task_workspace_wait,

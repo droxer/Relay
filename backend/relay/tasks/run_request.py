@@ -45,8 +45,13 @@ def task_run_request(
     # A recorded Thread takes precedence over a continuation, including
     # a Project Thread opened before the first successful dispatch.
     session_id = bound_session_id or session_id
+    goal = task_goal_text(task)
+    if project_snapshot and (task.get("supervision") or task.get("supervisionRequest")):
+        goal += ("\nFor supervised work, use relay_task_progress if available. Check for a status question "
+                 "at natural checkpoints. Answer with the returned sequence as questionSequence. Report completed milestones and outstanding blockers with a stable "
+                 "milestoneId and short summary. Never include secrets or logs. Do not wait for a response.")
     return {
-        "taskGoal": task_goal_text(task),
+        "taskGoal": goal,
         "_taskAttachments": task.get("attachments", []),
         "assignments": assignments,
         "taskId": task["id"],

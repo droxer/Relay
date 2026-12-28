@@ -11,6 +11,8 @@ TOOL_OPERATIONS = {
     "relay_project_overview": "overview",
     "relay_list_tasks": "tasks",
     "relay_get_task": "task",
+    "relay_request_task_progress": "request_progress",
+    "relay_task_progress": "progress",
     "relay_task_review": "review",
     "relay_project_activity": "activity",
     "relay_project_threads": "threads",
@@ -50,6 +52,22 @@ START_TASK_INPUT = {
     "properties": _TASK_CONTROL_FIELDS,
     "required": ["taskId"],
     "additionalProperties": False,
+}
+REQUEST_PROGRESS_INPUT = {
+    "type": "object", "additionalProperties": False, "required": ["taskId", "topic", "requestId"],
+    "properties": {
+        "taskId": _RESOURCE_ID, "topic": {"enum": ["status", "blocker", "evidence"]},
+        "requestId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    },
+}
+PROGRESS_INPUT = {
+    "type": "object", "additionalProperties": False,
+    "properties": {
+        "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+        "questionSequence": {"type": "integer", "minimum": 1},
+        "milestoneId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    },
+    "oneOf": [{"required": ["summary", "milestoneId"]}, {"maxProperties": 0}],
 }
 STOP_TASK_INPUT = {
     **START_TASK_INPUT,
@@ -166,7 +184,7 @@ WORK_READ_OPERATIONS = {"tasks", "task", "review", "automations", "automation"}
 PROJECT_READ_OPERATIONS = WORK_READ_OPERATIONS | {"overview", "activity", "threads", "thread"}
 TASK_WRITE_OPERATIONS = {"create_task", "update_task", "delete_task"}
 AUTOMATION_WRITE_OPERATIONS = {"create_automation", "update_automation", "delete_automation"}
-PROJECT_LEAD_OPERATIONS = AUTOMATION_WRITE_OPERATIONS | {"propose", "create_workflow", "start_task", "stop_task"}
+PROJECT_LEAD_OPERATIONS = AUTOMATION_WRITE_OPERATIONS | {"propose", "create_workflow", "start_task", "stop_task", "request_progress"}
 WORK_OPERATIONS = WORK_READ_OPERATIONS | TASK_WRITE_OPERATIONS | AUTOMATION_WRITE_OPERATIONS
 _OPERATION = {
     "type": "object",
@@ -214,6 +232,21 @@ def tool_definitions(operations: Collection[str] | None = None) -> list[Tool]:
     properties: dict[str, Any]
     for name, operation in TOOL_OPERATIONS.items():
         if operations is not None and operation not in operations:
+            continue
+        if operation == "request_progress":
+            tools.append(Tool(
+                name=name, description="Ask for status, blocker details or evidence on a supervised execution. "
+                "Use a stable requestId. The Agent reads this at its next progress checkpoint.",
+                inputSchema=REQUEST_PROGRESS_INPUT, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False),
+            ))
+            continue
+        if operation == "progress":
+            tools.append(Tool(
+                name=name, description="Read the supervising Project Bot's question with no arguments. "
+                "Report progress on your own Task with summary and a stable milestoneId. "
+                "When answering, pass the sequence you read as questionSequence. Never include secrets.",
+                inputSchema=PROGRESS_INPUT, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False),
+            ))
             continue
         if operation == "start_task":
             tools.append(Tool(
