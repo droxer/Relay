@@ -15,6 +15,8 @@
    composer together: one rounded top, one hairline divider between them. */
 .composer-dock {
   --slip-inset: var(--composer-radius, var(--sp-5));
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   width: min(100% - var(--slip-inset) * 2, var(--thread-measure) - var(--slip-inset) * 2);
@@ -23,6 +25,7 @@
   border: var(--hairline);
   border-bottom: 0;
   border-radius: var(--r-3) var(--r-3) 0 0;
+  background: var(--surface-list);
 }
 
 .composer-dock:empty {

@@ -2,12 +2,67 @@ import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { stripLeadingQueueMentions, type QueueRecipient, type QueuedMessage } from "../../lib/threadQueue";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { IdentityMark } from "../IdentityMark";
 import { ProfileImage } from "../ProfileImage";
-import { ActionFollowUp, ActionRemove, ICON } from "../icons";
+import { ActionFollowUp, ActionRemove, DisclosureChevron, ICON } from "../icons";
 
 /** Pills before the rest fold into a "+N" chip, so the message text keeps the row. */
 const MAX_RECIPIENT_PILLS = 2;
+
+function RecipientPills({
+  recipientIds,
+  recipients,
+  showRoomFallback,
+  maxPills = MAX_RECIPIENT_PILLS,
+}: {
+  recipientIds: readonly string[];
+  recipients: Record<string, QueueRecipient>;
+  showRoomFallback?: boolean;
+  maxPills?: number;
+}) {
+  const { t } = useTranslation();
+  const shown = recipientIds.slice(0, maxPills);
+  const overflow = recipientIds.slice(maxPills).map(id => recipients[id]?.name ?? t("queue.recipient_unavailable"));
+  if (!shown.length && !showRoomFallback) return null;
+  return (
+    <span className="message-queue-recipients">
+      {shown.length ? shown.map(id => {
+        const recipient = recipients[id];
+        return (
+          <span
+            key={id}
+            className="message-queue-recipient"
+            data-agent={recipient?.kind === "agent" ? true : undefined}
+            data-unavailable={recipient ? undefined : true}
+          >
+            {recipient ? (
+              <ProfileImage
+                src={recipient.profileImageUrl}
+                alt=""
+                fallback={<IdentityMark kind={recipient.kind} />}
+                className="message-queue-recipient-mark"
+              />
+            ) : null}
+            <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis" translate={recipient ? "no" : undefined}>
+              {recipient?.kind === "agent" ? <span className="message-queue-recipient-sigil" aria-hidden="true">@</span> : null}
+              {recipient?.name ?? t("queue.recipient_unavailable")}
+            </span>
+          </span>
+        );
+      }) : (
+        <span className="message-queue-recipient" data-room>
+          <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis">{t("queue.room_recipient")}</span>
+        </span>
+      )}
+      {overflow.length ? (
+        <span className="message-queue-recipient" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
+          +{overflow.length}
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 /** Future instructions stay on the composer; inspecting them never changes their schedule. */
 export function MessageQueue({ messages, running, chat, discussionPaused, pending, paused, waiting, sending, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRevise, onRemove }: {
@@ -31,6 +86,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [expiredRemoval, setExpiredRemoval] = useState<string | undefined>();
   const regionId = useId();
   const deadline = removedAt ? Date.parse(removedAt) + 5000 : 0;
@@ -49,134 +105,194 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
     : "queue.ready";
   return (
     <section className="message-queue" data-chat={chat || undefined} aria-label={t("queue.title", { count: messages.length })}>
-      {messages.length > 0 ? <div className="message-queue-status" role="status">
-        <span>{t(status, { count: messages.length })}</span>
-        {paused && messages.some(message => !message.deliveryUnknown) ? <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>{t("queue.resume")}</Button> : null}
-      </div> : null}
+      {messages.length > 0 ? (
+        <div className="message-queue-status" role="status">
+          <span>{t(status, { count: messages.length })}</span>
+          {paused && messages.some(message => !message.deliveryUnknown) ? (
+            <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>
+              {t("queue.resume")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {running && !chat && messages.length > 0 && !sending ? (
         <p className="message-queue-guidance">{t("queue.guidance")}</p>
       ) : null}
       {error ? <p className="message-queue-error" role="alert">{error}</p> : null}
-      {undoAvailable ? <div className="message-queue-status" role="status">
-        <span>{t("queue.removed")}</span>
-        <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onUndo}>{t("queue.undo")}</Button>
-      </div> : null}
-      <ol className="message-queue-list">
-        {messages.map((message, index) => {
-          const open = expanded === message.id;
-          const recipientIds = message.addressTeamId ? [message.addressTeamId] : message.addressAgentIds ?? [];
-          const shown = recipientIds.slice(0, MAX_RECIPIENT_PILLS);
-          const overflow = recipientIds.slice(MAX_RECIPIENT_PILLS).map(id => recipients[id]?.name ?? t("queue.recipient_unavailable"));
-          const displayText = chat ? message.text : stripLeadingQueueMentions(message.text, recipientIds, recipients);
-          const summaryText = open ? t("queue.collapse_item", { number: index + 1 }) : displayText;
-          const previewId = `${regionId}-${index}`;
-          return (
-            <li key={message.id} className="message-queue-item" data-expanded={open || undefined}>
-              <ActionFollowUp size={ICON.sm} className="message-queue-glyph" aria-hidden="true" />
-              <div className="message-queue-content">
-                <button type="button" className="message-queue-text" aria-expanded={open}
-                  aria-controls={open ? previewId : undefined}
-                  aria-label={`${t(open ? "queue.collapse_item" : "queue.preview_item", { number: index + 1 })}: ${message.text}`}
-                  onClick={() => setExpanded(open ? null : message.id)}>
-                  {!chat && <span className="message-queue-recipients">
-                    {shown.length ? shown.map(id => {
-                      const recipient = recipients[id];
-                      return (
-                        <span
-                          key={id}
-                          className="message-queue-recipient"
-                          data-agent={recipient?.kind === "agent" ? true : undefined}
-                          data-unavailable={recipient ? undefined : true}
-                        >
-                          {recipient ? (
-                            <ProfileImage
-                              src={recipient.profileImageUrl}
-                              alt=""
-                              fallback={<IdentityMark kind={recipient.kind} />}
-                              className="message-queue-recipient-mark"
-                            />
-                          ) : null}
-                          <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis" translate={recipient ? "no" : undefined}>
-                            {recipient?.kind === "agent" ? <span className="message-queue-recipient-sigil" aria-hidden="true">@</span> : null}
-                            {recipient?.name ?? t("queue.recipient_unavailable")}
-                          </span>
-                        </span>
-                      );
-                    }) : (
-                      <span className="message-queue-recipient" data-room>
-                        <span className="message-queue-recipient-name min-w-0 overflow-hidden text-ellipsis">{t("queue.room_recipient")}</span>
-                      </span>
-                    )}
-                    {overflow.length ? <span className="message-queue-recipient" data-overflow title={overflow.join(t("queue.recipient_separator"))}>
-                      +{overflow.length}
-                    </span> : null}
-                  </span>}
-                  {summaryText ? <span className="message-queue-summary" dir="auto">{summaryText}</span> : null}
-                </button>
-              </div>
-              <div className="message-queue-actions flex items-center gap-(--sp-1)">
-                {message.deliveryUnknown ? <>
-                  <span className="message-queue-held">{t("queue.uncertain")}</span>
-                  <Button type="button" size="xs" variant="ghost" disabled={pending || !!sending}
-                    aria-label={t("queue.retry_item", { number: index + 1 })}
-                    onClick={() => onSteer(message.id)}>{t("queue.retry")}</Button>
-                </> : !chat && <Button type="button" size="xs" variant="ghost"
-                  tooltip={running ? t("queue.steer_hint") : undefined}
-                  aria-label={t(running ? "queue.steer_item" : "queue.send_item", { number: index + 1 })}
-                  disabled={pending || !!sending} onClick={() => onSteer(message.id)}>
-                  {running ? t("queue.steer") : t("queue.send_now")}
-                </Button>}
-                <Button type="button" size={chat ? "xs" : "icon-xs"} variant="icon"
-                  aria-label={t("queue.remove_item", { number: index + 1 })} tooltip={t("queue.remove")}
-                  disabled={pending || sending === message.id} onClick={() => onRemove(message.id)}>
-                  {chat ? t("queue.remove") : <ActionRemove size={ICON.sm} />}
-                </Button>
-              </div>
-              {open ? <div id={previewId} className="message-queue-preview">
-                {chat && recipientIds.length > 0 && (
-                  <p translate="no">{recipientIds.map(id => recipients[id]?.name ?? t("queue.recipient_unavailable")).join(t("queue.recipient_separator"))}</p>
-                )}
-                <p dir="auto">{displayText || message.text}</p>
-                {!message.deliveryUnknown && (recipientIds.length ? (
-                  <AddressedEditor key={message.id} message={message} onRevise={onRevise}
-                    disabled={!!pending || sending === message.id} />
-                ) : (
-                  <Button type="button" size="xs" variant="ghost" aria-label={t("queue.edit_item", { number: index + 1 })}
-                    disabled={pending || sending === message.id} onClick={() => onEdit(message.id)}>{t("queue.move_to_draft")}</Button>
-                ))}
-              </div> : null}
-            </li>
-          );
-        })}
-      </ol>
+      {messages.length > 0 ? (
+        <ol className="message-queue-list">
+          {messages.map((message, index) => {
+            const open = expanded === message.id;
+            const editing = open && editingId === message.id;
+            const recipientIds = message.addressTeamId ? [message.addressTeamId] : message.addressAgentIds ?? [];
+            const displayText = chat ? message.text : stripLeadingQueueMentions(message.text, recipientIds, recipients);
+            const previewId = `${regionId}-${index}`;
+            const showRowRecipients = !chat || (open && recipientIds.length > 0);
+            return (
+              <li key={message.id} className="message-queue-item" data-expanded={open || undefined}>
+                <ActionFollowUp size={ICON.sm} className="message-queue-glyph" aria-hidden="true" />
+                <div className="message-queue-content">
+                  <button
+                    type="button"
+                    className="message-queue-text"
+                    aria-expanded={open}
+                    aria-controls={open ? previewId : undefined}
+                    aria-label={`${t(open ? "queue.collapse_item" : "queue.preview_item", { number: index + 1 })}: ${message.text}`}
+                    onClick={() => {
+                      setExpanded(open ? null : message.id);
+                      if (open && editingId === message.id) setEditingId(null);
+                    }}
+                  >
+                    {showRowRecipients ? (
+                      <RecipientPills
+                        recipientIds={recipientIds}
+                        recipients={recipients}
+                        showRoomFallback={!chat}
+                        maxPills={open && chat ? recipientIds.length : MAX_RECIPIENT_PILLS}
+                      />
+                    ) : null}
+                    {!open && displayText ? (
+                      <span className="message-queue-summary" dir="auto">{displayText}</span>
+                    ) : null}
+                    <DisclosureChevron size={ICON.xs} className="message-queue-chevron shrink-0 text-(--ink-4) transition-transform duration-(--t-fast) ease-(--ease)" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="message-queue-actions">
+                  {message.deliveryUnknown ? (
+                    <>
+                      <span className="message-queue-held sub-label whitespace-nowrap">{t("queue.uncertain")}</span>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        disabled={pending || !!sending}
+                        aria-label={t("queue.retry_item", { number: index + 1 })}
+                        onClick={() => onSteer(message.id)}
+                      >
+                        {t("queue.retry")}
+                      </Button>
+                    </>
+                  ) : !chat && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      tooltip={running ? t("queue.steer_hint") : undefined}
+                      aria-label={t(running ? "queue.steer_item" : "queue.send_item", { number: index + 1 })}
+                      disabled={pending || !!sending}
+                      onClick={() => onSteer(message.id)}
+                    >
+                      {running ? t("queue.steer") : t("queue.send_now")}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size={chat ? "xs" : "icon-xs"}
+                    variant={chat ? "ghost" : "icon"}
+                    aria-label={t("queue.remove_item", { number: index + 1 })}
+                    tooltip={t("queue.remove")}
+                    disabled={pending || sending === message.id}
+                    onClick={() => onRemove(message.id)}
+                  >
+                    {chat ? t("queue.remove") : <ActionRemove size={ICON.sm} />}
+                  </Button>
+                </div>
+                {open ? (
+                  <div id={previewId} className="message-queue-preview">
+                    {!editing ? <p dir="auto">{displayText || message.text}</p> : null}
+                    {!message.deliveryUnknown && (recipientIds.length ? (
+                      <AddressedEditor
+                        key={message.id}
+                        message={message}
+                        onRevise={onRevise}
+                        onEditingChange={(active) => setEditingId(active ? message.id : null)}
+                        disabled={!!pending || sending === message.id}
+                      />
+                    ) : (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        aria-label={t("queue.edit_item", { number: index + 1 })}
+                        disabled={pending || sending === message.id}
+                        onClick={() => onEdit(message.id)}
+                      >
+                        {t("queue.move_to_draft")}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      {undoAvailable ? (
+        <div className="message-queue-undo" role="status">
+          <span>{t("queue.removed")}</span>
+          <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onUndo}>
+            {t("queue.undo")}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }
 
-function AddressedEditor({ message, disabled, onRevise }: {
+function AddressedEditor({ message, disabled, onRevise, onEditingChange }: {
   message: QueuedMessage;
   disabled: boolean;
   onRevise?: (id: string, text: string, revision: number) => Promise<boolean>;
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<{ text: string; revision: number } | null>(null);
   if (!onRevise) return null;
   if (!draft) return (
-    <Button type="button" size="xs" variant="ghost" disabled={disabled}
-      onClick={() => setDraft({ text: message.text, revision: message.revision ?? 0 })}>{t("queue.edit")}</Button>
+    <Button
+      type="button"
+      size="xs"
+      variant="ghost"
+      disabled={disabled}
+      onClick={() => {
+        setDraft({ text: message.text, revision: message.revision ?? 0 });
+        onEditingChange?.(true);
+      }}
+    >
+      {t("queue.edit")}
+    </Button>
   );
   const stale = draft.revision !== (message.revision ?? 0);
+  const close = () => {
+    setDraft(null);
+    onEditingChange?.(false);
+  };
   return (
     <div className="message-queue-editor" onKeyDown={event => event.stopPropagation()}>
-      <textarea rows={3} aria-label={t("queue.edit")} value={draft.text} disabled={disabled}
-        onChange={event => setDraft({ ...draft, text: event.target.value })} />
-      {stale && <p role="alert">{t("queue.errors.changed")}</p>}
-      <Button type="button" size="xs" disabled={disabled || stale || !draft.text.trim()}
-        onClick={async () => {
-          if (await onRevise(message.id, draft.text, draft.revision)) setDraft(null);
-        }}>{t("queue.save")}</Button>
-      <Button type="button" size="xs" variant="ghost" disabled={disabled}
-        onClick={() => setDraft(null)}>{t("queue.cancel")}</Button>
+      <Textarea
+        rows={3}
+        className="message-queue-editor-input"
+        aria-label={t("queue.edit")}
+        value={draft.text}
+        disabled={disabled}
+        onChange={event => setDraft({ ...draft, text: event.target.value })}
+      />
+      {stale && <p className="message-queue-alert" role="alert">{t("queue.errors.changed")}</p>}
+      <div className="message-queue-editor-actions flex flex-wrap items-center gap-(--sp-2)">
+        <Button
+          type="button"
+          size="xs"
+          disabled={disabled || stale || !draft.text.trim()}
+          onClick={async () => {
+            if (await onRevise(message.id, draft.text, draft.revision)) close();
+          }}
+        >
+          {t("queue.save")}
+        </Button>
+        <Button type="button" size="xs" variant="ghost" disabled={disabled} onClick={close}>
+          {t("queue.cancel")}
+        </Button>
+      </div>
     </div>
   );
 }

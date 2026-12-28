@@ -1,33 +1,27 @@
 /* ============================= message queue ============================= */
-/* Messages written while a run is going, docked on the composer card's top
-   edge — they belong to the next round, not the transcript. Kept light: no
-   heading, one line per message, and the row actions stay out of sight until
-   a pointer or keyboard reaches the row (touch screens always show them). */
+/* Messages written while a run is going, docked inside .composer-dock above
+   the composer card — they belong to the next round, not the transcript.
+   .composer-dock owns the outer frame, inset, radius, and surface fill. */
 
 .message-queue {
-  --queue-inset: var(--composer-radius, var(--sp-5));
-  width: min(100% - var(--queue-inset) * 2, var(--thread-measure) - var(--queue-inset) * 2);
   min-width: 0;
-  margin: 0 auto calc(-1 * var(--stroke-w));
-  padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + var(--stroke-w));
-  border: var(--hairline);
-  border-bottom: 0;
-  border-radius: var(--r-3) var(--r-3) 0 0;
-  background: var(--surface-1);
-  animation: rise var(--t-slow) var(--ease) both;
+  padding: var(--sp-2) var(--sp-3) calc(var(--sp-2) + var(--stroke-w));
+  background: var(--surface-list);
+  --rise-from: 0;
+  animation: rise var(--t-fast) var(--ease) both;
 }
 
 .message-queue-list {
   display: grid;
-  /* A long queue scrolls inside the dock rather than pushing the card off
-     the screen. */
+  gap: var(--sp-0-5);
+  /* Scroll inside the dock with padding so 2px + 2px focus rings stay unclipped. */
   max-block-size: min(30vh, 10rem);
   margin: 0;
-  padding: 0;
+  padding: var(--sp-1);
   overflow-y: auto;
+  scroll-padding-block: var(--sp-1);
   list-style: none;
 }
-
 .message-queue-list:has(.message-queue-item[data-expanded]) { max-block-size: min(40vh, 18rem); }
 
 .message-queue-item {
@@ -36,18 +30,17 @@
   align-items: center;
   gap: var(--sp-2);
   min-block-size: var(--control-h-xs);
-  padding-inline: var(--sp-1);
+  padding-inline: var(--sp-1-5);
   border-radius: var(--r-2);
 }
-
 .message-queue-item:hover { background: var(--control-fill-hover); }
-
 .message-queue-glyph { color: var(--ink-4); }
+.message-queue-content { min-width: 0; }
 
 .message-queue-text {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1-5);
   width: 100%;
   min-width: 0;
   margin: 0;
@@ -57,9 +50,11 @@
   background: none;
   color: var(--ink-2);
   font: var(--type-body);
+  letter-spacing: var(--type-body-track);
   text-align: start;
   cursor: pointer;
 }
+.message-queue-text:hover { color: var(--ink-1); }
 
 .message-queue-summary {
   display: block;
@@ -70,61 +65,79 @@
   white-space: nowrap;
 }
 
-.message-queue-text:hover { color: var(--ink-1); }
+.message-queue-item[data-expanded] .message-queue-chevron { transform: rotate(90deg); }
 
-@media (hover: hover) and (pointer: fine) {
-  .message-queue-actions { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
-
-  .message-queue[data-chat] .message-queue-actions,
-  .message-queue-item:hover .message-queue-actions,
-  .message-queue-item:has(.message-queue-held) .message-queue-actions,
-  .message-queue-item:focus-within .message-queue-actions,
-  .message-queue-item[data-expanded] .message-queue-actions { opacity: 1; }
+.message-queue-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
 }
+/* Keep row actions visible in quiet ink so rows avoid dead blank width. */
+.message-queue-actions [data-slot="button"] { color: var(--ink-3); }
+.message-queue-actions [data-slot="button"]:hover:not(:disabled),
+.message-queue-actions [data-slot="button"]:focus-visible { color: var(--ink-1); }
 
-@media (max-width: 640px) {
-  .message-queue { --queue-inset: var(--sp-3); }
-}
-
-.message-queue-status {
+.message-queue-status,
+.message-queue-undo {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-1) var(--sp-2);
-  margin-bottom: var(--sp-1);
-  border-bottom: var(--hairline);
+}
+.message-queue-status > span,
+.message-queue-undo > span { min-width: 0; overflow-wrap: anywhere; }
+.message-queue-status > button,
+.message-queue-undo > button { flex-shrink: 0; }
+
+.message-queue-status {
+  padding: 0 var(--sp-1) var(--sp-1-5);
+  margin-bottom: var(--sp-1-5);
+  border-bottom: var(--hairline-soft);
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+.message-queue-status:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+
+.message-queue-undo {
+  padding: var(--sp-1-5) var(--sp-1) 0;
+  margin-top: var(--sp-1-5);
+  border-top: var(--hairline-soft);
   color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
 }
+.message-queue-undo:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
+
 .message-queue-guidance {
-  margin: var(--sp-1);
-  color: var(--ink-2);
+  margin: 0 var(--sp-1) var(--sp-1-5);
+  color: var(--ink-3);
   font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
   overflow-wrap: anywhere;
 }
 
-.message-queue-error { margin: var(--sp-2); color: var(--ink-1); font: var(--type-body); overflow-wrap: anywhere; }
-@media (pointer: coarse) {
-  .message-queue button { min-height: 44px; }
-  .message-queue button:not(.message-queue-text) { min-width: 44px; }
+.message-queue-error {
+  margin: 0 0 var(--sp-1-5);
+  padding: var(--sp-1-5) var(--sp-2);
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, var(--err) 10%, transparent);
+  color: var(--err);
+  font: var(--type-body-sm);
+  letter-spacing: var(--type-body-sm-track);
+  overflow-wrap: anywhere;
 }
+.message-queue-error:last-child { margin-bottom: 0; }
 
-.message-queue-content { min-width: 0; }
-
-/* Recipient pills sit on the message's own line, ahead of the text — "to
-   whom" then "what", the way the draft reads with its @mentions. The same
-   achromatic ink wash as the composer's mention pill: the palette keeps its
-   one hue for live work. */
+/* Recipient pills sit on the message's own line, ahead of the text. */
 .message-queue-recipients {
   display: inline-flex;
   flex: 0 1 auto;
   align-items: center;
   gap: var(--sp-1);
   min-width: 0;
-  max-width: 55%;
 }
+.message-queue-recipients:has(+ .message-queue-summary) { max-width: 55%; }
 
 .message-queue-recipient {
   display: inline-flex;
@@ -142,32 +155,25 @@
   letter-spacing: var(--type-meta-track);
   white-space: nowrap;
 }
-
 .message-queue-recipient[data-agent] {
   padding-inline: 0 var(--sp-1);
   background: transparent;
   box-shadow: none;
   color: var(--mention-ink);
-  font-weight: 600;
-}
-
-.message-queue-recipient-sigil {
   font-weight: 500;
 }
-
+.message-queue-recipient-sigil { font-weight: 500; }
 .message-queue-recipient[data-room],
 .message-queue-recipient[data-overflow] { padding-inline: var(--sp-2); color: var(--ink-2); }
 .message-queue-recipient[data-overflow] { flex: none; font-variant-numeric: tabular-nums; }
-
 .message-queue-recipient[data-unavailable] {
   padding-inline: var(--sp-2);
   background: transparent;
-  box-shadow: inset 0 0 0 var(--sp-hairline) var(--line-2);
+  box-shadow: var(--ring-hairline);
   color: var(--ink-3);
   text-decoration: line-through;
   text-decoration-color: var(--ink-4);
 }
-
 .message-queue-recipient-mark {
   width: var(--avatar-xs);
   height: var(--avatar-xs);
@@ -175,46 +181,45 @@
   border-radius: var(--r-2);
 }
 
-.message-queue-preview { grid-column: 2 / -1; min-width: 0; padding-block: var(--sp-2); }
+.message-queue-preview { grid-column: 2 / -1; min-width: 0; padding-block: var(--sp-1-5) var(--sp-2); }
 .message-queue-preview p {
   margin: 0 0 var(--sp-2);
   color: var(--ink-2);
   font: var(--type-body);
+  letter-spacing: var(--type-body-track);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.message-queue-status > span { min-width: 0; overflow-wrap: anywhere; }
-.message-queue-status > button { flex-shrink: 0; }
+.message-queue-preview p.message-queue-alert {
+  margin: 0;
+  color: var(--err);
+  font: var(--type-meta);
+  font-weight: 500;
+  letter-spacing: var(--type-meta-track);
+}
+
+.message-queue-editor { display: grid; gap: var(--sp-2); padding-block: var(--sp-0-5); }
+.message-queue-editor-input {
+  min-height: 0;
+  padding: var(--sp-2);
+  border-color: var(--field-border);
+  background: var(--surface-3);
+  color: var(--ink-1);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-track);
+  resize: vertical;
+}
+.message-queue-editor-input:hover:not(:disabled) { border-color: var(--field-border-hover); }
+
 @media (max-width: 640px) {
-  .message-queue:not([data-chat]) .message-queue-item { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--sp-1); padding-block: var(--sp-1); }
+  .message-queue-list { max-block-size: min(38vh, 18rem); }
+  .message-queue-list:has(.message-queue-item[data-expanded]) { max-block-size: min(46vh, 22rem); }
+  .message-queue:not([data-chat]) .message-queue-item {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--sp-1);
+    padding-block: var(--sp-1-5);
+  }
   .message-queue:not([data-chat]) .message-queue-actions { grid-column: 2; justify-self: end; flex-wrap: wrap; }
   .message-queue:not([data-chat]) .message-queue-item[data-expanded] .message-queue-actions { grid-row: 3; }
-  .message-queue-preview { grid-row: 2; }
-}
-
-.composer-dock > .message-queue[data-chat] {
-  width: 100%;
-  margin: 0;
-  border: 0;
-  background: transparent;
-}
-
-.message-queue[data-chat] .message-queue-status {
-  font: var(--type-label);
-  margin: 0;
-}
-
-.message-queue-held { color: var(--ink-2); font: var(--type-label); }
-.message-queue-editor textarea {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--sp-2);
-  margin-bottom: var(--sp-2);
-  border: var(--hairline-soft);
-  border-radius: var(--r-2);
-  color: var(--ink-1);
-  background: transparent;
-  font: var(--type-body);
-  resize: vertical;
+  .message-queue:not([data-chat]) .message-queue-preview { grid-row: 2; }
 }
