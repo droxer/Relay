@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { cloneElement, createElement, type ReactNode } from "react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { TaskSelectCheckbox } from "../src/components/task-board/TaskSelection";
 import {
   BatchEditMenus,
@@ -11,10 +11,20 @@ import {
   BatchStatusMenu,
   BatchTagsPopover,
 } from "../src/components/task-board/BatchTaskActions";
+import { TaskBatchBar } from "../src/components/task-board/TaskBatchBar";
 import { BatchRecovery } from "../src/components/task-board/BatchFailures";
 import { IssuesTable } from "../src/components/issues/IssuesTable";
 import { TAG_CATALOG_KEY } from "../src/hooks/useTagCatalog";
 import type { RelayTaskListItem } from "../src/types";
+
+const batch = vi.hoisted(() => ({
+  confirm: vi.fn(), announce: vi.fn(), update: vi.fn(), remove: vi.fn(),
+}));
+vi.mock("@/components/ui/DialogProvider", () => ({ useDialogs: () => batch }));
+vi.mock("../src/hooks/mutations/useTaskMutations", () => ({
+  useBatchUpdateTasksMutation: () => ({ mutateAsync: batch.update }),
+  useDeleteTasksMutation: () => ({ mutateAsync: batch.remove }),
+}));
 
 // Floating popups do not position under jsdom; mirror inlineTaskFields.test.tsx.
 vi.mock("@/components/ui/popover", () => ({
@@ -210,4 +220,57 @@ it.each([false, true])("offers only the applicable batch controls (automation: %
     fireEvent.click(pause);
     expect(onUpdate).toHaveBeenCalledWith({ kind: "routineState", routineState: "paused" });
   }
+});
+
+beforeEach(() => {
+  for (const mock of Object.values(batch)) mock.mockReset();
+});
+
+function batchProps(tasks: RelayTaskListItem[]) {
+  return {
+    count: tasks.length, tasks, projects: [], agents: [], teams: [], suggestions: [],
+    assigneeUserId: "user_1", dropFromSelection: vi.fn(), clearSelection: vi.fn(),
+  };
+}
+
+it("confirms each delete and only retries failures still selected", async () => {
+  const props = batchProps([makeTask(), makeTask({ id: "second" })]);
+  batch.confirm.mockResolvedValueOnce(false).mockResolvedValue(true);
+  batch.remove.mockResolvedValueOnce({ succeeded: ["task_1"], failed: [{ id: "second", error: new Error() }] })
+    .mockResolvedValueOnce({ succeeded: ["second"], failed: [] });
+  renderWithQuery(<TaskBatchBar {...props} />);
+  const remove = screen.getByRole("button", { name: "backlog.delete_selected" });
+  fireEvent.click(remove);
+  await waitFor(() => expect(batch.confirm).toHaveBeenCalledWith(expect.objectContaining({
+    title: "backlog.bulk_delete_title", tone: "danger",
+  })));
+  expect(batch.remove).not.toHaveBeenCalled();
+  fireEvent.click(remove);
+  fireEvent.click(await screen.findByRole("button", { name: "issues.retry_delete" }));
+  await waitFor(() => expect(batch.remove).toHaveBeenLastCalledWith({ taskIds: ["second"] }));
+  expect(batch.confirm).toHaveBeenCalledTimes(3);
+  expect(props.dropFromSelection).toHaveBeenNthCalledWith(1, ["task_1"]);
+  expect(props.dropFromSelection).toHaveBeenNthCalledWith(2, ["second"]);
+});
+
+it("replays the failed automation edit without deleting or deselecting records", async () => {
+  const props = batchProps(["first", "second"].map(id => makeTask({ id, isRoutine: true, routineState: "paused" })));
+  batch.update.mockResolvedValueOnce({ succeeded: ["first"], failed: [{ id: "second", error: new Error() }] })
+    .mockResolvedValueOnce({ succeeded: ["second"], failed: [] });
+  renderWithQuery(<TaskBatchBar routine {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "routine.batch_enable" }));
+  fireEvent.click(await screen.findByRole("button", { name: "issues.retry_update" }));
+  expect(batch.update).toHaveBeenLastCalledWith({ updates: [{ taskId: "second", input: { routineState: "active" } }] });
+  await waitFor(() => expect(batch.announce).toHaveBeenLastCalledWith({ message: "routine.toast_bulk_enabled", tone: "success" }));
+  expect(batch.remove).not.toHaveBeenCalled();
+  expect(props.dropFromSelection).not.toHaveBeenCalled();
+});
+
+it("blocks mutation and confirmation on a read-only board", () => {
+  const props = batchProps([makeTask({ isRoutine: true, routineState: "paused" })]);
+  renderWithQuery(<TaskBatchBar routine readOnly {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "routine.batch_enable" }));
+  fireEvent.click(screen.getByRole("button", { name: "routine.delete_selected" }));
+  expect(batch.confirm).not.toHaveBeenCalled();
+  expect(batch.update).not.toHaveBeenCalled();
 });

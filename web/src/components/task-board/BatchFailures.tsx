@@ -5,18 +5,10 @@ import { RelayApiError } from "../../api-client/client";
 import { taskFlowErrorKey } from "../../lib/taskFlow";
 import { taskRef } from "../../lib/taskRef";
 import type { BatchOutcome } from "../../lib/taskSelection";
-import type { TaskAssignmentChange } from "../../lib/taskAssignment";
-import type { RelayTaskListItem, RoutineState, TaskPriority, TaskStatus } from "../../types";
+import type { BatchUpdateAction } from "../../lib/batchTaskActions";
+import type { RelayTaskListItem } from "../../types";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-
-export type BatchUpdateAction =
-  | { kind: "status"; status: TaskStatus }
-  | { kind: "priority"; priority: TaskPriority }
-  | { kind: "assignment"; change: TaskAssignmentChange; label?: string }
-  | { kind: "tags"; mode: "add" | "remove"; tag: string }
-  | { kind: "dueDate"; dueDate: string }
-  | { kind: "routineState"; routineState: Extract<RoutineState, "active" | "paused"> };
 
 export type BatchFailures = Pick<BatchOutcome, "failed"> & {
   projectId?: string;

@@ -12,7 +12,7 @@ import { SectionShell, SectionRailPanel } from "./SectionShell";
 import { ListSkeleton } from "./ListSkeleton";
 import { useCallback, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useBatchUpdateTasksMutation, useUpdateTaskMutation, useDeleteTasksMutation } from "../hooks/mutations/useTaskMutations";
+import { useUpdateTaskMutation } from "../hooks/mutations/useTaskMutations";
 import { useIssuesPage } from "../hooks/useIssuesPage";
 import { useInlineTaskEdits } from "../hooks/useInlineTaskEdits";
 import { projectReadOnly } from "../lib/projectPage";
@@ -30,7 +30,6 @@ import { useKeyChange } from "../hooks/useKeyChange";
 import { useListSort } from "../hooks/useListSort";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { PHONE_QUERY } from "./MobileTopbarSlot";
-import { useDialogs } from "@/components/ui/DialogProvider";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/Pagination";
 import { SortMenu } from "@/components/ui/SortMenu";
@@ -59,13 +58,6 @@ import { collectTags } from "../lib/taskTags";
 import { taskCreateIntent } from "../lib/taskCreateIntent";
 import { taskAgentDisplayName, taskAssigneeLabel, taskAssigneeRole, teamReady } from "../lib/taskAssignment";
 import { taskRef } from "../lib/taskRef";
-import {
-  buildAssignmentBatchUpdates,
-  buildDueDateBatchUpdates,
-  buildPriorityBatchUpdates,
-  buildStatusBatchUpdates,
-  buildTagBatchUpdates,
-} from "../lib/batchTaskActions";
 import { batchOutcome } from "../lib/taskSelection";
 import { useTaskSelection } from "../hooks/useTaskSelection";
 import { PageHeader } from "./PageHeader";
@@ -77,9 +69,8 @@ import { TaskDrawer } from "./task-board/LazyTaskDrawer";
 import { TaskRecordView } from "./task-record/TaskRecordView";
 import { BacklogFiltersBar, BacklogViewToggle } from "./task-board/BacklogChrome";
 import { BacklogBoard } from "./task-board/BacklogBoard";
-import { BatchRecovery, type BatchFailures, type BatchUpdateAction } from "./task-board/BatchFailures";
-import { BatchEditMenus } from "./task-board/BatchTaskActions";
-import { TaskSelectAllCheckbox, TaskSelectionBar } from "./task-board/TaskSelection";
+import { TaskBatchBar } from "./task-board/TaskBatchBar";
+import { TaskSelectAllCheckbox } from "./task-board/TaskSelection";
 import {
   activeFilterCount,
   BACKLOG_FILTER_SPEC,
@@ -144,10 +135,7 @@ function IssuesPageView({
   onOpenThread: (sessionId: string, taskId?: string) => void;
 }) {
   const { t } = useTranslation();
-  const { announce, confirm } = useDialogs();
-  const batchUpdateMutation = useBatchUpdateTasksMutation();
   const updateTaskMutation = useUpdateTaskMutation();
-  const deleteTasksMutation = useDeleteTasksMutation();
   const inlineEdits = useInlineTaskEdits();
   /* A phone list is read, not edited in place: rows are stacked and a tap
      opens the record, where every property is a full-size control. Inline
@@ -197,9 +185,6 @@ function IssuesPageView({
   });
   const recordMirror = useRecordDrawerMirror(recordTaskId ?? null, recordTaskId ?? null);
   const drawerRecordId = recordMirror.record;
-  const [failures, setFailures] = useState<BatchFailures | null>(null);
-  const [batchAction, setBatchAction] = useState<"move" | "update" | "delete" | null>(null);
-  const batchBusy = batchAction !== null;
 
   const projectName = useMemo(() => {
     const names = new Map(projects.map((project) => [project.id, project.name]));
@@ -349,94 +334,10 @@ function IssuesPageView({
     inlineEdits?.changeStatus(task, status);
   }
 
-  async function applyBatchUpdate(action: BatchUpdateAction, targets = selected): Promise<void> {
-    if (!targets.length || batchBusy) return;
-    const plan = action.kind === "status"
-      ? buildStatusBatchUpdates(targets, action.status)
-      : action.kind === "priority"
-        ? buildPriorityBatchUpdates(targets, action.priority)
-        : action.kind === "assignment"
-          ? buildAssignmentBatchUpdates(targets, action.change)
-          : action.kind === "tags"
-            ? buildTagBatchUpdates(targets, action.mode, action.tag)
-            : action.kind === "dueDate"
-              ? buildDueDateBatchUpdates(targets, action.dueDate)
-              : { updates: [], skipped: targets.length };
-    if (!plan.updates.length) return;
-    setBatchAction("update");
-    try {
-      const { succeeded, failed } = await batchUpdateMutation.mutateAsync({ updates: plan.updates });
-      setFailures(failed.length ? { failed, update: action } : null);
-      if (!failed.length && succeeded.length) {
-        const message = action.kind === "status"
-          ? t("backlog.toast_bulk_status", { count: succeeded.length, status: t(`backlog.statuses.${action.status}`) })
-          : action.kind === "priority"
-            ? t("backlog.toast_bulk_priority", { count: succeeded.length, priority: t(`backlog.priorities.${action.priority}`) })
-            : action.kind === "assignment"
-              ? action.change.kind === "none"
-                ? t("backlog.toast_bulk_unassigned", { count: succeeded.length })
-                : t("backlog.toast_bulk_assigned", { count: succeeded.length, name: action.label ?? "" })
-              : action.kind === "tags"
-                ? t(action.mode === "add" ? "backlog.toast_bulk_tag_added" : "backlog.toast_bulk_tag_removed", { count: succeeded.length, tag: action.tag })
-                : action.kind === "dueDate"
-                  ? action.dueDate
-                    ? t("backlog.toast_bulk_due_set", { count: succeeded.length, date: action.dueDate })
-                    : t("backlog.toast_bulk_due_cleared", { count: succeeded.length })
-                  : "";
-        if (message) {
-          announce({
-            message: plan.skipped > 0 ? `${message} ${t("backlog.toast_bulk_skipped", { count: plan.skipped })}` : message,
-            tone: "success",
-          });
-        }
-      }
-    } catch {
-      // The mutation's onError toasts; the selection stays for a retry.
-    } finally {
-      setBatchAction(null);
-    }
-  }
-
-  async function moveSelected(projectId: string, targets = movable): Promise<void> {
-    if (!targets.length || batchBusy) return;
-    setBatchAction("move");
-    try {
-      const results = await Promise.allSettled(targets.map((task) =>
-        updateTaskMutation.mutateAsync({ taskId: task.id, input: { projectId }, batchMove: true })));
-      const { succeeded, failed } = batchOutcome(targets.map(task => task.id), results);
-      dropFromSelection(succeeded);
-      setFailures(failed.length ? { failed, projectId } : null);
-      if (failed.length) {
-        announce({ message: t("issues.move_failed", { moved: succeeded.length, failed: failed.length }), tone: "error" });
-      } else {
-        announce({ message: t("issues.toast_moved", { count: succeeded.length, project: projectName(projectId) }), tone: "success" });
-      }
-    } finally {
-      setBatchAction(null);
-    }
-  }
-
-  async function deleteSelected(targets = selected): Promise<void> {
-    if (!targets.length || batchBusy) return;
-    const confirmed = await confirm({
-      title: t("backlog.bulk_delete_title", { count: targets.length }),
-      message: t("backlog.bulk_delete_body", { count: targets.length }),
-      confirmLabel: t("backlog.delete_selected"),
-      cancelLabel: t("dialog.cancel"),
-      tone: "danger",
-    });
-    if (!confirmed) return;
-    setBatchAction("delete");
-    try {
-      const { succeeded, failed } = await deleteTasksMutation.mutateAsync({ taskIds: targets.map((task) => task.id) });
-      setFailures(failed.length ? { failed } : null);
-      dropFromSelection(succeeded);
-      if (!failed.length && succeeded.length) announce({ message: t("backlog.toast_bulk_deleted", { count: succeeded.length }), tone: "success" });
-    } catch {
-      // The mutation's onError toasts; the selection stays for a retry.
-    } finally {
-      setBatchAction(null);
-    }
+  async function moveSelected(projectId: string, targets: readonly RelayTaskListItem[]) {
+    const results = await Promise.allSettled(targets.map((task) =>
+      updateTaskMutation.mutateAsync({ taskId: task.id, input: { projectId }, batchMove: true })));
+    return batchOutcome(targets.map(task => task.id), results);
   }
 
   const filtered = activeFilterCount({ ...filters, status: "all" }) > 0
@@ -590,48 +491,31 @@ function IssuesPageView({
             </div>
           )}
 
-          <TaskSelectionBar
+          <TaskBatchBar
             count={visibleSelection.size}
-            deleting={batchBusy}
-            moving={batchAction === "move" || batchAction === "update"}
-            deleteLabel={t("backlog.delete_selected")}
-            onDelete={() => { void deleteSelected(); }}
-            onClear={() => { setFailures(null); clearSelection(); }}
-            recovery={<BatchRecovery result={failures} busy={batchBusy}
-              targets={failures?.projectId ? movable : selected}
-              destination={openProjects.find(project => project.id === failures?.projectId)?.name}
-              onRetry={tasks => {
-                void (failures?.projectId
-                  ? moveSelected(failures.projectId, tasks)
-                  : failures?.update
-                    ? applyBatchUpdate(failures.update, tasks)
-                    : deleteSelected(tasks));
-              }}
-            />}
-            actions={(
-              <>
-                <BatchEditMenus
-                  tasks={selected}
-                  projects={projects}
-                  agents={logicalAgents}
-                  teams={teams}
-                  assigneeUserId={currentUser.userId ?? currentUser.username}
-                  suggestions={tagOptions}
-                  disabled={batchBusy}
-                  onUpdate={applyBatchUpdate}
-                />
-                {movable.length ? (
-                  <Select value="" onValueChange={(value) => { if (value) void moveSelected(value); }}>
-                    <SelectTrigger className="issues-move" aria-label={t("issues.move_to_project")} disabled={batchBusy || !openProjects.length}>
-                      <SelectValue>{() => t("issues.move_count", { count: movable.length })}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {openProjects.map((project) => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                ) : null}
-              </>
-            )}
+            tasks={selected}
+            projects={projects}
+            agents={logicalAgents}
+            teams={teams}
+            assigneeUserId={currentUser.userId ?? currentUser.username}
+            suggestions={tagOptions}
+            dropFromSelection={dropFromSelection}
+            clearSelection={clearSelection}
+            move={{
+              targets: movable,
+              execute: moveSelected,
+              destination: id => openProjects.find(project => project.id === id)?.name,
+              render: (busy, onMove) => movable.length ? (
+                <Select value="" onValueChange={(value) => { if (value) onMove(value); }}>
+                  <SelectTrigger className="issues-move" aria-label={t("issues.move_to_project")} disabled={busy || !openProjects.length}>
+                    <SelectValue>{() => t("issues.move_count", { count: movable.length })}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {openProjects.map((project) => <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              ) : null,
+            }}
           />
         </div>
 
