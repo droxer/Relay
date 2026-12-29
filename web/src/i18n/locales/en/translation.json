@@ -4591,7 +4591,7 @@
       "no_agents": "Create an agent to start work"
     },
     "stats": {
-      "title": "Usage statistics",
+      "title": "Usage",
       "period_today": "Today",
       "clear_filter": "Clear {{runtime}} filter",
       "distribution": "By Agent Runtime",

@@ -4489,7 +4489,7 @@
       "no_agents": "创建智能体以开始工作"
     },
     "stats": {
-      "title": "用量统计",
+      "title": "用量",
       "period_today": "今日",
       "clear_filter": "清除 {{runtime}} 筛选",
       "distribution": "按 Agent Runtime 分布",
