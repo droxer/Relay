@@ -150,6 +150,17 @@ for (const mode of ["Delegate", "Hand off"] as const) {
   });
 }
 
+test("the builder's message shows only the recorded Agent role on desktop and phone", async ({ page }) => {
+  await fixture(page, "completed", "dark");
+  await page.goto("/threads/handoff");
+  const speaker = page.locator(".msg-agent .msg-speaker");
+  for (const width of [1600, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(speaker.getByText("Software Engineer", { exact: true })).toBeVisible();
+    await expect(speaker).not.toContainText("Builder");
+  }
+});
+
 test("a thread does not show the handoff record card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, "completed");

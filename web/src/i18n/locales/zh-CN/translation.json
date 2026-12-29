@@ -101,6 +101,8 @@
     "turn_reviewer": "代码评审员",
     "turn_reviewer_changes": "代码评审员 · 需要修改",
     "turn_reviewer_approved": "代码评审员 · 已通过",
+    "review_changes_requested": "需要修改",
+    "review_approved": "已通过",
     "turn_planner": "架构师",
     "turn_tester": "测试工程师",
     "turn_researcher": "调研分析师",

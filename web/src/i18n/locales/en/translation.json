@@ -103,6 +103,8 @@
     "turn_reviewer": "Code Reviewer",
     "turn_reviewer_changes": "Code Reviewer · changes requested",
     "turn_reviewer_approved": "Code Reviewer · approved",
+    "review_changes_requested": "Changes requested",
+    "review_approved": "Approved",
     "turn_planner": "Architect",
     "turn_tester": "QA Engineer",
     "turn_researcher": "Research Analyst",
