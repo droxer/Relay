@@ -439,13 +439,20 @@ export function ThreadsView({
   });
   const taskStatusActions = useTaskStatusActions(lifecycle.task?.id);
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false);
-  const { load: loadEarlier, eventStart: historyStart, pending: earlierPending, failed: earlierFailed } =
-    useOlderTranscript(transcriptVisible ? activeSessionId : undefined);
-  const eventStart = historyStart ?? activeSession?.eventStart ?? 0;
+  const {
+    load: loadEarlier, eventStart, pending: earlierPending, failed: earlierFailed, canLoadAutomatically,
+  } = useOlderTranscript(transcriptVisible ? activeSessionId : undefined, activeSession?.eventStart ?? 0);
   const hasEarlierMessages = eventStart > 0;
+  // One reply can fill the event window, leaving the opening prompt on the
+  // previous page. Restore it before offering manual history navigation.
+  const missingPrompt = hasEarlierMessages && (activeSession?.agentRuns.length ?? 0) <= 1
+    && !displayMessages.some(message => message.kind === "user" && !message.live && message.id !== pendingUserMessage?.id);
+  const restoringOpening = hasEarlierMessages && canLoadAutomatically && !earlierFailed
+    && (displayMessages.length === 0 || missingPrompt);
+  const showEarlierMessages = hasEarlierMessages && !restoringOpening;
   const { start: transcriptStart, sentinelRef } = useTranscriptWindow(
     activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition, transcriptFollowingLatest,
-    transcriptVisible && hasEarlierMessages && !earlierFailed ? loadEarlier : undefined,
+    transcriptVisible && showEarlierMessages && !earlierFailed ? loadEarlier : undefined,
   );
   const agentDisplayNames = useMemo(() => buildExecutorDisplayNameMap(logicalAgents), [logicalAgents]);
   // A private bot identifies its own runs only. Keep it out of the account
@@ -508,12 +515,9 @@ export function ThreadsView({
     hasOnboardingPanel: showOnboarding,
   });
   const initialThreadLoadError = transcriptPending ? threadLoadError : null;
-  const needsFirstMessages = transcriptVisible && !transcriptPending
-    && displayMessages.length === 0 && !earlierPending && !earlierFailed;
+  const needsFirstMessages = transcriptVisible && !transcriptPending && restoringOpening && !earlierPending;
   useEffect(() => {
-    // A page of file or status events can leave the transcript with no turns
-    // and no room to scroll. Share the bounded automatic history budget.
-    if (needsFirstMessages && eventStart > 0) void loadEarlier(readingPosition.hold, true);
+    if (needsFirstMessages) void loadEarlier(readingPosition.hold, true);
   }, [needsFirstMessages, eventStart, loadEarlier, readingPosition.hold]);
   // A thread parked on its human: the composer carries the question, and
   // sending the reply is what resumes the work.
@@ -926,7 +930,7 @@ export function ThreadsView({
               transcriptVisible ? <DetailSkeleton variant="transcript" label={t("thread.transcript_loading")} /> : null
             ) : activeSession || pendingUserMessage ? (
               <Suspense fallback={<DetailSkeleton variant="transcript" label={t("thread.transcript_loading")} />}>
-                {transcriptStart === 0 && hasEarlierMessages ? (
+                {transcriptStart === 0 && showEarlierMessages ? (
                   <div className="transcript-history">
                     <Button type="button" variant="outline" size="sm" loading={earlierPending}
                       onClick={() => void loadEarlier(readingPosition.hold)}>
@@ -935,7 +939,7 @@ export function ThreadsView({
                     {earlierFailed ? <div role="alert">{t("thread.earlier_messages_failed")}</div> : null}
                   </div>
                 ) : null}
-                {transcriptStart > 0 || hasEarlierMessages ? (
+                {transcriptStart > 0 || showEarlierMessages ? (
                   // Keyed by the window start to track the new oldest turn.
                   <div key={`older-${transcriptStart}`} ref={sentinelRef} className="transcript-older-sentinel" aria-hidden="true" />
                 ) : null}

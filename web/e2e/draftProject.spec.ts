@@ -120,6 +120,8 @@ test("the default Chat composer can start a Project Conversation", async ({ page
   await expect(page).toHaveURL(/\/projects\/launch\/threads\/created-chat$/);
   expect(runs).toHaveLength(1);
   expect(runs[0]).toMatchObject({ projectId: "launch", taskGoal: "Discuss the launch" });
+  await expect(page.locator(".transcript")).toContainText("Discuss the launch");
+  await expect(page.getByRole("button", { name: "Load earlier messages" })).toHaveCount(0);
   await expect(project).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/threads$/);

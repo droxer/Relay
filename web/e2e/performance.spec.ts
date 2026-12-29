@@ -871,6 +871,56 @@ test("a cold conversation opens on its latest window and requests older messages
   expect(historyReads).toBe(2);
 });
 
+for (const scenario of ["complete", "split", "retry"] as const) {
+  test(`the first reply shows the opening message without a history button (${scenario})`, async ({ page }) => {
+    const original = session("first-reply", 0, 1);
+    const events = [
+      { id: "created", type: "session.created", sessionId: original.id, timestamp: original.createdAt, taskGoal: original.taskGoal },
+      ...original.events,
+    ];
+    const thread = { ...original, events, eventCount: events.length };
+    const eventStart = scenario === "complete" ? 0 : 2;
+    const historyReads: number[] = [];
+    const history = Promise.withResolvers<void>();
+    await page.route("**/api/**", async route => {
+      const url = new URL(route.request().url());
+      let body: unknown = { sessions: [thread], agents: [], teams: [], tasks: [], nodes: [computer], projects: [], sandboxes: [] };
+      if (url.pathname.endsWith("/auth/me")) body = { authenticated: true, user: USER };
+      else if (url.pathname.endsWith(`/threads/${thread.id}`)) {
+        const before = url.searchParams.get("before");
+        if (before) {
+          historyReads.push(Number(before));
+          await history.promise;
+          if (scenario === "retry" && historyReads.length === 1) {
+            return route.fulfill({ status: 503, json: { detail: "Try again" } });
+          }
+          body = { eventStart: 0, eventCount: eventStart, events: events.slice(0, eventStart) };
+        } else {
+          body = { ...thread, eventStart, eventOffset: eventStart,
+            eventsRevision: "d".repeat(64), events: events.slice(eventStart) };
+        }
+      }
+      await route.fulfill({ json: body });
+    });
+    const older = page.getByRole("button", { name: "Load earlier messages" });
+    try {
+      await page.goto(`/threads/${thread.id}`);
+      await expect(page.locator(".transcript .agent-code")).toContainText("turn0");
+      if (eventStart) await expect.poll(() => historyReads).toEqual([eventStart]);
+      await expect(page.locator(".transcript-history")).toHaveCount(0);
+    } finally {
+      history.resolve();
+    }
+    if (scenario === "retry") {
+      await expect(page.locator(".transcript-history [role=alert]")).toBeVisible();
+      await older.click();
+    }
+    await expect(page.locator(".transcript")).toContainText(thread.taskGoal);
+    await expect(older).toHaveCount(0);
+    expect(historyReads).toEqual(scenario === "retry" ? [2, 2] : eventStart ? [2] : []);
+  });
+}
+
 test("a conversation skips file-only history pages until its first messages are visible", async ({ page }) => {
   const original = session("file-only-history", 0, 1);
   const fileEvents = Array.from({ length: 3 }, (_, index) => {

@@ -18,7 +18,7 @@ it("keeps each Thread's earlier page pending when navigating back during another
   const client = new QueryClient();
   client.setQueryData(SESSIONS_QUERY_KEY, ["a", "b"].map(id => ({ id, eventStart: 1, events: [] })));
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const hook = renderHook(({ id }) => useOlderTranscript(id), { initialProps: { id: "a" }, wrapper });
+  const hook = renderHook(({ id }) => useOlderTranscript(id, 1), { initialProps: { id: "a" }, wrapper });
   const anchorA = vi.fn();
   const anchorB = vi.fn();
   let loadA!: Promise<void>;
@@ -50,6 +50,19 @@ it("keeps each Thread's earlier page pending when navigating back during another
   expect(client.getQueryData<RelaySession[]>(SESSIONS_QUERY_KEY)?.[0].eventStart).toBe(1);
 });
 
+it("ignores an older page cursor once a refresh includes the entire Thread", async () => {
+  const client = new QueryClient();
+  client.setQueryData(SESSIONS_QUERY_KEY, [{ id: "fresh", eventStart: 0, events: [] }]);
+  client.setQueryData(threadHistoryKey("fresh"), { eventStart: 2, events: [] });
+  vi.mocked(readOlderTranscript).mockReset();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const hook = renderHook(() => useOlderTranscript("fresh", 0), { wrapper });
+  expect(hook.result.current.eventStart).toBe(0);
+  await act(async () => { await hook.result.current.load(() => {}); });
+  expect(readOlderTranscript).not.toHaveBeenCalled();
+  hook.unmount(); client.clear();
+});
+
 it("stops after two automatic history pages and still accepts an explicit load", async () => {
   const client = new QueryClient();
   client.setQueryData(SESSIONS_QUERY_KEY, [{ id: "large", eventStart: 100, events: [] }]);
@@ -57,13 +70,15 @@ it("stops after two automatic history pages and still accepts an explicit load",
     eventStart: before - 1, eventCount: before, events: [],
   }));
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const hook = renderHook(() => useOlderTranscript("large"), { wrapper });
+  const hook = renderHook(() => useOlderTranscript("large", 100), { wrapper });
   for (let attempt = 0; attempt < 4; attempt++) {
     await act(async () => { await hook.result.current.load(() => {}, true); });
   }
   expect(readOlderTranscript).toHaveBeenCalledTimes(2);
+  expect(hook.result.current.canLoadAutomatically).toBe(false);
   await act(async () => { await hook.result.current.load(() => {}); });
   expect(readOlderTranscript).toHaveBeenCalledTimes(3);
   expect(hook.result.current.eventStart).toBe(97);
+  expect(hook.result.current.canLoadAutomatically).toBe(true);
   client.clear();
 });
