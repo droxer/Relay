@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MessageQueue } from "../src/components/composer/MessageQueue";
 
@@ -96,4 +96,60 @@ it("expands a folded queue when a row fails and retries that row only", () => {
   view.rerender(<MessageQueue {...props} sending="first" />);
   expect(screen.getByText("composer.sending").closest("li")?.textContent).toContain("First");
   expect(screen.queryByText("queue.failed")).toBeNull();
+});
+
+const queueProps = {
+  messages: [{ id: "first", text: "@Reviewer Review changes", addressAgentIds: ["a"] }, { id: "second", text: "Ship" }],
+  recipients: { a: { name: "Reviewer", kind: "agent" as const } },
+  running: true, onEdit: vi.fn(), onRemove: vi.fn(), onSteer: vi.fn(),
+};
+
+function queueViewport(narrow: boolean) {
+  const media = Object.assign(new EventTarget(), { matches: narrow });
+  vi.stubGlobal("matchMedia", (query: string) => query === "(max-width: 640px)" ? media : { matches: false });
+  return media;
+}
+
+it("tracks the viewport and keeps a single phone message visible", () => {
+  const media = queueViewport(false);
+  const view = render(<MessageQueue {...queueProps} />);
+  expect(screen.getByRole("list")).toBeTruthy();
+  media.matches = true;
+  act(() => { media.dispatchEvent(new Event("change")); });
+  expect(screen.queryByRole("list")).toBeNull();
+  view.rerender(<MessageQueue {...queueProps} messages={queueProps.messages.slice(0, 1)} />);
+  expect(screen.getByRole("list")).toBeTruthy();
+  expect(screen.getByText("queue.guidance")).toBeTruthy();
+});
+
+it("previews the first instruction on phones and resets manual choices when membership changes", () => {
+  queueViewport(true);
+  const view = render(<MessageQueue {...queueProps} />);
+  const toggle = screen.getByRole("button", { name: "queue.saved Review changes" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle.querySelector('[dir="auto"]')?.textContent).toBe("Review changes");
+  fireEvent.click(toggle);
+  expect(screen.getByRole("list").id).toBe(toggle.getAttribute("aria-controls"));
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  view.rerender(<MessageQueue {...queueProps} messages={[...queueProps.messages, { id: "third", text: "Verify" }]} />);
+  expect(screen.queryByRole("list")).toBeNull();
+  view.rerender(<MessageQueue {...queueProps} />);
+  expect(screen.queryByRole("list")).toBeNull();
+});
+
+it.each([
+  { paused: true },
+  { failed: "second" },
+  { error: "Retry later" },
+  { messages: [queueProps.messages[0], { ...queueProps.messages[1], deliveryUnknown: true }] },
+])("keeps recovery visible on phones and resets the override after recovery (%j)", state => {
+  queueViewport(true);
+  const view = render(<MessageQueue {...queueProps} />);
+  const toggle = screen.getByRole("button", { name: /queue.saved/ });
+  fireEvent.click(toggle);
+  view.rerender(<MessageQueue {...queueProps} {...state} />);
+  fireEvent.click(toggle);
+  expect(screen.getByRole("list")).toBeTruthy();
+  view.rerender(<MessageQueue {...queueProps} />);
+  expect(screen.queryByRole("list")).toBeNull();
 });

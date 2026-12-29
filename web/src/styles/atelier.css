@@ -43,7 +43,6 @@
 /* ── Shared primitives (one grammar for every route) ───────── */
 
 .surface-header,
-.chat-header,
 .page-header {
   position: relative;
   border-bottom: 0;
@@ -61,29 +60,11 @@ body {
    track list there would have been reverted here without a diff to show it.
    A grammar layer overrides; it does not copy. */
 
-/* A themed rail, not a permanently-dark island: the active route is a
-   solid action plate — no ambient glow. Background reads the shell zone role
-   (see --surface-rail in palette.css), not the generic surface-2 fill.
-
-   The rail owns the rail|list seam. In light the zone steps measure ≈1.05
-   (palette.css) — a luminance step that quiet cannot carry the app's primary
-   structural boundary alone (the palette rejects 1.03 for a well on the
-   list panel), so the seam draws the same --line-1 hairline the list|canvas
-   edge (thread.css) has. */
 /* Dark theme — token-level dark values live in tokens/palette.css;
    this block only adds structural rules for this file's components. */
 html[data-theme="dark"] .surface-header,
-html[data-theme="dark"] .chat-header,
 html[data-theme="dark"] .page-header {
   --surface-header-bg: var(--surface-0);
-}
-
-/* ── Shell framing — continuous open canvas separated by a single soft seam ──
-   Drop the inset 8px card border around every route so the workspace reads as
-   one calm, continuous sheet instead of a box inside a window. A single soft
-   hairline separates the rail from the working pane on both registers. */
-html[data-theme="light"] .sidenav-panel {
-  border-right-color: var(--line-2);
 }
 
 html[data-theme="light"] :is(
@@ -199,7 +180,7 @@ html[data-theme="light"] .page-header {
    --lg-* ramp, serif headline, underline inputs) — do not re-wash it here. */
 
 /* Below 1200px responsive.css drops the thread rail even when data-threadlist
-   is open, so the chat canvas takes the left edge of the Framed Sheet. */
+   is open, so the chat canvas takes the left edge of the workspace. */
 @media (max-width: 1200px) {
   html[data-theme="light"] .messenger-shell[data-space="open"]:where([data-threadlist="open"]) .thread-panel {
     margin: 0;
@@ -245,7 +226,7 @@ html[data-theme="light"] .page-header {
   }
 }
 
-/* Mobile — same header grammar, no extra chrome; collapse framed sheet edge-to-edge */
+/* Mobile — edge-to-edge workspace */
 @media (max-width: 820px) {
   html[data-theme="light"] :is(
     .home-page,

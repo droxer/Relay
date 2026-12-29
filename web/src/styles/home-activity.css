@@ -8,14 +8,6 @@
   background: transparent;
 }
 
-.home-focus:has(.home-item[data-tone="warn"]) {
-  border-inline-start-color: var(--warn);
-}
-
-.home-focus:has(.home-item[data-tone="err"]) {
-  border-inline-start-color: var(--err);
-}
-
 .home-focus .home-item-glyph {
   color: var(--ink-3);
 }
@@ -59,7 +51,7 @@
   grid-template-columns: var(--control-h-xs) minmax(0, 1fr) auto;
   gap: var(--sp-3);
   align-items: start;
-  padding: var(--sp-4) 0;
+  padding-block: var(--sp-4);
 }
 
 .home-item + .home-item {

@@ -2,6 +2,25 @@
 @import "./home-activity.css";
 @import "./home-runs.css";
 
+/* Keep the rows' hover area inside each panel without shifting its content. */
+.home-canvas > [role="tabpanel"] {
+  margin-inline: calc(-1 * var(--sp-2));
+  padding-inline: var(--sp-2);
+}
+
+.home-item,
+.home-run,
+.home-project,
+.home-agenda-row,
+.home-finished-row,
+a.home-count,
+a.home-stat,
+button.home-runtime-row {
+  margin-inline: calc(-1 * var(--sp-2));
+  padding-inline: var(--sp-2);
+  border-radius: var(--r-2);
+}
+
 @container (max-width: 920px) {
   .home-usage-charts,
   .home-board {
@@ -77,10 +96,6 @@
     font: var(--type-body-sm);
   }
 
-  .home-stat {
-    padding: var(--sp-2) 0;
-  }
-
   .home-chart-card .home-card-header {
     flex-direction: column;
     align-items: stretch;
@@ -117,10 +132,7 @@
   .home-focus-heading,
   .home-band-title,
   .home-plan-row,
-  .home-agenda-row,
   .home-blocker-row,
-  .home-project,
-  .home-run,
   .home-clear {
     padding-inline: 0;
   }
@@ -132,7 +144,7 @@
   .home-item {
     grid-template-columns: var(--icon-lg) minmax(0, 1fr) auto;
     gap: var(--sp-2);
-    padding: var(--sp-3) 0;
+    padding-block: var(--sp-3);
   }
 
   .home-item-glyph {

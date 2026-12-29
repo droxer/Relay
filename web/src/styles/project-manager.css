@@ -119,10 +119,12 @@ a.project-manager-line-name:hover {
   color: var(--ink-2);
 }
 
+.project-bot-private::before {
+  content: "·";
+  margin-inline-end: var(--sp-1);
+}
+
 .project-bot-private {
-  padding: var(--stroke-w) var(--sp-2);
-  border: var(--hairline);
-  border-radius: var(--r-2);
-  color: var(--ink-2);
+  color: var(--ink-3);
   white-space: nowrap;
 }

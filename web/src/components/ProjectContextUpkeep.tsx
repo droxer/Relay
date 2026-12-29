@@ -63,9 +63,9 @@ export function ProjectContextSuggestions({
   }
 
   return (
-    <section className={`project-settings-section ${styles.panel}`} aria-labelledby="project-context-suggestions">
-      <header className="project-settings-head">
-        <h2 id="project-context-suggestions" className="workspace-dossier-section-title section-caption inline-cluster">
+    <section className={styles.section} aria-labelledby="project-context-suggestions">
+      <header className={styles.sectionHead}>
+        <h2 id="project-context-suggestions" className={`${styles.sectionTitle} inline-cluster`}>
           {t("project.context_suggestions")}
           <span className={`${styles.count} tnum`}>{suggestions.length}</span>
         </h2>

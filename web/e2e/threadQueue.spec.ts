@@ -153,6 +153,18 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     await expect(composer).toHaveValue("");
     expect(delivered).toEqual(["Urgent correction"]);
     expect(queue.messages.map(message => message.text)).toEqual(["Then check the release notes on mobile"]);
+
+    await composer.fill("Verify the layout");
+    await b.locator(".composer-queue-button").click();
+    const toggle = b.locator(".message-queue-toggle");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toContainText("Then check the release notes on mobile");
+    await expect(b.locator(".message-queue-list")).toBeHidden();
+    expect(await toggle.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(44);
+    expect(await toggle.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await toggle.click();
+    await expect(b.locator(".message-queue-item")).toHaveCount(2);
+    await expect(b.locator(".message-queue-list")).toBeVisible();
     await laptop.close(); await phone.close();
   });
 }

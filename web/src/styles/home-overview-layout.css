@@ -117,11 +117,6 @@ a.home-brief-status[data-tone="warn"] {
   overflow: visible;
 }
 
-.home-planning .home-card-header,
-.home-running .home-card-header {
-  padding-block: var(--sp-1);
-}
-
 .home-card-header {
   display: flex;
   flex-wrap: wrap;

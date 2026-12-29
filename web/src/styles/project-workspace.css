@@ -92,7 +92,6 @@
 }
 
 .project-tasks-tab-count {
-  margin-inline-start: var(--sp-2);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }

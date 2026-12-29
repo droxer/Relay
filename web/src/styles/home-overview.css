@@ -55,7 +55,7 @@ button.home-runtime-row:hover {
 .home-runtime-row {
   display: grid;
   gap: var(--sp-2);
-  padding: var(--sp-4) 0;
+  padding-block: var(--sp-4);
   border: 0;
   border-bottom: var(--hairline-soft);
   background: transparent;
@@ -118,7 +118,7 @@ button.home-runtime-row { cursor: pointer; }
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-  padding: var(--sp-2) 0;
+  padding-block: var(--sp-2);
   color: inherit;
   text-decoration: none;
 }

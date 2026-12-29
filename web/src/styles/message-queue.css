@@ -66,6 +66,8 @@
 .message-queue-status > button:not(.message-queue-toggle),
 .message-queue-undo > button { flex-shrink: 0; }
 
+.message-queue-next { color: var(--ink-3); }
+
 .message-queue-status {
   padding: 0 var(--sp-1) var(--sp-1-5);
   margin-bottom: var(--sp-1-5);
@@ -168,6 +170,7 @@
 .message-queue-editor-input:hover:not(:disabled) { border-color: var(--field-border-hover); }
 
 @media (max-width: 640px) {
+  .message-queue-toggle { min-height: var(--touch-target); }
   .message-queue-list { max-block-size: min(38vh, 18rem); }
   .message-queue-list:has(.message-queue-item[data-expanded]) { max-block-size: min(46vh, 22rem); }
   .message-queue:not([data-chat]) .message-queue-item {

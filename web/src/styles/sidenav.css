@@ -148,6 +148,10 @@
     background: var(--row-hover);
   }
 
+  .sidenav-panel:not([data-expanded="true"]) .sidenav-btn.active {
+    background: var(--action-soft);
+  }
+
   .sidenav-btn.active::before {
     content: "";
     position: absolute;

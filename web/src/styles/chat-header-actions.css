@@ -10,12 +10,13 @@
 }
 
 .chat-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-3);
   padding: 0 var(--page-gutter);
-  border-bottom: var(--hairline);
-  background: var(--surface-0);
+  border-bottom: var(--hairline-soft);
+  background: transparent;
 }
 
 .chat-panel--landing .chat-header {

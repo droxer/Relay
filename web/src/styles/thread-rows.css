@@ -163,10 +163,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-  padding: var(--sp-0-5) var(--sp-1-5);
-  border: var(--hairline-soft);
-  border-radius: var(--r-1);
-  background: var(--surface-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--ink-3);
   font: var(--type-meta);
   font-family: var(--font-mono);
@@ -177,7 +176,6 @@
 /* An automation run's ref leads with the Automations glyph and a slightly
    firmer hairline so scheduled work reads apart from hand-filed tasks. */
 .conversation-ref[data-kind="routine"] {
-  border-color: var(--line-1);
   color: var(--ink-2);
 }
 

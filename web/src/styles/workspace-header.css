@@ -60,6 +60,7 @@
 
 .workspace-page .page-header:has(.workspace-page-tabs) {
   padding-bottom: 0;
+  border-bottom: var(--hairline-soft);
 }
 
 .workspace-page .page-header-subtitle {

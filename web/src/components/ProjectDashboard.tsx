@@ -8,13 +8,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useStartProjectSetupMutation, useUpdateProjectMutation } from "../hooks/mutations/useProjectMutations";
 import {
   PROJECT_ATTENTION_LIMIT,
@@ -154,11 +147,11 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard }: {
   }
 
   return (
-    <Card render={<section />} className={styles.card}>
-      <CardHeader>
-        <CardTitle render={<h2 />}>{t(empty ? "project.dashboard_empty" : "project.plan_next_tasks")}</CardTitle>
-        {empty && savedGoal ? <CardDescription className={styles.planGoal}>{savedGoal}</CardDescription> : null}
-      </CardHeader>
+    <section className={styles.section} aria-labelledby="project-plan-title">
+      <header className={styles.sectionHead}>
+        <h2 id="project-plan-title" className={styles.sectionTitle}>{t(empty ? "project.dashboard_empty" : "project.plan_next_tasks")}</h2>
+        {empty && savedGoal ? <p className={`body-hint ${styles.planGoal}`}>{savedGoal}</p> : null}
+      </header>
       <form className="project-setup-group grid gap-(--sp-2) min-w-0" onSubmit={(event) => void start(event)}>
         {project.botAgentId && (needsGoal || !empty) ? (
           <fieldset className="project-setup-group grid gap-(--sp-2) min-w-0" disabled={busy}>
@@ -185,7 +178,7 @@ export function ProjectTaskPlanning({ project, empty, onOpenBoard }: {
           )}
         </div>
       </form>
-    </Card>
+    </section>
   );
 }
 
@@ -255,10 +248,13 @@ function AttentionCard({
   const shown = issues.slice(0, PROJECT_ATTENTION_LIMIT);
   const hidden = total - shown.length;
   return (
-    <Card render={<section />} className={styles.card}>
-      <CardHeader>
-        <CardTitle render={<h2 />}>{t("project.dashboard_attention")}</CardTitle>
-      </CardHeader>
+    <section className={styles.section} aria-labelledby="project-attention-title">
+      <header className={styles.sectionHead}>
+        <div className="inline-cluster">
+          <h2 id="project-attention-title" className={styles.sectionTitle}>{t("project.dashboard_attention")}</h2>
+          <span className={`${styles.count} tnum`}>{total}</span>
+        </div>
+      </header>
       <ul className={styles.attention}>
         {shown.map(({ task, reason, overdue }) => (
           <li key={task.id}>
@@ -285,18 +281,14 @@ function AttentionCard({
           </li>
         ))}
       </ul>
-      {/* The way to the rest appears only when the card held some back; with
-          nothing hidden it repeated the Tasks tab one row above it. */}
       {hidden > 0 ? (
-        <CardFooter className="border-t adm-dash-health-footer">
-          <CardDescription render={<span />}>
-            {t("project.dashboard_attention_more", { count: hidden })}
-          </CardDescription>
+        <footer className={styles.sectionFooter}>
+          <span>{t("project.dashboard_attention_more", { count: hidden })}</span>
           <Button variant="ghost" size="dense" onClick={onOpenBoard}>
             {t("project.dashboard_open_board")}
           </Button>
-        </CardFooter>
+        </footer>
       ) : null}
-    </Card>
+    </section>
   );
 }

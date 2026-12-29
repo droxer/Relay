@@ -127,8 +127,8 @@
     gap: var(--sp-1);
     min-width: 0;
     padding: max(var(--safe-top), var(--sp-1)) max(var(--safe-right), var(--sp-2)) var(--sp-1) max(var(--safe-left), var(--sp-4));
-    border-bottom: var(--hairline);
-    background: var(--surface-0);
+    border-bottom: var(--hairline-soft);
+    background: var(--surface-sheet);
     z-index: var(--z-drawer);
     /* Keep the persistent header on its own compositing layer: mobile Safari
        can soften its text and glyphs while the adjacent pane scrolls. */
