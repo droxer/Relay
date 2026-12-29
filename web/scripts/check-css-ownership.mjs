@@ -5,7 +5,7 @@ import { files, parse, read, styles } from "./css-files.mjs";
 // also render on their own, so they own their Project variants.
 const owners = new Map(Object.entries({
   "agent-delegation-settings": "AgentDelegationSettings",
-  "thread-task-status": "ConversationPanel",
+  "thread-task-status": ["ThreadMeta", "TaskStatusTimeline", "TaskActionBar"],
   "run-receipt": "MessageBlock",
   "chat-workbench": "MessageBlock",
   "message-actions": ["MessageBlock", "MessageTurnActions"],

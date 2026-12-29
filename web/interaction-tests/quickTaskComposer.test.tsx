@@ -1,0 +1,790 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { LandingModeTabs } from "../src/components/composer/LandingModeTabs";
+import { QuickTaskComposer } from "../src/components/composer/QuickTaskComposer";
+import { useQuickTaskDraftStore } from "../src/components/composer/quickTaskDraft";
+import type { CurrentUser, DaemonNodeMonitorRecord, ProjectListItem, UserAgent } from "../src/types";
+
+const mocks = vi.hoisted(() => ({
+  announce: vi.fn(),
+  createTask: vi.fn(),
+  startTask: vi.fn(),
+  uploadTaskAttachment: vi.fn(),
+  listDaemonNodes: vi.fn(),
+  listConnections: vi.fn(),
+  projectWorkflowState: {
+    data: { workflows: [] as Array<Record<string, unknown>> },
+    isPending: false,
+    isFetching: false,
+    isPlaceholderData: false,
+    isError: false,
+    refetch: vi.fn(),
+  },
+  standaloneWorkflowState: {
+    data: { workflows: [] as Array<Record<string, unknown>> },
+    isPending: false,
+    isFetching: false,
+    isPlaceholderData: false,
+    isError: false,
+    refetch: vi.fn(),
+  },
+}));
+
+vi.mock("@/components/ui/DialogProvider", () => ({
+  useDialogs: () => ({ announce: mocks.announce, confirm: vi.fn(), prompt: vi.fn() }),
+}));
+
+vi.mock("../src/hooks/mutations/useTaskMutations", () => ({
+  useCreateTaskMutation: ({ onTaskSaveError }: { onTaskSaveError?: (key: string) => void } = {}) => ({
+    mutateAsync: async (input: unknown) => {
+      try {
+        return await mocks.createTask(input);
+      } catch (error) {
+        onTaskSaveError?.("errors.save_task");
+        throw error;
+      }
+    },
+  }),
+}));
+
+vi.mock("../src/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/api")>();
+  return {
+    ...actual,
+    listDaemonNodes: (...args: unknown[]) => mocks.listDaemonNodes(...args),
+  };
+});
+
+vi.mock("../src/api-client/tasks", () => ({
+  startTask: (...args: unknown[]) => mocks.startTask(...args),
+  uploadTaskAttachment: (...args: unknown[]) => mocks.uploadTaskAttachment(...args),
+  taskAttachmentUrl: () => "/attachment",
+}));
+
+vi.mock("../src/api-client/connections", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/api-client/connections")>();
+  return {
+    ...actual,
+    listConnections: (...args: unknown[]) => mocks.listConnections(...args),
+  };
+});
+
+vi.mock("../src/hooks/useProjectWorkflows", () => ({
+  useProjectWorkflowChoices: () => mocks.projectWorkflowState,
+  useStandaloneWorkflowChoices: () => mocks.standaloneWorkflowState,
+}));
+
+vi.mock("../src/components/connections/ConnectionGrantField", () => ({
+  ConnectionGrantField: ({
+    onChange,
+  }: {
+    onChange: (grants: Array<{ connectionId: string; resources: string[]; actions: string[] }>, baseline: string[]) => void;
+  }) => (
+    <div data-testid="connection-grant-field">
+      <button
+        type="button"
+        onClick={() => onChange([
+          { connectionId: "conn_gh", resources: ["droxer/Relay"], actions: ["github.list_issues"] },
+        ], [])}
+      >
+        attach-github-grant
+      </button>
+    </div>
+  ),
+}));
+
+vi.mock("@/components/ui/popover", () => ({
+  Popover: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  PopoverTrigger: ({ render: trigger, children, ...props }: { render?: ReactNode; children?: ReactNode; [key: string]: unknown }) => (
+    trigger ? cloneElement(trigger as ReactElement) : <button type="button" {...props}>{children}</button>
+  ),
+  PopoverContent: ({ children, "aria-label": ariaLabel }: { children: ReactNode; "aria-label"?: string }) => (
+    <div role="dialog" aria-label={ariaLabel}>{children}</div>
+  ),
+}));
+
+vi.mock("@/components/ui/calendar", () => ({
+  Calendar: ({ onSelect }: { onSelect: (date: Date) => void }) => (
+    <button type="button" onClick={() => onSelect(new Date(2026, 11, 31))}>pick-date</button>
+  ),
+}));
+
+vi.mock("../src/components/composer/ThreadProjectSelect", () => ({
+  ThreadProjectSelect: ({ projectId, onChange }: { projectId: string | null; onChange: (id: string | null) => void }) => (
+    <select
+      aria-label="composer.choose_project"
+      value={projectId ?? ""}
+      onChange={(event) => onChange(event.target.value || null)}
+    >
+      <option value="">composer.no_project</option>
+      <option value="proj_1">Relay</option>
+      <option value="proj_2">Docs</option>
+    </select>
+  ),
+}));
+
+vi.mock("../src/components/composer/ThreadRuntimeSelect", () => ({
+  ThreadRuntimeSelect: ({ value, onValueChange }: { value: string | null; onValueChange: (id: string) => void }) => (
+    <select
+      aria-label="thread.choose_computer"
+      value={value ?? ""}
+      onChange={(event) => onValueChange(event.target.value)}
+    >
+      <option value="node_a">MacBook Pro</option>
+      <option value="node_b">Studio</option>
+    </select>
+  ),
+}));
+
+vi.mock("../src/components/assignment/AssignmentField", () => ({
+  AssignmentSelect: ({
+    agents,
+    workflows = [],
+    value,
+    onSelect,
+  }: {
+    agents: UserAgent[];
+    workflows?: Array<{ id: string; name?: string }>;
+    value: string;
+    onSelect: (selection: { kind: "none" } | { kind: "agent"; id: string } | { kind: "workflow"; id: string }) => void;
+  }) => (
+    <select
+      aria-label="backlog.assignment_label"
+      value={value}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (next === "__none__") onSelect({ kind: "none" });
+        else if (next.startsWith("agent:")) onSelect({ kind: "agent", id: next.slice(6) });
+        else if (next.startsWith("workflow:")) onSelect({ kind: "workflow", id: next.slice(9) });
+      }}
+    >
+      <option value="__none__">unassigned</option>
+      {agents.map((agent) => (
+        <option key={agent.id} value={`agent:${agent.id}`}>{agent.displayName}</option>
+      ))}
+      {workflows.map((workflow) => (
+        <option key={workflow.id} value={`workflow:${workflow.id}`}>{workflow.name ?? workflow.id}</option>
+      ))}
+    </select>
+  ),
+}));
+
+const USER: CurrentUser = {
+  userId: "user_1",
+  username: "alice",
+  displayName: "Alice",
+  role: "admin",
+};
+
+const NODE_A: DaemonNodeMonitorRecord = {
+  id: "node_a",
+  userId: "user_1",
+  workspaceId: "ws_a",
+  displayName: "MacBook Pro",
+  online: true,
+  stale: false,
+  status: "ready",
+  sandboxMode: "none",
+  capabilities: ["service-connections", "connection-adapters"],
+  supportedAgents: ["codex", "claude"],
+} as DaemonNodeMonitorRecord;
+
+const NODE_B: DaemonNodeMonitorRecord = {
+  id: "node_b",
+  userId: "user_1",
+  workspaceId: "ws_b",
+  displayName: "Studio",
+  online: true,
+  stale: false,
+  status: "ready",
+  sandboxMode: "boxlite",
+  capabilities: ["parallel-workflow", "task-verification"],
+  supportedAgents: ["codex"],
+} as DaemonNodeMonitorRecord;
+
+const AGENT_A: UserAgent = {
+  id: "agent_a",
+  displayName: "Codex A",
+  executorKind: "codex",
+  enabled: true,
+  availability: "ready",
+  supervisorUserId: "user_1",
+  placements: [{ computerId: "device:user_1:ws_a", desiredState: "active" }],
+} as UserAgent;
+
+const PROJECT_1: ProjectListItem = {
+  id: "proj_1",
+  name: "Relay",
+  computerId: "device:user_1:ws_a",
+  enabled: true,
+  members: [{ agentId: "agent_a", enabled: true }],
+} as ProjectListItem;
+
+const PROJECT_2: ProjectListItem = {
+  id: "proj_2",
+  name: "Docs",
+  computerId: "device:user_1:ws_b",
+  enabled: true,
+  members: [],
+} as ProjectListItem;
+
+function renderComposer(overrides: Partial<Parameters<typeof QuickTaskComposer>[0]> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const onOpenTaskRecord = vi.fn();
+  const onSelectThread = vi.fn();
+  const onRuntimeNodeChange = vi.fn();
+  const onProjectChange = vi.fn();
+  const result = render(
+    <QueryClientProvider client={client}>
+      <QuickTaskComposer
+        currentUser={USER}
+        projects={[PROJECT_1, PROJECT_2]}
+        logicalAgents={[AGENT_A]}
+        draftProject={{
+          projectId: null,
+          projects: [PROJECT_1, PROJECT_2],
+          locked: false,
+          onChange: onProjectChange,
+        }}
+        runtimeNodes={[NODE_A, NODE_B]}
+        runtimeNodeId="node_a"
+        selectedRuntimeNode={NODE_A}
+        onRuntimeNodeChange={onRuntimeNodeChange}
+        onSelectThread={onSelectThread}
+        onOpenTaskRecord={onOpenTaskRecord}
+        {...overrides}
+      />
+    </QueryClientProvider>,
+  );
+  return { ...result, client, onOpenTaskRecord, onSelectThread, onRuntimeNodeChange, onProjectChange };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useQuickTaskDraftStore.setState({ drafts: {} });
+  mocks.listConnections.mockResolvedValue({ connections: [] });
+  mocks.listDaemonNodes.mockResolvedValue({ nodes: [NODE_A, NODE_B] });
+  mocks.projectWorkflowState = {
+    data: { workflows: [] },
+    isPending: false,
+    isFetching: false,
+    isPlaceholderData: false,
+    isError: false,
+    refetch: vi.fn(),
+  };
+  mocks.standaloneWorkflowState = {
+    data: { workflows: [] },
+    isPending: false,
+    isFetching: false,
+    isPlaceholderData: false,
+    isError: false,
+    refetch: vi.fn(),
+  };
+});
+
+describe("LandingModeTabs", () => {
+  it("supports roving keyboard focus without forcing pointer focus callback", async () => {
+    const user = userEvent.setup();
+    const onPointerActivate = vi.fn();
+    render(
+      <Tabs defaultValue="chat">
+        <LandingModeTabs onPointerActivate={onPointerActivate} />
+        <TabsContent value="chat">chat-panel</TabsContent>
+        <TabsContent value="task">task-panel</TabsContent>
+      </Tabs>,
+    );
+
+    const chatTab = screen.getByRole("tab", { name: "quick_task.mode_chat" });
+    const taskTab = screen.getByRole("tab", { name: "quick_task.mode_task" });
+    expect(chatTab.getAttribute("aria-selected")).toBe("true");
+    expect(taskTab.getAttribute("aria-selected")).toBe("false");
+
+    chatTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(taskTab);
+    expect(taskTab.getAttribute("aria-selected")).toBe("false");
+    expect(onPointerActivate).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+    expect(taskTab.getAttribute("aria-selected")).toBe("true");
+    expect(onPointerActivate).not.toHaveBeenCalled();
+
+    await user.click(chatTab);
+    expect(chatTab.getAttribute("aria-selected")).toBe("true");
+    expect(onPointerActivate).toHaveBeenCalledWith("chat");
+  });
+});
+
+describe("QuickTaskComposer", () => {
+  it("blocks blank submit, sets aria-invalid, focuses title, and clears error on input", () => {
+    renderComposer();
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+
+    expect(mocks.createTask).not.toHaveBeenCalled();
+    expect(titleInput.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe("quick_task.title_required");
+    expect(document.activeElement).toBe(titleInput);
+
+    fireEvent.change(titleInput, { target: { value: "Fix login" } });
+    expect(titleInput.getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("blocks both click and Cmd/Ctrl+Enter submit while contextPending is true", () => {
+    renderComposer({ contextPending: true });
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
+    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+
+    fireEvent.change(titleInput, { target: { value: "Pending scope task" } });
+    expect(submitBtn.disabled).toBe(true);
+
+    fireEvent.click(submitBtn);
+    fireEvent.keyDown(titleInput, { key: "Enter", metaKey: true });
+    fireEvent.keyDown(titleInput, { key: "Enter", ctrlKey: true });
+    expect(mocks.createTask).not.toHaveBeenCalled();
+  });
+
+  it("moves focus to description on Enter in title and submits on Cmd/Ctrl+Enter", async () => {
+    mocks.createTask.mockResolvedValue({ id: "task_1", number: 12, title: "Ship feature" });
+    renderComposer();
+
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
+    const descInput = screen.getByRole("textbox", { name: "quick_task.description_label" });
+    fireEvent.change(titleInput, { target: { value: "Ship feature" } });
+    fireEvent.keyDown(titleInput, { key: "Enter" });
+    expect(document.activeElement).toBe(descInput);
+
+    fireEvent.change(descInput, { target: { value: "Include responsive polish" } });
+    fireEvent.keyDown(descInput, { key: "Enter", metaKey: true });
+
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledTimes(1));
+    expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Ship feature",
+      description: "Include responsive polish",
+      priority: "normal",
+      permissionMode: "yolo",
+      acceptancePolicy: "automatic",
+      computerId: "device:user_1:ws_a",
+    }));
+  });
+
+  it("resets form after create while showing View task toast action", async () => {
+    mocks.createTask.mockResolvedValue({ id: "task_42", number: 42, title: "Draft spec" });
+    const { onOpenTaskRecord } = renderComposer();
+
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: "Draft spec" } });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+
+    await waitFor(() => expect(mocks.announce).toHaveBeenCalledTimes(1));
+    expect(titleInput.value).toBe("");
+    await waitFor(() => expect(document.activeElement).toBe(titleInput));
+
+    const call = mocks.announce.mock.calls[0][0];
+    expect(call.tone).toBe("success");
+    expect(call.action?.label).toBe("quick_task.view_task");
+    call.action.onClick();
+    expect(onOpenTaskRecord).toHaveBeenCalledWith({ taskId: "task_42" });
+  });
+
+  it("preserves draft when POST /tasks fails", async () => {
+    mocks.createTask.mockRejectedValue(new Error("network down"));
+    renderComposer();
+
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: "Keep me" } });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("errors.save_task"));
+    expect(titleInput.value).toBe("Keep me");
+  });
+
+  it("creates and starts task when assignee is selected, navigating to thread session", async () => {
+    mocks.createTask.mockResolvedValue({
+      id: "task_9",
+      number: 9,
+      title: "Run now",
+      assignedAgentId: "agent_a",
+    });
+    mocks.startTask.mockResolvedValue({
+      task: { id: "task_9", number: 9, status: "running" },
+      session: { id: "sess_9" },
+      dispatch: { state: "started" },
+    });
+    const { onSelectThread } = renderComposer();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "Run now" } });
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_start" }));
+
+    await waitFor(() => expect(mocks.startTask).toHaveBeenCalledWith("task_9", expect.objectContaining({
+      taskId: "task_9",
+      assignments: [{ agentId: "agent_a" }],
+    })));
+    await waitFor(() => expect(onSelectThread).toHaveBeenCalledWith("sess_9"));
+  });
+
+  it("clears form and shows warning toast on partial failure (created but start rejected)", async () => {
+    mocks.createTask.mockResolvedValue({
+      id: "task_10",
+      number: 10,
+      title: "Start fails",
+      assignedAgentId: "agent_a",
+    });
+    mocks.startTask.mockResolvedValue({
+      task: { id: "task_10", number: 10, status: "assigned" },
+      dispatch: { state: "rejected", message: "Computer offline" },
+    });
+    const { onOpenTaskRecord } = renderComposer();
+
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: "Start fails" } });
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_start" }));
+
+    await waitFor(() => expect(mocks.announce).toHaveBeenCalledTimes(1));
+    expect(titleInput.value).toBe("");
+    const call = mocks.announce.mock.calls[0][0];
+    expect(call.tone).toBe("warn");
+    call.action.onClick();
+    expect(onOpenTaskRecord).toHaveBeenCalledWith({ taskId: "task_10" });
+  });
+
+  it("resets incompatible agent and announces status when project scope changes", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <QuickTaskComposer
+          currentUser={USER}
+          projects={[PROJECT_1, PROJECT_2]}
+          logicalAgents={[AGENT_A]}
+          draftProject={{ projectId: "proj_1", projects: [PROJECT_1, PROJECT_2], locked: false, onChange: vi.fn() }}
+          runtimeNodes={[NODE_A, NODE_B]}
+          runtimeNodeId={null}
+          selectedRuntimeNode={null}
+          onRuntimeNodeChange={vi.fn()}
+          onSelectThread={vi.fn()}
+          onOpenTaskRecord={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    rerender(
+      <QueryClientProvider client={client}>
+        <QuickTaskComposer
+          currentUser={USER}
+          projects={[PROJECT_1, PROJECT_2]}
+          logicalAgents={[AGENT_A]}
+          draftProject={{ projectId: "proj_2", projects: [PROJECT_1, PROJECT_2], locked: false, onChange: vi.fn() }}
+          runtimeNodes={[NODE_A, NODE_B]}
+          runtimeNodeId={null}
+          selectedRuntimeNode={null}
+          onRuntimeNodeChange={vi.fn()}
+          onSelectThread={vi.fn()}
+          onOpenTaskRecord={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole("status").textContent).toBe("quick_task.assignee_reset");
+    expect((screen.getByLabelText("backlog.assignment_label") as HTMLSelectElement).value).toBe("__none__");
+  });
+
+  it("blocks submit while selected workflow is validating after switching projects, then clears once settled", () => {
+    mocks.projectWorkflowState = {
+      data: {
+        workflows: [
+          {
+            id: "wf_1",
+            name: "Build Flow",
+            kind: "steps",
+            projectId: "proj_1",
+            enabled: true,
+            stepAgentIds: ["agent_a"],
+          },
+        ],
+      },
+      isPending: false,
+      isFetching: false,
+      isPlaceholderData: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderAtProject = (projectId: string) => (
+      <QueryClientProvider client={client}>
+        <QuickTaskComposer
+          currentUser={USER}
+          projects={[PROJECT_1, PROJECT_2]}
+          logicalAgents={[AGENT_A]}
+          draftProject={{ projectId, projects: [PROJECT_1, PROJECT_2], locked: false, onChange: vi.fn() }}
+          runtimeNodes={[NODE_A, NODE_B]}
+          runtimeNodeId={null}
+          selectedRuntimeNode={null}
+          onRuntimeNodeChange={vi.fn()}
+          onSelectThread={vi.fn()}
+          onOpenTaskRecord={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    const { rerender } = render(renderAtProject("proj_1"));
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
+    fireEvent.change(titleInput, { target: { value: "Keep workflow intact" } });
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "workflow:wf_1" } });
+
+    // Switch project while the new project's workflow query is still pending.
+    mocks.projectWorkflowState = {
+      data: { workflows: [] },
+      isPending: true,
+      isFetching: true,
+      isPlaceholderData: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+    rerender(renderAtProject("proj_2"));
+
+    // Must block BOTH click and Cmd/Ctrl+Enter and never silently drop wf_1.
+    expect(screen.getByRole("status").textContent).toBe("quick_task.workflow_validating");
+    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "quick_task.create_and_start" })).toBeNull();
+    fireEvent.click(submitBtn);
+    fireEvent.keyDown(titleInput, { key: "Enter", metaKey: true });
+    fireEvent.keyDown(titleInput, { key: "Enter", ctrlKey: true });
+    expect(mocks.createTask).not.toHaveBeenCalled();
+    expect(useQuickTaskDraftStore.getState().drafts["quick-task:user_1"]?.assignedWorkflowId).toBe("wf_1");
+
+    // Now the new project's workflow query settles without wf_1 -> clears & announces.
+    mocks.projectWorkflowState = {
+      data: { workflows: [] },
+      isPending: false,
+      isFetching: false,
+      isPlaceholderData: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+    rerender(renderAtProject("proj_2"));
+    expect(screen.getByRole("status").textContent).toBe("quick_task.assignee_reset");
+    expect(useQuickTaskDraftStore.getState().drafts["quick-task:user_1"]?.assignedWorkflowId).toBe("");
+    expect((screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("blocks submit on workflow load failure, offers retry and clear, and recovers after clear", async () => {
+    const refetch = vi.fn();
+    mocks.projectWorkflowState = {
+      data: {
+        workflows: [
+          {
+            id: "wf_1",
+            name: "Build Flow",
+            kind: "steps",
+            projectId: "proj_1",
+            enabled: true,
+            stepAgentIds: ["agent_a"],
+          },
+        ],
+      },
+      isPending: false,
+      isFetching: false,
+      isPlaceholderData: false,
+      isError: false,
+      refetch,
+    };
+    mocks.createTask.mockResolvedValue({ id: "task_after_clear", number: 88, title: "Fallback task" });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderAtProject = (projectId: string) => (
+      <QueryClientProvider client={client}>
+        <QuickTaskComposer
+          currentUser={USER}
+          projects={[PROJECT_1, PROJECT_2]}
+          logicalAgents={[AGENT_A]}
+          draftProject={{ projectId, projects: [PROJECT_1, PROJECT_2], locked: false, onChange: vi.fn() }}
+          runtimeNodes={[NODE_A, NODE_B]}
+          runtimeNodeId={null}
+          selectedRuntimeNode={null}
+          onRuntimeNodeChange={vi.fn()}
+          onSelectThread={vi.fn()}
+          onOpenTaskRecord={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    const { rerender } = render(renderAtProject("proj_1"));
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
+    fireEvent.change(titleInput, { target: { value: "Fallback task" } });
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "workflow:wf_1" } });
+
+    // Simulate workflow list load error on project switch.
+    mocks.projectWorkflowState = {
+      data: { workflows: [] },
+      isPending: false,
+      isFetching: false,
+      isPlaceholderData: false,
+      isError: true,
+      refetch,
+    };
+    rerender(renderAtProject("proj_2"));
+
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("workflow.load_failed");
+    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "quick_task.create_and_start" })).toBeNull();
+    fireEvent.click(submitBtn);
+    fireEvent.keyDown(titleInput, { key: "Enter", metaKey: true });
+    expect(mocks.createTask).not.toHaveBeenCalled();
+
+    // Retry invokes refetch without dropping workflow.
+    fireEvent.click(screen.getByRole("button", { name: "workspace.retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(useQuickTaskDraftStore.getState().drafts["quick-task:user_1"]?.assignedWorkflowId).toBe("wf_1");
+
+    // Clear removes the workflow and re-enables creating an unassigned task.
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.clear_workflow" }));
+    expect(useQuickTaskDraftStore.getState().drafts["quick-task:user_1"]?.assignedWorkflowId).toBe("");
+    expect(submitBtn.disabled).toBe(false);
+
+    fireEvent.click(submitBtn);
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Fallback task",
+      projectId: "proj_2",
+      assignedWorkflowId: null,
+    })));
+  });
+
+  it("blocks submit when selected workflow is incompatible with the target computer", async () => {
+    mocks.projectWorkflowState = {
+      data: {
+        workflows: [
+          {
+            id: "wf_parallel",
+            name: "Parallel Flow",
+            kind: "steps",
+            projectId: "proj_1",
+            enabled: true,
+            requiresParallelComputer: true,
+            stepAgentIds: ["agent_a"],
+          },
+        ],
+      },
+      isPending: false,
+      isFetching: false,
+      isPlaceholderData: false,
+      isError: false,
+      refetch: vi.fn(),
+    };
+
+    renderComposer({
+      draftProject: { projectId: "proj_1", projects: [PROJECT_1, PROJECT_2], locked: false, onChange: vi.fn() },
+    });
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
+    fireEvent.change(titleInput, { target: { value: "Run parallel" } });
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "workflow:wf_parallel" } });
+
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("workflow.parallel_computer_unsupported"));
+    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "quick_task.create_and_start" })).toBeNull();
+
+    fireEvent.click(submitBtn);
+    fireEvent.keyDown(titleInput, { key: "Enter", metaKey: true });
+    expect(mocks.createTask).not.toHaveBeenCalled();
+  });
+
+  it("handles attachment upload pending, failure retry, and sends attachmentIds on submit", async () => {
+    let failFirst = true;
+    let resolveSecond!: (value: { id: string; filename: string; mediaType: string; bytes: number }) => void;
+    mocks.uploadTaskAttachment.mockImplementation(() => {
+      if (failFirst) {
+        failFirst = false;
+        return Promise.reject(new Error("upload boom"));
+      }
+      return new Promise((resolve) => { resolveSecond = resolve; });
+    });
+    mocks.createTask.mockResolvedValue({ id: "task_att", number: 55, title: "With file" });
+
+    const { container } = renderComposer();
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
+    fireEvent.change(titleInput, { target: { value: "With file" } });
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["hello"], "spec.md", { type: "text/markdown" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "backlog.attachment_retry_named" })).toBeTruthy());
+
+    // Retry: submit stays disabled while uploading.
+    fireEvent.click(screen.getByRole("button", { name: "backlog.attachment_retry_named" }));
+    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    await waitFor(() => expect(submitBtn.disabled).toBe(true));
+
+    resolveSecond({ id: "att_1", filename: "spec.md", mediaType: "text/markdown", bytes: 5 });
+    await waitFor(() => expect(submitBtn.disabled).toBe(false));
+
+    fireEvent.click(submitBtn);
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      title: "With file",
+      attachmentIds: ["att_1"],
+    })));
+  });
+
+  it("attaches connection grants and blocks incompatible computer without service-connections", async () => {
+    mocks.createTask.mockResolvedValue({ id: "task_conn", number: 77, title: "With GitHub" });
+    const { rerender, client } = renderComposer();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "With GitHub" } });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.add_connection" }));
+    fireEvent.click(screen.getByRole("button", { name: "attach-github-grant" }));
+
+    // Switch to NODE_B (no service-connections capability) -> blocks submit.
+    rerender(
+      <QueryClientProvider client={client}>
+        <QuickTaskComposer
+          currentUser={USER}
+          projects={[PROJECT_1, PROJECT_2]}
+          logicalAgents={[AGENT_A]}
+          draftProject={{ projectId: null, projects: [PROJECT_1, PROJECT_2], locked: false, onChange: vi.fn() }}
+          runtimeNodes={[NODE_A, NODE_B]}
+          runtimeNodeId="node_b"
+          selectedRuntimeNode={NODE_B}
+          onRuntimeNodeChange={vi.fn()}
+          onSelectThread={vi.fn()}
+          onOpenTaskRecord={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("alert").textContent).toBe("composer.connections_client_outdated");
+    expect((screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement).disabled).toBe(true);
+
+    // Back to NODE_A (supports service-connections) -> submits with connectionGrants.
+    rerender(
+      <QueryClientProvider client={client}>
+        <QuickTaskComposer
+          currentUser={USER}
+          projects={[PROJECT_1, PROJECT_2]}
+          logicalAgents={[AGENT_A]}
+          draftProject={{ projectId: null, projects: [PROJECT_1, PROJECT_2], locked: false, onChange: vi.fn() }}
+          runtimeNodes={[NODE_A, NODE_B]}
+          runtimeNodeId="node_a"
+          selectedRuntimeNode={NODE_A}
+          onRuntimeNodeChange={vi.fn()}
+          onSelectThread={vi.fn()}
+          onOpenTaskRecord={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      title: "With GitHub",
+      connectionGrants: [{ connectionId: "conn_gh", resources: ["droxer/Relay"], actions: ["github.list_issues"] }],
+    })));
+  });
+});

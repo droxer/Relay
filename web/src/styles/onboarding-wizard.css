@@ -15,6 +15,7 @@
 }
 
 @media (max-width: 820px) {
+  .chat-panel[data-onboarding-only] > [data-slot="tabs"],
   .chat-panel[data-onboarding-only] > .composer { display: none; }
 
   .chat-panel[data-onboarding-only] .onboarding {
