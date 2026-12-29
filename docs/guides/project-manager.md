@@ -454,14 +454,19 @@ own failure handling.
 | Assisted recovery (default) | The bot writes a suggested next step in Task history. You decide whether to retry or reassign. |
 | Autonomous recovery | The bot can queue one eligible retry per Task. This can use an extra Agent run. Other failures get guidance. |
 
-Relay can retry a rejected start when the Agent was offline or its
-configuration was pending and execution never began. It can also retry a
-failed read-only step in an isolated parallel Workflow when Relay saw the
-attempt end. The step must ask for permissions, have no Service Connection
-grants and require no approval or verification. Successful steps keep their
-results. If another step is blocked or a question is pending, you decide
-what to do next. Once you retry a step or request rework, the bot leaves
-further retries in that Workflow run to you.
+Relay can retry a newly rejected Task start when the Agent was offline
+or its configuration was pending and execution never began.
+
+For a failed read-only step in an isolated parallel Workflow, Relay must
+have seen the step start and end. Full access on the Task or Thread
+disables step retries, including while a retry waits for capacity.
+BoxLite runs do not show tool permission prompts. The step must have no
+Service Connection grants and require no approval or verification.
+
+Successful steps keep their results. If another step is blocked or a
+question is pending, you decide what to do next. Once you retry a step
+or request rework, the bot leaves further retries in that Workflow run
+to you.
 
 For example, if one of two investigation steps returns no required output,
 the bot can retry that step and keep the other result for synthesis. If the
@@ -469,8 +474,10 @@ retry fails, check the step report in the original Thread before trying again.
 The bot can suggest another Project Agent and list affected Tasks. It never
 reassigns work, answers a question, approves a step or accepts a result.
 
-**Task updates** also sends the guidance privately. Turning off updates
-leaves recovery and Task history available.
+Turn on **Task updates** to receive private notices. Changing recovery mode
+or renaming a Task can stop a pending intervention. You still receive a
+notice if the failure is current. Turning off updates leaves recovery
+and Task history available.
 
 ## Task updates
 

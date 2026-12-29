@@ -135,7 +135,7 @@ class WorkflowAdmissionMixin(RegistryState):
                 )
             except _DeliveryRefused as error:
                 raise ValueError(error.message) from error
-            populate_workflow_command(command, run, index=index, task_goal=session["taskGoal"])
+            populate_workflow_command(command, run, session=session, index=index, task_goal=session["taskGoal"])
             delivered = self._dispatch_run_start(request, node_id, command)
             linked = self.daemon_store.get_command(delivered.get("currentCommandId")) if delivered.get("currentCommandId") else None
             if not linked or linked.get("status") == "pending":
@@ -226,7 +226,7 @@ class WorkflowAdmissionMixin(RegistryState):
             )
         except _DeliveryRefused as error:
             raise ValueError(error.message) from error
-        populate_workflow_command(command, run, index=index, task_goal=parent["taskGoal"])
+        populate_workflow_command(command, run, session=session, index=index, task_goal=parent["taskGoal"])
         delivered = self._dispatch_run_start(child, node_id, command)
         linked = self.daemon_store.get_command(delivered["currentCommandId"]) if delivered.get("currentCommandId") else None
         if not linked or linked["status"] != "queued":

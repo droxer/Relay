@@ -33,6 +33,20 @@ After reusing Workflow diagnostics and simplifying the settings request,
 143 backend tests passed with 172 of 180 statements covered (96%) across
 the two recovery modules. All 11 Project Bot browser tests passed.
 
+## Review fixes
+
+At checkpoint `f7e72f5d3`, ten cases failed and the cancellation control
+passed. These reproduced automatic retries after a permission change, a
+preflight rejection and legacy scheduler cleanup, duplicate guidance on
+replayed claims, suppressed notices and unwanted advice in Notify only.
+Additional cases cover both legacy retry codes, queued dispatch failures
+and the supervision summary.
+
+The focused run passed all 195 tests, including scheduler cases. Coverage
+reached 183 of 190 statements (96%) across the recovery worker and its
+persistence queries. The browser tests verified the Full access hint at
+390 and 1440 pixels.
+
 ## Reproduce
 
 From the repository root, run the following in Bash.
@@ -40,7 +54,7 @@ From the repository root, run the following in Bash.
 ```bash
 uv run --project backend --extra dev --with coverage coverage run --data-file=/tmp/relay-bot-cov -m pytest -n0 -q \
   backend/tests/api/test_{project_task_recovery,automation_reporting,task_supervision,task_workflows,task_verification,parallel_workflows,workflow_progression}.py \
-  backend/tests/unit/test_{layering,module_size}.py
+  backend/tests/unit/test_{layering,module_size,task_scheduler}.py
 uv run --project backend --extra dev --with coverage coverage report --data-file=/tmp/relay-bot-cov -m \
   --include='*/task_recovery.py,*/reporting/recovery.py'
 npm run test:e2e -w web -- projectManager.spec.ts

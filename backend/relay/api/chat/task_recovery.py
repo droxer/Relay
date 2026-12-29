@@ -21,6 +21,7 @@ from ...persistence.resource_lock import resource_transaction
 from ...persistence.task.rules import compact_task_writes
 from ...security.user_handles import user_record
 from ...tasks.review import task_review
+from .task_supervision import project_dependents
 
 _STEP_GUIDANCE = {
     "workflow_outputs_required": "Check the named outputs and retry this step.",
@@ -34,12 +35,9 @@ _STEP_GUIDANCE = {
 
 
 def _dependents(ctx: Any, task: dict[str, Any]) -> str:
-    ids = ctx.task_store.task_dependents(task["id"])[:20]
-    if not ids:
-        return ""
-    numbers = [f'#{child["number"]}' for child in ctx.task_store.prerequisite_summaries(task["ownerUserId"], ids)
-               if str(child["projectId"]) == task["projectId"] and child.get("number")
-               and child["status"] not in ("cancelled", "done")]
+    _, children = project_dependents(ctx, task)
+    numbers = [f'#{child["number"]}' for child in children
+               if child.get("number") and child["status"] not in ("cancelled", "done")]
     if len(numbers) == 1:
         return f" Task {numbers[0]} depends on this Task."
     return " Dependent Tasks include " + ", ".join(numbers) + "." if numbers else ""
@@ -162,15 +160,16 @@ def _intervene(ctx: Any, conn: Any, task: dict[str, Any], job: dict[str, Any],
         return advice, False
     binding = workflow_binding(run)
     if ((task.get("attention") or {}).get("workflowAssignmentId") != binding["assignmentId"]
-            or not bot_retry_allowed(run, binding["assignmentId"]) or session.get("permissionRequests")
+            or run.get("parallelDelivery", {}).get(binding["assignmentId"]) != "running"
+            or not bot_retry_allowed(run, binding["assignmentId"])
             or ctx.task_store.open_prerequisites_for([task["id"]]).get(task["id"])):
         return advice, False
     result = next(item for item in reversed(run["attemptResults"]) if item["assignmentId"] == binding["assignmentId"])
     record = ctx.daemon_store.get_command(result["commandId"])
     command = (record or {}).get("command", {})
     if (command.get("sessionId") != session["id"] or command.get("assignmentId") != binding["assignmentId"]
-            or command.get("runId") != result["runId"] or not isolated_retry_command(command)
-            or task.get("permissionMode") == "yolo" or session.get("permissionDecisions")):
+            or command.get("runId") != result["runId"] or not isolated_retry_command(session, command)
+            or task.get("permissionMode") == "yolo"):
         return "Review the step’s permissions before retrying. " + advice, False
     if any(item.get("status") == "running" and item.get("assignmentId") == binding["assignmentId"]
            for item in session.get("agentRuns", [])):
@@ -209,14 +208,24 @@ def recover(ctx: Any, job: dict[str, Any]) -> bool:
             session = ctx.session_store.get_session_header(sid)
         project = ctx.project_store.get_project(job["project"], for_update=True)
         task = ctx.task_store.get_task_record(job["occurrence"], for_update=True)
-        if not locked(conn, job):
+        if details.get("recoverySequence") or not locked(conn, job):
             return False
         if (not project or not task_bot_active(project, task) or not private_bot(project, job["bot"])
                 or project["ownerUserId"] != job["owner"] or not user_record(ctx.auth_store, job["owner"])
-                or task_update_kind(task) != job["kind"] or superseded(conn, task["id"], trigger["sequence"])
-                or project.get("taskRecoveryMode", "assisted") != trigger["mode"]):
+                or task_update_kind(task) != job["kind"]):
             skip(conn, job, "Recovery superseded")
             return False
+        if (project.get("taskRecoveryMode", "assisted") != trigger["mode"]
+                or superseded(conn, task["id"], trigger["sequence"])):
+            if not trigger["notify"] or not project.get("taskUpdatesEnabled"):
+                skip(conn, job, "Recovery superseded")
+                return False
+            # Preserve the original transition fence. Delivery independently
+            # rechecks the Task, owner, bot and current notification preference.
+            recorded = {**details, "recoverySequence": trigger["sequence"], "noticeOnly": True}
+            change(conn, job, details=recorded)
+            job["details"] = recorded
+            return True
         autonomous = trigger["mode"] == "autonomous" and trigger["projectVersion"] == project["version"]
         advice, retried = _intervene(ctx, conn, task, job, session, autonomous)
         if not retried and job["kind"] in ("failed", "blocked") and not task.get("verificationCheck"):

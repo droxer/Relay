@@ -251,6 +251,7 @@ for (const width of [390, 1440]) {
     await expect(icons.nth(2)).toBeChecked();
     await recovery.click();
     await page.getByRole("option", { name: "Autonomous recovery" }).click();
+    await expect(page.getByText("Full access disables step retries.", { exact: false })).toBeVisible();
     await expect(save).toBeEnabled();
     await icons.nth(4).click();
     await updates.click();

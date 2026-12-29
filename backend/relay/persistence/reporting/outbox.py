@@ -48,6 +48,10 @@ def task_update_enabled(project: dict[str, Any], task: dict[str, Any]) -> bool:
     return bool(project.get("taskUpdatesEnabled") and task_bot_active(project, task))
 
 
+def notice_only(project: dict[str, Any], kind: str) -> bool:
+    return project.get("taskRecoveryMode") == "notify" and kind in ("failed", "blocked", "attention", "delayed")
+
+
 def recovery_trigger(task: dict[str, Any]) -> bool:
     if task.get("status") == "waiting_for_human":
         return bool(task.get("waitingRequest"))
@@ -125,6 +129,8 @@ def enqueue(conn: Any, project: dict[str, Any], routine: dict[str, Any], task: d
     fence = {"subscription": watch["subscription"], "sequence": watch["sequence"]} if watch else {}
     if watch and watch.get("advice"):
         fence.update(phase=watch["phase"], advice=watch["advice"])
+    if task_update and notice_only(project, kind):
+        fence["noticeOnly"] = True
     if recovery_mode:
         fence["recovery"] = {
             "mode": recovery_mode, "sequence": task["eventCount"], "projectVersion": project["version"],

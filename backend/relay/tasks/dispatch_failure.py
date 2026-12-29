@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from .claims import dispatch_claim_active
 from .flow import WIP_WAIT_MESSAGE, is_wip
@@ -59,6 +59,7 @@ def record_dispatch_failure(
     *,
     code: str,
     message: str,
+    source: Literal["dispatch", "legacy"] = "dispatch",
 ) -> dict[str, Any]:
     """Block after a failed dispatch or record a WIP admission wait."""
     if code == "task_wip_limit":
@@ -69,7 +70,7 @@ def record_dispatch_failure(
         {
             "status": "blocked",
             "blockerReason": reason,
-            "attention": {"code": code, "source": "dispatch"},
+            "attention": {"code": code, "source": source},
         },
     )
     task_store.clear_dispatch_retry(task["id"])

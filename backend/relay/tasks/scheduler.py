@@ -323,6 +323,7 @@ class TaskScheduler(DispatchCandidates):
             ):
                 record_dispatch_failure(
                     self.task_store, current,
+                    source="legacy",
                     code=outcome.get("code") or retry.get("code") or "dispatch_failed",
                     message=outcome.get("message") or retry.get("message") or "Previous dispatch failed.",
                 )

@@ -7,7 +7,7 @@ from relay.api.chat.report_worker import ReportWorker
 from relay.collaboration.workflow.events import bot_retry_allowed
 from relay.persistence.events import relay_task_event
 from relay.persistence.session.reducer import materialize_events
-from relay.persistence.tables.reports import reports
+from relay.persistence.tables.reports import reports, supervision as inbox
 from relay.tasks.dispatch_failure import record_dispatch_failure
 from test_parallel_workflows import configure
 import test_task_supervision as supervision
@@ -439,13 +439,17 @@ def test_retry_requires_observed_execution_and_current_permissions(monkeypatch, 
             assert [item["recoveryAction"] for item in activity(ctx, task)] == ["suggest"]
 
 
-def test_legacy_scheduler_cleanup_never_revives_a_failed_task(setup_env):
+@pytest.mark.parametrize("legacy", ["agent_offline", "configuration_pending", "dispatch_failed"])
+def test_legacy_scheduler_cleanup_never_revives_a_failed_task(setup_env, legacy):
     app, client, _, project, *_ = setup_env
     ctx = app.state.context
     task = ctx.task_store.create_task({"title": "Old dispatch", "projectId": project["id"],
         "ownerUserId": project["ownerUserId"], "status": "assigned"})
-    ctx.task_store.record_dispatch_retry(task["id"], failure_count=1, next_attempt_at="2000-01-01T00:00:00Z",
-                                          code="agent_offline")
+    if legacy == "dispatch_failed":
+        ctx.task_store.record_dispatch_outcome(task["id"], "queued", code=legacy)
+    else:
+        ctx.task_store.record_dispatch_retry(task["id"], failure_count=1, next_attempt_at="2000-01-01T00:00:00Z",
+                                             code=legacy)
     bot(client, project, taskRecoveryMode="autonomous", taskUpdatesEnabled=True)
     asyncio.run(app.state.task_scheduler.tick())
     assert ctx.task_store.get_task_record(task["id"])["status"] == "blocked"
@@ -498,6 +502,8 @@ def test_notify_only_is_factual_on_supervised_failure(setup_env):
     assert "Task blocked" in report["body"]
     assert "retry" not in report["body"].lower() and "reassign" not in report["body"].lower()
     assert not activity(ctx, task)
+    [watch] = supervision.rows(ctx, inbox)
+    assert not watch["advice"]
 
 
 def test_same_lease_replay_before_delivery_is_idempotent(setup_env):

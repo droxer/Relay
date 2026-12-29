@@ -14,7 +14,7 @@ from ...collaboration.service import CollaborationConductor
 from ...core.computer_identity import computer_id
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_event
-from ...persistence.reporting.outbox import active, task_update_enabled, task_update_kind
+from ...persistence.reporting.outbox import active, notice_only, task_update_enabled, task_update_kind
 from ...persistence.reporting.recovery import superseded
 from ...persistence.reporting.store import ReportStore, change, discussion, incident, locked, mark, preceding, skip
 from ...projects.manager_reads import project_task_page
@@ -41,7 +41,7 @@ def owned(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
             return None
         with store_transaction(ctx.task_store.engine) as conn:
             if sequence := job["details"].get("recoverySequence"):
-                if superseded(conn, task["id"], sequence):
+                if superseded(conn, task["id"], sequence, notice=True):
                     return None
             elif not report_current(conn, project, task, job):
                 return None
@@ -161,8 +161,11 @@ class ReportWorker:
             details = job["details"]
             live_review = details.get("taskUpdate") and "subscription" in details and job["kind"] in ("done", "review")
             result: dict[str, Any] = {}
-            # Recovery already has an authoritative decision to report.
-            if not details.get("recoverySequence") and (details.get("taskUpdate") or job["kind"] in ("done", "review")):
+            # Apply both the original and current preference. No generated
+            # summary or supervision advice may add guidance to a plain notice.
+            if details.get("noticeOnly") or (details.get("taskUpdate") and notice_only(project, job["kind"])):
+                details.pop("advice", None)
+            elif not details.get("recoverySequence") and (details.get("taskUpdate") or job["kind"] in ("done", "review")):
                 relevant = job["kind"] == "done" and details["settings"].get("mode") == "relevant"
                 if fallback:
                     result = dict(details.get("assessment") or {})
