@@ -33,11 +33,12 @@ function makeRun(id: string, status: WorkflowRun["status"], startedAt: string): 
   };
 }
 
-async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, transfers, userId = "alice", theme = "light" }: {
+async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, changesRequested, transfers, userId = "alice", theme = "light" }: {
   assignedWorkflowId?: string;
   question?: string;
   parallel?: boolean | "multi_blocked";
   blocked?: boolean;
+  changesRequested?: boolean;
   transfers?: boolean;
   userId?: string;
   theme?: "light" | "dark";
@@ -76,6 +77,15 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
       ...current.assignments[18], runId: "blocked-run", commandId: "blocked-command",
       timestamp: current.startedAt, status: "blocked", reason: "workflow_execution_failed", outputs: {},
     }];
+  }
+  if (changesRequested) {
+    current.status = "blocked";
+    current.loop = { startIndex: 17, reviewIndex: 18, iteration: 2, maxIterations: 2 };
+    current.attemptResults!.push({
+      ...current.assignments[18], runId: "review", commandId: "check", timestamp: current.startedAt,
+      status: "blocked", reason: "workflow_loop_limit_reached",
+      outputs: { reviewVerdict: "revise", reviewFeedback: "Keep the selected Workflow while loading." },
+    });
   }
   if (question) {
     current.status = "awaiting_input";
@@ -569,3 +579,25 @@ test("historical Task transfers wrap and reopen after reload", async ({ page }) 
     await expect(card.getByText("Check logs")).toBeHidden();
   }
 });
+
+for (const width of [375, 1280]) {
+  test(`Owner can return the review to the configured step at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await fixture(page, "en", { changesRequested: true });
+    await page.goto("/threads/release-2");
+    const panel = page.locator(".workflow-slip");
+    await expect(panel).toContainText("Keep the selected Workflow while loading.");
+    await expect(page.locator(".composer-textarea")).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: /Recheck with Release Builder/ })).toBeVisible();
+    const send = panel.getByRole("button", { name: /Send back to Release Builder/ });
+    await expect(send).toBeVisible();
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const request = page.waitForRequest(req => req.url().endsWith("/threads/release-2/workflow-decisions"));
+    await send.click();
+    expect((await request).postDataJSON()).toMatchObject({
+      kind: "rework", redoStepId: "step-17", workflowStepId: "step-18", expectedRevision: 18,
+    });
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator(".composer-textarea")).toHaveCount(0);
+  });
+}

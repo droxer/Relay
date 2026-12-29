@@ -159,3 +159,77 @@ def test_standalone_task_loop_requests_fresh_approval(monkeypatch):
         finish(registry, node, reviewed, {"reviewVerdict": "pass"})
         assert app.state.session_store.get_session(sid)["workflowRuns"][0]["status"] == "completed"
         assert app.state.task_store.get_task(task_id)["status"] == "done"
+
+
+@pytest.mark.parametrize("gated", [False, True])
+def test_owner_rework_at_limit_runs_one_fresh_cycle(monkeypatch, gated):
+    from test_task_workflows import start_task, task_workflow
+
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        build, review, deploy = loop_definition(project, payload)["workflowSteps"]
+        plan = {**build, "id": "plan", "name": "Plan", "expectedOutputs": ["Plan"]}
+        payload["workflowSteps"] = [plan, {**build, "requiresApproval": gated}, review, deploy]
+        task, _ = task_workflow(client, project, payload)
+        sid = start_task(client, task)["id"]
+        path = f"/api/v1/threads/{sid}/workflow-decisions"
+        registry = app.state.registry
+
+        def session():
+            return app.state.session_store.get_session(sid)
+
+        def run():
+            return session()["workflowRuns"][-1]
+
+        def post(kind, **fields):
+            return client.post(path, json={**decision(session(), kind), **fields})
+
+        plan_command, = take(registry, node)
+        finish(registry, node, plan_command, {"Plan": "original plan"})
+        for iteration in range(1, 5):
+            if gated:
+                assert run()["status"] == "awaiting_approval"
+                assert take(registry, node) == []
+                assert post("approve").status_code == 200
+            builder, = take(registry, node)
+            assert "original plan" in builder["state"]["assignment_brief"]
+            if iteration > 1:
+                assert f"fix-{iteration - 1}" in builder["state"]["assignment_brief"]
+            finish(registry, node, builder, {"Design": f"candidate-{iteration}"})
+            reviewer, = take(registry, node)
+            brief = reviewer["state"]["assignment_brief"]
+            assert f"candidate-{iteration}" in brief
+            assert f"candidate-{iteration - 1}" not in brief
+            if iteration == 4:
+                finish(registry, node, reviewer, {"Review": "Verified", "reviewVerdict": "pass"})
+                break
+            finish(registry, node, reviewer, {
+                "Review": "Checked", "reviewVerdict": "revise", "reviewFeedback": f"fix-{iteration}",
+            })
+            if iteration == 1:
+                continue
+            blocked = run()
+            assert blocked["status"] == "blocked"
+            assert take(registry, node) == []
+            assert post("rework", redoStepId="plan").status_code == 409
+            assert run() == blocked
+            body = {**decision(session(), "rework"), "redoStepId": build["id"]}
+            response = client.post(path, json=body)
+            assert response.status_code == 200, response.text
+            assert client.post(path, json=body).status_code == 409
+            resumed = run()
+            assert resumed["currentIndex"] == 1
+            assert resumed["loop"]["maxIterations"] == 2
+            assert resumed["loop"]["iteration"] == iteration + 1
+            assert resumed["assignments"][0] == blocked["assignments"][0]
+            assert resumed["assignments"][3] == blocked["assignments"][3]
+            assert resumed["attemptResults"] == blocked["attemptResults"]
+            assert resumed["recoveryDecisions"][-1]["kind"] == "rework"
+            assert materialize_events(session()["events"])["workflowRuns"] == [resumed]
+        assert run()["status"] == "awaiting_approval"
+        assert post("approve").status_code == 200
+        final, = take(registry, node)
+        assert "candidate-4" in final["state"]["assignment_brief"]
+        assert "candidate-3" not in final["state"]["assignment_brief"]
+        finish(registry, node, final, {"URL": "shipped"})
+        assert app.state.task_store.get_task(task["id"])["status"] == "done"
+        assert materialize_events(session()["events"])["workflowRuns"] == [run()]
