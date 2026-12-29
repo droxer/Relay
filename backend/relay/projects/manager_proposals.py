@@ -3,19 +3,21 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any
+
 from ..core.ids import new_database_id, now_iso
 from ..core.project_roles import project_bot_id
 from ..persistence.reporting.supervision import subscription
 from ..security.actor import Actor
 from ..tasks.creation import TaskCreateRequest, create_task
 from ..tasks.prerequisites import PREREQUISITES_MAX
-from ..tasks.update import TaskPatchRequest, update_task
 from ..tasks.requests import TaskRequestReader
+from ..tasks.update import TaskPatchRequest, update_task
 from .manager import ManagerError
 from .manager_reads import scoped_task, task_revision
 from .runtime import project_work_error
 from .workflow import eligible_proposal_workflow
 
+ASSIGNMENT_FIELDS = ("assignedAgentId", "assignedTeamId", "assignedWorkflowId")
 FIELDS = {"title", "description", "priority", "dueDate", "tags", "assignedAgentId", "assignedTeamId"}
 
 
@@ -27,7 +29,7 @@ def checked_fields(raw: Any, *, create: bool = False) -> dict[str, Any]:
         identity = raw["assignedWorkflowId"]
         if not isinstance(identity, str) or not identity.strip() or len(identity) > 128:
             raise ManagerError("manager_assignment_invalid", 400)
-    if sum(bool(raw.get(key)) for key in ("assignedAgentId", "assignedTeamId", "assignedWorkflowId")) > 1:
+    if sum(bool(raw.get(key)) for key in ASSIGNMENT_FIELDS) > 1:
         raise ManagerError("manager_assignment_invalid", 400)
     for key, value in raw.items():
         if key in ("title", "description") and (not isinstance(value, str) or len(value) > 20000):
@@ -38,8 +40,12 @@ def checked_fields(raw: Any, *, create: bool = False) -> dict[str, Any]:
         raise ManagerError("manager_title_invalid", 400)
     if "priority" in raw and raw["priority"] not in ("low", "normal", "high"):
         raise ManagerError("manager_priority_invalid", 400)
-    if "tags" in raw and (not isinstance(raw["tags"], list) or len(raw["tags"]) > 50 or any(not isinstance(t, str) or len(t) > 100 for t in raw["tags"])):
-        raise ManagerError("manager_tags_invalid", 400)
+    if "tags" in raw:
+        tags = raw["tags"]
+        if not isinstance(tags, list) or len(tags) > 50 or any(
+            not isinstance(tag, str) or len(tag) > 100 for tag in tags
+        ):
+            raise ManagerError("manager_tags_invalid", 400)
     if raw.get("dueDate") is not None:
         try:
             date.fromisoformat(raw["dueDate"])
@@ -187,6 +193,62 @@ def stage_proposal(ctx: Any, project: dict[str, Any], command: dict[str, Any], r
         return proposal
 
 
+def _selected_operations(
+    operations: list[dict[str, Any]], selected: Any,
+) -> list[dict[str, Any]]:
+    """Keep proposal order so each prerequisite is created before its dependents."""
+    if not isinstance(selected, list) or not selected or not all(isinstance(item, str) for item in selected):
+        raise ManagerError("manager_selection_invalid", 400)
+    ids = set(selected)
+    if len(ids) != len(selected):
+        raise ManagerError("manager_selection_invalid", 400)
+    chosen = [op for op in operations if op["id"] in ids]
+    if len(chosen) != len(ids):
+        raise ManagerError("manager_selection_invalid", 400)
+    return chosen
+
+
+def _selected_overrides(raw: Any, selected: list[str], error: str) -> dict[str, Any]:
+    if not isinstance(raw, dict) or any(key not in selected for key in raw):
+        raise ManagerError(error, 400)
+    return raw
+
+
+def _source_discussion(
+    ctx: Any, project: dict[str, Any], proposal: dict[str, Any], operations: list[dict[str, Any]], round_id: Any,
+) -> dict[str, Any]:
+    source = next((ref for ref in proposal.get("discussionRefs", []) if ref["roundId"] == round_id), None)
+    if not source or not any(op["kind"] == "create" for op in operations):
+        raise ManagerError("manager_discussion_unavailable")
+    thread = proposal["threadId"]
+    if not ctx.session_store.project_thread_id(thread, project["id"], project["ownerUserId"]):
+        raise ManagerError("manager_discussion_unavailable")
+    if not ctx.session_store.discussion_messages(thread, source["roundId"]):
+        raise ManagerError("manager_discussion_unavailable")
+    return {**source, "threadId": thread}
+
+
+def _update_existing_task(
+    ctx: Any, actor: Actor, project: dict[str, Any], task_id: str, fields: dict[str, Any], reader: TaskRequestReader,
+) -> dict[str, Any]:
+    def reload_task() -> dict[str, Any]:
+        return scoped_task(ctx, project, task_id)
+
+    task = reload_task()
+    if not fields:
+        return task
+    return update_task(ctx, actor, task, TaskPatchRequest(
+        body=fields, reader=reader, requested_assignee=None, move_project=None,
+        reload=reload_task, automation_store=ctx.automation_store,
+    ))
+
+
+def _application_status(fields: dict[str, Any], waiting: bool) -> str:
+    if not any(fields.get(key) for key in ASSIGNMENT_FIELDS):
+        return "unassigned"
+    return "waiting" if waiting else "ready"
+
+
 def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id: str,
                    body: dict[str, Any], reader: TaskRequestReader) -> dict[str, Any]:
     key = body.get("idempotencyKey")
@@ -207,30 +269,14 @@ def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id:
         if proposal["state"] != "pending" or body.get("expectedRevision", proposal["revision"]) != proposal["revision"]:
             raise ManagerError("manager_proposal_stale")
         selected = body.get("operationIds", [op["id"] for op in proposal["operations"]])
-        if not isinstance(selected, list) or not selected or any(not isinstance(x, str) for x in selected) or len(set(selected)) != len(selected):
-            raise ManagerError("manager_selection_invalid", 400)
-        operations = [op for op in proposal["operations"] if op["id"] in selected]
-        if len(operations) != len(selected):
-            raise ManagerError("manager_selection_invalid", 400)
+        operations = _selected_operations(proposal["operations"], selected)
         source = None
         if "discussionRoundId" in body:
-            thread = proposal["threadId"]
-            source = next((ref for ref in proposal.get("discussionRefs", [])
-                           if ref["roundId"] == body["discussionRoundId"]), None)
-            if (not source or not any(op["kind"] == "create" for op in operations)
-                    or not ctx.session_store.project_thread_id(thread, current["id"], current["ownerUserId"])
-                    or not ctx.session_store.discussion_messages(thread, source["roundId"])):
-                raise ManagerError("manager_discussion_unavailable")
-            source = {**source, "threadId": thread}
-        edits = body.get("fields", {})
-        reviews = body.get("workflowReviews", {})
-        if not isinstance(reviews, dict) or set(reviews) - set(selected):
-            raise ManagerError("manager_assignment_invalid", 400)
-        if not isinstance(edits, dict) or set(edits) - set(selected):
-            raise ManagerError("manager_fields_invalid", 400)
-        dependencies = body.get("dependencies", {})
-        if not isinstance(dependencies, dict) or set(dependencies) - set(selected):
-            raise ManagerError("manager_prerequisites_invalid", 400)
+            source = _source_discussion(ctx, current, proposal, operations, body["discussionRoundId"])
+        reviews = _selected_overrides(body.get("workflowReviews", {}), selected, "manager_assignment_invalid")
+        edits = _selected_overrides(body.get("fields", {}), selected, "manager_fields_invalid")
+        dependencies = _selected_overrides(body.get("dependencies", {}), selected, "manager_prerequisites_invalid")
+
         task_ids = sorted({op["taskId"] for op in operations if op.get("taskId")})
         with ctx.project_store.manager_transaction(current["id"], task_ids):
             for op in operations:
@@ -262,32 +308,29 @@ def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id:
                     created[op["key"]] = task["id"]
                     op = {**op, "taskId": task["id"]}
                 else:
-                    task = scoped_task(ctx, current, op["taskId"])
-                    if fields:
-                        def reload_task(task_id: str = task["id"]) -> dict[str, Any]:
-                            return scoped_task(ctx, current, task_id)
-
-                        task = update_task(ctx, actor, task, TaskPatchRequest(
-                            body=fields, reader=reader, requested_assignee=None, move_project=None,
-                            reload=reload_task,
-                            automation_store=ctx.automation_store,
-                        ))
-                prerequisites = [*op["afterTaskIds"], *[created[k] for k in op["after"]]]
+                    task = _update_existing_task(ctx, actor, current, op["taskId"], fields, reader)
+                prerequisites = op["afterTaskIds"] + [created[key] for key in op["after"]]
                 if prerequisites or op["kind"] == "prerequisites" or op["id"] in dependencies:
                     for task_id in op["afterTaskIds"]:
                         scoped_task(ctx, current, task_id)
                     task = ctx.task_store.set_task_prerequisites(task["id"], prerequisites, actor_user_id=actor["userId"])
                 if op["kind"] == "create":
-                    assigned = any(fields.get(key) for key in ("assignedAgentId", "assignedTeamId", "assignedWorkflowId"))
                     waiting = prerequisites and ctx.task_store.open_prerequisites_for([task["id"]]).get(task["id"])
-                    op["atApplication"] = "unassigned" if not assigned else "waiting" if waiting else "ready"
-                results.append({**{k:v for k,v in task.items() if k not in ("events", "activity")},
-                                "revision": task_revision(task), "eventIds": [e["id"] for e in task.get("events", [])[-4:]]})
+                    op["atApplication"] = _application_status(fields, bool(waiting))
+                results.append({
+                    **{key: value for key, value in task.items() if key not in ("events", "activity")},
+                    "revision": task_revision(task),
+                    "eventIds": [event["id"] for event in task.get("events", [])[-4:]],
+                })
                 applied_operations.append({**op, "fields": fields})
-            applied = {**proposal, **({"sourceDiscussion": source} if source else {}),
-                       "state": "applied", "revision": proposal["revision"] + 1,
-                       "appliedBy": actor["userId"], "appliedAt": now_iso(), "applicationKey": key,
-                       "applicationInput": body, "appliedOperationIds": selected, "operations": applied_operations}
+
+            applied = {
+                **proposal,
+                **({"sourceDiscussion": source} if source else {}),
+                "state": "applied", "revision": proposal["revision"] + 1,
+                "appliedBy": actor["userId"], "appliedAt": now_iso(), "applicationKey": key,
+                "applicationInput": body, "appliedOperationIds": selected, "operations": applied_operations,
+            }
             result = {"proposal": applied, "tasks": results}
             ctx.project_store.save_manager_proposal({**applied, "result": result})
             return result

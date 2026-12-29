@@ -57,12 +57,34 @@ def test_apply_mixed_plan_once_in_backlog(managed_env, plan):
     assert result.status_code == 200, result.text
     assert client.post(url, json=body).json() == result.json()
     rules, login = result.json()["tasks"]
+    assert [op["atApplication"] for op in result.json()["proposal"]["operations"]] == ["ready", "waiting"]
     assert rules["assignedAgentId"] == builder["id"]
     assert login["assignedWorkflowId"] == workflow["id"]
     assert login["prerequisiteTaskIds"] == [rules["id"]]
     assert login["status"] == rules["status"] == "backlog"
     assert len(client.get("/api/v1/tasks").json()["tasks"]) == 2
     assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
+
+
+def test_apply_validates_selection_and_preserves_proposal_order(managed_env, plan):
+    _, client, *_ = managed_env
+    url, body = stage(managed_env, plan)
+    for changes, code in [
+        ({"operationIds": ["0", "0"]}, "manager_selection_invalid"),
+        ({"operationIds": ["missing"]}, "manager_selection_invalid"),
+        ({"operationIds": ["0"]}, "manager_assignment_invalid"),
+        ({"fields": {"missing": {}}}, "manager_fields_invalid"),
+        ({"dependencies": {"missing": {}}}, "manager_prerequisites_invalid"),
+    ]:
+        response = client.post(url, json={**body, **changes})
+        assert response.status_code == 400
+        assert response.json()["detail"] == code
+
+    response = client.post(url, json={**body, "operationIds": ["1", "0"]})
+    assert response.status_code == 200, response.text
+    applied = response.json()["proposal"]
+    assert applied["appliedOperationIds"] == ["1", "0"]
+    assert [op["id"] for op in applied["operations"]] == ["0", "1"]
 
 
 def test_candidates_are_scoped_and_create_only(managed_env, plan):
