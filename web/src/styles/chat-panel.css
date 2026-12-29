@@ -22,18 +22,9 @@
 }
 
 /* Open Workflows use their own controls in place of ordinary messages. */
-.workflow-controls {
-  display: grid;
-  justify-items: end;
-  gap: var(--sp-2);
-  width: min(100%, var(--thread-measure));
-  min-width: 0;
-  margin-inline: auto;
+.workflow-controls:not(:empty) {
+  max-width: var(--thread-measure);
   padding: var(--sp-3) var(--page-gutter) max(var(--sp-4), var(--safe-bottom));
-}
-
-.workflow-controls:empty {
-  display: none;
 }
 
 .workflow-controls > .composer-slip {
@@ -41,23 +32,4 @@
   margin: 0;
   border-bottom: var(--hairline);
   border-radius: var(--r-3);
-}
-
-/* A decision error must leave the same controls reachable for the next try. */
-body:has(.workflow-controls > .workflow-slip) {
-  --workflow-slip-height: min(38dvh, 22rem);
-}
-
-@media (max-height: 450px) {
-  body:has(.workflow-controls > .workflow-slip) {
-    --workflow-slip-height: 25dvh;
-  }
-}
-
-.workflow-controls > .workflow-slip {
-  max-height: var(--workflow-slip-height);
-}
-
-body:has(.workflow-controls > .workflow-slip) [data-slot="toast-viewport"] {
-  bottom: calc(var(--workflow-slip-height) + var(--sp-3) + max(var(--sp-4), var(--safe-bottom)));
 }

@@ -193,3 +193,22 @@
     flex-direction: column;
   }
 }
+
+/* A decision error must leave the same controls reachable for the next try. */
+body:has(.workflow-controls > .workflow-slip) {
+  --workflow-slip-height: min(38dvh, 22rem);
+}
+
+@media (max-height: 450px) {
+  body:has(.workflow-controls > .workflow-slip) {
+    --workflow-slip-height: 25dvh;
+  }
+}
+
+.workflow-controls > .workflow-slip {
+  max-height: var(--workflow-slip-height);
+}
+
+body:has(.workflow-controls > .workflow-slip) [data-slot="toast-viewport"] {
+  bottom: calc(var(--workflow-slip-height) + var(--sp-3) + max(var(--sp-4), var(--safe-bottom)));
+}

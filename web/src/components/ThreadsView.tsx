@@ -1126,7 +1126,7 @@ export function ThreadsView({
         )}
 
         {workflowActive && activeSession ? (
-          <div className="workflow-controls">
+          <div className="workflow-controls mx-auto flex w-full flex-col items-end gap-(--sp-2)">
             {permissionPrompt ?? (workflowOwnerWait ? (
               <Suspense fallback={null}>
                 <ThreadWorkflowSlip
