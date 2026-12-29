@@ -394,3 +394,126 @@ def test_owner_retry_of_one_blocked_step_does_not_retry_another(monkeypatch):
         commands = take(ctx.registry, node)
         assert len(commands) == 1
         assert all(item["recoveryAction"] == "suggest" for item in activity(ctx, task))
+
+
+@pytest.mark.parametrize("change", ["thread_yolo", "delayed_yolo", "preflight"])
+def test_retry_requires_observed_execution_and_current_permissions(monkeypatch, change):
+    from relay.daemon_registry.workflow import admission
+    from test_workflow_progression import take as poll
+
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        node = configure(app, node, payload)
+        project = bot(client, project, taskRecoveryMode="autonomous")
+        task, _ = task_workflow(client, project, payload, permissionMode="ask")
+        session = start_task(client, task)
+        sid = session["id"]
+        if change == "preflight":
+            first, _ = poll(ctx.registry, node)
+            ctx.registry.handle_event(node["id"], {
+                "type": "run.failed", "commandId": first["id"], "exitCode": 1, "error": "Invalid workspace subpath",
+                **{key: first[key] for key in ("leaseId", "agent", "sessionId", "runId")},
+            }, "token_node_here")
+            run = ctx.session_store.get_session_header(sid)["workflowRuns"][-1]
+            assert run["parallelDelivery"][first["assignmentId"]] == "queued"
+            assert not run["attemptResults"][-1].get("observedExit")
+            tick(ctx)
+        else:
+            first, sibling = take(ctx.registry, node)
+            finish(ctx.registry, node, sibling, {"Design": "keep"})
+            finish(ctx.registry, node, first, {})
+            if change == "delayed_yolo":
+                with monkeypatch.context() as patch:
+                    patch.setattr(admission, "node_accepts_run", lambda *_args, **_kwargs: False)
+                    tick(ctx)
+                    assert not poll(ctx.registry, node)
+                    assert activity(ctx, task)[0]["recoveryAction"] == "retry"
+            assert client.put(f"/api/v1/threads/{sid}/permission-mode", json={"mode": "yolo"}).is_success
+            if change == "delayed_yolo":
+                ctx.registry.admit_workflow_first_step(sid)
+            else:
+                tick(ctx)
+        assert not poll(ctx.registry, node)
+        assert ctx.task_store.get_task_record(task["id"])["status"] == "blocked"
+        if change != "delayed_yolo":
+            assert [item["recoveryAction"] for item in activity(ctx, task)] == ["suggest"]
+
+
+def test_legacy_scheduler_cleanup_never_revives_a_failed_task(setup_env):
+    app, client, _, project, *_ = setup_env
+    ctx = app.state.context
+    task = ctx.task_store.create_task({"title": "Old dispatch", "projectId": project["id"],
+        "ownerUserId": project["ownerUserId"], "status": "assigned"})
+    ctx.task_store.record_dispatch_retry(task["id"], failure_count=1, next_attempt_at="2000-01-01T00:00:00Z",
+                                          code="agent_offline")
+    bot(client, project, taskRecoveryMode="autonomous", taskUpdatesEnabled=True)
+    asyncio.run(app.state.task_scheduler.tick())
+    assert ctx.task_store.get_task_record(task["id"])["status"] == "blocked"
+    tick(ctx)
+    assert ctx.task_store.get_task_record(task["id"])["status"] == "blocked"
+    assert not activity(ctx, task)
+    assert supervision.rows(ctx, reports)[0]["body"]
+
+
+@pytest.mark.parametrize("change", ["notify", "rename", "notify_after_recovery", "rename_after_recovery", "cancel"])
+def test_recovery_and_private_notice_have_separate_guards(setup_env, change):
+    from relay.api.chat.task_recovery import recover
+
+    app, client, _, project, *_ = setup_env
+    ctx = app.state.context
+    project = bot(client, project, taskRecoveryMode="assisted", taskUpdatesEnabled=True)
+    task = ctx.task_store.create_task({"title": "Work", "projectId": project["id"],
+        "ownerUserId": project["ownerUserId"], "status": "assigned"})
+    record_dispatch_failure(ctx.task_store, task, code="agent_disabled", message="Disabled")
+    worker = ReportWorker(ctx)
+    job = worker.store.take()
+    if change.endswith("_after_recovery"):
+        assert recover(ctx, job)
+    if change.startswith("notify"):
+        bot(client, project, taskRecoveryMode="notify")
+    elif change.startswith("rename"):
+        ctx.task_store.update_task(task["id"], {"title": "Renamed"})
+    else:
+        ctx.task_store.update_task(task["id"], {"status": "cancelled"})
+    asyncio.run(worker.process(job))
+    [report] = supervision.rows(ctx, reports)
+    if change == "cancel":
+        assert report["state"] == "skipped" and not report["body"]
+        return
+    assert report["body"] and "Task blocked" in report["body"]
+    if change.startswith("notify"):
+        assert "retry" not in report["body"].lower()
+    else:
+        assert "Renamed" in report["body"]
+    assert len(activity(ctx, task)) == int(change.endswith("_after_recovery"))
+
+
+def test_notify_only_is_factual_on_supervised_failure(setup_env):
+    ctx, project, task = supervision.private_task(setup_env)
+    bot(setup_env[1], project, taskRecoveryMode="notify")
+    ctx.task_store.update_task(task["id"], {"status": "assigned"})
+    record_dispatch_failure(ctx.task_store, task, code="agent_disabled", message="Disabled")
+    tick(ctx)
+    [report] = supervision.rows(ctx, reports)
+    assert "Task blocked" in report["body"]
+    assert "retry" not in report["body"].lower() and "reassign" not in report["body"].lower()
+    assert not activity(ctx, task)
+
+
+def test_same_lease_replay_before_delivery_is_idempotent(setup_env):
+    from relay.api.chat.task_recovery import recover
+
+    ctx, _, task = supervision.private_task(setup_env)
+    ctx.task_store.update_task(task["id"], {"status": "assigned"})
+    record_dispatch_failure(ctx.task_store, task, code="agent_disabled", message="Disabled")
+    worker = ReportWorker(ctx)
+    job = worker.store.take()
+    stale = dict(job)
+    assert recover(ctx, job)
+    asyncio.run(worker.process(stale))
+    asyncio.run(worker.process(job))
+    assert len(activity(ctx, task)) == 1
+    [report] = supervision.rows(ctx, reports)
+    assert report["body"]
+    thread = ctx.session_store.get_session(report["thread"])
+    assert len([e for e in thread["events"] if e.get("reportId") == job["id"]]) == 1
