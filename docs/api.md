@@ -153,6 +153,19 @@ a Workflow, or an approval. The same eligibility checks apply. The message
 round records the delegation and starts with the delegate. The requester
 then verifies the result. Changing the target changes the retry identity.
 
+A Project Bot as requester returns HTTP 409 with `project_bot_task_required`.
+No delegate is dispatched. For existing work, use `relay_get_task` and
+`relay_start_task` with the saved Task ID. A Bot's `work.delegation` result
+gets one corrective turn. A second attempt ends the round. Answer-only
+consultations and group discussions remain available. A targeted bot
+consultation requires tool-free report support. Without it Relay returns
+control to the bot without dispatching a worker.
+
+In Projects with a bot, an unaddressed action in a Project Conversation
+goes to the bot alone. Explicit `accomplish` messages addressing both a
+bot and another Agent return HTTP 400 with `project_bot_task_required`.
+Use `discuss` for a group conversation or assign execution through a Task.
+
 `GET /api/v1/tasks` returns up to 25 Task records per page, newest update first.
 Pass `limit` (1–50) to change the page size and `cursor=nextCursor` for the
 next page. List records omit `events`, `activity`, and `occurrenceIds`. Read

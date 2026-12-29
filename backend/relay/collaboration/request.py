@@ -15,10 +15,7 @@ from .errors import CollaborationError
 from .intake import _PreparedRound
 from .delegation import compile_delegation
 from .manifest import compile_assignment_work_graph, create_round_manifest
-from .models import (
-    COLLABORATION_FINGERPRINT_STATE_KEY,
-    COLLABORATION_MANIFEST_STATE_KEY,
-)
+from .models import COLLABORATION_FINGERPRINT_STATE_KEY, COLLABORATION_MANIFEST_STATE_KEY
 from .state import ConductorState
 
 
@@ -42,15 +39,15 @@ class RoundRequestMixin(ConductorState):
         """The run request handed to the backend, carrying the round manifest."""
         collaboration_id = new_relay_id("col")
         round_id = new_relay_id("round")
-        task_id, scope_fields = self._round_work_scope(
-            intent, session, is_recovery, answered_task
-        )
+        task_id, scope_fields = self._round_work_scope(intent, session, is_recovery, answered_task)
         if task_id and project_snapshot and intent.project_setup is None:
             project = self.ctx.project_store.get_project(project_snapshot["projectId"])
             if any(item["agentId"] == project.get("botAgentId") for item in resolved):
                 raise CollaborationError("project_bot_cannot_take_tasks", status=400)
             if any(item["agentId"] not in project_member_ids(project) for item in resolved):
                 raise CollaborationError("project_agent_not_member", status=400)
+        if intent.delegate_agent_id and project_snapshot and resolved[0]["agentId"] == project_snapshot.get("botAgentId"):
+            raise CollaborationError("project_bot_task_required")
         candidates = []
         if (
             len(resolved) == 1 and not team_snapshot and intent.mode == "action" and not is_recovery
@@ -93,14 +90,9 @@ class RoundRequestMixin(ConductorState):
                 key: item["agentDisplayName"] for key, item in members.items() if item.get("agentDisplayName")
             }}
         manifest = create_round_manifest(
-            source=intent.source,
-            purpose=intent.purpose,
-            address=address,
-            assignments=resolved,
-            team_snapshot=team_snapshot,
-            project_snapshot=project_snapshot,
-            collaboration_id=collaboration_id,
-            round_id=round_id,
+            source=intent.source, purpose=intent.purpose, address=address, assignments=resolved,
+            team_snapshot=team_snapshot, project_snapshot=project_snapshot,
+            collaboration_id=collaboration_id, round_id=round_id,
         )
         if intent.project_setup is not None:
             # A setup draft keeps its own workflow, without the manager tools.

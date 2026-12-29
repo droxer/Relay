@@ -222,7 +222,7 @@ class RunTransitionMixin(RegistryState):
         index = run_request.get("currentIndex", 0)
         parent = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
         try:
-            planned, receipt = compile_delegation(assignments, index, proposal, parent.get("delegationCandidates") or [])
+            planned, receipt = compile_delegation(assignments, index, proposal, parent.get("delegationCandidates") or [], manifest=parent)
             if not self.logical_assignment_validator:
                 raise ValueError("Delegation requires logical agent validation.")
             self.logical_assignment_validator(planned[index + 1])

@@ -392,7 +392,8 @@ in another Project. The bot participates in Project Conversations, including
 direct mentions and group discussions. It never takes Tasks, runs Automations
 or performs Workflow steps. It coordinates the roster, explains progress and
 priorities, manages Project Tasks and Automations, and can start or stop Task
-execution. The Project Bot can stage batch Task proposals. The
+execution. It coordinates execution through Tasks. It can consult Agents for
+answers and cannot initiate Direct Delegation. The Project Bot can stage batch Task proposals. The
 owner applies proposals, accepts work and reconciles executions. Other enabled
 Project Agents can read Project records, create Tasks, and edit or delete the
 Tasks they created through Relay MCP. Relay records the creating Agent on the

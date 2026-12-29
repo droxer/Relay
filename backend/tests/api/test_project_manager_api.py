@@ -707,26 +707,25 @@ def test_an_older_computer_runs_the_manager_without_its_tools(managed_env):
     assert 'project_manager' not in command['state']
 
 
-def test_manager_keeps_its_tools_in_a_round_with_other_agents(managed_env):
+def test_manager_keeps_its_tools_after_another_agent_in_the_same_thread(managed_env):
     app, client, node, project, planner, builder = managed_env
     _ready(app, node)
-    thread_id = client.post(f"/api/v1/projects/{project['id']}/manager/conversation").json()['threadId']
+    thread_id = client.post(f"/api/v1/projects/{project['id']}/manager/conversation").json()["threadId"]
     response = client.post(f"/api/v1/threads/{thread_id}/messages", json={
-        'text': 'Plan and build', 'intent': 'accomplish',
-        'addressAgentIds': [builder['id'], planner['id']], 'idempotencyKey': 'two-agents',
+        "text": "Plan and build", "intent": "accomplish",
+        "addressAgentIds": [builder["id"], planner["id"]], "idempotencyKey": "two-agents",
     })
-    assert response.status_code == 202, response.text
+    assert response.status_code == 400 and "project_bot_task_required" in response.text
+    assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+    assert _say(client, thread_id, "Explain the design", builder["id"], "builder").status_code == 202
     command = _take_command(app, node)
-    request = app.state.daemon_store.active_run_request_for_session_any_node(thread_id)
-    manifest = request['state']['_relay_collaboration_manifest']
-    assert {a['agentId'] for a in manifest['assignments']} == {planner['id'], builder['id']}
-    assert manifest['projectManager']['agentId'] == planner['id']
-    if command['logicalAgentId'] == builder['id']:
-        assert 'project_manager' not in command['state']
-        _complete(app, node, command, thread_id)
-        command = _take_command(app, node)
-    assert command['logicalAgentId'] == planner['id']
-    assert command['state']['project_manager']['agentId'] == planner['id']
+    assert command["logicalAgentId"] == builder["id"]
+    assert "project_manager" not in command["state"]
+    _complete(app, node, command, thread_id)
+    assert _say(client, thread_id, "Plan the work", planner["id"], "manager").status_code == 202
+    command = _take_command(app, node)
+    assert command["logicalAgentId"] == planner["id"]
+    assert command["state"]["project_manager"]["agentId"] == planner["id"]
 
 
 def _run_task(env, body):

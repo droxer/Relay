@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from .conversation.bot_routing import BOT_TASK_GUIDANCE, is_bot_turn
 from .models import COLLABORATION_MANIFEST_STATE_KEY, RUNTIME_FAILURE_HANDOFF
 from .styles import BUILDER_ROLES, collaboration_snapshot
 from .work import (
@@ -130,6 +131,7 @@ def allows_runtime_failure_handoff(run_request: dict[str, Any], session: dict[st
     return (
         len(assignments) == 1
         and bool(assignments[0].get("agentId"))
+        and not is_bot_turn(assignments[0], manifest)
         and (assignments[0].get("mode") or "action") == "action"
         and not (session.get("teamId") or session.get("projectLeadDiscussion"))
         and not (manifest.get("teamSnapshot") or manifest.get("style") or manifest.get("projectSetup"))
@@ -354,6 +356,8 @@ def next_work_transition(
         and "plan" in work_result
         else None
     )
+    if plan is not None and is_bot_turn(assignment, manifest):
+        return WorkTransition(None, {**state, WORK_PLAN_ERROR: BOT_TASK_GUIDANCE})
     return WorkTransition(next_index, state, plan)
 
 

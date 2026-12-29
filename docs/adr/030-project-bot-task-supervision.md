@@ -36,6 +36,18 @@ capacity and approvals. No automatic retry, reassignment or acceptance.
 Private notifications use the existing Task updates preference, delivery
 leases and tool-free daemon path. No Channel receives milestone reports.
 
+## Execution boundary
+
+The Project Bot coordinates execution through the Task record. It can ask
+an Agent a question in a tool-free turn. Route unaddressed Project actions
+to the bot alone and reject mixed execution requests. Direct Delegation
+and automatic handoff of a failed bot turn are unavailable. Check the
+pinned bot identity when
+interpreting a round result and the current Project role again before a
+staged command becomes claimable. A refused delegation gives the bot one
+chance to look up the existing Task. Relay cannot infer Task identity
+from free text, so refusal creates no Task and starts no worker.
+
 ## Rollout
 
 Apply migration `20261228_0155` before starting new workers. Existing work

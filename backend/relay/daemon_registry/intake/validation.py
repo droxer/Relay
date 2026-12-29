@@ -53,11 +53,17 @@ class RunTargetValidationMixin(NodeBackendState):
         project = self.project_store.get_project(project_id) if project_id and self.project_store else None
         if project_id and (not project or project.get("archivedAt") or not project.get("enabled", True)):
             return []
+        if project and assignment["agentId"] == project.get("botAgentId"):
+            return []
         return delegation_candidates(self, assignment, project=project, require_delegation_capability=False)
 
-    def _validate_delegation_for_publication(self, requester_id: str, target_id: str) -> None:
+    def _validate_delegation_for_publication(self, requester_id: str, target_id: str, bot: dict[str, Any] | None) -> None:
         if self.agent_store is None:
             raise ValueError("Delegation requires logical agent validation.")
+        if bot:
+            # The caller holds the Project row that owns this private bot.
+            _assert_delegation_grant(bot, self.agent_store.get_agent(target_id, for_update=True))
+            return
         # Both Agents' policy and eligibility must stay current until the
         # enclosing publication transaction commits. Lock in stable order.
         agents = {key: self.agent_store.get_agent(key, for_update=True) for key in sorted({requester_id, target_id})}
@@ -87,13 +93,15 @@ class RunTargetValidationMixin(NodeBackendState):
                 or agent_id not in team.get("memberAgentIds", [])):
                 raise ValueError("workflow_team_unavailable")
         if requester_id := assignment.get("delegatedByAgentId"):
-            _assert_delegation_grant(self.agent_store.get_agent(requester_id), agent)
             project_id = (assignment.get("projectSnapshot") or {}).get("projectId")
+            project = None
             if project_id:
                 project = self.project_store.get_project(project_id) if self.project_store else None
                 members = project_member_ids(project) if project else set()
                 if agent_id not in members or requester_id not in members:
                     raise ValueError("project_agent_not_member")
+            requester = private_bot(project, requester_id) if assignment.get("consultation") else None
+            _assert_delegation_grant(requester or self.agent_store.get_agent(requester_id), agent)
         if agent.get("toolPolicy"):
             raise ValueError(
                 "agent_policy_unsupported: logical agent policy is not enforceable by this runtime"

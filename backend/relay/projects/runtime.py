@@ -412,11 +412,17 @@ def project_thread_assignments(
 
     Crew members answer as the roster configures them. Any other agent on the
     project's computer may be addressed by name to contribute to the conversation.
-    A bare message goes to the crew, or, in a project without
-    one, to the agents already in the thread.
+    A bare action goes to the Project Bot when configured. Otherwise a bare
+    message goes to the crew, or to the Thread participants in a crewless Project.
     """
     member_ids = project_member_ids(project)
     selected = selected_agent_ids
+    bot = project.get("botAgentId")
+    if mode == "action" and bot in member_ids:
+        if selected is None:
+            selected = [bot]
+        elif bot in selected and len(selected) > 1:
+            raise ProjectDispatchError("project_bot_task_required", permanent=True)
     if selected is None and not member_ids:
         # Nobody named anyone, so an agent that has since left the computer
         # drops out of the room instead of failing the whole message.

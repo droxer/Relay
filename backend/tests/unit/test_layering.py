@@ -81,6 +81,7 @@ POLICY_MODULES = frozenset(
         "relay.collaboration.awaiting",
         "relay.collaboration.contracts",
         "relay.collaboration.conversation",
+        "relay.collaboration.conversation.bot_routing",
         "relay.collaboration.conversation.coordination",
         "relay.collaboration.conversation.mailbox",
         "relay.collaboration.conversation.turns",
