@@ -23,7 +23,7 @@ from ...projects.context import (
     project_context_brief,
 )
 from ...core.discussion import REPORT_RUNTIMES, RUNTIMES
-from ...core.model_policy import supports_assignment_effort
+from ...core.model_policy import UNSUPPORTED_REASONING_EFFORT, supports_assignment_effort
 from ...core.models import ROLE_SDLC_STAGE
 from ...collaboration.conversation.bot_routing import BOT_TASK_GUIDANCE, bot_consultation, is_bot_turn
 from ...core.project_roles import project_reader_context
@@ -246,7 +246,7 @@ def _agent_identity_state(
             raise _DeliveryRefused("This agent specifies reasoning effort. Update the computer's daemon.")
         kind = assignment["executorKind"]
         if not supports_assignment_effort(sandbox, assignment):
-            raise _DeliveryRefused("This model does not support the agent's reasoning effort. Edit the agent profile.")
+            raise _DeliveryRefused(UNSUPPORTED_REASONING_EFFORT)
         if kind in ("antigravity", "opencode") and not assignment.get("agentModel"):
             default = (sandbox.get("agentDefaultModels") or {}).get(kind)
             if not default:

@@ -93,6 +93,18 @@ class DatabaseAgentStore:
             else None
         )
 
+    def get_agent_version(self, agent_id: str, version: int) -> dict[str, Any] | None:
+        """Read the last snapshot at a configuration version, not an event sequence."""
+        events = self.events_table.c
+        snapshot = events.payload["agent"]
+        with store_transaction(self.engine) as conn:
+            return conn.scalar(
+                select(snapshot)
+                .where(events.agent_id == agent_id, snapshot["version"].as_integer() == version)
+                .order_by(events.sequence.desc())
+                .limit(1)
+            )
+
     def get_agents_by_ids(self, agent_ids: list[str], *, include_deleted: bool = False) -> list[dict[str, Any]]:
         """Read Agents with one checkout and bounded primary-key batches."""
         ids = [key for key in dict.fromkeys(agent_ids) if not names_no_uuid_row(self.engine, key)]

@@ -203,6 +203,7 @@
     "go_home": "返回主頁",
     "open_project_lead": "無法開啟與專案機器人的討論，請重試。",
     "workflow_decision": "無法記錄工作流決定。請重新整理對話後重試。",
+    "workflow_retry_effort": "此模型不支援該智慧體的推理強度。請編輯智慧體資料，然後重試此步驟。",
     "workflow_decision_conflict": "該步驟狀態已更新，已為你重新整理目前步驟。"
   },
   "skip_to_content": "跳至內容",

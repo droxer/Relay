@@ -180,8 +180,12 @@ export function useDecideWorkflowMutation() {
       invalidateThreadTaskState(queryClient, session);
       return invalidateTaskWorkflowSession(queryClient, session.id);
     },
-    onError: (error: unknown, { sessionId }) => {
+    onError: (error: unknown, { sessionId, kind }) => {
       const isConflict = error instanceof RelayApiError && error.status === 409;
+      if (isConflict && kind === "retry" && error.code === "unsupported_reasoning_effort") {
+        onRelayError("Failed to retry workflow step", "errors.workflow_retry_effort")(error);
+        return;
+      }
       onRelayError(
         "Failed to record workflow decision",
         isConflict ? "errors.workflow_decision_conflict" : "errors.workflow_decision",

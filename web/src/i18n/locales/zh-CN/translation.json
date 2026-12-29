@@ -203,6 +203,7 @@
     "go_home": "返回主页",
     "open_project_lead": "无法打开与项目机器人的讨论，请重试。",
     "workflow_decision": "无法记录工作流决定。请刷新线程后重试。",
+    "workflow_retry_effort": "此模型不支持该智能体的推理强度。请编辑智能体资料，然后重试此步骤。",
     "workflow_decision_conflict": "该步骤状态已更新，已为你刷新当前步骤。"
   },
   "skip_to_content": "跳至内容",
