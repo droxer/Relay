@@ -102,7 +102,7 @@ def generated(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
 
 def render(job: dict[str, Any], project: dict[str, Any], routine: dict[str, Any], result: dict[str, Any]) -> str:
     kind = job["kind"]
-    label = LABELS[kind]
+    label = "Retry queued" if job["details"].get("retried") else LABELS[kind]
     live_review = kind in ("done", "review") and job["details"].get("taskUpdate")
     if live_review:
         labels = {"zh-CN": {"done": "已完成", "review": "等待验收"}, "zh-TW": {"done": "已完成", "review": "等待驗收"}}

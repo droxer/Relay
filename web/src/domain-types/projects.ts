@@ -155,6 +155,7 @@ export interface ProjectRecord {
   workspaceHostPath?: string;
   automationReportsEnabled?: boolean;
   taskUpdatesEnabled?: boolean;
+  taskRecoveryMode?: "notify" | "assisted" | "autonomous";
   feishuIntegrationId?: string | null;
   telegramIntegrationId?: string | null;
   /** A dedicated delegate cannot execute this Project’s Tasks. */
@@ -176,7 +177,7 @@ export type ProjectSetupSummary = Pick<ProjectSetup, "state" | "mode" | "threadI
 
 export interface ProjectDirectoryEntry extends Pick<ProjectRecord,
   "id" | "ownerUserId" | "name" | "computerId" | "workspaceLayout" | "workspaceSubpath"
-  | "taskUpdatesEnabled" | "automationReportsEnabled" | "feishuIntegrationId" | "telegramIntegrationId"
+  | "taskRecoveryMode" | "taskUpdatesEnabled" | "automationReportsEnabled" | "feishuIntegrationId" | "telegramIntegrationId"
   | "botAgentId" | "botName" | "botAgent" | "managerAgentId" | "managerThreadId" | "enabled" | "version"
   | "createdAt" | "updatedAt" | "archivedAt" | "contextSummary" | "predefinedWorkflows"
 > {

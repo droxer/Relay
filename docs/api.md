@@ -2513,6 +2513,18 @@ The owner can set the boolean `taskUpdatesEnabled` on
 `PUT /projects/{projectId}/manager` for a private Project Bot. It defaults
 to false and resets when the bot is removed.
 
+The same owner request with `agent` and `expectedVersion` accepts
+`taskRecoveryMode` as `notify`, `assisted` (default) or `autonomous`.
+Omitting the field keeps the saved mode. Removing the bot resets it to
+`assisted`. Chat service requests cannot set it. Invalid modes return
+400 `project_task_recovery_invalid`. Older Project records can omit the field.
+
+[Task recovery](guides/project-manager.md#task-recovery) records a
+`task.activity` with `botAgentId` and `recoveryAction` (`suggest` or `retry`).
+A Workflow retry by the bot records `actorBotId` on
+`workflow.recovery_decided`. This is an internal event. The public Workflow
+decision endpoint still requires the owner.
+
 `GET /threads/{threadId}/deliberations/{roundId}/progress` requires Thread
 access. It returns `participants` for the active Project Bot discussion,
 or an empty list when inactive. Each entry has `agentId`, a delivery

@@ -15,10 +15,12 @@ from ...core.computer_identity import computer_id
 from ...persistence.engine import store_transaction
 from ...persistence.events import relay_event
 from ...persistence.reporting.outbox import active, task_update_enabled, task_update_kind
+from ...persistence.reporting.recovery import superseded
 from ...persistence.reporting.store import ReportStore, change, discussion, incident, locked, mark, preceding, skip
 from ...projects.manager_reads import project_task_page
 from ...projects.manager import create_manager_conversation
 from ...security.user_handles import user_record
+from .task_recovery import recover
 from .task_supervision import reconcile, report_current, review
 from .project_bots import active_conversation, authorized, conversation, conversation_key
 
@@ -38,13 +40,16 @@ def owned(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
         if not project:
             return None
         with store_transaction(ctx.task_store.engine) as conn:
-            if not report_current(conn, project, task, job):
+            if sequence := job["details"].get("recoverySequence"):
+                if superseded(conn, task["id"], sequence):
+                    return None
+            elif not report_current(conn, project, task, job):
                 return None
         kind = job["kind"]
         if kind in ("milestone", "round", "delayed", "review"):
             if "subscription" not in job["details"]:
                 return None
-        elif task_update_kind(task) != kind:
+        elif not job["details"].get("retried") and task_update_kind(task) != kind:
             return None
         if (not task_update_enabled(project, task) or project["botAgentId"] != job["bot"]
                 or project["ownerUserId"] != job["owner"]
@@ -115,6 +120,9 @@ class ReportWorker:
                 await asyncio.to_thread(self.store.failed, job)
 
     async def process(self, job: dict[str, Any]) -> None:
+        if job["details"].get("recovery") and not job["details"].get("recoverySequence"):
+            if not await asyncio.to_thread(recover, self.ctx, job):
+                return
         if not job["body"]:
             action = await asyncio.to_thread(self.prepare, job)
             if action == "generate":
@@ -153,7 +161,8 @@ class ReportWorker:
             details = job["details"]
             live_review = details.get("taskUpdate") and "subscription" in details and job["kind"] in ("done", "review")
             result: dict[str, Any] = {}
-            if details.get("taskUpdate") or job["kind"] in ("done", "review"):
+            # Recovery already has an authoritative decision to report.
+            if not details.get("recoverySequence") and (details.get("taskUpdate") or job["kind"] in ("done", "review")):
                 relevant = job["kind"] == "done" and details["settings"].get("mode") == "relevant"
                 if fallback:
                     result = dict(details.get("assessment") or {})

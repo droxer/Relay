@@ -108,9 +108,9 @@ export function useSetProjectBotMutation() {
     reportMutationError(context, error, t(messageKey));
   };
   return useMutation({
-    mutationFn: ({ id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled }: {
-      id: string; agent: CreateAgentInput | null; version: number; feishuIntegrationId?: string | null; telegramIntegrationId?: string | null; automationReportsEnabled?: boolean; taskUpdatesEnabled?: boolean;
-    }) => saveProjectBot(id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled),
+    mutationFn: ({ id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled, taskRecoveryMode }: {
+      id: string; agent: CreateAgentInput | null; version: number; feishuIntegrationId?: string | null; telegramIntegrationId?: string | null; automationReportsEnabled?: boolean; taskUpdatesEnabled?: boolean; taskRecoveryMode?: ProjectRecord["taskRecoveryMode"];
+    }) => saveProjectBot(id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled, taskRecoveryMode),
     onSuccess: async (result) => {
       await queryClient.cancelQueries({ queryKey: PROJECTS_QUERY_KEY });
       cacheProject(queryClient, result.project);

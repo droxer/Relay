@@ -42,6 +42,14 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
     task = registry.task_store.get_task_record(request["taskId"])
     if task.get("executionOwner") != request_execution_owner(request):
         return
+    # A second branch can fail while the Task is already blocked. Identify
+    # the latest failed attempt still blocking this stage, even on replay.
+    blocked_attempt = None
+    if status == "blocked" and "parallelSteps" in run:
+        blocked = {step["assignmentId"] for step in run["assignments"]
+                   if run["parallelSteps"][step["workflowStepId"]] == "blocked"}
+        blocked_attempt = next((item["assignmentId"] for item in reversed(run.get("attemptResults", []))
+                                if item["assignmentId"] in blocked), None)
     waiting_request = None
     if run["status"] == "awaiting_input":
         assignment = run["assignments"][run["currentIndex"]]
@@ -54,7 +62,8 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
             options=result.get("options"),
             option_effects=result.get("optionEffects"),
         )
-    if task["status"] == status and (waiting_request is None or (
+    same_block = (task.get("attention") or {}).get("workflowAssignmentId") == blocked_attempt
+    if task["status"] == status and same_block and (waiting_request is None or (
         task.get("waitingRequest") == waiting_request and task.get("waitingSessionId") == session["id"]
     )):
         return
@@ -66,5 +75,6 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
                 "cancelled": "Workflow cancelled by owner.", "assigned": "Workflow step queued for execution."}
     controller._update_task_status(status, messages[status], {
         "sessionId": session["id"], "workflowRunId": run.get("workflowRunId"), "code": "workflow_blocked",
+        **({"workflowAssignmentId": blocked_attempt} if blocked_attempt else {}),
         **({"request": waiting_request} if waiting_request is not None else {}),
     })

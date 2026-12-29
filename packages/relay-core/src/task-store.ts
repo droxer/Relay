@@ -48,10 +48,13 @@ export interface TaskExecutionAttention {
   sessionId?: string;
   runRequestId?: string;
   runId?: string;
+  workflowAssignmentId?: string;
 }
 
 export interface RelayTaskActivity {
   id: string;
+  botAgentId?: string;
+  recoveryAction?: "retry" | "suggest";
   createdAt: string;
   message: string;
   agent?: AgentName;
@@ -682,7 +685,7 @@ function applyFlowStatus(task: RelayTask, event: Extract<RelayTaskEvent, { type:
         evidence: known ? "recorded" : "unknown",
         observedAt: event.timestamp,
       };
-      for (const key of ["sessionId", "runRequestId", "runId"] as const) {
+      for (const key of ["sessionId", "runRequestId", "runId", "workflowAssignmentId"] as const) {
         const value = metadata[key];
         if (typeof value === "string" && value && value.length <= 200) task.attention[key] = value;
       }

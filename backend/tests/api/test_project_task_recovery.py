@@ -4,6 +4,7 @@ import asyncio
 import pytest
 
 from relay.api.chat.report_worker import ReportWorker
+from relay.collaboration.workflow.events import bot_retry_allowed
 from relay.persistence.events import relay_task_event
 from relay.persistence.session.reducer import materialize_events
 from relay.persistence.tables.reports import reports
@@ -12,7 +13,7 @@ from test_parallel_workflows import configure
 import test_task_supervision as supervision
 from test_task_workflows import start_task, take, task_workflow
 from test_team_workflows import workflow_world
-from test_workflow_progression import finish
+from test_workflow_progression import decision, finish
 
 setup_env = supervision.setup_env
 
@@ -116,7 +117,7 @@ def test_workflow_retries_only_isolated_step_once(monkeypatch, isolated):
         if isolated:
             node = configure(app, node, payload)
         project = bot(client, project, taskRecoveryMode="autonomous")
-        task, _ = task_workflow(client, project, payload)
+        task, _ = task_workflow(client, project, payload, permissionMode="ask")
         session = start_task(client, task)
         commands = take(ctx.registry, node)
         if isolated:
@@ -142,3 +143,183 @@ def test_workflow_retries_only_isolated_step_once(monkeypatch, isolated):
         actions = activity(ctx, task)
         assert [item["recoveryAction"] for item in actions] == (["retry", "suggest"] if isolated else ["suggest"])
         assert "output" in actions[-1]["message"].lower()
+
+
+def test_cannot_enable_recovery_through_chat_service(monkeypatch):
+    with workflow_world(monkeypatch) as (_, client, _, _, project, _):
+        response = client.put(f"/api/v1/projects/{project['id']}/manager",
+            headers={"Authorization": "Bearer chat-test", "x-relay-user-id": project["ownerUserId"]},
+            json={"expectedVersion": project["version"], "taskRecoveryMode": "autonomous",
+                  "agent": {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"}})
+        assert response.status_code == 403
+
+
+@pytest.mark.parametrize("kind", ["approval", "budget", "question"])
+def test_waits_never_trigger_execution(setup_env, kind):
+    app, client, _, project, *_ = setup_env
+    ctx = app.state.context
+    project = bot(client, project, taskRecoveryMode="autonomous")
+    task = ctx.task_store.create_task({"title": "Build", "projectId": project["id"], "ownerUserId": project["ownerUserId"]})
+    question = {"kind": kind, "questionId": "ask", "inputQuestion": "Which environment?"}
+    ctx.task_store.update_task(task["id"], {"status": "waiting_for_human", "statusRequest": question})
+    tick(ctx)
+    assert ctx.task_store.get_task_record(task["id"])["waitingRequest"] == question
+    [item] = activity(ctx, task)
+    assert item["recoveryAction"] == "suggest"
+    assert {"approval": "approval", "budget": "budget", "question": "Which environment?"}[kind] in item["message"]
+
+
+@pytest.mark.parametrize("case", ["gate", "cancelled", "edited", "manual_retry", "multiple"])
+def test_parallel_step_recovery_defers_to_owner(monkeypatch, case):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        node = configure(app, node, payload)
+        project = bot(client, project, taskRecoveryMode="autonomous")
+        task, _ = task_workflow(client, project, payload, permissionMode="ask")
+        session = start_task(client, task)
+        first, sibling = take(ctx.registry, node)
+        finish(ctx.registry, node, sibling, {} if case == "multiple" else {"Design": "done"})
+        if case == "cancelled":
+            finish(ctx.registry, node, first, {}, type="run.cancelled", reason="Stopped")
+        else:
+            finish(ctx.registry, node, first, {})
+        if case == "edited":
+            ctx.task_store.update_task(task["id"], {"description": "New instructions"})
+        if case == "manual_retry":
+            current = ctx.session_store.get_session(session["id"])
+            response = client.post(f"/api/v1/threads/{session['id']}/workflow-decisions", json=decision(current, "retry"))
+            assert response.is_success
+            assert len(take(ctx.registry, node)) == 1
+        if case == "gate":
+            run = ctx.session_store.get_session(session["id"])["workflowRuns"][-1]
+            run["assignments"][0]["awaitApproval"] = True
+            assert not bot_retry_allowed(run, first["assignmentId"])
+            return
+        tick(ctx)
+        assert take(ctx.registry, node) == []
+        assert all(a["recoveryAction"] == "suggest" for a in activity(ctx, task))
+
+
+def test_suggests_compatible_project_agent_without_reassigning(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, _, _, project, payload):
+        ctx = app.state.context
+        project = bot(client, project)
+        source, other = payload["memberAgentIds"]
+        task = client.post("/api/v1/tasks", json={
+            "title": "Investigate", "projectId": project["id"], "assignedAgentId": source,
+        }).json()
+        record_dispatch_failure(ctx.task_store, task, code="agent_offline", message="Offline")
+        tick(ctx)
+        [suggestion] = activity(ctx, task)
+        assert ctx.agent_store.get_agent(other)["displayName"] in suggestion["message"]
+        assert ctx.task_store.get_task_record(task["id"])["assignedAgentId"] == source
+
+
+def test_recovery_lease_loss_and_duplicate_processing(setup_env):
+    app, client, _, project, *_ = setup_env
+    ctx = app.state.context
+    project = bot(client, project, taskRecoveryMode="autonomous", taskUpdatesEnabled=True)
+    task = ctx.task_store.create_task({"title": "Build", "projectId": project["id"],
+        "ownerUserId": project["ownerUserId"], "status": "assigned"})
+    record_dispatch_failure(ctx.task_store, task, code="configuration_pending", message="Pending")
+    worker = ReportWorker(ctx)
+    job = worker.store.take()
+    asyncio.run(worker.process({**job, "lease": "expired"}))
+    assert activity(ctx, task) == []
+    asyncio.run(worker.process(job))
+    asyncio.run(worker.process(job))
+    assert [item["recoveryAction"] for item in activity(ctx, task)] == ["retry"]
+    [report] = supervision.rows(ctx, reports)
+    assert "Retry queued" in report["body"]
+
+
+def test_later_parallel_failure_gets_updated_guidance(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        node = configure(app, node, payload)
+        project = bot(client, project)
+        task, _ = task_workflow(client, project, payload, permissionMode="ask")
+        start_task(client, task)
+        first, sibling = take(ctx.registry, node)
+        finish(ctx.registry, node, first, {})
+        tick(ctx)
+        finish(ctx.registry, node, sibling, {})
+        tick(ctx)
+        first_note, second_note = activity(ctx, task)
+        assert "Step 1" in first_note["message"] and "Steps 1, 2" in second_note["message"]
+
+
+@pytest.mark.parametrize("case", ["success", "yolo", "connections", "new_grant"])
+def test_recovery_respects_execution_permissions(monkeypatch, case):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        node = configure(app, node, payload)
+        project = bot(client, project, taskRecoveryMode="autonomous", taskUpdatesEnabled=True)
+        patch = {"permissionMode": "yolo" if case == "yolo" else "ask"}
+        task, _ = task_workflow(client, project, payload, **patch)
+        start_task(client, task)
+        first, sibling = take(ctx.registry, node)
+        finish(ctx.registry, node, sibling, {"Design": "preserved"})
+        finish(ctx.registry, node, first, {})
+        if case == "connections":
+            read = ctx.daemon_store.get_command
+            def with_grant(command_id):
+                record = read(command_id)
+                if command_id == first["id"]:
+                    record["command"]["connections"] = [{"id": "grant"}]
+                return record
+            monkeypatch.setattr(ctx.daemon_store, "get_command", with_grant)
+        if case == "new_grant":
+            monkeypatch.setattr(ctx.registry, "connection_grant_resolver", lambda *_: [{"id": "grant"}])
+        tick(ctx)
+        if case != "success":
+            assert not take(ctx.registry, node)
+            assert activity(ctx, task)[0]["recoveryAction"] == "suggest"
+            return
+        [retry] = take(ctx.registry, node)
+        finish(ctx.registry, node, retry, {"Design": "recovered"})
+        [synthesis] = take(ctx.registry, node)
+        assert "preserved" in synthesis["state"]["assignment_brief"]
+        assert "recovered" in synthesis["state"]["assignment_brief"]
+        assert "Retry queued" in supervision.rows(ctx, reports)[0]["body"]
+
+
+def test_pending_retry_update_is_dropped_after_owner_cancellation(setup_env):
+    from relay.api.chat.task_recovery import recover
+
+    app, client, _, project, *_ = setup_env
+    ctx = app.state.context
+    project = bot(client, project, taskRecoveryMode="autonomous", taskUpdatesEnabled=True)
+    task = ctx.task_store.create_task({"title": "Build", "projectId": project["id"],
+        "ownerUserId": project["ownerUserId"], "status": "assigned"})
+    record_dispatch_failure(ctx.task_store, task, code="configuration_pending", message="Pending")
+    worker = ReportWorker(ctx)
+    job = worker.store.take()
+    assert recover(ctx, job)
+    ctx.task_store.update_task(task["id"], {"status": "cancelled"})
+    asyncio.run(worker.process(job))
+    assert supervision.rows(ctx, reports)[0]["state"] == "skipped"
+
+
+def test_workflow_approval_stays_with_owner(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        project = bot(client, project, taskRecoveryMode="autonomous")
+        payload["workflowSteps"][0]["requiresApproval"] = True
+        task, _ = task_workflow(client, project, payload)
+        start_task(client, task)
+        tick(ctx)
+        assert not take(ctx.registry, node)
+        assert ctx.task_store.get_task_record(task["id"])["status"] == "waiting_for_human"
+        [suggestion] = activity(ctx, task)
+        assert "approval" in suggestion["message"].lower()
+
+
+def test_supervised_retry_keeps_its_private_update(setup_env):
+    ctx, project, task = supervision.private_task(setup_env)
+    bot(setup_env[1], project, taskRecoveryMode="autonomous")
+    ctx.task_store.update_task(task["id"], {"status": "assigned"})
+    record_dispatch_failure(ctx.task_store, task, code="agent_offline", message="Offline")
+    tick(ctx)
+    [report] = supervision.rows(ctx, reports)
+    assert "Retry queued" in report["body"]

@@ -471,7 +471,7 @@ def _normalize_project_patch(patch: dict[str, Any]) -> dict[str, Any]:
         "botAgentId",
         "botName",
         "botAgent",
-        "automationReportsEnabled", "taskUpdatesEnabled",
+        "automationReportsEnabled", "taskUpdatesEnabled", "taskRecoveryMode",
         "feishuIntegrationId",
         "telegramIntegrationId",
         "members",

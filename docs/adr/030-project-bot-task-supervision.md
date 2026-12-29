@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted for new Project Bot work.
+Accepted for new Project Bot work. [ADR-031](031-project-bot-task-recovery.md)
+supersedes the automatic retry restriction only for explicitly enabled Task recovery.
 
 ## Context
 

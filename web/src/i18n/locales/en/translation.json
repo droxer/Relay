@@ -3966,6 +3966,13 @@
     "toast_moved_other": "Moved {{count}} tasks to {{project}}."
   },
   "reports": {
+    "task_recovery": "Task recovery",
+    "recovery_notify": "Notify only",
+    "recovery_assisted": "Assisted recovery",
+    "recovery_autonomous": "Autonomous recovery",
+    "recovery_notify_hint": "Turn on Task updates to receive failure notices. No recovery actions.",
+    "recovery_assisted_hint": "Explain failures and suggest a fix. You decide whether to retry.",
+    "recovery_autonomous_hint": "Allow one retry per Task for a rejected start or an isolated Workflow step that asks for permissions. This can use an extra Agent run.",
     "task_updates": "Task updates",
     "task_updates_hint": "Ask the bot to report completed Tasks, failures and blockers in Relay. This uses Agent runs.",
     "title": "Notifications",

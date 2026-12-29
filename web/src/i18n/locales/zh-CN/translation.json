@@ -3870,6 +3870,13 @@
     "toast_moved_other": "已将 {{count}} 个任务移入 {{project}}。"
   },
   "reports": {
+    "task_recovery": "任务恢复",
+    "recovery_notify": "仅通知",
+    "recovery_assisted": "辅助恢复",
+    "recovery_autonomous": "自动恢复",
+    "recovery_notify_hint": "开启任务动态以接收失败通知。不会采取恢复操作。",
+    "recovery_assisted_hint": "解释失败原因并建议解决方法。由你决定是否重试。",
+    "recovery_autonomous_hint": "每个任务可自动重试一次未能启动的任务或需要询问权限的隔离工作流步骤。可能额外消耗一次智能体运行。",
     "task_updates": "任务动态",
     "task_updates_hint": "让机器人在 Relay 中报告任务完成、失败和受阻情况。这会消耗智能体运行次数。",
     "title": "通知",

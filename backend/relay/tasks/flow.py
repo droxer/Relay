@@ -187,7 +187,7 @@ def blocked_attention(event: dict[str, Any]) -> dict[str, Any]:
         "evidence": "recorded" if known_reason else "unknown",
         "observedAt": event["timestamp"],
     }
-    for key in ("sessionId", "runRequestId", "runId"):
+    for key in ("sessionId", "runRequestId", "runId", "workflowAssignmentId"):
         value = metadata.get(key)
         if isinstance(value, str) and value and len(value) <= 200:
             result[key] = value

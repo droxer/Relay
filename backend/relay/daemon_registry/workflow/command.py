@@ -13,6 +13,11 @@ from ...sessions.agent_state import initial_agent_state
 from .requests import is_final_workflow_step
 
 
+def isolated_retry_command(command: dict[str, Any]) -> bool:
+    return bool(command.get("workflowIsolation") and not command.get("connections")
+                and command.get("_permissionMode") != "yolo")
+
+
 def populate_workflow_command(
     command: dict[str, Any], run: dict[str, Any], *, index: int, task_goal: str,
 ) -> None:
@@ -46,6 +51,13 @@ def populate_workflow_command(
         manager = state.pop("project_manager", None)
         if manager:
             state["project_reader"] = manager
+    # Admission may be delayed. Recheck the actual command after grants resolve.
+    if not isolated_retry_command(command) and any(
+        item.get("actorBotId") and item["workflowStepId"] == step["workflowStepId"]
+        and item["workflowAttempt"] + 1 == step["workflowAttempt"]
+        for item in run.get("recoveryDecisions", [])
+    ):
+        raise ValueError("workflow_bot_retry_permissions_changed")
 
 
 def _snapshot_isolation(run: dict[str, Any], step: dict[str, Any], index: int) -> dict[str, Any]:

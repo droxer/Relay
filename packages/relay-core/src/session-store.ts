@@ -404,6 +404,7 @@ export interface WorkflowAttemptResult {
   commandId: string;
   timestamp: string;
   loopIteration?: number;
+  observedExit?: true;
   inputAssignmentIds?: string[];
   /** `question`: the step stopped to ask its owner; it reruns with the answer. */
   status: "succeeded" | "blocked" | "question";
@@ -438,6 +439,7 @@ export interface WorkflowDecisionRecord extends WorkflowAttemptBinding {
   /** The owner's answer to the step's question, on an `answer` decision. */
   answer?: string;
   actorUserId?: string;
+  actorBotId?: string;
   timestamp?: string;
 }
 
@@ -856,8 +858,11 @@ export type RelayEvent =
   | { id: string; type: "workflow.started"; sessionId: string; timestamp: string; assignments: WorkflowAssignment[]; actorUserId?: string; taskId?: string }
   | ({ id: string; type: "workflow.gate_decided"; sessionId: string; timestamp: string; kind: "approve" | "reject"; actorUserId: string } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_delivery"; sessionId: string; timestamp: string; delivery: "queued" | "running" } & WorkflowAttemptBinding)
-  | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true } & WorkflowAttemptBinding)
-  | ({ id: string; type: "workflow.recovery_decided"; sessionId: string; timestamp: string; kind: "retry" | "cancel" | "answer" | "rework"; answer?: string; redoStepId?: string; actorUserId: string } & WorkflowAttemptBinding)
+  | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true; observedExit?: boolean } & WorkflowAttemptBinding)
+  | ({ id: string; type: "workflow.recovery_decided"; sessionId: string; timestamp: string } & WorkflowAttemptBinding & (
+      | { kind: "retry" | "cancel" | "answer" | "rework"; answer?: string; redoStepId?: string; actorUserId: string }
+      | { kind: "retry"; actorBotId: string }
+    ))
   | ({ id: string; type: "workflow.interrupted"; sessionId: string; timestamp: string; actorUserId: string } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.admission_blocked"; sessionId: string; timestamp: string; reason: string } & WorkflowAttemptBinding);
 

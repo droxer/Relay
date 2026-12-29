@@ -37,11 +37,23 @@ def transition(before: dict[str, Any], task: dict[str, Any]) -> str | None:
     return None
 
 
-def task_update_enabled(project: dict[str, Any], task: dict[str, Any]) -> bool:
-    return bool(project.get("taskUpdatesEnabled") and project.get("botAgent") and project_bot_id(project)
+def task_bot_active(project: dict[str, Any], task: dict[str, Any]) -> bool:
+    return bool(project.get("botAgent") and project_bot_id(project)
                 and project.get("enabled", True) and not project.get("archivedAt")
                 and project["ownerUserId"] == task.get("ownerUserId") and project["id"] == task.get("projectId")
                 and not task.get("deletedAt") and not task.get("isRoutine") and not task.get("sourceRoutineId"))
+
+
+def task_update_enabled(project: dict[str, Any], task: dict[str, Any]) -> bool:
+    return bool(project.get("taskUpdatesEnabled") and task_bot_active(project, task))
+
+
+def recovery_trigger(task: dict[str, Any]) -> bool:
+    if task.get("status") == "waiting_for_human":
+        return bool(task.get("waitingRequest"))
+    return task.get("status") == "failed" or (
+        task.get("status") == "blocked" and (task.get("attention") or {}).get("source") in ("dispatch", "execution")
+    )
 
 
 def task_update_kind(task: dict[str, Any]) -> str | None:
@@ -63,13 +75,18 @@ def record_transition(conn: Any, before: dict[str, Any], task: dict[str, Any]) -
     if not task.get("isRoutine") and not task.get("sourceRoutineId"):
         kind = task_update_kind(task)
         review = task.get("supervision") and task.get("status") == "review" and before.get("status") != "review"
-        if review or (kind and (kind != task_update_kind(before) or
+        attempt = (task.get("attention") or {}).get("workflowAssignmentId")
+        new_failure = attempt and attempt != (before.get("attention") or {}).get("workflowAssignmentId")
+        if review or (kind and (kind != task_update_kind(before) or new_failure or
                      (kind == "attention" and before.get("waitingRequest") != task.get("waitingRequest")))):
             project = conn.scalar(select(projects.c.snapshot).where(projects.c.id == task["projectId"]))
-            if project and task_update_enabled(project, task):
+            if project and task_bot_active(project, task):
                 watch = current(conn, task, project)
-                if kind or watch:
-                    enqueue(conn, project, task, task, kind or "review", task_update=True, watch=watch)
+                mode = project.get("taskRecoveryMode", "assisted")
+                recover = recovery_trigger(task) and mode in ("assisted", "autonomous")
+                if recover or (project.get("taskUpdatesEnabled") and (kind or watch)):
+                    enqueue(conn, project, task, task, kind or "review", task_update=True, watch=watch,
+                            recovery_mode=mode if recover else None)
         return
     kind = transition(before, task)
     if not kind:
@@ -100,13 +117,20 @@ def active(project: dict[str, Any], routine: dict[str, Any]) -> bool:
 
 
 def enqueue(conn: Any, project: dict[str, Any], routine: dict[str, Any], task: dict[str, Any], kind: str, *,
-            task_update: bool = False, watch: dict[str, Any] | None = None) -> str:
+            task_update: bool = False, watch: dict[str, Any] | None = None,
+            recovery_mode: str | None = None) -> str:
     now = time.time()
     key = new_database_id()
     prefs = {} if task_update else routine.get("routineReporting") or {}
     fence = {"subscription": watch["subscription"], "sequence": watch["sequence"]} if watch else {}
     if watch and watch.get("advice"):
         fence.update(phase=watch["phase"], advice=watch["advice"])
+    if recovery_mode:
+        fence["recovery"] = {
+            "mode": recovery_mode, "sequence": task["eventCount"], "projectVersion": project["version"],
+            "notify": bool(project.get("taskUpdatesEnabled")),
+            "session": (task.get("attention") or {}).get("sessionId") or task.get("waitingSessionId"),
+        }
     skipped = kind == "done" and prefs.get("mode") == "exceptions"
     conn.execute(insert(reports).values(
         id=key, owner=project["ownerUserId"], project=project["id"], bot=project["botAgentId"],

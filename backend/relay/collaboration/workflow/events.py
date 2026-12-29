@@ -200,6 +200,7 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
         **{key: assignment[key] for key in ("workflowStepId", "workflowAttempt", "assignmentId")},
         "runId": evidence["runId"], "commandId": evidence["commandId"], **loop_fields,
         "timestamp": event["timestamp"], **result,
+        **({"observedExit": True} if event.get("observedExit") and result["status"] == "blocked" else {}),
         **({"nextSteps": next_steps} if next_steps else {}),
     })
     updated["revision"] += 1
@@ -256,9 +257,30 @@ def _apply_retry_profile(run: dict[str, Any], event: dict[str, Any]) -> None:
         item.update(model)
 
 
+def bot_retry_allowed(run: dict[str, Any], assignment_id: str) -> bool:
+    """Only a first, isolated attempt with an observed terminal result can be repeated."""
+    if (run["status"] != "blocked" or not run.get("taskId")
+            or list(run.get("parallelSteps", {}).values()).count("blocked") != 1
+            or any(state in ("awaiting_input", "awaiting_approval") for state in run["parallelSteps"].values())):
+        return False
+    step = run["assignments"][run["currentIndex"]]
+    if (step["assignmentId"] != assignment_id or not step.get("workflowReadOnly") or step["awaitApproval"]
+            or step.get("verificationCheck") or step["workflowAttempt"] != 1
+            or any(item.get("actorBotId") for item in run.get("recoveryDecisions", []))):
+        return False
+    return any(item["assignmentId"] == assignment_id and item["status"] == "blocked" and item.get("observedExit")
+               and item.get("reason") in ("workflow_execution_failed", "workflow_outputs_required",
+                                          "workflow_result_missing", "workflow_result_incomplete")
+               for item in run.get("attemptResults", []))
+
+
 def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, Any]) -> None:
     current = current_workflow_attempt(session, event)
-    if not event.get("actorUserId") or event["actorUserId"] != session.get("ownerUserId"):
+    if event.get("actorBotId"):
+        if (event.get("actorUserId") or event.get("kind") != "retry" or "retryProfile" in event
+                or not session.get("projectId") or not bot_retry_allowed(current, event["assignmentId"])):
+            raise ValueError("workflow_bot_retry_invalid")
+    elif not event.get("actorUserId") or event["actorUserId"] != session.get("ownerUserId"):
         raise ValueError("workflow_owner_required")
     updated = deepcopy(current)
     if event["kind"] == "retry" and "retryProfile" in event:

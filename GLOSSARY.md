@@ -611,6 +611,13 @@ or started. It can request a milestone from the active Agent, review
 results and identify affected dependents. The subscription belongs to
 the current bot within one Project and grants no execution authority.
 
+**Task recovery**:
+How a private Project Bot responds to a failed Task or Workflow step,
+including work started by the owner. Assisted recovery records guidance
+in Task history. Autonomous recovery also permits one eligible retry per
+Task. Notify only leaves reporting to Task updates. Automations have
+separate failure handling.
+
 **Milestone**:
 A short progress report from a Task’s executing Agent to its supervising
 Project Bot. It can answer a pending question. Verification and owner

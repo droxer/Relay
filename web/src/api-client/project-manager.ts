@@ -1,4 +1,4 @@
-import type { CreateAgentInput } from "../types";
+import type { CreateAgentInput, ProjectRecord } from "../types";
 import { apiJson } from "./client";
 import type { AppliedManagerProposal, ApplyManagerInput, ManagerProposal, ProjectManagerResponse } from "../domain-types/project-manager";
 
@@ -26,8 +26,8 @@ export function channelOptions(id: string, provider: "feishu" | "telegram", sign
 }> {
   return apiJson(`/${provider}/projects/${encodeURIComponent(id)}`, { signal });
 }
-export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number, feishuIntegrationId?: string | null, telegramIntegrationId?: string | null, automationReportsEnabled?: boolean, taskUpdatesEnabled?: boolean): Promise<ProjectManagerResponse> {
-  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled } });
+export function saveProjectBot(id: string, agent: CreateAgentInput | null, expectedVersion: number, feishuIntegrationId?: string | null, telegramIntegrationId?: string | null, automationReportsEnabled?: boolean, taskUpdatesEnabled?: boolean, taskRecoveryMode?: ProjectRecord["taskRecoveryMode"]): Promise<ProjectManagerResponse> {
+  return apiJson(path(id), { method: "PUT", body: { agent, expectedVersion, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled, taskRecoveryMode } });
 }
 /** Starts a new Project Conversation with the current bot as its first Agent. */
 export function openProjectLeadConversation(id: string): Promise<{ threadId: string; agentId: string }> {

@@ -441,6 +441,36 @@ or approval is tracked separately. The bot can identify dependent Tasks
 that are ready for normal scheduling. Backlog Tasks still need assignment,
 and required approvals remain with the owner.
 
+## Task recovery
+
+Open **Manage** for the Project Bot and choose **Task recovery**. The setting
+covers new failures in ordinary Project Tasks, including Tasks you started
+yourself. It also covers individual Workflow steps. Automations keep their
+own failure handling.
+
+| Mode | What happens |
+| --- | --- |
+| Notify only | Turn on **Task updates** for private notices. The bot adds no recovery guidance and never retries. |
+| Assisted recovery (default) | The bot writes a suggested next step in Task history. You decide whether to retry or reassign. |
+| Autonomous recovery | The bot can queue one eligible retry per Task. This can use an extra Agent run. Other failures get guidance. |
+
+Relay can retry a rejected start when the Agent was offline or its
+configuration was pending and execution never began. It can also retry a
+failed read-only step in an isolated parallel Workflow when Relay saw the
+attempt end. The step must ask for permissions, have no Service Connection
+grants and require no approval or verification. Successful steps keep their
+results. If another step is blocked or a question is pending, you decide
+what to do next.
+
+For example, if one of two investigation steps returns no required output,
+the bot can retry that step and keep the other result for synthesis. If the
+retry fails, check the step report in the original Thread before trying again.
+The bot can suggest another Project Agent and list affected Tasks. It never
+reassigns work, answers a question, approves a step or accepts a result.
+
+**Task updates** also sends the guidance privately. Turning off updates
+leaves recovery and Task history available.
+
 ## Task updates
 
 Turn on **Task updates** in Project Bot settings to receive a private update
