@@ -3872,6 +3872,13 @@
     "toast_moved_other": "已將 {{count}} 個任務移入 {{project}}。"
   },
   "reports": {
+    "task_recovery": "任務復原",
+    "recovery_notify": "僅通知",
+    "recovery_assisted": "輔助復原",
+    "recovery_autonomous": "自動復原",
+    "recovery_notify_hint": "開啟任務動態以接收失敗通知。不會採取復原操作。",
+    "recovery_assisted_hint": "說明失敗原因並建議解決方法。由你決定是否重試。",
+    "recovery_autonomous_hint": "每個任務可自動重試一次未能啟動的任務或隔離的工作流程步驟。啟用完全存取後，步驟不會自動重試。重試可能額外消耗一次代理程式執行。",
     "task_updates": "任務動態",
     "task_updates_hint": "讓機器人在 Relay 中報告任務完成、失敗和受阻情況。這會消耗代理程式執行次數。",
     "title": "通知",

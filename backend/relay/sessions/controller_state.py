@@ -113,7 +113,7 @@ class SessionControllerState:
                 payload["attention"] = {
                     "code": extras.get("code", "unknown"),
                     "source": "execution",
-                    **{key: extras[key] for key in ("sessionId", "runId") if extras.get(key)},
+                    **{key: extras[key] for key in ("sessionId", "runId", "workflowAssignmentId") if extras.get(key)},
                     **({"runRequestId": execution_owner["requestId"]}
                        if execution_owner else {}),
                 }

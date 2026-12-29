@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 from ...automations.reporting import clean
 from ...core.user_preferences import UserLanguage
 from ...persistence.engine import store_transaction
-from ...persistence.reporting.outbox import enqueue, task_update_enabled
+from ...persistence.reporting.outbox import enqueue, notice_only, task_update_enabled, task_update_kind
 from ...persistence.reporting.supervision import CHECK_SECONDS, WATCH, current
 from ...persistence.tables.reports import supervision as inbox
 from ...tasks.review import task_review
@@ -16,18 +16,27 @@ from ...tasks.review import task_review
 QUESTION = "What milestone have you reached, what evidence supports it, and what is blocking the next step?"
 
 
-def impact(ctx: Any, task: dict[str, Any], *, language: UserLanguage = "en") -> str:
-    """The scheduler alone starts assigned dependents after all prerequisites clear."""
+def project_dependents(ctx: Any, task: dict[str, Any]) -> tuple[int, list[dict[str, Any]]]:
+    """Count live edges and inspect up to 20 Tasks within the same owner and Project."""
     ids = ctx.task_store.task_dependents(task["id"])
     if not ids:
+        return 0, []
+    children = ctx.task_store.prerequisite_summaries(task["ownerUserId"], ids[:20])
+    return len(ids), [child for child in children
+                      if str(child.get("projectId")) == task["projectId"]
+                      and str(child.get("ownerUserId")) == task["ownerUserId"]]
+
+
+def impact(ctx: Any, task: dict[str, Any], *, language: UserLanguage = "en") -> str:
+    """The scheduler alone starts assigned dependents after all prerequisites clear."""
+    count, children = project_dependents(ctx, task)
+    if not count:
         return ""
-    waiting = ctx.task_store.open_prerequisites_for(ids[:20])
+    waiting = ctx.task_store.open_prerequisites_for([str(child["id"]) for child in children])
     ready = []
     backlog = []
-    for child in ctx.task_store.prerequisite_summaries(task["ownerUserId"], ids[:20]):
-        key = str(child["id"])
-        if (str(child.get("projectId")) != task["projectId"] or str(child.get("ownerUserId")) != task["ownerUserId"]
-                or waiting.get(key)):
+    for child in children:
+        if waiting.get(str(child["id"])):
             continue
         if child["status"] in ("assigned", "queued"):
             ready.append(f'#{child.get("number")}')
@@ -35,7 +44,7 @@ def impact(ctx: Any, task: dict[str, Any], *, language: UserLanguage = "en") -> 
             backlog.append(f'#{child["number"]}')
     if language != "en":
         simplified = language == "zh-CN"
-        message = f"有 {len(ids)} 项后续任务。" if simplified else f"有 {len(ids)} 項後續任務。"
+        message = f"有 {count} 项后续任务。" if simplified else f"有 {count} 項後續任務。"
         if ready:
             numbers = "、".join(ready)
             message += (f"{numbers} 的前置任务均已完成，仍按原规则调度和审批。" if simplified
@@ -45,7 +54,7 @@ def impact(ctx: Any, task: dict[str, Any], *, language: UserLanguage = "en") -> 
             message += (f"{numbers} 的前置任务均已完成。请核对分工，决定是否启动。" if simplified
                         else f"{numbers} 的前置任務均已完成。請核對分工，決定是否啟動。")
         return message
-    message = f"{len(ids)} dependent Task(s)."
+    message = f"{count} dependent Task(s)."
     if ready:
         message += " Prerequisites clear for " + ", ".join(ready) + ". Normal dispatch and approval rules apply."
     if backlog:
@@ -166,6 +175,10 @@ def reconcile(ctx: Any) -> None:
                     conn.execute(update(inbox).where(fence).values(due=now + CHECK_SECONDS))
                 continue
             phase, advice, question = assess(ctx, task, watch)
+            if notice_only(project, task_update_kind(task) or phase) or (
+                phase in ("offline", "unconfirmed") and notice_only(project, "delayed")
+            ):
+                advice = ""
             due = now + CHECK_SECONDS if task["status"] in WATCH else None
             with store_transaction(engine) as conn:
                 if not conn.execute(update(inbox).where(fence).values(

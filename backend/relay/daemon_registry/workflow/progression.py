@@ -109,6 +109,14 @@ class WorkflowProgressionMixin(RegistryState):
         self._close_terminal_session_agent(event)
         session = self.store.append_event(sid, relay_event("workflow.step_finished", sid, {
             **binding, "expectedRevision": run["revision"], "terminalEvent": event, "reportDiagnostics": True,
+            # A preflight rejection also emits run.failed. Only run.executing
+            # advances this assignment's delivery from queued to running.
+            "observedExit": (
+                run.get("parallelDelivery", {}).get(binding["assignmentId"]) == "running"
+                and event["type"] in ("run.completed", "run.failed")
+                and not (event.get("_deliveryLost") or event.get("_requireUndelivered") or event.get("runtimeInputUnconfirmed"))
+                and not str(event.get("error", "")).startswith("Daemon lost agent output:")
+            ),
         }), hydrate_events=False)
         self.daemon_store.update_run_request_if_claimed(
             request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim, {"status": "completed", **CLEARED_RUN_CURSOR},

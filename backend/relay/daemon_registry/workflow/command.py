@@ -9,12 +9,20 @@ from ...collaboration.workflow.brief import workflow_step_brief
 from ...collaboration.workflow.parallel import workflow_review_attempt
 from ...core.team_workflows import REVIEW_VERDICT
 from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
+from ...core.permission_requests import effective_permission_mode
 from ...sessions.agent_state import initial_agent_state
 from .requests import is_final_workflow_step
 
 
+def isolated_retry_command(session: dict[str, Any], command: dict[str, Any]) -> bool:
+    """Reject elevated commands and live Thread overrides, including after a capacity wait."""
+    return bool(command.get("workflowIsolation") and not command.get("connections")
+                and command.get("_permissionMode") != "yolo" and effective_permission_mode(session, command) == "ask"
+                and not session.get("permissionRequests") and not session.get("permissionDecisions"))
+
+
 def populate_workflow_command(
-    command: dict[str, Any], run: dict[str, Any], *, index: int, task_goal: str,
+    command: dict[str, Any], run: dict[str, Any], *, session: dict[str, Any], index: int, task_goal: str,
 ) -> None:
     step = run["assignments"][index]
     # Workflow requests bypass the generic intake that supplies AgentState defaults.
@@ -46,6 +54,13 @@ def populate_workflow_command(
         manager = state.pop("project_manager", None)
         if manager:
             state["project_reader"] = manager
+    # Admission may be delayed. Recheck the actual command after grants resolve.
+    if not isolated_retry_command(session, command) and any(
+        item.get("actorBotId") and item["workflowStepId"] == step["workflowStepId"]
+        and item["workflowAttempt"] + 1 == step["workflowAttempt"]
+        for item in run.get("recoveryDecisions", [])
+    ):
+        raise ValueError("workflow_bot_retry_permissions_changed")
 
 
 def _snapshot_isolation(run: dict[str, Any], step: dict[str, Any], index: int) -> dict[str, Any]:

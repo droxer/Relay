@@ -212,7 +212,7 @@ for (const width of [390, 1440]) {
         writes.push(input);
         const bot = input.agent && { ...input.agent, id: "private", enabled: true, modelPolicy: {}, availability: "ready", placements: [] };
         Object.assign(project, {
-          version: project.version + 1, taskUpdatesEnabled: Boolean(bot && input.taskUpdatesEnabled), botAgent: bot, botName: bot?.displayName, botAgentId: bot?.id ?? null,
+          version: project.version + 1, taskRecoveryMode: input.taskRecoveryMode, taskUpdatesEnabled: Boolean(bot && input.taskUpdatesEnabled), botAgent: bot, botName: bot?.displayName, botAgentId: bot?.id ?? null,
           members: bot ? [{ agentId: bot.id, enabled: true, role: bot.defaultRole, projectManager: true }] : [],
         });
         json = { project, manager: { candidates: [] }, proposals: [] };
@@ -230,6 +230,8 @@ for (const width of [390, 1440]) {
     for (const toggle of await toggles.all()) await expect(toggle).toHaveCSS("display", "flex");
     const updates = page.getByRole("switch", { name: "Task updates" });
     await expect(updates).not.toBeChecked();
+    const recovery = page.getByRole("combobox", { name: "Task recovery" });
+    await expect(recovery).toContainText("Assisted recovery");
     const icons = page.getByRole("radio", { name: /Robot avatar/ });
     await expect(icons).toHaveCount(6);
     await icons.nth(2).click();
@@ -241,12 +243,16 @@ for (const width of [390, 1440]) {
     await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-03.svg");
     await expect(line).toContainText("Private");
     await expect(line.getByRole("link")).toHaveCount(0);
-    expect(writes[0]).toMatchObject({ expectedVersion: 1, taskUpdatesEnabled: false, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
+    expect(writes[0]).toMatchObject({ expectedVersion: 1, taskRecoveryMode: "assisted", taskUpdatesEnabled: false, agent: { displayName: "Atlas", executorKind: "codex", defaultRole: "planner" } });
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`project-bot-dashboard-${width}.png`) });
     const edit = line.getByRole("button", { name: "Manage" });
     await edit.click();
     await expect(name).toHaveValue("Atlas");
     await expect(icons.nth(2)).toBeChecked();
+    await recovery.click();
+    await page.getByRole("option", { name: "Autonomous recovery" }).click();
+    await expect(page.getByText("Full access disables step retries.", { exact: false })).toBeVisible();
+    await expect(save).toBeEnabled();
     await icons.nth(4).click();
     await updates.click();
     await name.fill("Atlas II");
@@ -254,7 +260,8 @@ for (const width of [390, 1440]) {
     await expect(line).toContainText("@Atlas II");
     await expect(line.locator("img")).toHaveAttribute("src", "/avatars/project-bots/robot-05.svg");
     await edit.click();
-    expect(writes[1]).toMatchObject({ taskUpdatesEnabled: true });
+    expect(writes[1]).toMatchObject({ taskUpdatesEnabled: true, taskRecoveryMode: "autonomous" });
+    await expect(recovery).toContainText("Autonomous recovery");
     await expect(updates).toBeChecked();
     await page.getByRole("button", { name: "Delete bot" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete bot" }).click();

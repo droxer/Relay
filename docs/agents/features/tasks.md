@@ -20,5 +20,7 @@
   disables it), `RELAY_TASK_SCHEDULER_INTERVAL_SECONDS` (default `10`),
   `RELAY_TASK_SCHEDULER_MAX_DISPATCHES` (default `5`), and
   `RELAY_TASK_SCHEDULER_TIMEZONE` (IANA name for routine due dates; defaults to
-  server-local). Failed dispatches block immediately and require manual retry;
-  `RELAY_TASK_DISPATCH_MAX_FAILURES` is no longer used.
+  server-local). Failed dispatches block immediately. The owner retries them
+  manually unless [Task recovery](../../adr/031-project-bot-task-recovery.md)
+  permits a single retry of a rejected start. `RELAY_TASK_DISPATCH_MAX_FAILURES`
+  is no longer used.

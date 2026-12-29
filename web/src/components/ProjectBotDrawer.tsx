@@ -58,9 +58,11 @@ export function ProjectBotDrawer({
   const feishu = useProjectChannel("feishu", initial);
   const telegram = useProjectChannel("telegram", initial);
   const channels = [feishu, telegram];
+  const [recovery, setRecovery] = useState(initial.taskRecoveryMode ?? "assisted");
   const [taskUpdates, setTaskUpdates] = useState(initial.taskUpdatesEnabled ?? false);
   const [reporting, setReporting] = useState(initial.automationReportsEnabled ?? true);
-  const channelChanged = taskUpdates !== (initial.taskUpdatesEnabled ?? false)
+  const channelChanged = recovery !== (initial.taskRecoveryMode ?? "assisted")
+    || taskUpdates !== (initial.taskUpdatesEnabled ?? false)
     || feishu.changed || telegram.changed || reporting !== (initial.automationReportsEnabled ?? true);
   const isLoading = feishu.isLoading || telegram.isLoading;
   const errorMessage = feishu.errorMessage ?? telegram.errorMessage;
@@ -128,6 +130,7 @@ export function ProjectBotDrawer({
       telegramIntegrationId: telegram.value,
       automationReportsEnabled: reporting,
       taskUpdatesEnabled: taskUpdates,
+      taskRecoveryMode: agent ? recovery : undefined,
     });
     if (!agent) onClose();
   }
@@ -135,6 +138,20 @@ export function ProjectBotDrawer({
   const settings = <>
     <p className="adm-form-hint">{t("project_manager.bot_hint")}</p>
     {channelField}
+    <Field label={t("reports.task_recovery")} wrapper="div" hint={t(`reports.recovery_${recovery}_hint`)}>
+      <Select value={recovery} disabled={mutation.isPending} onValueChange={(value) => {
+        if (value === "notify" || value === "assisted" || value === "autonomous") setRecovery(value);
+      }}>
+        <SelectTrigger aria-label={t("reports.task_recovery")}>
+          <SelectValue>{t(`reports.recovery_${recovery}`)}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {(["notify", "assisted", "autonomous"] as const).map((mode) => (
+            <SelectItem key={mode} value={mode}>{t(`reports.recovery_${mode}`)}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
     <div className="routine-toggle">
       <span className="routine-toggle-text label-stack">
         {t("reports.task_updates")}

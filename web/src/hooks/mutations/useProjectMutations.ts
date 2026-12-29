@@ -17,7 +17,7 @@ import { useDialogs } from "../../components/ui/DialogProvider";
 import { projectCleanupNotice, projectDeleteBlockingThreadId, projectDeleteErrorMessage } from "../../lib/projectDeletion";
 import { removeThreadDetail, THREAD_DETAIL_KEY } from "../../lib/threadDetailQuery";
 import { threadLabel } from "../../lib/threads";
-import type { ApplySetupTasksInput, CreateAgentInput, CreateProjectInput, ProjectIndexRow, ProjectListItem, ProjectRecord, RelaySession, RelayTask, RelayTaskSummary, StartProjectSetupInput, UpdateProjectInput } from "../../types";
+import type { ApplySetupTasksInput, CreateProjectInput, ProjectIndexRow, ProjectListItem, ProjectRecord, RelaySession, RelayTask, RelayTaskSummary, StartProjectSetupInput, UpdateProjectInput } from "../../types";
 import { PROJECT_DIRECTORY_ENTRY_QUERY_KEY, PROJECT_INDEX_QUERY_KEY, PROJECT_RECORD_QUERY_KEY } from "../projectQueries";
 import { useMutationError } from "../useMutationError";
 import { PROJECTS_QUERY_KEY, SESSIONS_QUERY_KEY, TASKS_QUERY_KEY } from "../useRelayData";
@@ -108,9 +108,7 @@ export function useSetProjectBotMutation() {
     reportMutationError(context, error, t(messageKey));
   };
   return useMutation({
-    mutationFn: ({ id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled }: {
-      id: string; agent: CreateAgentInput | null; version: number; feishuIntegrationId?: string | null; telegramIntegrationId?: string | null; automationReportsEnabled?: boolean; taskUpdatesEnabled?: boolean;
-    }) => saveProjectBot(id, agent, version, feishuIntegrationId, telegramIntegrationId, automationReportsEnabled, taskUpdatesEnabled),
+    mutationFn: saveProjectBot,
     onSuccess: async (result) => {
       await queryClient.cancelQueries({ queryKey: PROJECTS_QUERY_KEY });
       cacheProject(queryClient, result.project);

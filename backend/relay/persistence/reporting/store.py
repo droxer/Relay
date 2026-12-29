@@ -51,7 +51,15 @@ def skip(conn: Any, job: dict[str, Any], reason: str) -> None:
 
 
 def locked(conn: Any, job: dict[str, Any]) -> bool:
-    return bool(conn.scalar(select(reports.c.id).where(matches(job)).with_for_update()))
+    # The lease can outlive recovery and private publication. A second copy
+    # of the same claim must not repeat either completed phase.
+    query = select(reports.c.id).where(matches(job))
+    if not job.get("body"):
+        query = query.where(reports.c.body.is_(None))
+    details = job["details"]
+    if details.get("recovery") and not details.get("recoverySequence"):
+        query = query.where(reports.c.details["recoverySequence"].as_integer().is_(None))
+    return bool(conn.scalar(query.with_for_update()))
 
 
 def preceding(conn: Any, job: dict[str, Any]) -> list[str]:

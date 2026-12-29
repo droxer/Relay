@@ -19,7 +19,7 @@ from ...persistence.project.store import ChannelBindingConflict, ProjectVersionC
 from ...persistence.sql import names_no_uuid_row
 from ...daemon_registry.records import DeletedDaemonNodeError
 from ...chat.project_bots import choices
-from ..actors import bearer_token, request_actor
+from ..actors import bearer_token, chat_service_user_header, request_actor
 from ..bodies import JsonBodyDep
 from ..deps import AppContextDep
 from ..tasks.payloads import request_reader
@@ -89,6 +89,11 @@ def get_thread_proposals(
 @router.put("/projects/{project_id}/manager")
 def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep) -> dict[str, Any]:
     project = _owned(ctx, request, project_id, writable=True)
+    if "taskRecoveryMode" in _request_body:
+        if chat_service_user_header(request):
+            raise HTTPException(403, "project_owner_session_required")
+        if "agent" not in _request_body:
+            raise HTTPException(400, "project_task_recovery_invalid")
     version = _request_body.get("expectedVersion")
     if not isinstance(version, int) or isinstance(version, bool):
         raise HTTPException(400, "project_expected_version_required")
@@ -97,6 +102,10 @@ def set_manager(project_id: str, request: Request, ctx: AppContextDep, *, _reque
             if "agentId" in _request_body:
                 raise ManagerError("project_bot_invalid", 400)
             patch = private_bot_patch(ctx, project, _request_body["agent"])
+            mode = _request_body.get("taskRecoveryMode", project.get("taskRecoveryMode", "assisted"))
+            if mode not in ("notify", "assisted", "autonomous"):
+                raise ManagerError("project_task_recovery_invalid", 400)
+            patch["taskRecoveryMode"] = mode if patch["botAgent"] else "assisted"
             if not patch["botAgent"]:
                 patch["automationReportsEnabled"] = False
             elif "automationReportsEnabled" in _request_body:
