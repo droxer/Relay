@@ -275,8 +275,19 @@ it("enables typographic mention ink for parsed mentions and pauses it during IME
 it.each(["delegate", "handoff"] as const)("sends a single @ %s action and keeps a rejected draft", async kind => {
   const onSend = vi.fn(async () => false);
   const { field } = setup({ sessionId: "s", requesterId: "a1", onSend });
+  const wrap = field.closest(".composer-input-wrap");
   fireEvent.change(field, { target: { value: "@Alan check" } });
-  await userEvent.click(screen.getByRole("button", { name: "delegation.action_" + kind }));
+  expect(wrap?.hasAttribute("data-mention-action")).toBe(false);
+  await userEvent.click(await screen.findByRole("button", { name: "delegation.action_" + kind }));
+  expect(wrap?.getAttribute("data-mention-action")).toBe(kind);
+  expect(wrap?.querySelector(".mention-route-pill")?.textContent).toBe(
+    kind === "delegate" ? "Alan ⇄ Ada" : "Ada → Alan",
+  );
+  const chipLabel = kind === "delegate" ? "delegation.return_to" : "delegation.no_return";
+  expect((await screen.findByText(chipLabel)).textContent).toBe(chipLabel);
+  expect(wrap?.querySelector(`[data-mention-send="${kind}"]`)?.textContent).toBe(
+    "delegation.action_" + kind,
+  );
   await userEvent.keyboard("{Enter}");
   expect(onSend).toHaveBeenCalledWith(undefined, undefined, {
     mentionAction: { kind, targetId: "a2", requesterId: "a1", sessionId: "s" },
@@ -284,14 +295,18 @@ it.each(["delegate", "handoff"] as const)("sends a single @ %s action and keeps 
   expect(field.value).toBe("@Alan check");
   fireEvent.change(field, { target: { value: "@Alan @Ada check" } });
   expect(screen.queryByRole("group", { name: "delegation.mode" })).toBeNull();
+  expect(wrap?.hasAttribute("data-mention-action")).toBe(false);
   await userEvent.click(screen.getByRole("button", { name: "composer.send" }));
   expect(onSend).toHaveBeenLastCalledWith(undefined, undefined, {});
 });
 
-it("does not offer delegation to a restricted target", () => {
+it("does not offer delegation to a restricted target", async () => {
   const { field } = setup({ sessionId: "s", requesterId: "a1", logicalAgents: AGENTS.map(agent => ({ ...agent, delegationAgentIds: [] })) });
   fireEvent.change(field, { target: { value: "@Alan check" } });
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "delegation.action_delegate" }).disabled).toBe(true);
+  const delegateBtn = await screen.findByRole<HTMLButtonElement>("button", { name: "delegation.action_delegate" });
+  expect(delegateBtn.disabled).toBe(true);
+  expect(delegateBtn.title).toBe("delegation.target_restricted");
+  expect(screen.getByRole("status").textContent).toContain("delegation.no_delegation_short");
 });
 
 

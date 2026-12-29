@@ -17,6 +17,8 @@ import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import { sendShortcutLabel } from "../../lib/sendShortcut";
 import {
   ActionAdd,
+  ActionHandoff,
+  ActionRoute,
   ActionSend,
   ComposerStop,
   ICON,
@@ -77,6 +79,8 @@ export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; re
 export type ComposerDispatchOptions = { toProjectBot?: boolean; summaryOfRoundId?: string; replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog").then(m => ({ default: m.CreateAgentDialog })));
+const ComposerMentionActions = lazy(() => import("./ComposerMentionActions"));
+const ComposerMentionFooterChip = lazy(() => import("./ComposerMentionActions").then(m => ({ default: m.ComposerMentionFooterChip })));
 
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
@@ -564,24 +568,33 @@ const ComposerView = forwardRef<ComposerHandle, {
           ) : null)}
         </div>
       ) : null}
-      <div className="composer-input-wrap" data-running={running || undefined}>
+      <div
+        className="composer-input-wrap"
+        data-running={running || undefined}
+        data-mention-action={action?.kind}
+        data-mention-warning={action && imageInput.images.length > 0 ? "" : undefined}
+      >
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
           {singleTarget && requesterId && sessionId && (!running || action) ? (
-            <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
-              {(["direct", "delegate", "handoff"] as const).map(kind => (
-                <button key={kind} type="button" aria-pressed={(action?.kind ?? "direct") === kind}
-                  disabled={sendPending || (kind === "delegate" && !canDelegate)}
-                  onClick={() => {
-                    setAction(kind === "direct" ? null : { kind, requesterId, sessionId, targetId: singleTarget });
-                    textareaRef.current?.focus();
-                  }}>
-                  {t(`delegation.action_${kind}`)}
-                </button>
-              ))}
-              {action ? <span role="status">{t(imageInput.images.length ? "delegation.text_only" : `delegation.hint_${action.kind}`,
-                { requester: requester?.displayName, target: targetRole ? `${targetName} (${targetRole})` : targetName })}</span> : null}
-            </div>
+            <Suspense fallback={null}>
+              <ComposerMentionActions
+                action={action}
+                canDelegate={Boolean(canDelegate)}
+                hasImages={imageInput.images.length > 0}
+                requesterId={requesterId}
+                requesterName={requester?.displayName ?? t("delegation.requester")}
+                sendPending={sendPending}
+                sessionId={sessionId}
+                targetId={singleTarget}
+                targetName={targetName}
+                targetRole={targetRole}
+                onSelect={(next) => {
+                  setAction(next);
+                  textareaRef.current?.focus();
+                }}
+              />
+            </Suspense>
           ) : null}
           <MentionPopup matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
@@ -711,26 +724,42 @@ const ComposerView = forwardRef<ComposerHandle, {
                   onChange={onPermissionModeChange}
                 />
               ) : null}
+              {!running && !groupNames && action ? (
+                <Suspense fallback={null}>
+                  <ComposerMentionFooterChip
+                    kind={action.kind}
+                    requesterName={requester?.displayName ?? t("delegation.requester")}
+                  />
+                </Suspense>
+              ) : null}
             </div>
             {/* Keep one element mounted across Send and Stop so focus survives.
                 Group chat labels both actions beside the recipient list. */}
             <Button variant="default"
               type={running ? "button" : "submit"}
+              data-mention-send={!running && !groupNames && action ? action.kind : undefined}
               className={running
                 ? "send-button send-button-cancel h-(--control-h-sm) w-auto px-3"
-                : groupNames ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
+                : groupNames || action ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
                 : "send-button h-(--control-h-sm) w-(--control-h-sm) px-0"}
               disabled={!running && (sendPending || cannotSend)}
               onClick={running ? onCancelRun : undefined}
               aria-busy={sendPending || undefined}
-              aria-label={running ? undefined : sendPending ? t("composer.sending") : t("composer.send")}
+              aria-label={running ? undefined : sendPending ? t("composer.sending") : action && !groupNames ? undefined : t("composer.send")}
               tooltip={running
                 ? t(onQueue ? "queue.stop_hint" : "composer.cancel_run")
                 : parsed.blocked
                   ? t("composer.mention_blocked")
                   : sendShortcutTitle}
             >
-              {groupNames && !running ? t("composer.send") : (
+              {groupNames && !running ? t("composer.send") : action && !running ? (
+                <>
+                  {action.kind === "delegate"
+                    ? <ActionRoute size={ICON.sm} aria-hidden="true" />
+                    : <ActionHandoff size={ICON.sm} aria-hidden="true" />}
+                  <span>{t(`delegation.action_${action.kind}`)}</span>
+                </>
+              ) : (
                 <span className="send-button-icon" key={running ? "stop" : "send"}>
                   {running ? <ComposerStop size={ICON.sm} /> : <ActionSend size={ICON.md} />}
                 </span>
