@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/features/thread-task-status.css";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { LifecycleMarker } from "../lib/taskThreadLifecycle";
