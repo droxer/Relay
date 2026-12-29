@@ -148,7 +148,7 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  padding: 2px var(--sp-2);
+  padding: var(--sp-0-5) var(--sp-2);
   border: var(--stroke-w) solid var(--line-1);
   border-radius: var(--r-full);
   background: var(--control-fill);
@@ -178,11 +178,11 @@
 }
 
 .mention-actions-copy {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-3);
 }
 
 .mention-actions-copy[data-tone="warn"] {
@@ -213,14 +213,6 @@
 .mention-footer-chip[data-kind="handoff"] {
   background: color-mix(in srgb, var(--ink-1) 9%, transparent);
   color: var(--ink-1);
-}
-
-.send-button.send-button-mention {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1-5);
-  border-radius: var(--r-2);
-  font: var(--type-label-strong);
 }
 
 .send-button.send-button-mention[data-mention-send="delegate"]:not(:disabled) {

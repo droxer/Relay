@@ -774,7 +774,7 @@ const ComposerView = forwardRef<ComposerHandle, {
               className={running
                 ? "send-button send-button-cancel h-(--control-h-sm) w-auto px-3"
                 : groupNames ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
-                : action ? "send-button send-button-mention h-(--control-h-sm) w-auto px-3"
+                : action ? "send-button send-button-group send-button-mention h-(--control-h-sm) w-auto px-3"
                 : "send-button h-(--control-h-sm) w-(--control-h-sm) px-0"}
               disabled={!running && (sendPending || cannotSend)}
               onClick={running ? onCancelRun : undefined}
