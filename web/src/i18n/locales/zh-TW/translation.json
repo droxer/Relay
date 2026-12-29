@@ -101,6 +101,8 @@
     "turn_reviewer": "程式碼評審員",
     "turn_reviewer_changes": "程式碼評審員 · 需要修改",
     "turn_reviewer_approved": "程式碼評審員 · 已通過",
+    "review_changes_requested": "需要修改",
+    "review_approved": "已通過",
     "turn_planner": "架構師",
     "turn_tester": "測試工程師",
     "turn_researcher": "研究分析師",

@@ -63,6 +63,29 @@ it("shows the recorded role and level beside the Agent name", () => {
   expect(within(receipt).queryByText("thread.receipt.runtime")).toBeNull();
 });
 
+it("shows the recorded role once instead of also labeling the speaker as Builder", () => {
+  render(<DialogProvider><MessageBlock message={agentTurn({ role: "implementer" })} sessionId="s"
+    logicalAgentNames={{ "agent-1": "Frigg" }} slotLabel="collab_style.turn_builder" /></DialogProvider>);
+
+  const header = within(screen.getByText("Frigg").closest("header")!);
+  expect(header.getByText("admin.v2.agent_role.implementer")).toBeTruthy();
+  expect(header.queryByText("collab_style.turn_builder")).toBeNull();
+});
+
+it.each([
+  ["turn_reviewer_approved", "review_approved"],
+  ["turn_reviewer_changes", "review_changes_requested"],
+  ["turn_lead_summary", "slot_lead_summary"],
+])("keeps the %s status without repeating a role supplied by the run", (slot, status) => {
+  render(<DialogProvider><MessageBlock message={agentTurn()} sessionId="s"
+    runIdentity={{ role: "reviewer" }} slotLabel={`collab_style.${slot}`} /></DialogProvider>);
+
+  const header = within(screen.getByText("backlog.agent").closest("header")!);
+  expect(header.getByText("admin.v2.agent_role.reviewer")).toBeTruthy();
+  expect(header.getByText(`collab_style.${status}`)).toBeTruthy();
+  expect(header.queryByText(`collab_style.${slot}`)).toBeNull();
+});
+
 it("shows a recorded legacy role without treating the runtime as the Agent's name", () => {
   render(<DialogProvider><MessageBlock message={agentTurn({ agentId: undefined, role: "reviewer" })} sessionId="s" /></DialogProvider>);
 

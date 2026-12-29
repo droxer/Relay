@@ -262,6 +262,14 @@ type MessageBlockProps = {
   pickupFrom?: string;
 };
 
+function turnStatusLabel(slotLabel?: string) {
+  switch (slotLabel) {
+    case "collab_style.turn_reviewer_approved": return "collab_style.review_approved";
+    case "collab_style.turn_reviewer_changes": return "collab_style.review_changes_requested";
+    case "collab_style.turn_lead_summary": return "collab_style.slot_lead_summary";
+  }
+}
+
 export const MessageBlock = memo(function MessageBlock({
   slotLabel,
   runIdentity,
@@ -386,6 +394,7 @@ export const MessageBlock = memo(function MessageBlock({
       defaultRole: message.role ?? runIdentity?.role,
       roleLevel: message.roleLevel ?? runIdentity?.roleLevel,
     };
+    const speakerDetail = roleIdentity.defaultRole ? turnStatusLabel(slotLabel) : slotLabel;
     const submission = discussion && discussion !== "chat" && !message.streaming && !message.stderr && message.outcome === "completed"
       ? discussionReply(message.agent, message.stdout, t, discussion) : null;
     const receipt = message.outcome === "completed" && !showCompletionReceipt && !waitingForAnswer
@@ -410,7 +419,7 @@ export const MessageBlock = memo(function MessageBlock({
         <header className="msg-speaker">
           <span className="msg-speaker-name min-w-0 overflow-hidden text-ellipsis" translate={logicalName ? "no" : undefined}>{agentName}</span>
           <AgentRoleMeta identity={roleIdentity} />
-          {slotLabel ? <span className="msg-speaker-slot meta-text flex-none">{t(slotLabel)}</span> : null}
+          {speakerDetail ? <span className="msg-speaker-slot meta-text flex-none">{t(speakerDetail)}</span> : null}
         </header>
         <MsgTime value={message.timestamp} />
         <div className="turn-body">
