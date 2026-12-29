@@ -1,9 +1,30 @@
+import type { AgentRun, WorkflowRun } from "relay-core";
 import type { CreateTaskInput, RelaySession, RelayTaskListItem } from "../types.js";
 
 /** Bounds mirrored from relay-core's `next-steps.ts` and the backend's
  *  `core/next_steps.py` (`backend/tests/unit/test_next_steps.py`). */
 export const NEXT_STEPS_MAX = 3;
 export const NEXT_STEP_MAX_CHARS = 160;
+
+/** Match the frozen final stage, independent of the order parallel steps finish. */
+export function isFinalWorkflowStep(workflow: WorkflowRun, stepId: string): boolean {
+  const last = workflow.assignments.at(-1);
+  return last?.workflowStepId === stepId || Boolean(last?.workflowStageId
+    && workflow.assignments.some(item => item.workflowStepId === stepId && item.workflowStageId === last.workflowStageId));
+}
+
+/** A retry replaces the assignment, but the original attempt still owns its run.
+ * Before the ledger refreshes, match the assignment from agent.started instead. */
+export function workflowStepForRun(session: RelaySession, run: AgentRun, active?: WorkflowRun) {
+  for (const workflow of session.workflowRuns ?? (active ? [active] : [])) {
+    const attempt = workflow.attemptResults?.find(item => item.runId === run.id);
+    const stepId = attempt?.workflowStepId ?? workflow.assignments.find(item =>
+      (run.assignmentId && item.assignmentId === run.assignmentId) || (run.workItemId && item.workItemId === run.workItemId),
+    )?.workflowStepId;
+    if (stepId) return { final: isFinalWorkflowStep(workflow, stepId), attempt };
+  }
+  return undefined;
+}
 
 /** Trimmed, whitespace-collapsed, distinct, and bounded; anything else is dropped. */
 export function sanitizeNextSteps(raw: unknown): string[] {
@@ -30,6 +51,8 @@ export function threadNextSteps(
 ): string[] {
   if (!session || busy || session.status !== "completed") return [];
   if (session.events.at(-1)?.type === "user.message") return [];
+  const latest = session.agentRuns?.at(-1);
+  if (latest && workflowStepForRun(session, latest)?.final === false) return [];
   return sanitizeNextSteps(session.nextSteps);
 }
 

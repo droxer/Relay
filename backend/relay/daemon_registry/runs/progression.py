@@ -52,6 +52,7 @@ from ..records import (
 )
 from ..state import RegistryState
 from ..workflow.guard import assert_workflow_runtime_supported
+from ..workflow.requests import is_final_workflow_step
 from .finalization import (
     FINALIZATION_ATTEMPTS_STATE_KEY,
     FINALIZATION_RETRY_AT_STATE_KEY,
@@ -122,8 +123,9 @@ class RunProgressionMixin(RegistryState):
             "runId": run["id"], "agent": run["agent"], "status": outcome,
             "exitCode": event.get("exitCode", 130 if outcome == "cancelled" else 1),
             "agentLog": event.get("agentLog", run.get("agentLog", "")),
-            "nextSteps": sanitize_next_steps(event.get("nextSteps")),
         }
+        if "nextSteps" in event:
+            payload["nextSteps"] = sanitize_next_steps(event["nextSteps"])
         if event.get("tokenUsage"):
             payload["tokenUsage"] = event["tokenUsage"]
         if event.get("runtimeSessionId"):
@@ -161,7 +163,7 @@ class RunProgressionMixin(RegistryState):
         run_request = fenced_request
         sandbox = self._finalization_sandbox(run_request["nodeId"])
         controller = self._controller_for_sandbox(sandbox, run_request.get("taskId"), run_request)
-        workflow = bool((run_request.get("state") or {}).get("_relay_workflow_admission"))
+        workflow = (run_request.get("state") or {}).get("_relay_workflow_admission")
         session_id = run_request["sessionId"]
         try:
             if workflow:
@@ -171,6 +173,13 @@ class RunProgressionMixin(RegistryState):
         except KeyError:
             self._finalize_vanished_session(run_request, event, terminal_claim_id)
             return
+        if workflow and "nextSteps" in event:
+            # Older commands may still report suggestions. Filter before both
+            # agent.completed and workflow.step_finished record the result.
+            run = next((item for item in session_before.get("workflowRuns", [])
+                        if item["workflowRunId"] == workflow["workflowRunId"]), None)
+            if not run or not is_final_workflow_step(run, workflow["workflowStepId"]):
+                event = _without_keys(event, ("nextSteps",))
         if session_already_terminal(session_before):
             self._finalize_for_terminal_session(
                 run_request, event, terminal_claim_id, session_before, controller

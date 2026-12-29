@@ -98,7 +98,7 @@ function AttemptResult({
 }: {
   result: WorkflowAttemptResult;
   inputs?: string[];
-  followUp?: StepFollowUp;
+  followUp: StepFollowUp | null;
   onPrefillNextStep?: (step: string) => void;
 }) {
   const { t } = useTranslation();

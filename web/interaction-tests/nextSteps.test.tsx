@@ -125,7 +125,7 @@ it("shows a suggestion that is already a task instead of offering it again", () 
   expect(screen.getByRole("button", { name: "next_steps.open_task" }).textContent).toContain("next_steps.adopted");
 });
 
-it("shows historical workflow attempt suggestions read-only and prefills only on completed final attempt", () => {
+it("omits intermediate workflow follow-ups and prefills the final suggestion", () => {
   const onPrefill = vi.fn();
   const run: WorkflowRun = {
     workflowRunId: "wf_1",
@@ -152,9 +152,8 @@ it("shows historical workflow attempt suggestions read-only and prefills only on
   };
 
   render(<WorkflowRunLedger run={run} agentName={(id) => id} canPrefillNextStep onPrefillNextStep={onPrefill} />);
-  // Historical step suggestion is visible as text, never as a button.
-  expect(screen.getByText("Inspect build output")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Inspect build output" })).toBeNull();
+  expect(screen.queryByText("Inspect build output")).toBeNull();
+  expect(screen.queryByTestId("step-followup-status")).toBeNull();
   // Final completed step suggestion is clickable to prefill.
   fireEvent.click(screen.getByRole("button", { name: "Tag release" }));
   expect(onPrefill).toHaveBeenCalledTimes(1);

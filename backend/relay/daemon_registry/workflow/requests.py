@@ -23,6 +23,18 @@ def workflow_step_request_id(assignment_id: str) -> str:
     return str(uuid5(NAMESPACE_URL, "relay.workflow-step.v1:" + assignment_id))
 
 
+def is_final_workflow_step(run: dict[str, Any], step_id: str) -> bool:
+    """The frozen last stage can contain several parallel steps."""
+    last = run["assignments"][-1]
+    if last["workflowStepId"] == step_id:
+        return True
+    stage = last.get("workflowStageId")
+    return bool(stage) and any(
+        item["workflowStepId"] == step_id and item.get("workflowStageId") == stage
+        for item in run["assignments"]
+    )
+
+
 def workflow_binding(run: dict[str, Any], index: int | None = None) -> dict[str, Any]:
     attempt = run["assignments"][run["currentIndex"] if index is None else index]
     return {**{key: attempt[key] for key in (

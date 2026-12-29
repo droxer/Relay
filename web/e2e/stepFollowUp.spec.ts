@@ -147,10 +147,14 @@ for (const historical of [false, true]) {
     };
     const writes = await serve(page, thread);
     await page.goto("/threads/followup");
+    const design = page.locator(".msg-agent").filter({ hasText: "design step result" });
+    await expect(design).toBeVisible();
+    await expect(design.getByText("Review the design", { exact: true })).toHaveCount(0);
+    await expect(design.getByTestId("step-followup-status")).toHaveCount(0);
     await page.locator(".workflow-progress-open").click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Review the design", { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Review the design", exact: true })).toHaveCount(0);
+    await expect(dialog.getByText("Review the design", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByTestId("step-followup-status")).toHaveCount(0);
     const current = dialog.getByRole("button", { name: "Inspect verification results", exact: true });
     if (historical) {
       await expect(current).toHaveCount(0);

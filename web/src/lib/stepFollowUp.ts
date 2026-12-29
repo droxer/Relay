@@ -1,7 +1,7 @@
 import type { AgentRun, WorkflowAttemptResult, WorkflowRun } from "relay-core";
 import type { RelaySession } from "../types.js";
 import type { AwaitingInput } from "./awaitingInput.ts";
-import { sanitizeNextSteps } from "./nextSteps.ts";
+import { isFinalWorkflowStep, sanitizeNextSteps, workflowStepForRun } from "./nextSteps.ts";
 
 export type StepFollowUpTone = "neutral" | "active" | "warning" | "error";
 
@@ -31,8 +31,7 @@ export type RunFollowUpContext = {
 /**
  * Derive the follow-up state for one finished agent run in a thread.
  *
- * - Keeps each step's own suggestions attached to that step (never overwritten
- *   by later runs).
+ * - Only the final Workflow stage can offer follow-ups, even in old transcripts.
  * - Automatically advancing steps, historical steps (a later run or user
  *   message followed), and steps behind a higher-priority fence (question
  *   options, approval/retry gates, permission prompts, or decision bars) stay
@@ -46,6 +45,8 @@ export function deriveRunFollowUp(
   context: RunFollowUpContext,
 ): StepFollowUp | null {
   if (!session || !run || run.status === "running") return null;
+  const step = workflowStepForRun(session, run, context.workflowRun);
+  if (step && !step.final) return null;
 
   const runs = session.agentRuns ?? [];
   const runIndex = runs.findIndex((item) => item.id === run.id);
@@ -53,9 +54,8 @@ export function deriveRunFollowUp(
   const isHistorical = hasLaterRun || hasNewActivityAfterRun(session, run);
 
   let suggestions = sanitizeNextSteps(run.nextSteps);
-  if (suggestions.length === 0 && context.workflowRun?.attemptResults?.length) {
-    const attempt = context.workflowRun.attemptResults.find((item) => item.runId === run.id);
-    if (attempt?.nextSteps?.length) suggestions = sanitizeNextSteps(attempt.nextSteps);
+  if (suggestions.length === 0 && step?.attempt?.nextSteps?.length) {
+    suggestions = sanitizeNextSteps(step.attempt.nextSteps);
   }
   // Legacy sessions recorded suggestions only at the session level on completion.
   if (suggestions.length === 0 && !isHistorical && run.status === "completed" && session.status === "completed") {
@@ -173,7 +173,8 @@ export function deriveWorkflowAttemptFollowUp(
   run: WorkflowRun,
   result: WorkflowAttemptResult,
   { canPrefill = false }: { canPrefill?: boolean } = {},
-): StepFollowUp {
+): StepFollowUp | null {
+  if (!isFinalWorkflowStep(run, result.workflowStepId)) return null;
   const suggestions = sanitizeNextSteps(result.nextSteps);
   const allResults = run.attemptResults ?? [];
   const resultIndex = allResults.findIndex((item) => item.assignmentId === result.assignmentId);
