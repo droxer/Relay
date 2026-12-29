@@ -25,7 +25,7 @@ from .account_identity import (
 )
 from .admin_token import admin_token_configured, verify_admin_token
 from .auth_cache import SESSION_ACCOUNTS
-from .auth_rows import database_account_to_row, public_account, row_to_database_account
+from .auth_rows import database_account_to_row, normalize_user_language, public_account, row_to_database_account
 from .auth_state import AuthStoreState
 from .credentials import hash_password, hash_session_token, verify_password
 from .entity_ids import USER_ENTITY_KIND, database_id_for_reference, normalize_database_id
@@ -51,6 +51,12 @@ _BOOTSTRAP_ADVISORY_LOCK_ID = 7_362_959_917_925_924_673
 
 
 class AuthAccounts(AuthStoreState):
+    def language_for_user(self, user_id: str) -> UserLanguage:
+        with store_transaction(self.engine) as conn:
+            return normalize_user_language(conn.scalar(
+                select(self.accounts.c.language).where(self.accounts.c.user_id == user_id).limit(1)
+            ))
+
     def has_accounts(self) -> bool:
         with store_transaction(self.engine) as conn:
             return conn.execute(select(self.accounts.c.id).limit(1)).first() is not None

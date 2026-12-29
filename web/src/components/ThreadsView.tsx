@@ -1012,7 +1012,7 @@ export function ThreadsView({
                           proposals={placedProposals.byMessageId.get(msg.id)!}
                           readOnly={Boolean(projectReadOnly)}
                           agents={threadProposals.agents}
-                          teams={threadProposals.teams}
+                          teams={threadProposals.teams} workflows={threadProposals.workflows}
                           onChanged={threadProposals.refresh}
                         />
                       ) : null}
@@ -1044,7 +1044,7 @@ export function ThreadsView({
                     proposals={placedProposals.trailing}
                     readOnly={Boolean(projectReadOnly)}
                     agents={threadProposals.agents}
-                    teams={threadProposals.teams}
+                    teams={threadProposals.teams} workflows={threadProposals.workflows}
                     onChanged={threadProposals.refresh}
                   />
                 ) : null}

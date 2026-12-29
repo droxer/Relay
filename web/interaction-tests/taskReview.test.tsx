@@ -49,6 +49,21 @@ it("presents claims separately from execution facts and accepts the displayed re
   await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ taskId: "task", input: { status: "done", reviewRevision: brief.revision } }));
 });
 
+it("links the selected planning round separately from execution evidence", async () => {
+  const sourceDiscussion = {
+    threadId: "planning", roundId: "earlier", messageId: "question",
+    timestamp: "2026-11-01T00:00:00Z", topic: "Require approval?",
+  };
+  vi.spyOn(api, "getTaskReview").mockResolvedValue({ ...brief, sourceDiscussion } as Awaited<ReturnType<typeof api.getTaskReview>>);
+  show();
+  await screen.findByText(/Require approval\?/);
+  expect(screen.getByRole("link", { name: "project_manager.view_source" }).getAttribute("href")).toContain("planning");
+  const download = screen.getByRole("link", { name: "project_manager.source_export" });
+  expect(download.getAttribute("href")).toContain("/threads/planning/deliberations/earlier/export");
+  expect(download.hasAttribute("download")).toBe(true);
+  expect(screen.getByText("task_review.verification_missing")).toBeTruthy();
+});
+
 it("holds stale acceptance until the person explicitly refreshes the brief", async () => {
   const read = vi.spyOn(api, "getTaskReview").mockResolvedValue(brief as Awaited<ReturnType<typeof api.getTaskReview>>);
   mutateAsync.mockRejectedValueOnce(new api.RelayApiError("Changed", 409, "task_review_changed"));

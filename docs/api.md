@@ -2513,6 +2513,10 @@ bot for older clients. These routes require the Project owner.
 - `GET /api/v1/projects/{id}/manager` returns the binding, eligible candidates,
   availability reason, the historical shared Thread ID if present, and recent proposal cards. Reading
   writes nothing: it never assigns the role and creates no Thread or run.
+  Use `proposalAgents` for placed Project members eligible to execute work.
+  The `workflows` previews include the current version, steps and `available`
+  flag. Availability checks membership and Placement. Dispatch checks capacity
+  and Computer capabilities separately.
   Archived history remains readable.
 - `PUT /api/v1/projects/{id}/manager` accepts `expectedVersion` and `agent`.
   Send a profile such as `{"displayName":"Atlas","executorKind":"codex","defaultRole":"planner"}`
@@ -2526,14 +2530,37 @@ bot for older clients. These routes require the Project owner.
   recipient go to the current Lead when dispatched.
 - `GET /api/v1/projects/{id}/manager/overview` returns live Project context,
   complete task counts, recent tasks, capacity, and retrieval coverage.
+  The manager's MCP overview includes Project Workflow previews with up to
+  120 steps across complete definitions and signals omitted definitions with
+  `workflowsTruncated`. The brief includes the first 240 characters of step
+  instructions and up to three acceptance criteria of 160 characters each.
+  Project reader tools omit these previews.
 - `GET /api/v1/projects/{id}/manager/proposals?threadId={threadId}` returns the
   most recent 50 proposals scoped to the owner's requested Project Thread.
+  Pending proposals containing creates can offer `discussionRefs` from the
+  same Thread. Each option identifies a completed Project Bot discussion
+  by `roundId`, opening `messageId`, timestamp and a short topic.
 - `POST /api/v1/projects/{id}/manager/proposals/{proposalId}/apply` accepts an
   `idempotencyKey`, optional `expectedRevision`, optional `operationIds`, and an
   optional `fields` map keyed by operation ID. It atomically applies selected
   edits through ordinary task operations. A stale Task or invalid prerequisite
   rejects the whole batch. Retrying an identical application key and payload
   returns the recorded result; reusing the key for a different payload conflicts.
+  For a new Task, `fields.assignedWorkflowId` selects one existing Project
+  Custom Workflow. It excludes Agent and Team assignments. A proposed Workflow
+  records `workflowVersion` on its operation. A create operation may include a
+  `rationale` of up to 1,000 characters alongside `fields`.
+  Apply must include `workflowReviews` keyed by operation ID for every selected
+  Workflow and every proposed Workflow the owner replaces or clears. Each
+  entry is the reviewed `{"id":"…","version":2}` or `null` for explicit removal
+  together with replacement fields. A missing review, changed version or
+  unavailable selection fails the whole batch with HTTP 409. A fresh review
+  can choose the new version. Applied creates include `taskId` and
+  `atApplication` (`ready`, `waiting` or `unassigned`) as historical context.
+  Optional `discussionRoundId` selects one of the offered references for the
+  new Tasks. The Task event stores IDs and a timestamp. The owner's Task
+  review resolves the topic only while the original Thread is still accessible
+  in the same Project. Moving the Task removes the association.
 - `POST /api/v1/projects/{id}/manager/proposals/{proposalId}/dismiss` settles a
   pending proposal without changing tasks.
 

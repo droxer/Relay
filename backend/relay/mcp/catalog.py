@@ -32,14 +32,21 @@ TOOL_OPERATIONS = {
 }
 _DESCRIPTIONS = {
     "projects": "List Projects this token can access.",
-    "overview": "Read current Project goal, context, roster and Task counts.",
+    "overview": "Read Project goal, context, roster, Task counts and, for managers, Project Workflow candidates.",
     "tasks": "List Tasks. Omit projectId for the current run scope; standalone work is limited to the current Computer.",
     "task": "Read a Task and its current revision before proposing edits.",
     "review": "Read Task review evidence.",
     "activity": "Read Project activity within an explicit time window.",
     "threads": "List Project Threads.",
     "thread": "Read a Project Thread.",
-    "propose": "Stage up to 20 Task operations for owner review. Does not apply or start work.",
+    "propose": (
+        "Stage up to 20 Task operations for owner review. Does not apply or start work. "
+        "For new Tasks prefer one Agent for simple work. For multi-step work or required reviews, "
+        "choose one available Project Workflow from relay_project_overview. Never invent IDs. "
+        "Explain the choice in rationale and include acceptance criteria in description. "
+        "If no clear match exists, leave unassigned and describe the alternatives or missing checks. "
+        "Do not create a Workflow or skip required reviews to resolve ambiguity."
+    ),
     "automations": "List Automations. Omit projectId for the current run scope.",
     "automation": "Read an Automation, its triggers and current state.",
 }
@@ -191,6 +198,7 @@ _OPERATION = {
     "properties": {
         "kind": {"enum": ["create", "update", "prerequisites"]},
         "key": _TEXT,
+        "rationale": {"type": "string", "maxLength": 1000, "description": "Reason for a new Task's assignment."},
         "taskId": _TEXT,
         "fields": {
             "type": "object",
@@ -202,6 +210,8 @@ _OPERATION = {
                 "tags": {"type": "array", "items": _TEXT},
                 "assignedAgentId": _NULLABLE_TEXT,
                 "assignedTeamId": _NULLABLE_TEXT,
+                "assignedWorkflowId": {"type": "string", "minLength": 1, "maxLength": 128,
+                                       "description": "Create only. Mutually exclusive with Agent and Team."},
             },
             "additionalProperties": False,
         },

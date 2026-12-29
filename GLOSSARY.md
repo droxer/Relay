@@ -601,6 +601,9 @@ and closes with a recommendation. Other group messages require no Team,
 moderator or fixed speaking order. Ending a conversation
 does not imply consensus. The owner can ask a participant to summarize
 agreements, disagreements, evidence and open decisions without starting work.
+When applying a Project Bot proposal, the owner can link new Tasks to a
+completed discussion in the same Thread. Task review can show the source
+discussion alongside the separate evidence from execution.
 
 **Task supervision**:
 The Project Bot follows a Task it created, proposed for owner approval
@@ -616,6 +619,8 @@ acceptance remain separate.
 **Task update**:
 A private Project Bot message about a milestone, delay, review, completion,
 failure, blocker or request for input. The owner enables these per Project.
+An update can flag missing evidence or identify Backlog Tasks whose
+prerequisites have cleared. The owner still decides whether to start them.
 Automations have separate reporting settings.
 
 **Agent message**:

@@ -282,6 +282,39 @@ it('allows editing and selecting proposal items before applying the exact batch'
  await waitFor(()=>expect(api.apply).toHaveBeenCalledWith('p','proposal',expect.objectContaining({operationIds:['0'],fields:{'0':{title:'Design sign in'}},expectedRevision:1,idempotencyKey:expect.any(String)})));
 });
 
+it('confirms clearing a Workflow once and leaves discussion context opt-in', async () => {
+  const op = { ...proposal.operations[0], fields: { title: 'Design login', assignedWorkflowId: 'delivery' }, workflowVersion: 1 };
+  const draft = { ...proposal, operations: [op], discussionRefs: [
+    { roundId: 'prior', topic: 'How should login work?', timestamp: proposal.createdAt },
+  ] };
+  const changed = vi.fn();
+  wrap(<ManagerProposalCard projectId="p" proposal={draft} disabled={false} onChanged={changed}
+    workflows={[{ id: 'delivery', name: 'Delivery', version: 1, available: true, workflowSteps: [] }]} />);
+  const source = screen.getByRole('combobox', { name: 'project_manager.source_discussion' });
+  expect((source as HTMLSelectElement).value).toBe('');
+  fireEvent.change(screen.getByRole('combobox', { name: 'project_manager.execution' }), { target: { value: '' } });
+  const confirm = screen.getByRole('button', { name: 'project_manager.apply' });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  expect(api.apply).toHaveBeenCalledOnce();
+  const body = api.apply.mock.calls[0][2];
+  expect(body.discussionRoundId).toBeUndefined();
+  expect(body.workflowReviews).toEqual({ '0': null });
+  expect(body.fields['0'].assignedWorkflowId).toBeUndefined();
+});
+
+it('allows dismissing a proposal with an unavailable Workflow without applying it', async () => {
+  const op = { ...proposal.operations[0], fields: { title: 'Design login', assignedWorkflowId: 'removed' }, workflowVersion: 1 };
+  const changed = vi.fn();
+  wrap(<ManagerProposalCard projectId="p" proposal={{ ...proposal, operations: [op] }} disabled={false} onChanged={changed} />);
+  expect((screen.getByRole('button', { name: 'project_manager.apply' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'project_manager.dismiss' }));
+  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  expect(api.dismiss).toHaveBeenCalledWith('p', proposal.id);
+  expect(api.apply).not.toHaveBeenCalled();
+});
+
 it('keeps failed apply visible and retries with the same key',async()=>{
  api.apply.mockRejectedValue(new Error('Task changed; refresh the proposal.'));
  wrap(<ManagerProposalCard projectId="p" proposal={proposal} disabled={false} onChanged={vi.fn()} />);

@@ -46,18 +46,13 @@ def materialize_task_events(events: list[dict[str, Any]]) -> dict[str, Any]:
     if "routineEnabled" in created:
         # Only a legacy record says this; v2 routines carry routineState.
         task["routineEnabled"] = bool(created["routineEnabled"])
-    if created.get("ownerUserId"):
-        task["ownerUserId"] = created["ownerUserId"]
-    if created.get("createdByAgentId"):
-        task["createdByAgentId"] = created["createdByAgentId"]
-    if created.get("createdByUserId"):
-        task["createdByUserId"] = created["createdByUserId"]
-    if created.get("assigneeUserId"):
-        task["assigneeUserId"] = created["assigneeUserId"]
-    if created.get("computerId"):
-        task["computerId"] = created["computerId"]
+    for key in ("ownerUserId", "createdByAgentId", "createdByUserId", "assigneeUserId", "computerId"):
+        if created.get(key):
+            task[key] = created[key]
     if created.get("projectId"):
         task["projectId"] = created["projectId"]
+        if created.get("sourceDiscussion"):
+            task["sourceDiscussion"] = dict(created["sourceDiscussion"])
     if created.get("dueDate"):
         task["dueDate"] = created["dueDate"]
     if created.get("sourceRoutineId"):
@@ -137,6 +132,7 @@ def _apply_task_updated(task: dict[str, Any], event: dict[str, Any]) -> None:
 
 
 def _apply_task_project_set(task: dict[str, Any], event: dict[str, Any]) -> None:
+    task.pop("sourceDiscussion", None)
     task.pop("supervision", None)
     task.pop("milestone", None)
     task.pop("supervisionRequest", None)

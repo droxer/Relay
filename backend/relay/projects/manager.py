@@ -8,11 +8,12 @@ from __future__ import annotations
 from typing import Any
 from ..core.computer_identity import computer_id
 from ..core.node_readiness import is_live_node, ready_runtimes
-from ..core.project_roles import manager_roster
+from ..core.project_roles import manager_roster, project_member_ids
 from ..persistence.events import relay_event
 from ..agents.routing import AgentRoutingError, resolve_agent_assignments
 from ..agents.location import agent_placed_on_computer
 from .runtime import project_work_error
+from .workflow import proposal_workflows
 
 PROJECT_MEMBER_MAX_COUNT = 32
 
@@ -112,7 +113,10 @@ def manager_view(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
             historical_ids = {run["logicalAgentId"] for run in header.get("agentRuns", []) if run.get("logicalAgentId")}
         except KeyError:
             thread_id = None
-    candidates = [project["botAgent"]] if project.get("botAgent") else manager_candidates(ctx, project)
+    placed = manager_candidates(ctx, project)
+    candidates = [project["botAgent"]] if project.get("botAgent") else placed
+    workers = project_member_ids(project) - {project.get("botAgentId")}
+    available = {agent["id"] for agent in placed} & workers
     names = {a["id"]: a["displayName"] for a in candidates}
     for agent_id in historical_ids - names.keys():
         previous = ctx.agent_store.get_agent(agent_id)
@@ -127,6 +131,9 @@ def manager_view(ctx: Any, project: dict[str, Any]) -> dict[str, Any]:
         "reason": _manager_reason(ctx, project, agent, nodes, tools),
         "candidates": [{"id": a["id"], "displayName": a["displayName"]} for a in candidates],
     }, "proposals": visible_manager_proposals(ctx, project["id"]),
+        **proposal_workflows(ctx, project, available),
+        "proposalAgents": [{"id": agent["id"], "displayName": agent["displayName"]}
+                           for agent in placed if agent["id"] in available],
         "teams": [{"id": team["id"], "displayName": team.get("name") or team.get("displayName") or team["id"]}
                   for team in ctx.team_store.list_teams(project["ownerUserId"])
                   if team.get("projectId", project["id"]) == project["id"] and team.get("computerId") == project["computerId"] and team.get("enabled", True)]}

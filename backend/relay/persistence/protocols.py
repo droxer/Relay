@@ -7,6 +7,8 @@ from contextlib import AbstractContextManager
 from datetime import UTC, date, tzinfo
 from typing import Any, Protocol
 
+from ..core.user_preferences import UserLanguage
+
 
 class AgentStore(Protocol):
     def create_agent(
@@ -173,6 +175,8 @@ class AuthStore(Protocol):
     """Accounts, users, departments, and login sessions (``security/auth.py`` and its mixins)."""
 
     session_ttl_seconds: int
+
+    def language_for_user(self, user_id: str) -> UserLanguage: ...
 
     @property
     def engine(self) -> Any: ...

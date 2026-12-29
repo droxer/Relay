@@ -166,6 +166,15 @@ class SessionReadRows(SessionStoreState):
     def get_session_for_dispatch(self, session_id: str) -> dict[str, Any]:
         return self._read_session(session_id, DISPATCH_EVENT_TYPES, log_batch_size=4)
 
+    def discussion_topics(self, thread_id: str, message_ids: set[str]) -> dict[str, str]:
+        events = self.events.c
+        cursor = session_event_cursor_expression(self.events)
+        topic = func.substr(events.payload["text"].as_string(), 1, 160)
+        with store_transaction(self.engine) as conn:
+            return dict(conn.execute(select(cursor, topic).where(
+                events.session_id == thread_id, events.type == "user.message", cursor.in_(message_ids),
+            )).all())
+
     def discussion_messages(self, session_id: str, round_id: str) -> list[dict[str, Any]]:
         """Read just the archived routing metadata for one round in this Thread."""
         events = self.events.c

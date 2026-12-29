@@ -76,6 +76,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
         "routineCadence",
         "routineNextRunDate",
         "sourceRoutineId",
+        "sourceDiscussion",
         "scheduledFor",
         "collaborationStyle",
         "routineTrigger",

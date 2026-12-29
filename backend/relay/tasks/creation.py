@@ -56,6 +56,7 @@ class TaskCreateRequest:
     created_by_agent_id: str | None = None
     # Set by the credential handler even when the grant has no Agent identity.
     delegated: bool = False
+    source_discussion: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -229,6 +230,7 @@ def _create_record(
             **({"assignedTeamId": assignment.team_id} if assignment.team_id else {}),
             **({"assignedWorkflowId": body["assignedWorkflowId"]} if body.get("assignedWorkflowId") else {}),
             **({"externalSource": request.external_source} if request.external_source else {}),
+            **({"sourceDiscussion": request.source_discussion} if request.source_discussion else {}),
             **plan.routine,
         }
     )
