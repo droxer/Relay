@@ -164,10 +164,10 @@
    track in chat-workbench.css when #chat-panel >= 900px. */
 .transcript-turn-separator {
   flex: none;
-  height: var(--sp-hairline);
+  height: 0;
   margin: calc(var(--sp-5) - var(--sp-7)) 0;
   border: 0;
-  background: var(--line-1);
+  background: transparent;
 }
 
 .transcript-turn-separator[data-kind="round"] {

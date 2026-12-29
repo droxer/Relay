@@ -4,8 +4,8 @@
 
 .home-focus {
   border-bottom: var(--hairline-soft);
-  border-inline-start: 3px solid var(--signature);
-  background: var(--action-soft);
+  border-inline-start: 0;
+  background: transparent;
 }
 
 .home-focus:has(.home-item[data-tone="warn"]) {
@@ -25,7 +25,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--sp-1) var(--sp-3);
-  padding: var(--sp-3) var(--sp-5) 0;
+  padding: var(--sp-3) 0 0;
   color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
@@ -47,7 +47,7 @@
   align-items: center;
   gap: var(--sp-2);
   margin: 0;
-  padding: var(--sp-3) var(--sp-5) var(--sp-1);
+  padding: var(--sp-4) 0 var(--sp-1);
   color: var(--ink-3);
   font: var(--type-micro);
   letter-spacing: var(--type-micro-track);
@@ -59,7 +59,7 @@
   grid-template-columns: var(--control-h-xs) minmax(0, 1fr) auto;
   gap: var(--sp-3);
   align-items: start;
-  padding: var(--sp-3) var(--sp-5);
+  padding: var(--sp-4) 0;
 }
 
 .home-item + .home-item {
@@ -118,7 +118,7 @@
   display: -webkit-box;
   margin: var(--sp-0-5) 0 0;
   overflow: hidden;
-  color: var(--ink-2);
+  color: var(--ink-3);
   font: var(--type-body-sm);
   letter-spacing: var(--type-body-sm-track);
   -webkit-box-orient: vertical;
@@ -132,7 +132,7 @@
   align-items: center;
   gap: var(--sp-1) var(--sp-2);
   margin: var(--sp-1) 0 0;
-  color: var(--ink-3);
+  color: var(--ink-4);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
   block-size: 1lh;
@@ -186,7 +186,7 @@
 }
 
 .home-clear {
-  padding: var(--sp-4) var(--sp-5);
+  padding: var(--sp-4) 0;
 }
 
 .home-clear-body {

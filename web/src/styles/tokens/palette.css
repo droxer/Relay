@@ -39,8 +39,8 @@
 
   /* Quiet architectural hairlines that separate dark planes cleanly.
      Both tiers mix from --ink-1 so soft rules stay visible on --surface-2 too. */
-  --line-1: color-mix(in srgb, var(--ink-1) 18%, transparent); /* structural hairline */
-  --line-2: color-mix(in srgb, var(--ink-1) 11%, transparent); /* soft hairline */
+  --line-1: color-mix(in srgb, var(--ink-1) 14%, transparent); /* structural hairline */
+  --line-2: color-mix(in srgb, var(--ink-1) 8%, transparent); /* soft hairline */
 
   /* Achromatic ink actions: crisp chalk on dark, cool charcoal on light. Signal
      blue remains exclusive to live execution. Selection uses a clean 8% wash with
@@ -196,8 +196,8 @@ html[data-theme="light"] {
   --ink-4: #4a565a; /* timestamps, meta — clears AA on selected --surface-2 */
 
   /* Quiet structural hairlines aligned to cool mist; --line-2 mixes from --ink-1 so it stays visible on --surface-2. */
-  --line-1: #c2cbcd; /* hairline */
-  --line-2: color-mix(in srgb, var(--ink-1) 10%, transparent); /* hairline-soft */
+  --line-1: #d4dcde; /* hairline */
+  --line-2: color-mix(in srgb, var(--ink-1) 7%, transparent); /* hairline-soft */
 
   /* Restrained charcoal primary action with white ink; selection is a clean 8% neutral wash. */
   --action: #121a1c;
