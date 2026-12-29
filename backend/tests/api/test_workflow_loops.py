@@ -99,6 +99,13 @@ def test_loop_restarts_with_fresh_attempts_and_bounded_results(monkeypatch, verd
                 retried, = take(registry, node)
                 assert "Reviewed the new candidate." in retried["state"]["assignment_brief"]
                 assert "Fix the missing edge case." not in retried["state"]["assignment_brief"]
+            else:
+                # An incomplete report needs a retry, even at the iteration limit.
+                body = {**decision(session, "rework"), "redoStepId": run["assignments"][0]["workflowStepId"]}
+                response = client.post(f"/api/v1/threads/{sid}/workflow-decisions", json=body)
+                assert response.status_code == 409
+                assert app.state.session_store.get_session(sid)["workflowRuns"] == [run]
+                assert take(registry, node) == []
 
 
 def test_loop_definition_can_be_removed_and_requires_an_earlier_step(monkeypatch):

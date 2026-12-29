@@ -3012,7 +3012,15 @@ incremental step patch can remove the configuration with `"repeatOnChanges":null
 The review reports `work.outputs.reviewVerdict` as `pass` or `revise` in its
 completed report and supplies `work.outputs.reviewFeedback` for `revise`.
 Runs with a loop expose the range, current iteration, and limit under `loop`.
-Results for steps inside that range include `loopIteration`.
+Results for steps inside that range include `loopIteration`. At the automatic
+limit a `revise` verdict blocks the review with `workflow_loop_limit_reached`.
+The owner can send `kind: "rework"` to the Workflow decision route with the
+current review binding and `redoStepId` equal to the frozen `fromStepId`.
+This allocates fresh attempts from that step through the review, carries the
+latest findings, and requires fresh approvals. The iteration increases once
+per decision and may exceed the unchanged `maxIterations`. A further `revise`
+blocks again. Other targets, stale decisions and rework on an execution failure
+return 409. A `retry` on the same block reruns only the review.
 
 For independent Tasks, create a standalone definition with `name`, `computerId`,
 `workflowSteps` and optional `enabled`. List its definitions or choices with

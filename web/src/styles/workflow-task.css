@@ -173,3 +173,23 @@
   color: var(--ink-4);
 }
 .record-workflow-details[open] .record-workflow-chevron { rotate: 90deg; }
+
+.workflow-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.workflow-review-actions > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--control-h-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .workflow-review-actions {
+    flex-direction: column;
+  }
+}

@@ -305,7 +305,8 @@ function resolveStepBlock(
     const reason = (WORKFLOW_RESULT_REASONS as readonly string[]).includes(result.reason ?? "")
       ? result.reason as (typeof WORKFLOW_RESULT_REASONS)[number]
       : "unknown";
-    const note = reason === "workflow_review_changes_requested" ? result.outputs.reviewFeedback : result.note;
+    const note = reason === "workflow_review_changes_requested" || reason === "workflow_loop_limit_reached"
+      ? result.outputs.reviewFeedback ?? result.note : result.note;
     return { kind: "result", reason, ...(note ? { note } : {}) };
   }
   if (run.gateDecisions.some(decision => sameAttempt(decision) && decision.kind === "reject")) {
@@ -376,7 +377,10 @@ export function workflowStepDetails(run: WorkflowRun): WorkflowStepDetail[] {
       action = { kind: "answer", stepId: assignment.workflowStepId };
     } else if (rawStatus === "blocked") {
       waitingFor = { kind: "owner", reason: "blocked" };
-      action = run.parallelSteps && block?.kind === "result" && block.reason === "workflow_review_changes_requested"
+      action = block?.kind === "result" && (
+        (run.parallelSteps && block.reason === "workflow_review_changes_requested")
+        || (run.loop?.reviewIndex === position && block.reason === "workflow_loop_limit_reached")
+      )
         ? { kind: "rework", stepId: assignment.workflowStepId }
         : { kind: "retry", stepId: assignment.workflowStepId };
     } else if (state === "pending" && waitingOn.length > 0) {

@@ -203,15 +203,12 @@ test("sends a written Workflow answer without submitting the Thread composer", a
   const reply = page.getByRole("textbox", { name: "Your answer" });
   await reply.fill("  eu-west  ");
   const draft = page.locator("textarea[name=message]");
-  await draft.fill("Separate message draft");
-  const composerSubmits = await draft.evaluateHandle((field: HTMLTextAreaElement) => {
-    const events: string[] = [];
-    field.form!.addEventListener("submit", () => events.push("submit"));
-    return events;
-  });
+  await expect(draft).toHaveCount(0);
+  const messages: string[] = [];
   const navigations: string[] = [];
   page.on("request", request => {
     if (request.isNavigationRequest()) navigations.push(request.url());
+    if (request.url().endsWith("/messages")) messages.push(request.url());
   });
   const submission = page.waitForRequest(request => request.isNavigationRequest()
     || request.url().endsWith("/threads/release-2/workflow-decisions"));
@@ -225,8 +222,8 @@ test("sends a written Workflow answer without submitting the Thread composer", a
   });
   await expect(reply).toBeHidden();
   expect(navigations).toEqual([]);
-  expect(await composerSubmits.jsonValue()).toEqual([]);
-  await expect(draft).toHaveValue("Separate message draft");
+  expect(messages).toEqual([]);
+  await expect(draft).toHaveCount(0);
 });
 
 test("approves a waiting Workflow Run in Task Activities", async ({ page }) => {
@@ -586,6 +583,7 @@ for (const width of [375, 1280]) {
     await fixture(page, "en", { changesRequested: true });
     await page.goto("/threads/release-2");
     const panel = page.locator(".workflow-slip");
+    await expect(panel.getByRole("heading")).toContainText("2/2 automatic iterations");
     await expect(panel).toContainText("Keep the selected Workflow while loading.");
     await expect(page.locator(".composer-textarea")).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /Recheck with Release Builder/ })).toBeVisible();
@@ -601,3 +599,15 @@ for (const width of [375, 1280]) {
     await expect(page.locator(".composer-textarea")).toHaveCount(0);
   });
 }
+
+test("Task Activities can request rework on the active review", async ({ page }) => {
+  await fixture(page, "en", { changesRequested: true });
+  await page.goto("/projects/release?task=ship&recordTab=activity");
+  const current = page.locator(".record-workflow-run").first();
+  await expect(current.locator(".workflow-slip")).toContainText("Keep the selected Workflow while loading.");
+  const request = page.waitForRequest(req => req.url().endsWith("/threads/release-2/workflow-decisions"));
+  await current.getByRole("button", { name: /Send back to Release Builder/ }).click();
+  expect((await request).postDataJSON()).toMatchObject({
+    kind: "rework", redoStepId: "step-17", workflowStepId: "step-18", expectedRevision: 18,
+  });
+});

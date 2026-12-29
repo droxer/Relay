@@ -128,10 +128,19 @@ Build → Verify → Publish.
 
 Relay asks the review Agent for a pass or a request for changes with specific
 findings. A pass advances to the next step. A request for changes starts a new
-iteration with those findings. At the limit the run blocks and shows the
-findings in the Thread. You can update the work and retry the review or cancel
-the run. Approval gates within the loop require a fresh decision on each
-iteration. Run details show which iteration produced each result.
+iteration with those findings. At the automatic limit the run blocks and shows
+the latest findings in the Thread and in Task Activities.
+
+- **Send back** starts one extra cycle at **Repeat from** and carries the
+  latest findings through review. Earlier work stays in place. Another request
+  for changes waits for a new owner decision.
+- **Recheck** runs just the review. Use it after fixing the work separately.
+- **Cancel run** is available in the actions menu.
+
+For execution or reporting failures, **Retry step** still repeats only the
+stopped step. While the Workflow Run is open, use its controls in place of
+ordinary Thread messages. Each repeated approval gate needs a fresh decision.
+Run details show which iteration produced each result.
 
 ## Require a Git check
 

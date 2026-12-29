@@ -28,7 +28,7 @@ class WorkflowRecoveryMixin(RegistryState):
                 raise ValueError("workflow_request_mismatch")
             if "parallelSteps" in run:
                 return self._decide_parallel_recovery(session, request, decision)
-            if decision["kind"] in ("retry", "answer"):
+            if decision["kind"] != "cancel":
                 assert_workflow_task_owner(self, request, session)
                 # Prepared means either never delivered, or the terminal/reconcile
                 # adapter atomically settled the command and cleared the cursor.
@@ -39,7 +39,7 @@ class WorkflowRecoveryMixin(RegistryState):
                 session = self.store.append_event(sid, relay_event("workflow.recovery_decided", sid, decision), hydrate_events=False)
                 run = current_workflow_run(session)
                 self.daemon_store.update_run_request(request["id"], {
-                    "assignments": run["assignments"],
+                    "assignments": run["assignments"], "currentIndex": run["currentIndex"],
                     "state": workflow_request_state(run, request),
                 })
                 if run["status"] == "ready":
