@@ -17,10 +17,13 @@ import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import { sendShortcutLabel } from "../../lib/sendShortcut";
 import {
   ActionAdd,
+  ActionHandoff,
+  ActionRoute,
   ActionSend,
   ComposerStop,
   ICON,
   NavProjects,
+  NavThreads,
 } from "../icons";
 import { AgentSelect, type ProjectRoomOption } from "./AgentSelect";
 import { ComposerContextLine } from "./ComposerContext";
@@ -564,25 +567,69 @@ const ComposerView = forwardRef<ComposerHandle, {
           ) : null)}
         </div>
       ) : null}
-      <div className="composer-input-wrap" data-running={running || undefined}>
+      <div
+        className="composer-input-wrap"
+        data-running={running || undefined}
+        data-mention-action={action?.kind}
+        data-mention-warning={action && imageInput.images.length > 0 ? "" : undefined}
+      >
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
-          {singleTarget && requesterId && sessionId && (!running || action) ? (
-            <div className="mention-actions" role="group" aria-label={t("delegation.mode")}>
-              {(["direct", "delegate", "handoff"] as const).map(kind => (
-                <button key={kind} type="button" aria-pressed={(action?.kind ?? "direct") === kind}
-                  disabled={sendPending || (kind === "delegate" && !canDelegate)}
-                  onClick={() => {
-                    setAction(kind === "direct" ? null : { kind, requesterId, sessionId, targetId: singleTarget });
-                    textareaRef.current?.focus();
-                  }}>
-                  {t(`delegation.action_${kind}`)}
-                </button>
-              ))}
-              {action ? <span role="status">{t(imageInput.images.length ? "delegation.text_only" : `delegation.hint_${action.kind}`,
-                { requester: requester?.displayName, target: targetRole ? `${targetName} (${targetRole})` : targetName })}</span> : null}
-            </div>
-          ) : null}
+          {singleTarget && requesterId && sessionId && (!running || action) ? (() => {
+            const requesterName = requester?.displayName ?? t("delegation.requester");
+            const hasAttachmentWarning = Boolean(action && imageInput.images.length > 0);
+            const showStatus = Boolean(action) || !canDelegate;
+            const statusTone = hasAttachmentWarning ? "warn" : action?.kind ?? "restricted";
+            const routeText = hasAttachmentWarning
+              ? t("delegation.text_only_short")
+              : action?.kind === "delegate"
+                ? `${targetName} ⇄ ${requesterName}`
+                : action?.kind === "handoff"
+                  ? `${requesterName} → ${targetName}`
+                  : t("delegation.no_delegation_short");
+            const hintText = action
+              ? t(imageInput.images.length ? "delegation.text_only" : `delegation.hint_${action.kind}`,
+                { requester: requesterName, target: targetRole ? `${targetName} (${targetRole})` : targetName })
+              : t("delegation.target_restricted", { requester: requesterName, target: targetName });
+            const modeIcon = (kind: "direct" | "delegate" | "handoff") =>
+              kind === "delegate" ? <ActionRoute size={ICON.sm} aria-hidden="true" />
+              : kind === "handoff" ? <ActionHandoff size={ICON.sm} aria-hidden="true" />
+              : <NavThreads size={ICON.sm} aria-hidden="true" />;
+            return (
+              <div className="mention-actions">
+                <div className="mention-actions-seg" role="group" aria-label={t("delegation.mode")}>
+                  {(["direct", "delegate", "handoff"] as const).map(kind => (
+                    <button
+                      key={kind}
+                      type="button"
+                      className="mention-actions-btn"
+                      data-kind={kind}
+                      aria-pressed={(action?.kind ?? "direct") === kind}
+                      disabled={sendPending || (kind === "delegate" && !canDelegate)}
+                      title={kind === "delegate" && !canDelegate
+                        ? t("delegation.target_restricted", { requester: requesterName, target: targetName })
+                        : undefined}
+                      onClick={() => {
+                        setAction(kind === "direct" ? null : { kind, requesterId, sessionId, targetId: singleTarget });
+                        textareaRef.current?.focus();
+                      }}
+                    >
+                      {modeIcon(kind)}
+                      <span>{t(`delegation.action_${kind}`)}</span>
+                    </button>
+                  ))}
+                </div>
+                {showStatus ? (
+                  <div className="mention-actions-status" role="status">
+                    <span className="mention-route-pill" data-tone={statusTone}>{routeText}</span>
+                    <span className="mention-actions-copy" data-tone={hasAttachmentWarning ? "warn" : undefined}>
+                      {hintText}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })() : null}
           <MentionPopup matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
@@ -711,26 +758,42 @@ const ComposerView = forwardRef<ComposerHandle, {
                   onChange={onPermissionModeChange}
                 />
               ) : null}
+              {!running && !groupNames && action ? (
+                <span className="mention-footer-chip" data-kind={action.kind}>
+                  {action.kind === "delegate"
+                    ? t("delegation.return_to", { requester: requester?.displayName ?? t("delegation.requester") })
+                    : t("delegation.no_return")}
+                </span>
+              ) : null}
             </div>
             {/* Keep one element mounted across Send and Stop so focus survives.
                 Group chat labels both actions beside the recipient list. */}
             <Button variant="default"
               type={running ? "button" : "submit"}
+              data-mention-send={!running && !groupNames && action ? action.kind : undefined}
               className={running
                 ? "send-button send-button-cancel h-(--control-h-sm) w-auto px-3"
                 : groupNames ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
+                : action ? "send-button send-button-mention h-(--control-h-sm) w-auto px-3"
                 : "send-button h-(--control-h-sm) w-(--control-h-sm) px-0"}
               disabled={!running && (sendPending || cannotSend)}
               onClick={running ? onCancelRun : undefined}
               aria-busy={sendPending || undefined}
-              aria-label={running ? undefined : sendPending ? t("composer.sending") : t("composer.send")}
+              aria-label={running ? undefined : sendPending ? t("composer.sending") : action && !groupNames ? undefined : t("composer.send")}
               tooltip={running
                 ? t(onQueue ? "queue.stop_hint" : "composer.cancel_run")
                 : parsed.blocked
                   ? t("composer.mention_blocked")
                   : sendShortcutTitle}
             >
-              {groupNames && !running ? t("composer.send") : (
+              {groupNames && !running ? t("composer.send") : action && !running ? (
+                <>
+                  {action.kind === "delegate"
+                    ? <ActionRoute size={ICON.sm} aria-hidden="true" />
+                    : <ActionHandoff size={ICON.sm} aria-hidden="true" />}
+                  <span>{t(`delegation.action_${action.kind}`)}</span>
+                </>
+              ) : (
                 <span className="send-button-icon" key={running ? "stop" : "send"}>
                   {running ? <ComposerStop size={ICON.sm} /> : <ActionSend size={ICON.md} />}
                 </span>

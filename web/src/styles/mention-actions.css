@@ -1,42 +1,272 @@
+/* Mention mode bar (Message / Delegate / Hand off) inside .composer-input.
+   Uses only semantic Relay tokens; signal blue (--live) stays reserved for
+   running agents and amber (--warn) appears only when attachments conflict
+   with Delegate or Hand off. */
+
+.composer-input-wrap[data-mention-action="delegate"] {
+  border-color: color-mix(in srgb, var(--brand-lead) 38%, transparent);
+  box-shadow: inset 0 var(--accent-bar-w) 0 var(--brand-lead);
+}
+
+.composer-input-wrap[data-mention-action="handoff"] {
+  border-color: color-mix(in srgb, var(--ink-1) 30%, transparent);
+  box-shadow: inset 0 var(--accent-bar-w) 0 var(--ink-1);
+}
+
+.composer-input-wrap[data-mention-warning] {
+  border-color: color-mix(in srgb, var(--warn) 36%, transparent);
+  box-shadow: inset 0 var(--accent-bar-w) 0 var(--warn);
+}
+
+/* Preserve the running outline alongside a mention-mode accent. */
+.composer-input-wrap[data-running][data-mention-action="delegate"] {
+  box-shadow: 0 0 0 var(--stroke-w) var(--tone-line), inset 0 var(--accent-bar-w) 0 var(--brand-lead);
+}
+
+.composer-input-wrap[data-running][data-mention-action="handoff"] {
+  box-shadow: 0 0 0 var(--stroke-w) var(--tone-line), inset 0 var(--accent-bar-w) 0 var(--ink-1);
+}
+
+.composer-input-wrap[data-running][data-mention-warning] {
+  box-shadow: 0 0 0 var(--stroke-w) var(--tone-line), inset 0 var(--accent-bar-w) 0 var(--warn);
+}
+
 .mention-actions {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--sp-1);
-  padding: var(--sp-1-5) var(--sp-3) 0;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--composer-inline);
+  border-bottom: var(--stroke-w) solid var(--line-2);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  background: color-mix(in srgb, var(--surface-2) 48%, transparent);
   color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
 
-.mention-actions button {
-  height: var(--control-h-xs);
-  padding-inline: var(--sp-2);
-  border: var(--sp-hairline) solid transparent;
+.composer-input-wrap[data-mention-action="delegate"] .mention-actions {
+  background: color-mix(in srgb, var(--brand-lead) 6%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--brand-lead) 28%, transparent);
+}
+
+.composer-input-wrap[data-mention-action="handoff"] .mention-actions {
+  background: color-mix(in srgb, var(--ink-1) 5%, transparent);
+  border-bottom-color: var(--line-1);
+}
+
+.composer-input-wrap[data-mention-warning] .mention-actions {
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+
+/* Segmented track matching LandingModeTabs geometry. */
+.mention-actions-seg {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--sp-0-5);
+  padding: var(--sp-0-5);
+  border: var(--stroke-w) solid var(--line-1);
   border-radius: var(--r-2);
-  color: var(--ink-3);
-  cursor: pointer;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+  background: var(--surface-2);
 }
 
-.mention-actions button:enabled:hover {
+.mention-actions-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1-5);
+  min-height: var(--control-h-xs);
+  padding-inline: var(--sp-2);
+  border: var(--stroke-w) solid transparent;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
+.mention-actions-btn svg {
+  flex: none;
+  opacity: 0.85;
+}
+
+.mention-actions-btn:enabled:hover:not([aria-pressed="true"]) {
   background: var(--row-hover);
   color: var(--ink-1);
 }
 
-.mention-actions button[aria-pressed="true"] {
-  background: var(--surface-2);
+.mention-actions-btn[aria-pressed="true"] svg {
+  opacity: 1;
+}
+
+.mention-actions-btn[data-kind="direct"][aria-pressed="true"] {
+  background: var(--surface-1);
   border-color: var(--line-1);
   color: var(--ink-1);
 }
 
-.mention-actions button:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: default;
+.mention-actions-btn[data-kind="delegate"][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--brand-lead) 13%, transparent);
+  border-color: color-mix(in srgb, var(--brand-lead) 38%, transparent);
+  color: var(--brand-lead);
+  font-weight: 600;
 }
 
-.mention-actions span {
-  margin-inline-start: var(--sp-1);
+.mention-actions-btn[data-kind="handoff"][aria-pressed="true"] {
+  background: var(--action);
+  border-color: transparent;
+  color: var(--on-action);
+  font-weight: 600;
+}
+
+.mention-actions-btn:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.mention-actions-status {
+  display: flex;
+  align-items: center;
+  flex: 1 1 200px;
+  gap: var(--sp-2);
+  min-width: 0;
+  color: var(--ink-3);
+}
+
+.mention-route-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 2px var(--sp-2);
+  border: var(--stroke-w) solid var(--line-1);
+  border-radius: var(--r-full);
+  background: var(--control-fill);
   color: var(--ink-4);
-  overflow-wrap: anywhere;
+  font: var(--type-meta);
+  font-weight: 600;
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.mention-route-pill[data-tone="delegate"] {
+  background: color-mix(in srgb, var(--brand-lead) 12%, transparent);
+  border-color: color-mix(in srgb, var(--brand-lead) 34%, transparent);
+  color: var(--brand-lead);
+}
+
+.mention-route-pill[data-tone="handoff"] {
+  background: color-mix(in srgb, var(--ink-1) 9%, transparent);
+  border-color: color-mix(in srgb, var(--ink-1) 26%, transparent);
+  color: var(--ink-1);
+}
+
+.mention-route-pill[data-tone="warn"] {
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 34%, transparent);
+  color: var(--warn-badge);
+}
+
+.mention-actions-copy {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
+}
+
+.mention-actions-copy[data-tone="warn"] {
+  color: var(--warn-badge);
+  font-weight: 500;
+}
+
+.mention-footer-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: var(--chip-h-compact);
+  padding-inline: var(--sp-1-5);
+  border-radius: var(--r-1);
+  background: var(--control-fill);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  font-weight: 600;
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+.mention-footer-chip[data-kind="delegate"] {
+  background: color-mix(in srgb, var(--brand-lead) 12%, transparent);
+  color: var(--brand-lead);
+}
+
+.mention-footer-chip[data-kind="handoff"] {
+  background: color-mix(in srgb, var(--ink-1) 9%, transparent);
+  color: var(--ink-1);
+}
+
+.send-button.send-button-mention {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  border-radius: var(--r-2);
+  font: var(--type-label-strong);
+}
+
+.send-button.send-button-mention[data-mention-send="delegate"]:not(:disabled) {
+  background: var(--brand-lead);
+  color: var(--on-action);
+}
+
+.send-button.send-button-mention[data-mention-send="delegate"]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--brand-lead) 88%, var(--ink-1));
+}
+
+@media (forced-colors: active) {
+  .mention-actions-btn[aria-pressed="true"] {
+    border-color: Highlight;
+    color: Highlight;
+  }
+}
+
+@media (pointer: coarse) {
+  .mention-actions-btn {
+    min-height: var(--touch-target);
+  }
+}
+
+@media (max-width: 640px) {
+  .mention-actions {
+    padding: var(--sp-2);
+    gap: var(--sp-2);
+  }
+
+  .mention-actions-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .mention-actions-btn {
+    min-height: var(--touch-target);
+    padding-inline: var(--sp-1-5);
+  }
+
+  .mention-actions-copy {
+    white-space: normal;
+  }
+
+  .mention-footer-chip {
+    display: none;
+  }
 }
