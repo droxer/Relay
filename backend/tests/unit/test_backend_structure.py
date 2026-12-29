@@ -8,6 +8,7 @@ import pytest
 from relay.api.computers.daemon_events import daemon_node_event
 from relay.api.bodies import token_usage_field
 from relay.app import create_app
+from relay.bootstrap.stores import build_stores
 from relay.persistence.chat.store import DatabaseChatIntegrationStore
 from relay.core.models import DaemonNodeRegistration
 from relay.daemon_registry.registry import DaemonNodeRegistry
@@ -68,12 +69,28 @@ def test_app_factory_requires_database_for_thread_storage(monkeypatch) -> None:
         create_app(root)
 
 
+def test_every_database_store_uses_one_engine_with_unsorted_url_options(monkeypatch, tmp_path):
+    # Rendering the parsed URL sorts its query parameters. Mixing that string
+    # with the original creates two engine cache keys for the same database.
+    monkeypatch.setenv(
+        "RELAY_DATABASE_URL", f"sqlite:///{tmp_path}/relay.db?timeout=10&check_same_thread=false"
+    )
+    stores = build_stores(tmp_path)
+    for name, store in vars(stores).items():
+        if name != "blob":
+            assert store.engine is stores.sessions.engine, name
+
+
 def test_app_factory_can_disable_task_scheduler(monkeypatch) -> None:
     monkeypatch.setenv("RELAY_TASK_SCHEDULER_ENABLED", "0")
     with TemporaryDirectory() as root:
         app = create_app(root)
 
     assert app.state.task_scheduler is None
+    assert not app.state.task_store.emit_automation_events
+    assert not app.state.session_store.emit_automation_events
+    assert not hasattr(app.state, "report_worker")
+    assert not hasattr(app.state, "connection_poller")
 
 
 def test_app_factory_uses_database_stores_without_local_state(monkeypatch) -> None:

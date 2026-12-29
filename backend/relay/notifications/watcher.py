@@ -38,6 +38,7 @@ from ..core.computer_identity import computer_id
 from ..core.timestamps import iso_epoch_ms
 from ..computer.transport import record_communication_loss
 from ..persistence.notification.store import WatchTransition
+from ..workers.periodic import ThreadedWorker
 from .rules import client_outdated_rows, computer_status_rows
 
 ONLINE_PREFIX = "computer-online:"
@@ -74,7 +75,7 @@ def recorded_missing(state: str | None) -> set[str] | None:
     return {item for item in state[len(OUTDATED_STATE):].split(",") if item}
 
 
-class ComputerNotificationWatcher:
+class ComputerNotificationWatcher(ThreadedWorker):
     def __init__(
         self, registry: Any, auth_store: Any, store: Any, *, interval_seconds: float = 15.0,
         offline_confirm_seconds: float = OFFLINE_CONFIRM_SECONDS,
@@ -82,6 +83,7 @@ class ComputerNotificationWatcher:
         clock: Any = time.monotonic,
         bundled_client_version: Callable[[], str | None] | None = None,
     ) -> None:
+        super().__init__("relay-computer-notifications")
         self.registry = registry
         self.auth_store = auth_store
         self.store = store
@@ -90,8 +92,6 @@ class ComputerNotificationWatcher:
         self.known_capabilities = known_capabilities
         self.clock = clock
         self.bundled_client_version = bundled_client_version
-        self._stop = asyncio.Event()
-        self._task: asyncio.Task | None = None
         self._last_prune = 0.0
         # When this process first saw each computer offline, still unannounced.
         self._offline_since: dict[str, float] = {}
@@ -221,21 +221,12 @@ class ComputerNotificationWatcher:
             logger.info("Pruned old notifications", count=removed)
 
     def start(self) -> None:
+        # A timed-out stop may still be draining a write. Resume that loop
+        # after the write instead of overlapping it with another check.
         if self._task and not self._task.done():
+            self._stop.clear()
             return
-        self._stop.clear()
-        self._task = asyncio.create_task(self._run(), name="relay-computer-notifications")
-
-    async def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                await asyncio.to_thread(self.tick)
-            except Exception:  # noqa: BLE001 - watch loop supervisor: one bad node or tick must not stop the watcher
-                logger.exception("Computer notification tick failed; retrying")
-            try:
-                await asyncio.wait_for(self._stop.wait(), self.interval_seconds)
-            except TimeoutError:
-                pass
+        super().start()
 
     async def stop(self) -> None:
         self._stop.set()
@@ -245,6 +236,7 @@ class ComputerNotificationWatcher:
                 await asyncio.wait_for(asyncio.shield(self._task), STOP_TIMEOUT_SECONDS)
             except TimeoutError:
                 logger.warning("Computer notification tick still running at shutdown")
+                return
             self._task = None
 
 

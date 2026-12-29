@@ -62,6 +62,7 @@ from ..teams.dispatch import (
     resolve_team_task_assignments,
     task_execution_user_id,
 )
+from ..workers.periodic import finish_in_thread
 from .assignment import validate_standalone_assignment
 from .claims import dispatch_claim_active
 from .flow import WIP_WAIT_MESSAGE, flow_scope, is_wip
@@ -172,15 +173,8 @@ class TaskScheduler(DispatchCandidates):
                 await self.thread_queue.tick()
             # All store transactions stay on one worker thread. Only the
             # asynchronous daemon backend call returns to the application loop.
-            work = asyncio.create_task(
-                asyncio.to_thread(self._tick_sync, asyncio.get_running_loop())
-            )
-            try:
-                return await asyncio.shield(work)
-            except asyncio.CancelledError:
-                # Shutdown must not abandon a worker still mutating stores.
-                await work
-                raise
+            loop = asyncio.get_running_loop()
+            return await finish_in_thread(lambda: self._tick_sync(loop))
 
     def _tick_sync(self, loop: asyncio.AbstractEventLoop) -> SchedulerTickResult:
         with compact_task_writes():

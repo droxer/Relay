@@ -3,39 +3,47 @@ from __future__ import annotations
 import asyncio
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, call
 
 import pytest
 
 from relay.background import (
-    BackgroundServices,
-    background_mode_from_env,
     create_worker_app,
     interval_cron,
     apply_worker_schema,
     run_worker,
     worker_conninfo,
 )
+from relay.bootstrap.control_plane import build_control_plane
+from relay.bootstrap.runtime import BackgroundServices
+from relay.core.settings import AppSettings
+from relay.workers.periodic import ThreadedWorker
 
 
-def services():
+def services(*, all_checks=False):
     return BackgroundServices(
-        issue_sync=SimpleNamespace(tick=Mock(), interval_seconds=15),
+        issue_sync=Mock(spec=ThreadedWorker, interval_seconds=15),
         scheduler=SimpleNamespace(tick=AsyncMock(), interval_seconds=10),
-        computer_notifications=SimpleNamespace(tick=Mock(), interval_seconds=15),
-        execution_lifecycle=SimpleNamespace(tick=Mock(), interval_seconds=5),
+        computer_notifications=Mock(spec=ThreadedWorker, interval_seconds=15),
+        execution_lifecycle=Mock(spec=ThreadedWorker, interval_seconds=5),
+        artifact_indexer=Mock(spec=ThreadedWorker, interval_seconds=5) if all_checks else None,
+        artifact_deletion=Mock(spec=ThreadedWorker, interval_seconds=60) if all_checks else None,
+        connection_poller=Mock(spec=ThreadedWorker, interval_seconds=15) if all_checks else None,
+        decision_email=Mock(spec=ThreadedWorker, interval_seconds=15) if all_checks else None,
+        report_worker=SimpleNamespace(tick=AsyncMock(), interval_seconds=5) if all_checks else None,
     )
 
 
 def test_background_mode_defaults_to_embedded(monkeypatch):
     monkeypatch.delenv("RELAY_BACKGROUND_MODE", raising=False)
-    assert background_mode_from_env() == "embedded"
+    assert AppSettings.from_env().background_mode == "embedded"
     monkeypatch.setenv("RELAY_BACKGROUND_MODE", "external")
-    assert background_mode_from_env() == "external"
+    assert AppSettings.from_env().background_mode == "external"
     monkeypatch.setenv("RELAY_BACKGROUND_MODE", "typo")
     with pytest.raises(ValueError, match="RELAY_BACKGROUND_MODE"):
-        background_mode_from_env()
+        AppSettings.from_env()
 
 
 def test_alembic_does_not_propose_dropping_vendor_queue_tables():
@@ -83,17 +91,24 @@ def test_jobs_invoke_existing_services_through_a_real_procrastinate_worker():
     from procrastinate.testing import InMemoryConnector
 
     async def run():
-        calls = services()
+        calls = services(all_checks=True)
         connector = InMemoryConnector()
         app = create_worker_app(calls, connector=connector)
         async with app.open_async():
-            for name in ("relay.scheduler", "relay.computer_notifications", "relay.execution_recovery", "relay.github_issue_sync"):
+            for name in (
+                "relay.scheduler", "relay.computer_notifications", "relay.execution_recovery",
+                "relay.github_issue_sync", "relay.decision_email", "relay.automation_reports",
+                "relay.artifact_index", "relay.artifact_deletion", "relay.connection_polls",
+            ):
                 await app.tasks[name].defer_async(timestamp=0)
             await app.run_worker_async(wait=False, install_signal_handlers=False, listen_notify=False)
         calls.scheduler.tick.assert_awaited_once()
-        calls.computer_notifications.tick.assert_called_once()
-        calls.execution_lifecycle.tick.assert_called_once()
-        calls.issue_sync.tick.assert_called_once()
+        calls.report_worker.tick.assert_awaited_once()
+        for check in (
+            calls.computer_notifications, calls.execution_lifecycle, calls.issue_sync, calls.decision_email,
+            calls.artifact_indexer, calls.artifact_deletion, calls.connection_poller,
+        ):
+            check.tick.assert_called_once_with()
 
     asyncio.run(run())
 
@@ -117,6 +132,12 @@ def test_cancelled_job_waits_for_database_work_to_finish():
         try:
             await asyncio.wait_for(entered.wait(), 5)
             job.cancel()
+            await asyncio.sleep(0)
+            assert not job.done()
+            # A second shutdown request must not cancel the thread's waiter
+            # and release the execution lock before the write has returned.
+            job.cancel()
+            await asyncio.sleep(0)
             await asyncio.sleep(0)
             assert not job.done()
         finally:
@@ -150,7 +171,7 @@ def test_schema_install_is_explicit_and_idempotent(monkeypatch, installed):
 
 @pytest.mark.parametrize("schema_installed", [False, True])
 def test_standalone_worker_uses_external_lifespan_and_requires_schema(monkeypatch, schema_installed):
-    from relay import app as app_module, background
+    from relay import background
     events = []
 
     @asynccontextmanager
@@ -162,20 +183,20 @@ def test_standalone_worker_uses_external_lifespan_and_requires_schema(monkeypatc
             events.append("close")
 
     @asynccontextmanager
-    async def lifespan(api):
+    async def lifespan(mode):
+        assert mode == "worker"
         events.append("lifespan")
         yield
 
     calls = services()
-    state = SimpleNamespace(task_scheduler=calls.scheduler, computer_notifications=calls.computer_notifications,
-                            execution_lifecycle=calls.execution_lifecycle)
-    api = SimpleNamespace(state=state, router=SimpleNamespace(lifespan_context=lifespan))
+    plane = SimpleNamespace(workers=calls, lifespan=lifespan)
     worker = SimpleNamespace(open_async=open_app, check_connection_async=AsyncMock(return_value=schema_installed),
                              run_worker_async=AsyncMock())
-    factory = Mock(return_value=api)
-    monkeypatch.setattr(app_module, "create_app", factory)
+    factory = Mock(return_value=plane)
+    monkeypatch.setattr(background, "build_control_plane", factory)
     monkeypatch.setattr(background, "worker_conninfo", lambda: "")
-    monkeypatch.setattr(background, "create_worker_app", lambda services: worker)
+    create_worker = Mock(return_value=worker)
+    monkeypatch.setattr(background, "create_worker_app", create_worker)
     if schema_installed:
         asyncio.run(run_worker("/test/data"))
         worker.run_worker_async.assert_awaited_once()
@@ -185,7 +206,8 @@ def test_standalone_worker_uses_external_lifespan_and_requires_schema(monkeypatc
             asyncio.run(run_worker("/test/data"))
         worker.run_worker_async.assert_not_awaited()
         assert events == ["open", "close"]
-    factory.assert_called_once_with("/test/data", background_mode="external", mount_http=False)
+    assert factory.call_args.args[0] == Path("/test/data")
+    create_worker.assert_called_once_with(calls)
 
 
 def test_stalled_recovery_only_changes_control_checks_and_prunes_its_queue():
@@ -194,13 +216,20 @@ def test_stalled_recovery_only_changes_control_checks_and_prunes_its_queue():
 
     async def run():
         app = create_worker_app(services(), connector=InMemoryConnector())
-        jobs = [SimpleNamespace(id=1, task_name="relay.scheduler"),
-                SimpleNamespace(id=2, task_name="external.non_replayable")]
+        # A deployment can disable a check while a prior worker still holds its lock.
+        assert "relay.automation_reports" not in app.tasks
+        jobs = [
+            SimpleNamespace(id=1, task_name="relay.scheduler"),
+            SimpleNamespace(id=2, task_name="relay.automation_reports"),
+            SimpleNamespace(id=3, task_name="external.non_replayable"),
+        ]
         app.job_manager.get_stalled_jobs = AsyncMock(return_value=jobs)
         app.job_manager.finish_job = AsyncMock()
         app.job_manager.delete_old_jobs = AsyncMock()
         await app.tasks["relay.recover_stalled_jobs"](timestamp=60)
-        app.job_manager.finish_job.assert_awaited_once_with(jobs[0], status=Status.FAILED, delete_job=False)
+        assert app.job_manager.finish_job.await_args_list == [
+            call(job, status=Status.FAILED, delete_job=False) for job in jobs[:2]
+        ]
         await app.tasks["relay.prune_jobs"](timestamp=3600)
         app.job_manager.delete_old_jobs.assert_awaited_once_with(
             nb_hours=168, queue="relay_control", include_failed=True, include_cancelled=True, include_aborted=True,
@@ -321,7 +350,6 @@ def test_snapshot_cleanup_runs_with_indexing_disabled(monkeypatch, tmp_path, mod
     from procrastinate.testing import InMemoryConnector
 
     from blob_fakes import MemoryBlobStore
-    from relay.app import create_app
 
     purged = threading.Event()
 
@@ -334,17 +362,17 @@ def test_snapshot_cleanup_runs_with_indexing_disabled(monkeypatch, tmp_path, mod
     monkeypatch.setattr("relay.bootstrap.stores.blob_store_from_env", lambda: blobs)
     monkeypatch.setenv("RELAY_ARTIFACT_INDEX_ENABLED", "0")
     monkeypatch.setenv("RELAY_ARTIFACT_DELETE_RETENTION_DAYS", "0")
-    api = create_app(tmp_path, background_mode=mode)
-    store = api.state.session_store
+    plane = build_control_plane(tmp_path, AppSettings.from_env())
+    store = plane.context.session_store
     session = store.create_session({"taskGoal": "Delete snapshots", "workspacePath": "/ws"})
     blobs.put(f"session-artifacts/{session['id']}/artifact", b"bytes", content_type=None)
     store.delete_session(session["id"])
 
     async def run():
-        async with api.router.lifespan_context(api):
+        async with plane.lifespan("embedded" if mode == "embedded" else "worker"):
             if mode == "external":
                 assert blobs.blobs
-                worker = create_worker_app(BackgroundServices.from_state(api.state), connector=InMemoryConnector())
+                worker = create_worker_app(plane.workers, connector=InMemoryConnector())
                 async with worker.open_async():
                     await worker.tasks["relay.artifact_deletion"].defer_async(timestamp=0)
                     await worker.run_worker_async(wait=False, install_signal_handlers=False, listen_notify=False)
@@ -415,3 +443,58 @@ def test_repeated_start_preserves_one_worker_and_stop_releases_it(kind):
         assert getattr(worker, attr) is None
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("mode", "http_role", "expect_bridge", "expect_loops", "expect_queue"),
+    [
+        ("embedded", "api", True, True, True),
+        ("external", "api", True, False, False),
+        ("worker", "api", True, False, True),
+        ("embedded", "daemon-ingest", False, False, False),
+    ],
+)
+def test_process_ownership_and_reverse_shutdown(
+    monkeypatch, tmp_path, mode, http_role, expect_bridge, expect_loops, expect_queue,
+):
+    from relay.bootstrap import control_plane
+
+    monkeypatch.setenv("RELAY_HTTP_ROLE", http_role)
+    monkeypatch.setenv("RELAY_EDGE_SECRET", "a" * 64)
+    monkeypatch.setenv("RELAY_TASK_SCHEDULER_ENABLED", "1")
+    events = []
+
+    def observe(service, name):
+        monkeypatch.setattr(service, "start", lambda: events.append(("start", name)))
+        monkeypatch.setattr(service, "stop", AsyncMock(side_effect=lambda: events.append(("stop", name))))
+
+    @asynccontextmanager
+    async def wakeups():
+        events.append(("start", "queue"))
+        try:
+            yield
+        finally:
+            events.append(("stop", "queue"))
+
+    bridge = Mock()
+    observe(bridge, "bridge")
+    monkeypatch.setattr(control_plane, "database_notification_bridge", lambda *args, **kwargs: bridge)
+    plane = build_control_plane(tmp_path, AppSettings.from_env())
+    checks = [name for name, service in plane.workers.jobs().items() if service is not None]
+    assert "relay.automation_reports" in checks
+    for name, service in plane.workers.jobs().items():
+        if service is not None:
+            observe(service, name)
+    monkeypatch.setattr(plane.workers.scheduler.thread_queue, "wakeups", wakeups)
+    expected = ["bridge"] if expect_bridge else []
+    if expect_loops:
+        expected.extend(checks)
+    if expect_queue:
+        expected.append("queue")
+
+    async def run():
+        async with plane.lifespan(mode):
+            assert events == [("start", name) for name in expected]
+
+    asyncio.run(run())
+    assert events == [("start", name) for name in expected] + [("stop", name) for name in reversed(expected)]

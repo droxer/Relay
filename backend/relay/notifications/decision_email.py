@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -14,20 +13,20 @@ from ..persistence.protocols import AuthStore
 from ..persistence.session.protocol import SessionStore
 from ..persistence.task.protocol import TaskStore
 from ..security.user_handles import user_record
+from ..workers.periodic import ThreadedWorker
 from .mailer import Mailer
 from .rules import PERMISSION_REQUESTED, TASK_COMPLETED, workflow_decision_rows
 from .templates import decision_email
 
 
-class DecisionEmailWorker:
+class DecisionEmailWorker(ThreadedWorker):
     interval_seconds = 15
 
     def __init__(self, store: DatabaseNotificationStore, auth: AuthStore, sessions: SessionStore,
                  tasks: TaskStore, mailer: Mailer, origin: str):
+        super().__init__("relay-decision-email")
         self.store, self.auth, self.sessions, self.tasks = store, auth, sessions, tasks
         self.mailer, self.origin = mailer, origin
-        self._stop = asyncio.Event()
-        self._task: asyncio.Task[None] | None = None
 
     def _target(self, notice: dict[str, Any]) -> str | None:
         data, user, kind = notice["data"], notice["user_id"], notice["kind"]
@@ -79,26 +78,3 @@ class DecisionEmailWorker:
                 result = self.mailer.send(decision_email(to=email, url=self.origin + target))
                 if result.status != "sent":
                     logger.warning("Decision email was not delivered", notice_id=notice["id"], status=result.status)
-
-    def start(self) -> None:
-        if self._task and not self._task.done():
-            return
-        self._stop.clear()
-        self._task = asyncio.create_task(self._run(), name="relay-decision-email")
-
-    async def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                await asyncio.to_thread(self.tick)
-            except Exception:  # noqa: BLE001 - preserve the inbox and retry the worker after a storage outage
-                logger.exception("Decision email worker failed")
-            try:
-                await asyncio.wait_for(self._stop.wait(), self.interval_seconds)
-            except TimeoutError:
-                pass
-
-    async def stop(self) -> None:
-        self._stop.set()
-        if self._task:
-            await self._task
-            self._task = None

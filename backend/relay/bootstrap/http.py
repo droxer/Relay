@@ -5,16 +5,20 @@ from __future__ import annotations
 
 import time
 from typing import ClassVar
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from ..api.conditional_get import ConditionalGetMiddleware
 from ..core import deploy_config
+from ..security.edge import EdgeOriginGuardMiddleware
 from ..security.request_auth import USER_COOKIE_NAME
 from ..security.request_origin import request_origin_allowed as _request_origin_allowed
-
+from .daemon_ingest import DaemonIngestMiddleware
 
 CORS_PREFLIGHT_MAX_AGE_SECONDS = 7200
 # Bodies under this stay uncompressed: the gzip header costs more than it
@@ -221,3 +225,19 @@ def configure_cors(app: FastAPI) -> None:
         origins=origins,
         origin_regex=origin_regex,
     )
+
+
+def install_http_edge(app: FastAPI, *, ingest_concurrency: int | None = None) -> None:
+    app.add_exception_handler(Exception, unhandled_error)
+    # Innermost of these, so SecurityHeadersMiddleware sees the polled lists'
+    # `private, no-cache` and leaves it instead of forcing no-store.
+    app.add_middleware(ConditionalGetMiddleware)
+    app.add_middleware(ServerTimingMiddleware)
+    app.add_middleware(CookieRequestGuardMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+    configure_cors(app)
+    if ingest_concurrency is not None:
+        app.add_middleware(DaemonIngestMiddleware, concurrency=ingest_concurrency)
+    if deploy_config.edge_secrets():
+        # Added last so it runs first: nothing behind it sees an unproven request.
+        app.add_middleware(EdgeOriginGuardMiddleware)

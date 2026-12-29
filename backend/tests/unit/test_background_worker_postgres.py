@@ -12,7 +12,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from procrastinate.jobs import Status
 from sqlalchemy import create_engine, text
 
-from relay.background import BackgroundServices, apply_worker_schema, create_worker_app, worker_conninfo
+from relay.background import apply_worker_schema, create_worker_app, worker_conninfo
 from test_background_worker import services
 
 pytestmark = pytest.mark.postgres
@@ -100,7 +100,8 @@ def test_schema_installer_is_idempotent_on_postgres(postgres_queue, monkeypatch)
 def test_worker_processes_real_relay_services(postgres_queue, monkeypatch, tmp_path):
     from alembic import command
     from alembic.config import Config
-    from relay.app import create_app
+    from relay.bootstrap.control_plane import build_control_plane
+    from relay.core.settings import AppSettings
     from sqlalchemy.engine import URL
 
     params = conninfo_to_dict(postgres_queue)
@@ -113,12 +114,12 @@ def test_worker_processes_real_relay_services(postgres_queue, monkeypatch, tmp_p
     command.upgrade(config, "head")
 
     async def run():
-        api = create_app(tmp_path, background_mode="external")
-        worker = create_worker_app(BackgroundServices.from_state(api.state))
+        plane = build_control_plane(tmp_path, AppSettings.from_env())
+        worker = create_worker_app(plane.workers)
         worker.periodic_registry.periodic_tasks.clear()
         async with worker.open_async():
             await worker.schema_manager.apply_schema_async()
-            async with api.router.lifespan_context(api):
+            async with plane.lifespan("worker"):
                 for name in ("relay.scheduler", "relay.computer_notifications", "relay.execution_recovery"):
                     await worker.tasks[name].defer_async(timestamp=0)
                 await worker.run_worker_async(wait=False, install_signal_handlers=False)
@@ -142,16 +143,17 @@ def test_periodic_schedules_deduplicate_across_worker_instances(postgres_queue):
     asyncio.run(run())
 
 
-def test_stalled_tick_with_a_pending_tick_cannot_block_recovery(postgres_queue):
+@pytest.mark.parametrize("name", ["relay.scheduler", "relay.automation_reports"])
+def test_stalled_tick_with_a_pending_tick_cannot_block_recovery(postgres_queue, name):
     async def run():
-        app = app_for(postgres_queue)
+        app = app_for(postgres_queue, services(all_checks=True))
         async with app.open_async():
             await app.schema_manager.apply_schema_async()
-            stale_id = await app.tasks["relay.scheduler"].defer_async(timestamp=0)
+            stale_id = await app.tasks[name].defer_async(timestamp=0)
             worker_id = await app.job_manager.register_worker()
             stale = await app.job_manager.fetch_job(queues=["relay_control"], worker_id=worker_id)
             assert stale.id == stale_id
-            pending_id = await app.tasks["relay.scheduler"].defer_async(timestamp=10)
+            pending_id = await app.tasks[name].defer_async(timestamp=10)
             with psycopg.connect(postgres_queue) as conn:
                 conn.execute("UPDATE procrastinate_workers SET last_heartbeat = now() - interval '2 minutes'")
             await app.tasks["relay.recover_stalled_jobs"](timestamp=60)

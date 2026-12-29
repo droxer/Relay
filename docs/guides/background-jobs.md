@@ -38,8 +38,8 @@ make backend-worker
 `make backend-worker` initializes the queue schema if needed, then starts the
 worker. You do not need a separate schema setup command. The equivalent
 installed CLI sequence is `relay worker-schema` followed by `relay worker`.
-The worker initializes Relay's stores and services using the
-same application factory as the API, but binds no HTTP socket. Startup fails
+The worker and API both use `build_control_plane` to initialize Relay's
+stores and services. Only the API builds an HTTP app. Startup fails
 if shared PostgreSQL storage is not configured. When invoking `relay worker`
 directly, the queue schema must already be installed.
 Use the same domain configuration, credentials, and data directory for both
@@ -82,6 +82,10 @@ Termination is forwarded to both, with a 30-second shutdown limit.
 | `relay.scheduler` | 10 seconds | Existing automation tick and task dispatch, including project tasks |
 | `relay.computer_notifications` | 15 seconds | Computer liveness/version transitions and notification pruning |
 | `relay.execution_recovery` | 5 seconds | Existing execution evidence and pending-deletion recovery |
+| `relay.decision_email` | 15 seconds | Send pending decision emails when a mailer and trusted web origin are configured |
+| `relay.github_issue_sync` | 15 seconds | Import due GitHub Issues into Projects |
+| `relay.automation_reports` | 5 seconds | Process Automation reports and Task updates when scheduling is enabled |
+| `relay.connection_polls` | 15 seconds | Poll configured Connections for Automation events when scheduling is enabled |
 | `relay.artifact_index` | 5 seconds | Publish generated artifact metadata and snapshot bytes |
 | `relay.artifact_deletion` | 1 minute | Delete R2 snapshots after their database restore window |
 | `relay.recover_stalled_jobs` | 1 minute | Release abandoned control-check jobs after worker heartbeat loss |
@@ -112,11 +116,12 @@ compare-and-set writes remain essential. A missed control check is recovered
 by a later scan of durable state, rather than replaying every missed timer
 tick. Existing automation policy decides whether a due occurrence is fired.
 
-The stalled-job check only changes Relay's known `relay_control` checks. It
-marks an abandoned check failed, allowing the next scheduled check to run;
-it does not retry agent executions, infer daemon exit, or release delivered
-execution reservations. Maintenance itself has no execution lock, so a
-crashed maintenance worker cannot prevent its own recovery.
+The stalled-job check only changes Relay's known `relay_control` checks,
+including jobs left by a deployment that enabled an optional check. It marks
+an abandoned check failed so the next scheduled check can run. It leaves
+Agent executions and delivered execution reservations untouched. Recovery
+itself has no execution lock, so a crashed recovery worker cannot prevent
+the next scan.
 
 ## Schema ownership and operations
 
