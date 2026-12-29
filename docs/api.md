@@ -2840,10 +2840,12 @@ service headers with an owner cookie cannot confer that authority. Cancellation
 remains available after live Agent admission becomes invalid.
 
 For an existing ledger, `POST /api/v1/threads/{sessionId}/workflow-decisions` records a gate
-answer or recovery action. Its JSON body must contain exactly `kind` (`approve`, `reject`, `retry`, `cancel` or `answer`),
+answer or recovery action. Its JSON body must contain exactly `kind` (`approve`, `reject`, `retry`, `rework`, `cancel` or `answer`),
 `workflowRunId`, `workflowStepId`, `workflowAttempt` (positive integer),
-`assignmentId`, and `expectedRevision` (nonnegative integer); an `answer` also
-carries `answer` (1–4,000 characters after trimming). The server supplies
+`assignmentId`, and `expectedRevision` (nonnegative integer). An `answer` also
+carries `answer` (1–4,000 characters after trimming). A `rework` also requires
+`redoStepId`, the step to repeat. Both decisions bind to the current attempt.
+The server supplies
 the audit actor, event identity and timestamp. Unknown fields are rejected.
 The response includes the updated Thread with its current `execution` phase,
 so clients can show an admitted retry or answer immediately.
@@ -2925,8 +2927,9 @@ and cancels the workflow without requiring a valid live roster. Delivered
 execution reservations remain held until daemon exit or recorded human
 reconciliation; late success cannot advance a cancelled workflow.
 
-When the owner corrects the assigned Agent's model or reasoning effort and
-retries, the server records the updated Agent version and model policy in
+An owner retry can adopt a correction to the assigned Agent's model or
+reasoning effort. Sequential rework applies the same rule to the first step
+of the loop. The server records the updated Agent version and model policy in
 `workflow.recovery_decided.retryProfile`. Clients cannot supply this field.
 The retry and later pending steps for that Agent use the corrected settings.
 Completed results and active branches keep their original assignments.
@@ -3021,6 +3024,9 @@ latest findings, and requires fresh approvals. The iteration increases once
 per decision and may exceed the unchanged `maxIterations`. A further `revise`
 blocks again. Other targets, stale decisions and rework on an execution failure
 return 409. A `retry` on the same block reruns only the review.
+If admission fails after rework, the response shows the new step as blocked
+with `admissionError`. Retry that step after correcting the problem. The
+review findings carry forward and the retry consumes no additional iteration.
 
 For independent Tasks, create a standalone definition with `name`, `computerId`,
 `workflowSteps` and optional `enabled`. List its definitions or choices with

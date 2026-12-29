@@ -146,6 +146,14 @@ export function WorkflowSlip({
     if (accepted) await act("cancel");
   };
 
+  if (liveRun.status === "ready") {
+    return (
+      <Button type="button" variant="outline" size="dense" disabled={pending !== null} onClick={() => void cancelRun()}>
+        {t("workflow.cancel_run")}
+      </Button>
+    );
+  }
+
   const choices: ReadonlyArray<{ kind: WorkflowDecision; label: string; effect: string; answer?: string }> = asked
     ? asked.options.map((option, index) => ({
       kind: "answer",

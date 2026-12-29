@@ -290,6 +290,8 @@ def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, An
         return
     if event.get("kind") == "rework":
         _rework_review_loop(updated, event)
+        if "retryProfile" in event:
+            _apply_retry_profile(updated, event)
     elif event.get("kind") == "retry":
         if current["status"] != "blocked":
             raise ValueError("workflow_retry_requires_blocked_attempt")

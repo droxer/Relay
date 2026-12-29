@@ -81,7 +81,7 @@ const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog").then(
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
 // keystroke does not re-render the full application shell and transcript.
-const ComposerView = forwardRef<ComposerHandle, {
+type ComposerProps = {
   draftKey?: string;
   setupUserId?: string;
   sessionId?: string;
@@ -151,7 +151,12 @@ const ComposerView = forwardRef<ComposerHandle, {
   queue?: ReactNode;
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
-}>(function Composer({
+};
+
+const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
+  imageInput: ReturnType<typeof useComposerImages>;
+}>(function MessageComposer({
+  imageInput,
   draftKey, setupUserId, sessionId, requesterId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
   teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, showWorkingLine = false, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
@@ -169,7 +174,6 @@ const ComposerView = forwardRef<ComposerHandle, {
   }, []);
   const composer = useComposer(draftKey);
   const currentDraft = useRef({ key: draftKey, text: "" });
-  const imageInput = useComposerImages(draftKey);
   const connections = useComposerConnections({
     draftKey,
     sessionId: initializingThread ? undefined : sessionId,
@@ -767,4 +771,24 @@ const ComposerView = forwardRef<ComposerHandle, {
   );
 });
 
-export const Composer = memo(ComposerView);
+// Keep the Thread's image draft alive while the Workflow owns the controls.
+// Unmount the editor so hidden shortcuts and imperative sends cannot bypass it.
+export const Composer = memo(forwardRef<ComposerHandle, ComposerProps & {
+  workflowControls?: { cancel?: ReactNode; prompt?: ReactNode };
+}>(function Composer({ workflowControls, ...props }, ref) {
+  const imageInput = useComposerImages(props.draftKey);
+  if (!workflowControls) return <MessageComposer {...props} imageInput={imageInput} ref={ref} />;
+  return (
+    <div className="workflow-controls mx-auto flex w-full flex-col items-end gap-(--sp-2)">
+      {props.onPermissionModeChange || workflowControls.cancel ? (
+        <div className="inline-cluster">
+          {props.onPermissionModeChange ? (
+            <ComposerPermissionMode mode={props.permissionMode} pending={props.permissionModePending} onChange={props.onPermissionModeChange} />
+          ) : null}
+          {workflowControls.cancel}
+        </div>
+      ) : null}
+      {workflowControls.prompt}
+    </div>
+  );
+}));

@@ -744,6 +744,20 @@ export function ThreadsView({
     collectionStatus: selectedProjectStatus,
   });
 
+  const workflowAction = workflowActive && activeSession && !recordReadOnly && currentUser.userId ? (
+    <Suspense fallback={null}>
+      <ThreadWorkflowSlip
+        key={`${activeSession.id}:${workflowRun.workflowRunId}:${workflowRun.revision}`}
+        sessionId={activeSession.id}
+        run={workflowRun}
+        agentName={(id) => logicalAgentNames[id] ?? t("project.member_unavailable")}
+        selectedStepId={selectedWorkflowActionStep?.runId === workflowRun.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
+        onSelectStep={handleSelectWorkflowActionStep}
+        focusRequestKey={workflowSlipFocusKey}
+      />
+    </Suspense>
+  ) : null;
+
   const permissionPrompt = workflowPermissionPromptOpen ? (
     <PermissionPrompts
       requests={openPermissionRequests(activeSession)}
@@ -1048,7 +1062,7 @@ export function ThreadsView({
                     <QueuedRunCard
                       queued={activeQueuedRun}
                       node={activeRuntimeNode}
-                      onCancel={!activeSession?.deletionRequestedAt && !projectReadOnly ? onCancelRun : undefined}
+                      onCancel={!workflowActive && !recordReadOnly ? onCancelRun : undefined}
                     />
                   </Suspense>
                 ) : showRunStarting
@@ -1125,30 +1139,12 @@ export function ThreadsView({
         </div>
         )}
 
-        {workflowActive && activeSession ? (
-          <div className="workflow-controls mx-auto flex w-full flex-col items-end gap-(--sp-2)">
-            {permissionPrompt ?? (workflowOwnerWait ? (
-              <Suspense fallback={null}>
-                <ThreadWorkflowSlip
-                  key={`${activeSession.id}:${workflowOwnerWait.workflowRunId}:${workflowOwnerWait.revision}`}
-                  sessionId={activeSession.id}
-                  run={workflowOwnerWait}
-                  agentName={(id) => logicalAgentNames[id] ?? t("project.member_unavailable")}
-                  selectedStepId={selectedWorkflowActionStep?.runId === workflowOwnerWait.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
-                  onSelectStep={handleSelectWorkflowActionStep}
-                  focusRequestKey={workflowSlipFocusKey}
-                />
-              </Suspense>
-            ) : null)}
-            {!recordReadOnly && !activeQueuedRun && workflowRun.status === "ready" ? (
-              <Button type="button" variant="outline" size="dense" onClick={onCancelRun}>
-                {t("composer.cancel_run")}
-              </Button>
-            ) : null}
-          </div>
-        ) : (
         <Composer
           key={currentUser.userId ?? currentUser.username}
+          workflowControls={workflowActive ? {
+            cancel: workflowRun.status === "ready" ? workflowAction : null,
+            prompt: permissionPrompt ?? (workflowOwnerWait ? workflowAction : null),
+          } : undefined}
           draftKey={threadDraftKey(currentUser, activeSession?.id)}
           requesterId={!recordReadOnly && !waiting && threadDetailsReady ? recordOwnerAgentId(activeSession) : undefined}
           sessionId={activeSession?.id}
@@ -1298,7 +1294,7 @@ export function ThreadsView({
               onReply={() => composerRef.current?.focus()}
             />
           ) : null)}
-        />)}
+        />
       </ConversationPanel>
       )}
 

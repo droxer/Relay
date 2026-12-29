@@ -42,9 +42,14 @@ class WorkflowRecoveryMixin(RegistryState):
                     "assignments": run["assignments"], "currentIndex": run["currentIndex"],
                     "state": workflow_request_state(run, request),
                 })
-                if run["status"] == "ready":
+                if run["status"] == "ready" and decision["kind"] != "rework":
                     return self.admit_workflow_first_step(sid)
                 sync_workflow_task(self, request, session)
+                if run["status"] == "ready":
+                    # As on an automatic loop, preserve the handoff if admission
+                    # fails. The owner can then retry the affected step.
+                    self._resume_workflow_admission(sid)
+                    return self.store.get_session_header(sid)
                 return session
             session = self.store.append_event(sid, relay_event("workflow.recovery_decided", sid, decision), hydrate_events=False)
             reason = "Workflow cancelled by owner."
