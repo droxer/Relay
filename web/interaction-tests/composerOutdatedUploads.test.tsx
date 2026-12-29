@@ -121,7 +121,11 @@ it("releases only the confirmed attachments and keeps the next draft's image", a
   expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:sent");
 });
 
-it("keeps an unsent draft while Workflow controls replace the editor", async () => {
+it.each([true, false])("retains text and images across Workflow controls with storage available=%s", async (storageAvailable) => {
+  if (!storageAvailable) {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  }
   const revoke = vi.fn();
   stubPreviewUrl(revoke);
   const draftKey = "workflow-draft";
