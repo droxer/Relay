@@ -224,7 +224,8 @@ for (const stage of ["delegate", "static", "recovery", "status"] as const) {
     await page.goto("/threads/handoff");
     const delegation = stage === "delegate" || stage === "static";
     const card = page.locator(delegation ? ".direct-delegation" : ".transcript-handoff");
-    const body = card.locator(delegation ? ".direct-delegation-objective" : ".transcript-handoff-body");
+    const bodySelector = delegation ? ".direct-delegation-objective" : ".transcript-handoff-body";
+    const body = card.locator(bodySelector);
     const avatar = card.locator(".rail-node-agent").first();
     await expect(body).toBeVisible({ timeout: 15_000 });
     if (stage === "status") await expect(card.locator(".handoff-status-text")).toContainText("Rex");
@@ -269,7 +270,13 @@ for (const stage of ["delegate", "static", "recovery", "status"] as const) {
         else expect(await lines()).toBeGreaterThan(3);
       }
       if (!wide) {
-        expect((await rect(body)).y - (await rect(avatar)).bottom).toBe(8);
+        // Resizing can scroll the transcript between separate layout reads.
+        const gap = await card.evaluate((el, selector) => {
+          const top = el.querySelector(selector)!.getBoundingClientRect().top;
+          const bottom = el.querySelector(".rail-node-agent")!.getBoundingClientRect().bottom;
+          return top - bottom;
+        }, bodySelector);
+        expect(gap).toBe(8);
         expect((await rect(body)).width).toBe(agent.width);
       }
       if (stage !== "delegate") continue;

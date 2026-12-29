@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useTranslation } from "react-i18next";
 import { stripLeadingQueueMentions, type QueueRecipient, type QueuedMessage } from "../../lib/threadQueue";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,10 @@ function RecipientPills({
   );
 }
 
+function queueRecipients(message: QueuedMessage) {
+  return message.addressTeamId ? [message.addressTeamId] : message.addressAgentIds ?? [];
+}
+
 /** Future instructions stay on the composer; inspecting them never changes their schedule. */
 export function MessageQueue({ messages, running, chat, discussionPaused, pending, paused, waiting, sending, failed, error, recipients = {}, removedAt, onUndo, onResume, onSteer, onEdit, onRevise, onRemove }: {
   messages: readonly QueuedMessage[];
@@ -88,10 +93,16 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [foldedRows, setFoldedRows] = useState<string | null>(null);
-  // A changed queue or a newly held row should be visible even after folding.
-  const rowKey = JSON.stringify([failed, ...messages.map(m => [m.id, m.deliveryUnknown])]);
-  const folded = foldedRows === rowKey;
+  const narrow = useMediaQuery("(max-width: 640px)");
+  const urgent = Boolean(error || failed || paused || messages.some(m => m.deliveryUnknown));
+  const rowKey = JSON.stringify([urgent, ...messages.map(m => m.id)]);
+  const [override, setOverride] = useState<{ key: string; folded: boolean } | null>(null);
+  if (override && override.key !== rowKey) setOverride(null);
+  const folded = !urgent && (override?.key === rowKey ? override.folded : narrow && messages.length >= 2);
+  const first = messages[0];
+  const preview = folded && first
+    ? stripLeadingQueueMentions(first.text, queueRecipients(first), recipients) || first.text
+    : null;
   const [expiredRemoval, setExpiredRemoval] = useState<string | undefined>();
   const regionId = useId();
   const deadline = removedAt ? Date.parse(removedAt) + 5000 : 0;
@@ -113,9 +124,11 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
       {messages.length > 0 ? (
         <div className="message-queue-status flex items-center justify-between gap-(--sp-2) sub-label" role="status">
           <button type="button" className="message-queue-toggle flex min-w-0 flex-1 items-center justify-between gap-(--sp-1) text-start"
-            aria-expanded={!folded} aria-controls={regionId} onClick={() => setFoldedRows(folded ? null : rowKey)}>
-            {t(status, { count: messages.length })}
-            <ChevronDownIcon size={ICON.sm} className={folded ? undefined : "rotate-180"} aria-hidden="true" />
+            aria-expanded={!folded} aria-controls={regionId} disabled={urgent}
+            onClick={() => setOverride({ key: rowKey, folded: !folded })}>
+            <span className={folded ? "truncate" : undefined}>{t(status, { count: messages.length })}</span>
+            {preview ? <span className="message-queue-next min-w-0 flex-1 truncate" dir="auto">{preview}</span> : null}
+            {!urgent && <ChevronDownIcon size={ICON.sm} className={folded ? "shrink-0" : "shrink-0 rotate-180"} aria-hidden="true" />}
           </button>
           {paused && messages.some(message => !message.deliveryUnknown) ? (
             <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onResume}>
@@ -137,7 +150,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
               setEditingId(null);
             };
             const editing = open && editingId === message.id;
-            const recipientIds = message.addressTeamId ? [message.addressTeamId] : message.addressAgentIds ?? [];
+            const recipientIds = queueRecipients(message);
             const displayText = chat ? message.text : stripLeadingQueueMentions(message.text, recipientIds, recipients);
             const previewId = `${regionId}-${index}`;
             const showRowRecipients = !chat || (open && recipientIds.length > 0);

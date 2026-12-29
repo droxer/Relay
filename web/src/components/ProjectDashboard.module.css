@@ -17,13 +17,19 @@
   }
 
   .overview {
+    --overview-gap: var(--sp-4);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-4);
-    padding: var(--sp-4);
-    background: var(--surface-1);
-    border: var(--hairline);
-    border-radius: var(--r-3);
+    gap: var(--overview-gap);
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .overview > * + * {
+    border-top: var(--hairline-soft);
+    padding-top: var(--overview-gap);
   }
 
   .overview:has(> .actions:only-child:empty),
@@ -38,12 +44,8 @@
     align-items: center;
   }
 
-  .actions > .card {
-    flex-basis: 100%;
-    border: 0;
-    box-shadow: none;
-    padding: 0;
-  }
+  .actions > .section { flex-basis: 100%; }
+  .section > form { margin-top: var(--sp-3); }
 
   .capacity {
     display: flex;
@@ -107,19 +109,32 @@
     color: var(--err);
   }
 
-  /* The proposals wear the Settings card grammar, filling their column. */
-  .panel {
-    max-width: none;
-    min-width: 0;
+  .section { min-width: 0; }
+
+  .sectionHead {
+    display: grid;
+    gap: var(--sp-1);
+    padding-bottom: var(--sp-3);
+    border-bottom: var(--hairline-soft);
   }
 
-  /* Titled at the card-title role, so the column reads level with "Needs
-     attention" beside it rather than as a settings eyebrow. */
-  .panel :global(.workspace-dossier-section-title) {
+  .sectionFooter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    padding-top: var(--sp-2);
+    border-top: var(--hairline-soft);
+    color: var(--ink-3);
+    font: var(--type-body-sm);
+  }
+
+  .sectionTitle {
+    overflow-wrap: anywhere;
+    margin: 0;
     color: var(--ink-1);
     font: var(--type-heading);
     letter-spacing: var(--type-heading-track);
-    text-transform: none;
   }
 
   .count {
@@ -135,6 +150,7 @@
     letter-spacing: var(--type-meta-track);
   }
 
+  .attention,
   .suggestions {
     display: grid;
     margin: 0;
@@ -146,12 +162,12 @@
     display: grid;
     gap: var(--sp-2);
     min-width: 0;
-    padding: var(--sp-4) var(--sp-5);
+    padding-block: var(--sp-4);
     overflow-wrap: anywhere;
   }
 
   .suggestion + .suggestion {
-    border-top: var(--hairline);
+    border-top: var(--hairline-soft);
   }
 
   /* Why the agent suggested it, then the way to the run that did. */
@@ -192,10 +208,6 @@
     padding-block-end: var(--sp-6);
   }
 
-  .card {
-    min-width: 0;
-  }
-
   .planGoal {
     white-space: pre-line;
     overflow-wrap: anywhere;
@@ -207,9 +219,9 @@
     align-items: center;
     gap: var(--sp-3);
     padding: var(--sp-3) var(--sp-4);
-    border: var(--hairline);
+    border: var(--hairline-soft);
     border-radius: var(--r-2);
-    background: var(--surface-1);
+    background: var(--surface-list);
   }
 
   .tasksCreated > svg {
@@ -228,15 +240,8 @@
     font: var(--type-body-sm);
   }
 
-  .attention {
-    display: grid;
-    margin: 0 calc(-1 * var(--sp-2));
-    padding: 0;
-    list-style: none;
-  }
+  .attention { margin-inline: calc(-1 * var(--sp-2)); }
 
-  /* Title over reason: the card is the narrower one, so the title gets the
-     whole line instead of sharing it with the date. */
   .attentionRow {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -269,8 +274,10 @@
     box-shadow: inset 0 0 0 var(--stroke-w) var(--tone);
   }
 
-  .attentionTitle {
-    grid-area: title;
+  .attentionTitle { grid-area: title; }
+
+  .attentionTitle,
+  .attentionDetail {
     display: -webkit-box;
     overflow: hidden;
     overflow-wrap: anywhere;
@@ -297,20 +304,13 @@
 
   .attentionDetail {
     grid-area: detail;
-    display: -webkit-box;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
     font: var(--type-body-sm);
     color: var(--ink-3);
   }
 
   @media (max-width: 820px) {
     .overview {
-      padding: var(--sp-3);
-      gap: var(--sp-3);
+      --overview-gap: var(--sp-3);
     }
 
     .progressCounts {
@@ -323,13 +323,13 @@
       justify-content: space-between;
     }
 
+    .section [data-slot="button"],
+    .suggestionSource,
     .attentionRow,
     .actions [data-slot="button"] {
       min-height: var(--touch-target);
     }
-  }
 
-  @media (max-width: 900px) {
     .dashboard {
       gap: var(--sp-5);
       padding: var(--sp-4) var(--sp-4) var(--sp-6);

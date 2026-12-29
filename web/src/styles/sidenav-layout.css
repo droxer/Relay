@@ -1,10 +1,5 @@
 /* ============================ side navigation ============================ */
 
-/* The rail owns the rail|list seam. In light the zone steps measure ≈1.05
-   (palette.css) — a luminance step that quiet cannot carry the app's primary
-   structural boundary alone (the palette rejects 1.03 for a well on the list
-   panel), so the seam draws the same --line-1 hairline the list|canvas edge
-   (thread.css) has. */
 .sidenav-panel {
   position: relative;
   isolation: isolate;
@@ -14,17 +9,11 @@
   gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-2) var(--sp-3);
   background: var(--surface-rail);
-  border-right: var(--hairline);
+  border-right: var(--hairline-soft);
   color: var(--ink-2);
   min-height: 0;
   overflow: hidden;
   user-select: none;
-}
-
-/* Framed sheet (light): rail and top frame share one seamless cool-mist
-   ground; the work sheet inset beside it carries the crisp structural edge. */
-html[data-theme="light"] .sidenav-panel {
-  border-right-color: transparent;
 }
 
 .sidenav-panel[data-expanded="true"],
