@@ -215,13 +215,7 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
         return
     if result["status"] == "succeeded":
         if loop and index == loop["reviewIndex"] and result["outputs"][REVIEW_VERDICT] == "revise":
-            start = loop["startIndex"]
-            updated["assignments"][start:index + 1] = [
-                retry_workflow_assignment(item) for item in current["assignments"][start:index + 1]
-            ]
-            updated["loop"]["iteration"] += 1
-            updated["currentIndex"] = start
-            updated["status"] = "awaiting_approval" if updated["assignments"][start]["awaitApproval"] else "ready"
+            _repeat_review_loop(updated)
         elif index + 1 == len(current["assignments"]):
             updated["status"] = "completed"
         else:
@@ -233,6 +227,29 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
     else:
         updated["status"] = "blocked"
     session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
+
+
+def _repeat_review_loop(run: dict[str, Any]) -> None:
+    """Restart only the frozen range, retaining the original automatic limit."""
+    loop = run["loop"]
+    start, stop = loop["startIndex"], loop["reviewIndex"] + 1
+    assignments = run["assignments"]
+    assignments[start:stop] = [retry_workflow_assignment(item) for item in assignments[start:stop]]
+    loop["iteration"] += 1
+    run["currentIndex"] = start
+    run["status"] = "awaiting_approval" if assignments[start]["awaitApproval"] else "ready"
+
+
+def _rework_review_loop(run: dict[str, Any], event: dict[str, Any]) -> None:
+    loop = run.get("loop")
+    results = run.get("attemptResults", [])
+    if (not loop or run["status"] != "blocked" or run["currentIndex"] != loop["reviewIndex"]
+            or not results or results[-1]["assignmentId"] != event["assignmentId"]
+            or results[-1].get("reason") != "workflow_loop_limit_reached"):
+        raise ValueError("workflow_rework_requires_review")
+    if event.get("redoStepId") != run["assignments"][loop["startIndex"]]["workflowStepId"]:
+        raise ValueError("workflow_rework_step_invalid")
+    _repeat_review_loop(run)
 
 
 def _apply_retry_profile(run: dict[str, Any], event: dict[str, Any]) -> None:
@@ -295,7 +312,11 @@ def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, An
         updated.setdefault("recoveryDecisions", []).append(deepcopy(event))
         session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
         return
-    if event.get("kind") == "retry":
+    if event.get("kind") == "rework":
+        _rework_review_loop(updated, event)
+        if "retryProfile" in event:
+            _apply_retry_profile(updated, event)
+    elif event.get("kind") == "retry":
         if current["status"] != "blocked":
             raise ValueError("workflow_retry_requires_blocked_attempt")
         index = current["currentIndex"]

@@ -68,7 +68,13 @@ def _loop_brief(
     predecessors = [result for result in predecessor_outputs if result["assignmentId"] in predecessor_ids]
     if not loop["startIndex"] <= index <= loop["reviewIndex"]:
         return "", predecessors
-    brief = f'Workflow loop iteration {loop["iteration"]} of {loop["maxIterations"]}.\n'
+    if loop["iteration"] > loop["maxIterations"]:
+        brief = (f'Owner requested one more revision and review (iteration {loop["iteration"]}). '
+                 'Address the latest review findings before submitting work for review.\n'
+                 if index != loop["reviewIndex"] else
+                 f'Owner requested another review (iteration {loop["iteration"]}).\n')
+    else:
+        brief = f'Workflow loop iteration {loop["iteration"]} of {loop["maxIterations"]}.\n'
     if index == loop["reviewIndex"]:
         brief += (
             f'Complete the review and set work.outputs.{REVIEW_VERDICT} to "pass" if the current work meets the criteria '

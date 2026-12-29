@@ -124,6 +124,7 @@ export function useCancelRunMutation() {
     },
     onSuccess: (session, { taskId }) => {
       invalidateThreadTaskState(queryClient, session, taskId);
+      void invalidateTaskWorkflowSession(queryClient, session.id);
       const queueKey = [...THREAD_QUEUE_QUERY_KEY, session.id];
       if (session.messageQueue) {
         cacheThreadQueue(queryClient, session.id, { ...session.messageQueue, eventCount: observedSessionEventCount(session) });

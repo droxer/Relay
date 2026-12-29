@@ -373,3 +373,26 @@ it("honors selectedStepId and focusRequestKey in WorkflowSlip for parallel runs"
     expectedRevision: 5,
   }));
 });
+
+it("shows the latest review findings and distinguishes rework from a review-only retry", async () => {
+  const decide = vi.fn().mockResolvedValue(undefined);
+  const blocked = run({
+    status: "blocked", loop: { startIndex: 0, reviewIndex: 1, iteration: 2, maxIterations: 2 },
+    assignments: [assignment("design", 2), assignment("deploy", 8)],
+    attemptResults: [7, 8].map(attempt => ({
+      workflowStepId: "deploy", workflowAttempt: attempt, assignmentId: `deploy-a${attempt}`,
+      runId: "r", commandId: "c", timestamp: "t", status: "blocked", reason: "workflow_loop_limit_reached",
+      outputs: { reviewVerdict: "revise", reviewFeedback: `Fix issue ${attempt}` },
+    })),
+  });
+  render(<WorkflowSlip run={blocked} decide={decide} />);
+  expect(screen.getByText("Fix issue 8")).toBeTruthy();
+  expect(screen.queryByText("Fix issue 7")).toBeNull();
+  expect(screen.queryByText("workflow.retry")).toBeNull();
+  const binding = { workflowRunId: "run-1", workflowStepId: "deploy", workflowAttempt: 8,
+    assignmentId: "deploy-a8", expectedRevision: 4 };
+  fireEvent.click(screen.getByText("workflow.send_back"));
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("rework", binding, "design"));
+  fireEvent.click(screen.getByText("workflow.recheck"));
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("retry", binding));
+});

@@ -77,9 +77,15 @@ def _validate_body(body: dict[str, Any]) -> None:
 def _retry_profile(
     ctx: AppContext, session: dict[str, Any], decision: dict[str, Any],
 ) -> dict[str, Any] | None:
-    """Only an owner retry can adopt a model edit. Keep other version changes fenced."""
+    """Refresh only the model of the step the owner is sending back to work."""
     run = current_workflow_attempt(session, {**decision, "sessionId": session["id"]})
-    index = parallel_attempt_index(run, decision) if "parallelSteps" in run else run["currentIndex"]
+    if decision["kind"] == "rework":
+        # The binding names the review. Only the frozen loop chooses the developer.
+        if "parallelSteps" in run or not run.get("loop"):
+            return None
+        index = run["loop"]["startIndex"]
+    else:
+        index = parallel_attempt_index(run, decision) if "parallelSteps" in run else run["currentIndex"]
     step = run["assignments"][index]
     version = step.get("agentVersion")
     if type(version) is not int:
@@ -125,7 +131,7 @@ def workflow_decision(
         if _request_body["kind"] in ("retry", "cancel", "answer", "rework"):
             try:
                 decision = {**_request_body, "actorUserId": owner}
-                if decision["kind"] == "retry" and (profile := _retry_profile(ctx, session, decision)):
+                if decision["kind"] in ("retry", "rework") and (profile := _retry_profile(ctx, session, decision)):
                     decision["retryProfile"] = profile
                 result = ctx.registry.decide_workflow_recovery(session_id, decision)
             except ValueError as error:

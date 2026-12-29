@@ -257,14 +257,16 @@ Thread on the Workflow's Computer. Its definition and participants are
 frozen when the run starts, so later edits or deletion of the Workflow do not
 change its steps, acceptance criteria, or approval gates. Live Project access
 and, when selected, Team membership still govern each step's admission.
-The owner answers gates and retries or cancels stopped steps in the Thread.
+The owner answers gates and handles stopped steps in the Thread or Task Activities.
 A Task's execution remains linked to that Thread across gates and retries.
 Assigned Tasks and Automation occurrences enter the same runtime through the
 scheduler. A step may pause to ask its owner a question; answering reruns that
 step with the answer while preserving the run's frozen definition.
 Every loop iteration uses fresh attempts for its steps and carries the prior
 review findings forward. A passing review advances the run. A review that
-requests more changes at the limit blocks the run for its owner.
+requests more changes at the automatic limit blocks the run for its owner.
+The owner can send the work back for one more cycle from the configured
+repeat point, recheck the review after a separate fix, or cancel the run.
 Approval records a decision for a specific run, step, attempt, and revision;
 it does not itself prove command delivery or execution.
 _Avoid_: Workflow (when referring to an execution rather than its reusable definition)

@@ -12,7 +12,7 @@ import { getTaskWorkflowHistory, getThreadWorkflow, RelayApiError, type ThreadWo
 import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import { pathForAppState } from "../../lib/appRoute";
 import { RELAY_POLL_INTERVALS_MS } from "../../lib/relayPolling";
-import { completedWorkflowSteps, taskWorkflowSessionQueryKey } from "../../lib/workflowRuns";
+import { completedWorkflowSteps, taskWorkflowSessionQueryKey, workflowNeedsOwner } from "../../lib/workflowRuns";
 import { ThreadWorkflowSlip } from "../composer/WorkflowSlip";
 import { DisclosureChevron, ICON } from "../icons";
 import { WorkflowGraph } from "../workflow/WorkflowGraph";
@@ -89,7 +89,7 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
   const history = runs.filter(entry => entry !== primary);
   const renderRun = (entry: (typeof runs)[number]) => (
     <TaskWorkflowRun key={entry.run.workflowRunId} run={entry.run} sessionId={entry.sessionId}
-      showApproval={entry === active && entry.canDecide && entry.run.status === "awaiting_approval"}
+      showDecision={entry === active && entry.canDecide && workflowNeedsOwner(entry.run)}
       agentName={agentName} agentImage={agentImage} onOpenThread={onOpenThread} />
   );
 
@@ -158,10 +158,10 @@ export function TaskWorkflowTimeline({ taskId, currentUserId, sessionIds, agentN
   </>;
 }
 
-function TaskWorkflowRun({ run, sessionId, showApproval, agentName, agentImage, onOpenThread }: {
+function TaskWorkflowRun({ run, sessionId, showDecision, agentName, agentImage, onOpenThread }: {
   run: WorkflowRun;
   sessionId: string;
-  showApproval: boolean;
+  showDecision: boolean;
   agentName: (agentId: string) => string;
   agentImage?: (agentId: string) => string | null | undefined;
   onOpenThread?: (sessionId: string) => void;
@@ -200,8 +200,8 @@ function TaskWorkflowRun({ run, sessionId, showApproval, agentName, agentImage, 
             onOpenThread(sessionId);
           }}>{t("backlog.open_thread")}</a>
       </div>
-      {showApproval ? (
-        <ThreadWorkflowSlip key={run.revision} sessionId={sessionId} run={run} focusOnMount={false} />
+      {showDecision ? (
+        <ThreadWorkflowSlip key={run.revision} sessionId={sessionId} run={run} agentName={agentName} focusOnMount={false} />
       ) : null}
       <details ref={detailsRef} className="record-workflow-details">
         <summary>

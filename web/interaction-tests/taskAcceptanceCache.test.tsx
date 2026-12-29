@@ -6,7 +6,8 @@ import * as api from "../src/api";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
 import { PersonalSpaceProvider } from "../src/components/PersonalSpaceProvider";
 import { useInlineTaskEdits } from "../src/hooks/useInlineTaskEdits";
-import { useDecideWorkflowMutation } from "../src/hooks/mutations/useThreadMutations";
+import { taskWorkflowSessionQueryKey } from "../src/lib/workflowRuns";
+import { useCancelRunMutation, useDecideWorkflowMutation } from "../src/hooks/mutations/useThreadMutations";
 import { useUpdateTaskMutation } from "../src/hooks/mutations/useTaskMutations";
 import { TASKS_QUERY_KEY } from "../src/hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../src/hooks/useTaskRecord";
@@ -115,4 +116,15 @@ it("accepts inside the account's personal cache instead of the outer auth cache"
   expect(outer.getQueryData<RelayTask[]>(TASKS_QUERY_KEY)?.[0].status).toBe("review");
 });
 
-function useTestMutations() { return { decideWorkflowMutation: useDecideWorkflowMutation(), updateTaskMutation: useUpdateTaskMutation() }; }
+function useTestMutations() { return { cancelRunMutation: useCancelRunMutation(), decideWorkflowMutation: useDecideWorkflowMutation(), updateTaskMutation: useUpdateTaskMutation() }; }
+
+it("invalidates the Task's Workflow projection after stopping a queued run", async () => {
+  const { client, result } = setup();
+  const thread = { id: "thread", status: "cancelled", events: [], workflowRuns: [{ status: "cancelled" }] } as unknown as RelaySession;
+  const key = taskWorkflowSessionQueryKey(thread.id);
+  client.setQueryData(key, { ...thread, status: "running" });
+  vi.spyOn(api, "cancelRun").mockResolvedValue(thread);
+  await act(async () => { await result.current.cancelRunMutation.mutateAsync({ sessionId: thread.id }); });
+  expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  client.clear();
+});

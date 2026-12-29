@@ -482,6 +482,7 @@ export function ThreadsView({
     composerRef.current?.focus();
   }, [composerRef]);
   const workflowRun = activeWorkflowRun(activeSession);
+  const workflowActive = workflowRun && workflowRun.status !== "completed" && workflowRun.status !== "cancelled";
   // Only the run's owner can decide; anyone else sees the progress, not the slip.
   const workflowOwnerWait = workflowNeedsOwner(workflowRun)
     && Boolean(currentUser.userId) && activeSession?.ownerUserId === currentUser.userId
@@ -665,7 +666,7 @@ export function ThreadsView({
   const liveProgressInTranscript = liveChat || (transcriptVisible && !transcriptPending && hasTranscriptProgressCue);
   // The task's own next move — accept a result, lift a block — offered in the
   // chip's popover and, while nothing else is asking, docked on the composer.
-  const taskActions = actionTask ? (
+  const taskActions = actionTask && !workflowActive ? (
     <Button
       type="button"
       size="dense"
@@ -742,6 +743,32 @@ export function ThreadsView({
     project: selectedProject,
     collectionStatus: selectedProjectStatus,
   });
+
+  const workflowAction = workflowActive && activeSession && !recordReadOnly && currentUser.userId ? (
+    <Suspense fallback={null}>
+      <ThreadWorkflowSlip
+        key={`${activeSession.id}:${workflowRun.workflowRunId}:${workflowRun.revision}`}
+        sessionId={activeSession.id}
+        run={workflowRun}
+        agentName={(id) => logicalAgentNames[id] ?? t("project.member_unavailable")}
+        selectedStepId={selectedWorkflowActionStep?.runId === workflowRun.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
+        onSelectStep={handleSelectWorkflowActionStep}
+        focusRequestKey={workflowSlipFocusKey}
+      />
+    </Suspense>
+  ) : null;
+
+  const permissionPrompt = workflowPermissionPromptOpen ? (
+    <PermissionPrompts
+      requests={openPermissionRequests(activeSession)}
+      agentLabel={(request) => labelForAgentRun(
+        { agent: request.agent, agentId: request.logicalAgentId },
+        logicalAgentNames,
+        agentDisplayNames,
+      )}
+      onAnswer={onAnswerPermission}
+    />
+  ) : null;
 
   return (
     <>
@@ -996,9 +1023,9 @@ export function ThreadsView({
                         onOpenRunFiles={onOpenRunFiles}
                         preparingFiles={msg.kind === "agent" && pendingFileRuns?.includes(msg.runId)}
                         resolveFileLink={resolveFileLink}
-                        onRetryAgent={onRetryAgent}
-                        onResumeAgent={onResumeAgent}
-                        onMentionAgent={!projectReadOnly ? handleMentionAgent : undefined}
+                        onRetryAgent={workflowActive ? undefined : onRetryAgent}
+                        onResumeAgent={workflowActive ? undefined : onResumeAgent}
+                        onMentionAgent={!workflowActive && !projectReadOnly ? handleMentionAgent : undefined}
                         mentionableAgentIds={mentionableAgentIds}
                         retryDisabled={running}
                         stepFollowUp={msg.kind === "agent" && !msg.streaming && !msg.continued
@@ -1035,7 +1062,7 @@ export function ThreadsView({
                     <QueuedRunCard
                       queued={activeQueuedRun}
                       node={activeRuntimeNode}
-                      onCancel={!activeSession?.deletionRequestedAt && !projectReadOnly ? onCancelRun : undefined}
+                      onCancel={!workflowActive && !recordReadOnly ? onCancelRun : undefined}
                     />
                   </Suspense>
                 ) : showRunStarting
@@ -1114,6 +1141,10 @@ export function ThreadsView({
 
         <Composer
           key={currentUser.userId ?? currentUser.username}
+          workflowControls={workflowActive ? {
+            cancel: workflowRun.status === "ready" ? workflowAction : null,
+            prompt: permissionPrompt ?? (workflowOwnerWait ? workflowAction : null),
+          } : undefined}
           draftKey={threadDraftKey(currentUser, activeSession?.id)}
           requesterId={!recordReadOnly && !waiting && threadDetailsReady ? recordOwnerAgentId(activeSession) : undefined}
           sessionId={activeSession?.id}
@@ -1206,28 +1237,7 @@ export function ThreadsView({
           // overlap — a permission prompt needs a live run, a question a
           // settled one, a sent-back turn a parked one — and when they do,
           // the paused run goes first because it holds a computer.
-          prompt={workflowPermissionPromptOpen ? (
-            <PermissionPrompts
-              requests={openPermissionRequests(activeSession)}
-              agentLabel={(request) => labelForAgentRun(
-                { agent: request.agent, agentId: request.logicalAgentId },
-                logicalAgentNames,
-                agentDisplayNames,
-              )}
-              onAnswer={onAnswerPermission}
-            />
-          ) : workflowOwnerWait && activeSession ? (
-            <Suspense fallback={null}>
-              <ThreadWorkflowSlip
-                key={`${activeSession.id}:${workflowOwnerWait.workflowRunId}:${workflowOwnerWait.revision}`}
-                sessionId={activeSession.id}
-                run={workflowOwnerWait}
-                selectedStepId={selectedWorkflowActionStep?.runId === workflowOwnerWait.workflowRunId ? selectedWorkflowActionStep.stepId : undefined}
-                onSelectStep={handleSelectWorkflowActionStep}
-                focusRequestKey={workflowSlipFocusKey}
-              />
-            </Suspense>
-          ) : awaitingDecision ? (
+          prompt={permissionPrompt ?? (awaitingDecision ? (
             <DecisionBar
               key={`${activeSession?.id}:${activeSession?.activeRoundId}`}
               logicalAgents={selectableLogicalAgents}
@@ -1283,7 +1293,7 @@ export function ThreadsView({
               onUnblock={() => void taskStatusActions.unblock()}
               onReply={() => composerRef.current?.focus()}
             />
-          ) : null}
+          ) : null)}
         />
       </ConversationPanel>
       )}

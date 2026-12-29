@@ -51,6 +51,7 @@ function blockText(t: Translate, block: WorkflowBlock): string {
 export function WorkflowSlip({
   run: liveRun,
   decide,
+  agentName,
   focusOnMount = true,
   selectedStepId,
   onSelectStep,
@@ -58,6 +59,7 @@ export function WorkflowSlip({
 }: {
   run: WorkflowRun;
   decide: (kind: WorkflowDecision, binding: WorkflowAttemptBinding, answer?: string) => Promise<unknown>;
+  agentName?: (id: string) => string;
   focusOnMount?: boolean;
   selectedStepId?: string;
   onSelectStep?: (stepId: string) => void;
@@ -113,7 +115,9 @@ export function WorkflowSlip({
   const gate = detail.waitingFor?.kind === "owner" && detail.waitingFor.reason === "approval";
   const asked = detail.question;
   const block = detail.block;
-  const rework = Boolean(liveRun.parallelSteps && block?.kind === "result" && block.reason === "workflow_review_changes_requested");
+  const rework = Boolean(liveRun.parallelSteps && detail.action?.kind === "rework");
+  const repeatFrom = detail.action?.kind === "rework" && liveRun.loop
+    ? details[liveRun.loop.startIndex] : undefined;
   const upstream = rework ? liveRun.assignments.slice(0, detail.position) : [];
   const reworkTarget = upstream.find(step => step.workflowStepId === reworkStep)?.workflowStepId;
 
@@ -142,6 +146,14 @@ export function WorkflowSlip({
     if (accepted) await act("cancel");
   };
 
+  if (liveRun.status === "ready") {
+    return (
+      <Button type="button" variant="outline" size="dense" disabled={pending !== null} onClick={() => void cancelRun()}>
+        {t("workflow.cancel_run")}
+      </Button>
+    );
+  }
+
   const choices: ReadonlyArray<{ kind: WorkflowDecision; label: string; effect: string; answer?: string }> = asked
     ? asked.options.map((option, index) => ({
       kind: "answer",
@@ -154,7 +166,7 @@ export function WorkflowSlip({
         { kind: "approve", label: t("workflow.approve"), effect: t("workflow.approve_effect", position) },
         { kind: "reject", label: t("workflow.reject"), effect: t("workflow.reject_effect") },
       ]
-    : rework ? [] : [
+    : rework || repeatFrom ? [] : [
         { kind: "retry", label: t("workflow.retry"), effect: t("workflow.retry_effect", { attempt: assignment.workflowAttempt + 1 }) },
       ];
 
@@ -162,7 +174,8 @@ export function WorkflowSlip({
     <section className="composer-slip workflow-slip" aria-labelledby={headingId} data-state={detail.rawStatus}>
       <div className="composer-slip-head inline-cluster min-w-0">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="composer-slip-title">
-          {asked ? t("workflow.question_title", position)
+          {repeatFrom ? t("workflow.changes_requested", { ...position, limit: liveRun.loop?.maxIterations })
+            : asked ? t("workflow.question_title", position)
             : gate ? t("workflow.gate_title", position) : t("workflow.blocked_title", position)}
         </h2>
         <DropdownMenu>
@@ -198,7 +211,22 @@ export function WorkflowSlip({
           ? <blockquote className="awaiting-input-quote">{asked.question}</blockquote>
           : <p className="awaiting-input-quote" data-empty="true">{t("workflow.question_empty")}</p>
       ) : null}
-      {block ? <p className="workflow-slip-reason">{blockText(t, block)}</p> : null}
+      {repeatFrom && block?.kind === "result" ? (
+        <>
+          {block.note ? <blockquote className="awaiting-input-quote">{block.note}</blockquote> : null}
+          <p className="composer-slip-hint">{t("workflow.send_back_effect", { step: repeatFrom.name })}</p>
+          <div className="workflow-review-actions">
+            <Button type="button" size="dense" disabled={pending !== null}
+              onClick={() => void act("rework", repeatFrom.assignment.workflowStepId)}>
+              {t("workflow.send_back", { agent: agentName?.(repeatFrom.ownerAgentId) ?? repeatFrom.name })}
+            </Button>
+            <Button type="button" size="dense" variant="outline" disabled={pending !== null}
+              onClick={() => void act("retry")}>
+              {t("workflow.recheck", { agent: agentName?.(detail.ownerAgentId) ?? detail.name })}
+            </Button>
+          </div>
+        </>
+      ) : block ? <p className="workflow-slip-reason">{blockText(t, block)}</p> : null}
       {rework ? (
         <>
           {block?.kind === "result" && block.note ? <p className="workflow-slip-reason">{block.note}</p> : null}
@@ -246,7 +274,6 @@ export function WorkflowSlip({
           </li>
         ))}
       </ul> : null}
-      {/* On a Thread, the slip docks inside the message form. */}
       {asked ? (
         <div className="workflow-slip-answer inline-cluster">
           <Textarea
@@ -288,6 +315,7 @@ export function WorkflowSlip({
 export function ThreadWorkflowSlip({
   sessionId,
   run,
+  agentName,
   focusOnMount,
   selectedStepId,
   onSelectStep,
@@ -295,6 +323,7 @@ export function ThreadWorkflowSlip({
 }: {
   sessionId: string;
   run: WorkflowRun;
+  agentName?: (id: string) => string;
   focusOnMount?: boolean;
   selectedStepId?: string;
   onSelectStep?: (stepId: string) => void;
@@ -304,6 +333,7 @@ export function ThreadWorkflowSlip({
   return (
     <WorkflowSlip
       run={run}
+      agentName={agentName}
       focusOnMount={focusOnMount}
       selectedStepId={selectedStepId}
       onSelectStep={onSelectStep}

@@ -358,7 +358,9 @@ export function buildRunGraph(
       loop = {
         fromStepId: startAssignment.workflowStepId,
         toStepId: reviewAssignment.workflowStepId,
-        label: `${run.loop.iteration}/${run.loop.maxIterations}`,
+        label: run.loop.iteration > run.loop.maxIterations
+          ? `+${run.loop.iteration - run.loop.maxIterations}`
+          : `${run.loop.iteration}/${run.loop.maxIterations}`,
       };
     }
   }

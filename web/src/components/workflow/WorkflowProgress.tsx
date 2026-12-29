@@ -181,7 +181,9 @@ export function WorkflowRunSummary({
         <span className="workflow-run-metrics tnum">
           <span className="workflow-run-count">{t("workflow.progress_position", { done, total: run.assignments.length })}</span>
           {run.loop ? <span className="workflow-run-count">
-            {t("workflow.loop_progress", { iteration: run.loop.iteration, limit: run.loop.maxIterations })}
+            {run.loop.iteration > run.loop.maxIterations
+              ? t("workflow.extra_cycle", { cycle: run.loop.iteration - run.loop.maxIterations })
+              : t("workflow.loop_progress", { iteration: run.loop.iteration, limit: run.loop.maxIterations })}
           </span> : null}
         </span>
         {trailingLabel ? <span className="workflow-run-eyebrow">{trailingLabel}</span> : null}

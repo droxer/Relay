@@ -120,3 +120,31 @@ it("releases only the confirmed attachments and keeps the next draft's image", a
   expect(container.querySelectorAll(".composer-images img")).toHaveLength(1);
   expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:sent");
 });
+
+it.each([true, false])("retains text and images across Workflow controls with storage available=%s", async (storageAvailable) => {
+  if (!storageAvailable) {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+  }
+  const revoke = vi.fn();
+  stubPreviewUrl(revoke);
+  const draftKey = "workflow-draft";
+  const { container, rerender, unmount } = setup({ draftKey });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Review the screenshot" } });
+  fireEvent.change(container.querySelector('input[type="file"]')!, {
+    target: { files: [new File(["png"], "image.png", { type: "image/png" })] },
+  });
+  await waitFor(() => expect(container.querySelector(".composer-images img")).toBeTruthy());
+  rerender(composer({ draftKey, workflowControls: { prompt: <span>Waiting for review</span> } }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByText("Waiting for review")).toBeTruthy();
+  expect(revoke).not.toHaveBeenCalled();
+  rerender(composer({ draftKey }));
+  expect(screen.getByRole("textbox")).toHaveProperty("value", "Review the screenshot");
+  expect(container.querySelector(".composer-images img")).toBeTruthy();
+  rerender(composer({ draftKey: "different-thread" }));
+  expect(screen.getByRole("textbox")).toHaveProperty("value", "");
+  expect(container.querySelector(".composer-images img")).toBeNull();
+  unmount();
+  expect(revoke).toHaveBeenCalledWith("blob:preview");
+});

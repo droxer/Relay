@@ -169,3 +169,62 @@ def test_parallel_retry_preserves_active_sibling_and_updates_pending_review(monk
         assert retried["state"]["agent_model"] == "small"
         saved = app.state.session_store.get_session(session["id"])
         assert materialize_events(saved["events"])["workflowRuns"] == saved["workflowRuns"]
+
+
+@pytest.mark.parametrize("change", ["model", "unsupported", "instructions"])
+def test_rework_admits_the_developer_or_blocks_on_that_step(monkeypatch, change):
+    from test_workflow_loops import loop_definition
+
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        registry = app.state.registry
+        register_models(registry, node, {"small": ["low"], "large": ["high"]})
+        agent = payload["leadAgentId"]
+        path = f"/api/v1/agents/{agent}"
+        small = {"model": "small", "reasoningEffort": "low"}
+        assert client.patch(path, json={"modelPolicy": small}).status_code == 200
+        task, _ = task_workflow(client, project, loop_definition(project, payload))
+        sid = start_task(client, task)["id"]
+        for _ in range(2):
+            build, = take(registry, node)
+            finish(registry, node, build, {"Design": "candidate"})
+            review, = take(registry, node)
+            finish(registry, node, review, {
+                "Review": "Checked", "reviewVerdict": "revise", "reviewFeedback": "Keep the selection",
+            })
+        session = app.state.session_store.get_session(sid)
+        url = f"/api/v1/threads/{sid}/workflow-decisions"
+        body = {**decision(session, "rework"), "redoStepId": "design"}
+        large = {"model": "large", "reasoningEffort": "high"}
+        edit = {"modelPolicy": large}
+        if change == "unsupported":
+            edit = {"modelPolicy": {"model": "small", "reasoningEffort": "high"}}
+        elif change == "instructions":
+            edit["instructions"] = "Changed instructions"
+        edited = client.patch(path, json=edit).json()["agent"]
+        assert client.post(url, json={**body, "retryProfile": edited}).status_code == 400
+        response = client.post(url, json=body)
+        assert response.status_code == 200, response.text
+        assert client.post(url, json=body).status_code == 409
+        saved = app.state.session_store.get_session(sid)
+        run = saved["workflowRuns"][0]
+        assert run["currentIndex"] == 0 and run["loop"]["iteration"] == 3
+        assert run["attemptResults"] == session["workflowRuns"][0]["attemptResults"]
+        assert materialize_events(saved["events"])["workflowRuns"] == [run]
+        if change != "model":
+            assert run["status"] == "blocked"
+            assert app.state.task_store.get_task(task["id"])["status"] == "blocked"
+            assert take(registry, node) == []
+            retry = decision(saved, "retry")
+            if change == "instructions":
+                assert run["admissionError"] == "logical agent version changed"
+                assert client.post(url, json=retry).status_code == 409
+                assert take(registry, node) == []
+                return
+            assert "does not support" in run["admissionError"]
+            edited = client.patch(path, json={"modelPolicy": large}).json()["agent"]
+            assert client.post(url, json=retry).status_code == 200
+        developer, = take(registry, node)
+        assert developer["logicalAgentId"] == agent
+        assert developer["agentVersion"] == edited["version"]
+        assert developer["state"]["agent_model"] == "large"
+        assert "Keep the selection" in developer["state"]["assignment_brief"]
