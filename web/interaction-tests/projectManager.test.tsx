@@ -282,6 +282,49 @@ it('allows editing and selecting proposal items before applying the exact batch'
  await waitFor(()=>expect(api.apply).toHaveBeenCalledWith('p','proposal',expect.objectContaining({operationIds:['0'],fields:{'0':{title:'Design sign in'}},expectedRevision:1,idempotencyKey:expect.any(String)})));
 });
 
+it("applies only the selected edits when a stale Workflow is deselected", async () => {
+  const create = { ...proposal.operations[0], fields: { title: "Design", assignedWorkflowId: "old" }, workflowVersion: 1 };
+  const update = { ...proposal.operations[1], fields: { priority: "high", tags: ["old"], dueDate: "2026-12-01" } };
+  const draft = { ...proposal, operations: [create, update], discussionRefs: [
+    { roundId: "round", topic: "Design", timestamp: proposal.createdAt },
+  ] };
+  wrap(<ManagerProposalCard projectId="p" proposal={draft} disabled={false} onChanged={vi.fn()} />);
+  const apply = screen.getByRole("button", { name: "project_manager.apply" }) as HTMLButtonElement;
+  expect(apply.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("project_manager.source_discussion"), { target: { value: "round" } });
+  fireEvent.change(screen.getByLabelText("project_manager.field_title"), { target: { value: "Revised" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Revised" }));
+  fireEvent.change(screen.getByLabelText("project_manager.field_tags"), { target: { value: " one, , two " } });
+  fireEvent.change(screen.getByLabelText("project_manager.field_dueDate"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("project_manager.field_priority"), { target: { value: "low" } });
+  fireEvent.click(apply);
+  await waitFor(() => expect(api.apply).toHaveBeenCalledOnce());
+  const body = api.apply.mock.calls[0][2];
+  expect(body.operationIds).toEqual(["1"]);
+  expect(body.fields).toEqual({ "1": { priority: "low", tags: ["one", "two"], dueDate: null } });
+  expect(body.workflowReviews).toBeUndefined();
+  expect(body.discussionRoundId).toBeUndefined();
+});
+
+it.each([
+  ["assignedAgentId", "Ada"],
+  ["assignedTeamId", "Delivery"],
+] as const)("keeps an unavailable %s visible until the owner clears it", async (field, choice) => {
+  const update = { ...proposal.operations[1], fields: { [field]: "missing" } };
+  wrap(<ManagerProposalCard projectId="p" proposal={{ ...proposal, operations: [update] }}
+    agents={[{ id: "ada", displayName: "Ada" }]} teams={[{ id: "team", displayName: "Delivery" }]}
+    disabled={false} onChanged={vi.fn()} />);
+  const select = screen.getByRole("combobox", { name: `project_manager.field_${field}` }) as HTMLSelectElement;
+  expect(select.value).toBe("missing");
+  expect(Array.from(select.options, option => option.text)).toEqual([
+    "project_manager.none", choice, "project_manager.agent_unavailable",
+  ]);
+  fireEvent.change(select, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "project_manager.apply" }));
+  await waitFor(() => expect(api.apply).toHaveBeenCalledOnce());
+  expect(api.apply.mock.calls[0][2].fields).toEqual({ "1": { [field]: null } });
+});
+
 it('confirms clearing a Workflow once and leaves discussion context opt-in', async () => {
   const op = { ...proposal.operations[0], fields: { title: 'Design login', assignedWorkflowId: 'delivery' }, workflowVersion: 1 };
   const draft = { ...proposal, operations: [op], discussionRefs: [
