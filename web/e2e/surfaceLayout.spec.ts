@@ -3105,3 +3105,84 @@ test("task usage expands within the Activity panel on desktop and phone", async 
     await page.context().close();
   }
 });
+
+test("task prerequisites keep section divider and stack Add prerequisite below None on desktop and phone", async ({ browser }, testInfo) => {
+  const prereqTask = {
+    ...task,
+    id: "prereq-task",
+    number: 527,
+    projectId: refreshProject.id,
+    description: "Add chat vs task mode tabs on the new thread landing page.",
+    prerequisiteTaskIds: [],
+    waitingOn: [],
+    unblocks: [],
+    linkedSessionIds: [],
+    events: [],
+    activity: [],
+  };
+  const upstreamTask = {
+    ...task,
+    id: "upstream-task",
+    number: 524,
+    projectId: refreshProject.id,
+    title: "Fix input focus border",
+    status: "done",
+    linkedSessionIds: [],
+    events: [],
+    activity: [],
+  };
+  for (const { touch, theme } of [
+    { touch: false, theme: "dark" as const },
+    { touch: true, theme: "light" as const },
+  ]) {
+    const page = await openPage(
+      browser,
+      "/tasks/prereq-task",
+      touch,
+      undefined,
+      undefined,
+      {
+        user: { ...USER, theme },
+        projects: [refreshProject],
+        tasks: [prereqTask, upstreamTask],
+        events: [],
+        artifacts: [],
+      },
+      async page => {
+        await page.route(url => url.pathname.includes("/api/") && url.pathname.endsWith("/tasks/prereq-task"), route => route.fulfill({ json: prereqTask }));
+      },
+    );
+    const panel = page.locator("#task-record-panel");
+    await panel.getByRole("tab", { name: "Definition", exact: true }).click();
+    const doc = panel.locator(".record-definition-doc");
+    const section = panel.locator(".record-definition-facts");
+    await expect(section).toBeVisible();
+    const spacing = await section.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        borderTop: parseFloat(style.borderTopWidth),
+        marginTop: parseFloat(style.marginTop),
+        paddingTop: parseFloat(style.paddingTop),
+        fits: el.scrollWidth <= el.clientWidth,
+      };
+    });
+    expect(spacing.borderTop).toBeGreaterThan(0);
+    expect(spacing.marginTop).toBeGreaterThanOrEqual(20);
+    expect(spacing.paddingTop).toBeGreaterThanOrEqual(16);
+    expect(spacing.fits).toBe(true);
+
+    const docBox = await doc.boundingBox();
+    const sectionBox = await section.boundingBox();
+    expect(sectionBox!.y).toBeGreaterThanOrEqual(docBox!.y + docBox!.height + 16);
+
+    const empty = section.locator(".record-empty").first();
+    const add = section.getByRole("combobox", { name: "Add prerequisite" });
+    await expect(add).toBeVisible();
+    const emptyBox = await empty.boundingBox();
+    const addBox = await add.boundingBox();
+    expect(addBox!.y).toBeGreaterThanOrEqual(emptyBox!.y + emptyBox!.height + 8);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`task-prerequisites-${touch ? "phone-light" : "desktop-dark"}.png`) });
+    await page.context().close();
+  }
+});
