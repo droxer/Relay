@@ -323,14 +323,13 @@ for (const theme of ["dark", "light"] as const) {
     expect(tops[0]).toBe(tops[1]);
     await expect(page.locator(".home-page")).toHaveCSS("background-color",
       theme === "light" ? "rgb(255, 255, 255)" : "rgb(15, 20, 23)");
-    await expect(queue(page)).toHaveCSS("background-color",
-      theme === "light" ? "rgb(255, 255, 255)" : "rgb(25, 31, 35)");
+    await expect(queue(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(queue(page)).toHaveCSS("border-top-width", "0px");
     await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
     await page.screenshot({ path: testInfo.outputPath(`home-${theme}.png`), fullPage: true });
     await page.getByRole("tab", { name: "Usage statistics" }).click();
     await expect(page.getByRole("tab", { name: "Usage statistics" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator(".home-stats-strip")).toHaveCSS("background-color",
-      theme === "light" ? "rgb(255, 255, 255)" : "rgb(25, 31, 35)");
+    await expect(page.locator(".home-stats-strip")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.screenshot({ path: testInfo.outputPath(`home-usage-${theme}.png`), fullPage: true });
     await page.getByRole("link", { name: "3 items need attention", exact: true }).click();
     await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
@@ -728,7 +727,7 @@ test("Home exposes the focus item directly and keeps touch targets on phones", a
   const selected = page.locator('.home-section-tab[aria-selected="true"]');
   await expect(selected).toHaveCSS("height", "32px");
   await expect(selected).toHaveCSS("border-bottom-width", "2px");
-  await expect(page.locator(".home-focus")).toHaveCSS("border-inline-start-width", "3px");
+  await expect(page.locator(".home-focus")).toHaveCSS("border-inline-start-width", "0px");
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.getByRole("navigation", { name: "Jump to your work" })).toHaveCount(0);
   await expect(page.locator(".home-focus")).toBeInViewport();

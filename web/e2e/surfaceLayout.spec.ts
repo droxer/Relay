@@ -1636,13 +1636,12 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   const userRail = page.locator(".msg-user .msg-user-rail").first();
   const intraRule = page.locator('.transcript-turn-separator[data-kind="intra"]').first();
   await expect(userRail).toBeVisible();
-  await expect(intraRule).toBeVisible();
+  await expect(intraRule).toBeHidden();
   await expect(page.locator(".msg-agent .md-fence")).toBeVisible();
   const wide = await page.evaluate(() => {
     const inner = document.querySelector(".transcript-inner")!.getBoundingClientRect();
     const railBox = document.querySelector(".msg-user .msg-user-rail")!.getBoundingClientRect();
     const userBody = document.querySelector(".msg-user .turn-body")!.getBoundingClientRect();
-    const intraBox = document.querySelector('.transcript-turn-separator[data-kind="intra"]')!.getBoundingClientRect();
     const agentAvatar = document.querySelector(".msg-agent .rail-node-agent")!.getBoundingClientRect();
     const agentSpeaker = document.querySelector(".msg-agent .msg-speaker")!.getBoundingClientRect();
     const agentBody = document.querySelector(".msg-agent .turn-body")!.getBoundingClientRect();
@@ -1652,7 +1651,6 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
       innerWidth: inner.width,
       userRailRight: railBox.right,
       userBodyLeft: userBody.left,
-      intraLeft: intraBox.left,
       agentAvatarWidth: Math.round(agentAvatar.width),
       agentAvatarRight: agentAvatar.right,
       agentSpeakerLeft: agentSpeaker.left,
@@ -1667,12 +1665,10 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   // Avatar steps down to --avatar-md (32px) with crisp separation from the speaker label.
   expect(wide.agentAvatarWidth).toBe(32);
   expect(wide.agentSpeakerLeft - wide.agentAvatarRight).toBeGreaterThanOrEqual(10);
-  // Speaker rail sits cleanly left of the shared vertical reading axis, and the
-  // intra-round hairline aligns flush with the content track.
+  // Speaker rail sits cleanly left of the shared vertical reading axis.
   expect(wide.userRailRight).toBeLessThan(wide.userBodyLeft);
   expect(wide.agentSpeakerRight).toBeLessThan(wide.agentBodyLeft);
   expect(Math.abs(wide.userBodyLeft - wide.agentBodyLeft)).toBeLessThanOrEqual(2);
-  expect(Math.abs(wide.intraLeft - wide.agentBodyLeft)).toBeLessThanOrEqual(2);
   const roundRule = page.locator('.transcript-turn-separator[data-kind="round"]');
   const continuation = page.locator(".msg-agent.grouped");
   await expect(roundRule).toBeVisible();
@@ -1697,8 +1693,6 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
       roundAbove: round.getBoundingClientRect().top - grouped.getBoundingClientRect().bottom,
       roundBelow: prompt.getBoundingClientRect().top - round.getBoundingClientRect().bottom,
       groupedGap: grouped.getBoundingClientRect().top - first.getBoundingClientRect().bottom,
-      tickWidth: parseFloat(tick.width),
-      tickHeight: parseFloat(tick.height),
       tickContent: tick.content,
     };
   });
@@ -1706,9 +1700,7 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   expect(separation.roundAbove).toBeCloseTo(32, 0);
   expect(separation.roundBelow).toBeCloseTo(20, 0);
   expect(separation.groupedGap).toBeCloseTo(16, 0);
-  expect(separation.tickWidth).toBe(12);
-  expect(separation.tickHeight).toBe(1);
-  expect(separation.tickContent).toBe('""');
+  expect(separation.tickContent).toBe("none");
   // Wide technical blocks expand beyond the capped prose reading measure.
   expect(wide.fenceWidth).toBeGreaterThan(wide.proseWidth + 100);
   expect(await columnOverhang(page)).toBeLessThanOrEqual(0);
@@ -1716,7 +1708,7 @@ test("wide desktop threads use the 1280px editorial workbench stage and collapse
   // 1440px laptop with collapsed nav (#chat-panel ~1016px >= 900px) also keeps the two-track workbench.
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(userRail).toBeVisible();
-  await expect(intraRule).toBeVisible();
+  await expect(intraRule).toBeHidden();
   expect(await columnOverhang(page)).toBeLessThanOrEqual(0);
 
   // Below the 900px chat-panel container tier (e.g., 1160px viewport with 56 + 301 rails -> ~800px panel): collapses cleanly.
