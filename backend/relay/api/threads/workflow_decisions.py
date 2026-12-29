@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from ...agents.snapshots import PLACEMENT_RELEVANT_AGENT_FIELDS
+from ...collaboration.queue import change_queue
 from ...collaboration.workflow.events import current_workflow_attempt
 from ...collaboration.workflow.parallel import parallel_attempt_index
 from ...collaboration.workflow.results import workflow_answer_text
@@ -134,6 +135,9 @@ def workflow_decision(
                 if decision["kind"] in ("retry", "rework") and (profile := _retry_profile(ctx, session, decision)):
                     decision["retryProfile"] = profile
                 result = ctx.registry.decide_workflow_recovery(session_id, decision)
+                if decision["kind"] == "cancel" and (result.get("messageQueue") or {}).get("messages"):
+                    change_queue(ctx.session_store, session_id, "pause")
+                    result = ctx.session_store.get_session_header(session_id)
             except ValueError as error:
                 if decision["kind"] == "retry" and str(error) == UNSUPPORTED_REASONING_EFFORT:
                     raise HTTPException(409, {"code": "unsupported_reasoning_effort", "message": str(error)}) from error

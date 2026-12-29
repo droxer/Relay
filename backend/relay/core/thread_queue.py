@@ -2,8 +2,12 @@
 
 from typing import Any
 
-
 THREAD_QUEUE_READY_PREFIX = "thread-queue:"
+
+
+def workflow_holds_queue(session: dict[str, Any]) -> bool:
+    runs = session.get("workflowRuns")
+    return bool(runs and runs[-1]["status"] not in ("completed", "cancelled"))
 
 
 def queue_can_continue(session: dict[str, Any]) -> bool:
@@ -11,6 +15,7 @@ def queue_can_continue(session: dict[str, Any]) -> bool:
     if (
         not queue.get("messages")
         or queue.get("paused")
+        or workflow_holds_queue(session)
         or session.get("archived")
         or session.get("deletionRequestedAt")
     ):

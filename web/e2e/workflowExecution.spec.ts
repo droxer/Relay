@@ -121,7 +121,11 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
     attention: { code: "workflow_blocked" as string | undefined },
   };
   const project = { id: "release", name: "Release", ownerUserId: "alice", computerId: "device:alice:host", enabled: true, members: [], version: 1, createdAt: stamp, updatedAt: stamp };
-  const agent = { id: "builder", displayName: "Release Builder", executorKind: "codex", enabled: true, placements: [], skills: [] };
+  const agent = {
+    id: "builder", displayName: "Release Builder", executorKind: "codex", enabled: true, availability: "ready",
+    placements: [{ id: "p1", agentId: "builder", computerId: project.computerId, daemonNodeId: "node", desiredState: "active", status: "ready" }],
+    skills: [],
+  };
 
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
@@ -199,6 +203,38 @@ test("resolves a Task's Workflow name without downloading its definition", async
   expect([...workflowReads].sort()).toEqual(expectedReads);
 });
 
+for (const parallel of [false, true]) {
+  test(`queues a manual message while ${parallel ? "running parallel steps" : "waiting for approval"}`, async ({ page }) => {
+    await page.setViewportSize({ width: parallel ? 1280 : 390, height: 844 });
+    await fixture(page, "en", { parallel });
+    const messages: { id: string; text: string }[] = [];
+    const actions: string[] = [];
+    await page.route("**/threads/release-2/queue*", async route => {
+      if (route.request().method() === "POST") {
+        const { id, text, action } = route.request().postDataJSON();
+        actions.push(action);
+        messages.push({ id, text });
+      }
+      await route.fulfill({ json: { messages, paused: false } });
+    });
+    page.on("request", req => {
+      const path = new URL(req.url()).pathname;
+      if (req.method() === "POST" && /\/(messages|workflow-decisions|cancellations)$/.test(path)) actions.push(path);
+    });
+    await page.goto("/threads/release-2");
+    const draft = page.locator("textarea[name=message]");
+    await draft.fill("Review the release");
+    await expect(page.locator(".composer-send-now, .send-button-cancel")).toHaveCount(0);
+    if (parallel) await draft.press("Enter");
+    else await page.locator(".composer-queue-button").click();
+    await expect(draft).toHaveValue("");
+    await expect(page.locator(".message-queue")).toContainText("Review the release");
+    await expect(page.locator(".message-queue").getByRole("button", { name: /Send queued message/ })).toHaveCount(0);
+    await expect(page.locator(".workflow-controls").getByRole("button", { name: parallel ? "Cancel run" : /^Approve/ })).toBeInViewport();
+    expect(actions).toEqual(["enqueue"]);
+  });
+}
+
 test("sends a written Workflow answer without submitting the Thread composer", async ({ page }) => {
   await fixture(page, "en", { question: "Which region should we release to?" });
   await page.goto("/threads/release-2");
@@ -206,12 +242,12 @@ test("sends a written Workflow answer without submitting the Thread composer", a
   const reply = page.getByRole("textbox", { name: "Your answer" });
   await reply.fill("  eu-west  ");
   const draft = page.locator("textarea[name=message]");
-  await expect(draft).toHaveCount(0);
+  await draft.fill("Separate message draft");
   const messages: string[] = [];
   const navigations: string[] = [];
   page.on("request", request => {
     if (request.isNavigationRequest()) navigations.push(request.url());
-    if (request.url().endsWith("/messages")) messages.push(request.url());
+    if (request.method() === "POST" && /\/(messages|queue)$/.test(new URL(request.url()).pathname)) messages.push(request.url());
   });
   const submission = page.waitForRequest(request => request.isNavigationRequest()
     || request.url().endsWith("/threads/release-2/workflow-decisions"));
@@ -226,7 +262,7 @@ test("sends a written Workflow answer without submitting the Thread composer", a
   await expect(reply).toBeHidden();
   expect(navigations).toEqual([]);
   expect(messages).toEqual([]);
-  await expect(draft).toHaveCount(0);
+  await expect(draft).toHaveValue("Separate message draft");
 });
 
 test("approves a waiting Workflow Run in Task Activities", async ({ page }) => {
@@ -533,6 +569,7 @@ test("serial dependency focuses prerequisite, non-owner sees no action, and retr
   await fixture(page, "en", { blocked: true, userId: "bob" });
   await page.goto("/threads/release-2");
   await expect(page.locator(".workflow-slip")).toHaveCount(0);
+  await expect(page.locator("textarea[name=message]")).toBeDisabled();
   await page.getByRole("button", { name: "View run details" }).click();
   const nonOwnerDialog = page.getByRole("dialog");
   await expect(nonOwnerDialog.getByText("Waiting for the Thread owner to retry or review").first()).toBeVisible();
@@ -589,7 +626,7 @@ for (const width of [375, 1280]) {
     await expect(panel.getByRole("heading")).toContainText("2/2 automatic iterations");
     await expect(page.getByRole("combobox", { name: "Tool permissions" })).toBeEnabled();
     await expect(panel).toContainText("Keep the selected Workflow while loading.");
-    await expect(page.locator(".composer-textarea")).toHaveCount(0);
+    await expect(page.locator(".composer-textarea")).toBeEditable();
     await expect(panel.getByRole("button", { name: /Recheck with Release Builder/ })).toBeVisible();
     const send = panel.getByRole("button", { name: /Send back to Release Builder/ });
     await expect(send).toBeVisible();
@@ -600,7 +637,7 @@ for (const width of [375, 1280]) {
       kind: "rework", redoStepId: "step-17", workflowStepId: "step-18", expectedRevision: 18,
     });
     await expect(panel).toHaveCount(0);
-    await expect(page.locator(".composer-textarea")).toHaveCount(0);
+    await expect(page.locator(".composer-textarea")).toBeEditable();
   });
 }
 

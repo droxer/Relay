@@ -598,11 +598,12 @@ export function ThreadsView({
     || (activeWorkScope?.kind === "task" && activeWorkScope.taskId === waiting?.task?.id));
   // What the person writes mid-run waits for the next round; a started
   // thread only — staging a new one has no run to wait on.
-  const queueEnabled = transcriptVisible && threadDetailsReady && Boolean(activeSession) && !initializingThread && !projectReadOnly;
+  const composerReadOnly = workflowActive ? recordReadOnly : projectReadOnly;
+  const queueEnabled = transcriptVisible && threadDetailsReady && Boolean(activeSession) && !initializingThread && !composerReadOnly;
   const threadQueue = useThreadQueue({
     queueKey: threadDraftKey(currentUser, activeSession?.id),
     threadId: queueEnabled ? activeSession?.id : undefined,
-    running,
+    running: running || !!workflowActive,
     awaitsPerson: (waiting !== null && !followUpWait) || awaitingDecision
       || openPermissionRequests(activeSession).length > 0,
     composerRef,
@@ -1178,7 +1179,7 @@ export function ThreadsView({
           projectRoom={projectRoom}
           projectRoomSelected={projectRoomSelected}
           onProjectRoomPicked={onProjectRoomPicked}
-          readOnly={projectReadOnly}
+          readOnly={composerReadOnly}
           runtimeNodes={runtimeNodes}
           runtimeNodeId={runtimeNodeId}
           selectedRuntimeNode={selectedRuntimeNode}
@@ -1195,12 +1196,12 @@ export function ThreadsView({
             && activeSession?.ownerUserId === (currentUser.userId ?? currentUser.username)
             ? onPermissionModeChange : undefined}
           onSend={sendAnswering}
-          messageRetry={messageRetry}
+          messageRetry={workflowActive ? undefined : messageRetry}
           queueMessageRetry={threadQueue.messageRetry}
           onCancelRun={onCancelRun}
-          groupChat={conversation}
-          onQueue={queueEnabled && (!latestRound?.deliberation || conversation) ? threadQueue.enqueue : undefined}
-          onSendNow={threadQueue.sending ? undefined : threadQueue.sendNow}
+          groupChat={workflowActive ? undefined : conversation}
+          onQueue={queueEnabled && (workflowActive || !latestRound?.deliberation || conversation) ? threadQueue.enqueue : undefined}
+          onSendNow={workflowActive || threadQueue.sending ? undefined : threadQueue.sendNow}
           queuePending={threadQueue.pending}
           queue={queueEnabled ? (
             <MessageQueue
@@ -1221,14 +1222,14 @@ export function ThreadsView({
               failed={threadQueue.failed}
               error={threadQueue.error}
               onResume={threadQueue.resume}
-              running={running}
-              onSteer={threadQueue.steer}
+              running={running || !!workflowActive}
+              onSteer={workflowActive ? undefined : threadQueue.steer}
               onEdit={threadQueue.edit}
               onRevise={threadQueue.revise}
               onRemove={threadQueue.remove}
             />
           ) : null}
-          placeholder={waiting && !followUpWait
+          placeholder={workflowActive ? t("composer.placeholder_queue") : waiting && !followUpWait
             ? t(waiting.kind === "approval" ? "awaiting.placeholder_changes" : "awaiting.placeholder", { agent: waitingAgentName })
             : landing && selectedUser && activeAgentDisplayName
               ? t("composer.placeholder_landing", { agent: activeAgentDisplayName })

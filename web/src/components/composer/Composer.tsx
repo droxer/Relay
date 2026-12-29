@@ -155,23 +155,26 @@ type ComposerProps = {
   queue?: ReactNode;
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
+  workflowControls?: { cancel?: ReactNode; prompt?: ReactNode };
 };
 
-const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
-  composer: ReturnType<typeof useComposer>;
-  imageInput: ReturnType<typeof useComposerImages>;
-}>(function MessageComposer({
-  composer, imageInput,
+export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function Composer({
+  workflowControls,
   draftKey, setupUserId, sessionId, requesterId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
   teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, showWorkingLine = false, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
-  running, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
+  running: runActive, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
   mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, onSendNow, queuePending = false,
   prompt, queue, discussionProgress, placeholder,
 }, ref) {
   const { t } = useTranslation();
+  const composer = useComposer(draftKey);
+  const imageInput = useComposerImages(draftKey);
+  // Workflow decisions can outlast the current execution. Keep every send
+  // path in queue mode until the entire run closes.
+  const running = runActive || !!workflowControls;
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -541,7 +544,19 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
 
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); triggerSend(); }}>
-      {running && showWorkingLine && !prompt && !hasUnconfirmedSend ? (
+      {workflowControls ? (
+        <div className="workflow-controls mx-auto flex w-full flex-col items-end gap-(--sp-2)">
+          {onPermissionModeChange || workflowControls.cancel ? (
+            <div className="inline-cluster">
+              {onPermissionModeChange ? (
+                <ComposerPermissionMode mode={permissionMode} pending={permissionModePending} onChange={onPermissionModeChange} />
+              ) : null}
+              {workflowControls.cancel}
+            </div>
+          ) : null}
+          {workflowControls.prompt}
+        </div>
+      ) : running && showWorkingLine && !prompt && !hasUnconfirmedSend ? (
         <div className="composer-working-line" aria-live="off">
           <div className="composer-working-inner">
             <StateMark tone="live" />
@@ -551,10 +566,10 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
           </div>
         </div>
       ) : null}
-      {discussionProgress}
+      {!workflowControls && discussionProgress}
       {prompt || queue || hasUnconfirmedSend ? (
         <div className="composer-dock">
-          {prompt}
+          {!workflowControls && prompt}
           {queue}
           {([["direct", messageRetry], ["queue", queueMessageRetry]] as const).map(([kind, message]) => message ? (
             <div className="composer-slip" key={kind}>
@@ -721,7 +736,7 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
                 onRoomPicked={pickRoom}
                 running={running}
               />
-              {!groupNames && (permissionMode || reserveThreadControls) ? (
+              {!workflowControls && !groupNames && (permissionMode || reserveThreadControls) ? (
                 <ComposerPermissionMode
                   mode={permissionMode}
                   pending={permissionModePending}
@@ -739,7 +754,7 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
             </div>
             {/* Keep one element mounted across Send and Stop so focus survives.
                 Group chat labels both actions beside the recipient list. */}
-            <Button variant="default"
+            {!workflowControls && <Button variant="default"
               type={running ? "button" : "submit"}
               data-mention-send={!running && !groupNames && action ? action.kind : undefined}
               className={running
@@ -769,15 +784,15 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
                 </span>
               )}
               {running ? <span className="send-button-label">{t("composer.stop")}</span> : null}
-            </Button>
-            {canQueue || (groupChat && running && onQueue && !readOnly) ? (
+            </Button>}
+            {canQueue || ((workflowControls || groupChat) && running && onQueue && !readOnly) ? (
               <Button variant="outline" type="submit" size="sm" className="composer-queue-button" disabled={sendPending || !canQueue || parsed.blocked}
                 tooltip={groupChat ? undefined : t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
                 {t(groupChat ? "deliberation.queue" : "composer.queue")}
                 {!groupChat && <span aria-hidden="true">↵</span>}
               </Button>
             ) : null}
-            {canQueue && !groupChat && (
+            {canQueue && !groupChat && !workflowControls && (
               <Button type="button" size="sm" className="composer-send-now"
                 disabled={sendPending || parsed.blocked || !onSendNow}
                 aria-label={t("queue.send_now")} tooltip={t("queue.steer_hint")}
@@ -797,28 +812,5 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
         {computerSlot}
       </div>
     </form>
-  );
-});
-
-// Keep both drafts alive across Workflow controls, even with storage disabled.
-// Unmount the editor so hidden shortcuts and imperative sends cannot bypass it.
-export const Composer = memo(forwardRef<ComposerHandle, ComposerProps & {
-  workflowControls?: { cancel?: ReactNode; prompt?: ReactNode };
-}>(function Composer({ workflowControls, ...props }, ref) {
-  const composer = useComposer(props.draftKey, !workflowControls);
-  const imageInput = useComposerImages(props.draftKey);
-  if (!workflowControls) return <MessageComposer {...props} composer={composer} imageInput={imageInput} ref={ref} />;
-  return (
-    <div className="workflow-controls mx-auto flex w-full flex-col items-end gap-(--sp-2)">
-      {props.onPermissionModeChange || workflowControls.cancel ? (
-        <div className="inline-cluster">
-          {props.onPermissionModeChange ? (
-            <ComposerPermissionMode mode={props.permissionMode} pending={props.permissionModePending} onChange={props.onPermissionModeChange} />
-          ) : null}
-          {workflowControls.cancel}
-        </div>
-      ) : null}
-      {workflowControls.prompt}
-    </div>
   );
 }));
