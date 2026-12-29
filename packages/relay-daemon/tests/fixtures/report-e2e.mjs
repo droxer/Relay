@@ -180,6 +180,13 @@ const environment = {
       if (rendered) options.sink?.(rendered);
       await sleep(25);
     }
+    if (command.agent === 'opencode' && !command.state?.automation_report) {
+      const chunk = JSON.stringify({ type: 'step_finish', part: {
+        cost: 0.0125, tokens: { input: 12, output: 7, cache: { read: 30, write: 2 } },
+      } }) + '\n';
+      stdout.push(chunk);
+      options.stdoutRenderer?.(chunk);
+    }
     while (existsSync(join(profile.root, 'hold')) && !options.signal?.aborted) await sleep(20);
     if (options.signal?.aborted) {
       trace('runtime-ended', { commandId: command.id, aborted: true });

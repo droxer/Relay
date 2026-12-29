@@ -11,6 +11,10 @@ export interface TokenUsage {
   /** Every token the run processed: input + output + cache. */
   total: number;
   source?: string;
+  /** Run-scoped USD amount from the runtime. May be an estimate. */
+  costUsd?: number;
+  /** Only set when the provider explicitly reported the billed amount. */
+  costFromProvider?: true;
 }
 
 const INPUT_KEYS = ["input", "inputTokens", "input_tokens", "promptTokens", "prompt_tokens"];
@@ -111,7 +115,11 @@ export class TokenUsageAccumulator {
   private readonly claudeSubagentMessages = new Map<string, TokenUsage>();
   private claudeMessageId?: string;
 
-  constructor(private readonly source?: string) {}
+  private costUsd?: number;
+  private costComplete = true;
+  private costFromProvider = true;
+
+  constructor(private readonly source?: string, private readonly resumed = false) {}
 
   feed(line: string): void {
     if (!line.trimStart().startsWith("{")) return;
@@ -127,6 +135,10 @@ export class TokenUsageAccumulator {
       const turn = normalizeTokenUsage(record.usage)
         ?? mergeTokenUsage([this.turn, ...this.claudeMessages.values()]);
       this.total = mergeTokenUsage([this.total, turn]);
+      // Unlike usage, Claude's cost is cumulative across turns and can
+      // include spend restored from a previous invocation on resume.
+      this.costUsd = this.resumed ? undefined : reportedCost(record.total_cost_usd);
+      this.costFromProvider = false;
       this.claudeMessages.clear();
       this.claudeMessageId = undefined;
       this.turn = undefined;
@@ -140,6 +152,16 @@ export class TokenUsageAccumulator {
     const usage = usageFromEvent(record) ?? (this.source === "opencode" && record.type === "step_finish"
       ? openCodeStepUsage(record) : undefined);
     if (!usage) return;
+    if (this.source === "pi" || this.source === "opencode") {
+      const messageUsage = asRecord(asRecord(record.message)?.usage);
+      const cost = asRecord(messageUsage?.cost);
+      const billed = this.source === "pi" && cost?.totalFromProvider === true;
+      const amount = this.source === "pi" ? cost?.total : asRecord(record.part)?.cost;
+      const price = reportedCost(amount, billed);
+      if (price === undefined) this.costComplete = false;
+      else this.costUsd = (this.costUsd ?? 0) + price;
+      this.costFromProvider &&= billed;
+    }
     const messageId = this.source === "claude" ? asRecord(record.message)?.id : undefined;
     if (typeof messageId === "string" && messageId) {
       this.recordClaudeMessage(messageId, usage, typeof record.parent_tool_use_id === "string" && Boolean(record.parent_tool_use_id));
@@ -148,7 +170,13 @@ export class TokenUsageAccumulator {
 
   finish(): TokenUsage | undefined {
     const merged = mergeTokenUsage([this.total, this.turn, ...this.claudeMessages.values(), ...this.claudeSubagentMessages.values()]);
-    return merged ? { ...merged, ...(this.source ? { source: this.source } : {}) } : undefined;
+    if (!merged) return undefined;
+    const unfinished = this.source === "claude" && (this.turn || this.claudeMessages.size > 0);
+    if (this.costComplete && !unfinished && this.costUsd !== undefined && Number.isFinite(this.costUsd)) {
+      merged.costUsd = this.costUsd;
+      if (this.costFromProvider) merged.costFromProvider = true;
+    }
+    return { ...merged, ...(this.source ? { source: this.source } : {}) };
   }
 
   private recordClaudeStream(event: Record<string, unknown> | undefined): void {
@@ -211,6 +239,13 @@ function sumNumericFields(record: Record<string, unknown>, keys: string[]): numb
 function sumNestedNumericFields(record: Record<string, unknown>, key: string, fields: string[]): number {
   const nested = asRecord(record[key]);
   return nested ? sumNumericFields(nested, fields) : 0;
+}
+
+// Some runtimes use zero for a missing price. Only trust an explicit
+// provider-reported zero as evidence of a free run.
+function reportedCost(value: unknown, billed = false): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && (value > 0 || (billed && value === 0))
+    ? value : undefined;
 }
 
 function numeric(value: unknown): number {

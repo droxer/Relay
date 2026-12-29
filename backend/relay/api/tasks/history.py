@@ -13,6 +13,7 @@ from ...core.workspace_artifacts import (
     workspace_artifacts,
 )
 from ...security.actor import Actor
+from ...tasks.run_usage import task_agent_run_ids
 from ..actors import (
     get_task_for_actor,
     get_task_header_for_actor,
@@ -125,21 +126,9 @@ def newest_artifacts_by_file(
 
 
 def _task_artifacts(session: dict[str, Any], task_id: str) -> list[dict[str, Any]]:
-    rounds = session.get("collaborationRounds") or []
-    workflows = session.get("workflowRuns") or []
-    if (not rounds and not any(run.get("taskId") for run in workflows)
-            and session.get("firstTaskId") == task_id and not session.get("secondTaskId")):
+    run_ids = task_agent_run_ids(session, task_id)
+    if run_ids is None:
         return workspace_artifacts(session)
-    assignments = {
-        item["assignmentId"]
-        for round_ in rounds if round_.get("workScope") == {"kind": "task", "taskId": task_id}
-        for item in round_.get("assignments", [])
-    }
-    run_ids = {run["id"] for run in session.get("agentRuns") or [] if run.get("assignmentId") in assignments}
-    run_ids.update(
-        result["runId"] for workflow in workflows if workflow.get("taskId") == task_id
-        for result in workflow.get("attemptResults", []) if result.get("runId")
-    )
     return [artifact for artifact in workspace_artifacts(session) if artifact.get("agentRunId") in run_ids]
 
 

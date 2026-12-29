@@ -97,6 +97,10 @@
 - **Pi CLI version skew.** Pi versions differ — use `-P` only when `pi --help` advertises `-P`/`--print-streaming`, otherwise `-p`. `commands.ts` already handles this; keep both paths working.
 
 - **Token usage flows through `normalizeTokenUsage`.** All agent CLI output formats (Claude, Codex, Pi, OpenCode) must be normalized through `normalizeTokenUsage` in `relay-core/src/token-usage.ts` before storing on the session. Cache is split into `cacheRead` and `cacheWrite` (`cache` stays their sum; a legacy record's combined `cache` counts as reads — `splitCache`). Every headline — the thread turn badge and the dashboard KPI/bars — shows `freshTokens` (input + output + cache writes), never `total`, because cache reads dominate a long run while costing a tenth of input. The backend stores per-session totals and a per-run ledger (`session_run_token_usage`) that also holds a zero `reported = false` row for a run that *completed* without counts, so the dashboard (`GET /api/v1/admin/dashboard/tokens?tz=<IANA>`, days bucketed in the viewer's zone) names unmeasured runtimes from data rather than a hardcoded list. Cancelled and failed runs carry whatever usage the process reported.
+  Optional run-level `tokenUsage.costUsd` is a runtime estimate unless
+  `costFromProvider` is true. Keep only complete run prices. Claude's
+  `total_cost_usd` is cumulative across live turns and can include earlier
+  spend on resume, so use the final result on fresh invocations only.
   Claude results replace main-loop snapshots only; retain deduplicated subagent
   messages and merge partial stream usage by message id. OpenCode's separate
   reasoning count belongs in output. The Codex adapter flushes its last known

@@ -15,6 +15,7 @@ import type {
   TaskStatus,
   TaskVerificationCheck,
   TaskVerificationResult,
+  TokenUsage,
 } from "relay-core";
 import type { ArtifactIndexItem, ProducedFile } from "./artifacts.ts";
 import type { RunInput } from "./sessions.ts";
@@ -71,7 +72,16 @@ export interface AutomationReport {
   channels: { provider: string; state: string; attempt: number }[];
 }
 
+export interface TaskUsage {
+  runCount: number;
+  reportedRuns: number;
+  tokens?: TokenUsage;
+  costUsd?: number;
+  costFromProvider?: true;
+}
+
 export interface TaskRun {
+  usage?: TaskUsage;
   reports?: AutomationReport[];
   triggerKind?: RoutineOccurrenceTriggerKind | null;
   triggerSummary?: { eventType: string; toStatus?: TaskStatus; eventCount: number } | null;

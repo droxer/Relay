@@ -41,6 +41,22 @@ Ready's API status (`assigned`) while remaining in the In progress board stage.
 The original start time is retained. Create another task for a new deliverable
 rather than reopening accepted work with new scope.
 
+## Token usage and cost
+
+Open a Task’s **Activity** tab and expand the token count below the result.
+Fresh tokens include uncached input, output and cache writes. The expanded
+total also includes cache reads. The counts cover finished Agent runs in
+linked Threads, including retries and stopped attempts. If only some runs
+reported tokens, Activity shows how many contributed. Deleting a linked
+Thread removes its contribution.
+
+**Reported cost** adds the USD amounts supplied by the provider.
+**Estimated cost** means at least one amount came from a runtime estimate.
+Your bill can differ, especially on a subscription. **Cost unavailable**
+means at least one run lacks a price specific to that run. This can happen
+with older daemons, token-only runtimes or a resumed session that reports
+spending from earlier work.
+
 ## WIP and scheduling
 
 Tasks in a Project workspace can execute concurrently within the user's task

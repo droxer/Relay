@@ -67,7 +67,7 @@ export async function runAgentNode(
   const run = async (runState: AgentState) => {
     const sessionStream = new RuntimeSessionStream(agent);
     const renderer = def.createRenderer();
-    const usage = new TokenUsageAccumulator(agent);
+    const usage = new TokenUsageAccumulator(agent, Boolean(runState.resume_session_id));
     // Headless agy emits native step events. Publish only the final answer using
     // the same text envelope as the ACP adapter, never its init or tool metadata.
     const agyReport = agent === "antigravity" && runState.automation_report;

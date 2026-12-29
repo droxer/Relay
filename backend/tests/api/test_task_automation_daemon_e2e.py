@@ -145,3 +145,23 @@ def test_project_automation_reports_once_to_linked_chat(tmp_path, monkeypatch):
         assert len([item for item in h.traces() if item["kind"] == "launch"]) == 2
     finally:
         h.close()
+
+
+@pytest.mark.integration
+def test_task_usage_from_runtime_to_run_ledger(tmp_path, monkeypatch):
+    h = DaemonE2E(tmp_path, monkeypatch, executor_kind="opencode")
+    try:
+        h.setup(create_project=False)
+        task = h.post("/tasks", {
+            "title": "Check deployment", "assignedAgentId": h.agent["id"], "computerId": h.agent["computerId"],
+        }, 201)
+        path = f"/tasks/{task['id']}/runs"
+        started = h.post(path, {}, 202)
+        h.settled(started["session"]["id"], 1)
+        row, = h.client.get("/api/v1" + path).json()["runs"]
+        assert row["usage"] == {
+            "runCount": 1, "reportedRuns": 1, "costUsd": 0.0125,
+            "tokens": {"input": 12, "output": 7, "cacheRead": 30, "cacheWrite": 2, "cache": 32, "total": 51},
+        }
+    finally:
+        h.close()

@@ -360,3 +360,43 @@ def test_plain_task_runs_is_its_own_single_row(monkeypatch) -> None:
         assert len(runs) == 1
         assert runs[0]["taskId"] == task["id"]
         assert runs[0]["sessionIds"] == [session_id]
+
+
+def test_task_usage_scopes_retries_and_partial_reports_to_the_occurrence(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    app = create_app(str(tmp_path))
+    client = TestClient(app)
+    _bootstrap(client)
+    agent = _create_agent(app)
+    routine = _create_routine(client, agent["id"])
+    task_id = _promote(app, routine["id"])["id"]
+    session_id = _session_for(app, task_id, str(tmp_path), agent["id"])
+
+    def emit(kind: str, **fields: Any) -> None:
+        app.state.session_store.append_event(session_id, relay_event(kind, session_id, fields))
+
+    def finish(run_id: str, assignment: str, status: str, **extra: Any) -> None:
+        emit("agent.started", runId=run_id, agent="claude", assignmentId=assignment)
+        emit("agent.completed", runId=run_id, agent="claude", status=status, exitCode=0, **extra)
+
+    assert "usage" not in _runs(client, task_id)[0]
+    emit("collaboration.round.started", manifest={
+        "roundId": "r", "workScope": {"kind": "task", "taskId": task_id},
+        "assignments": [{"assignmentId": "work"}],
+    })
+    finish("other", "chat", "completed", tokenUsage={"input": 999, "total": 999})
+    finish("attempt", "work", "failed", tokenUsage={"input": 3, "cache": 7, "total": 10, "costUsd": 0.04})
+    finish("retry", "work", "completed", tokenUsage={
+        "output": 5, "cacheWrite": 2, "total": 7, "costUsd": 0.01,
+    })
+    expected = {
+        "runCount": 2, "reportedRuns": 2, "costUsd": 0.05,
+        "tokens": {"input": 3, "output": 5, "cache": 9, "cacheRead": 7, "cacheWrite": 2, "total": 17},
+    }
+    for key in (routine["id"], task_id):
+        assert _runs(client, key)[0]["usage"] == expected
+
+    finish("unknown", "work", "cancelled")
+    emit("agent.started", runId="in-flight", agent="claude", assignmentId="work")
+    del expected["costUsd"]
+    assert _runs(client, task_id)[0]["usage"] == {**expected, "runCount": 3}

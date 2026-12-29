@@ -134,7 +134,7 @@ def token_usage_field(
     else:
         # A daemon from before the split reports one combined figure.
         cache_read, cache_write = cache, 0
-    usage = build_token_usage(
+    usage: dict[str, Any] | None = build_token_usage(
         token_count_field(raw, "input"),
         token_count_field(raw, "output"),
         cache_read,
@@ -144,6 +144,12 @@ def token_usage_field(
         raise ValueError("tokenUsage must include at least one reported count.")
     if "total" in raw and token_count_field(raw, "total") != usage["total"]:
         raise ValueError("tokenUsage total must equal input + output + cache.")
+    # Bad optional prices must not discard valid counts or block completion.
+    cost = raw.get("costUsd")
+    if isinstance(cost, (int, float)) and not isinstance(cost, bool) and 0 <= cost <= 2**53 - 1:
+        usage["costUsd"] = cost
+        if raw.get("costFromProvider") is True:
+            usage["costFromProvider"] = True
     if isinstance(raw.get("source"), str) and raw["source"].strip():
         usage["source"] = raw["source"].strip()
     return usage
