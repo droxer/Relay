@@ -36,8 +36,10 @@ navigation the unobserved snapshot expires after two minutes.
 The browser requests a compact recent window
 held separately from the session advanced by SSE. Reconciliation bridges at
 most two missing pages before adopting a newer contiguous window. A separate
-two-page budget looks for the first readable message in a file-only tail.
-The reader can request more history with the existing load button. Earlier windows load as the
+two-page budget finds readable messages in a file-only tail or restores the
+opening prompt when the first reply fills the window. The load button stays
+hidden during these automatic reads. If a read fails or the budget runs out,
+the reader can request any remaining history. Earlier windows load as the
 reader scrolls near the oldest visible messages or uses the load button. They
 live under `thread-history` and combine with the selected `thread-detail` only
 for transcript projection; they never enter the directory or the streamed event
