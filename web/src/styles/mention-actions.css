@@ -215,12 +215,12 @@
   color: var(--ink-1);
 }
 
-.send-button.send-button-mention[data-mention-send="delegate"]:not(:disabled) {
+.send-button[data-mention-send="delegate"]:not(:disabled) {
   background: var(--brand-lead);
   color: var(--on-action);
 }
 
-.send-button.send-button-mention[data-mention-send="delegate"]:not(:disabled):hover {
+.send-button[data-mention-send="delegate"]:not(:disabled):hover {
   background: color-mix(in srgb, var(--brand-lead) 88%, var(--ink-1));
 }
 

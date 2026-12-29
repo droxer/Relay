@@ -278,14 +278,13 @@ it.each(["delegate", "handoff"] as const)("sends a single @ %s action and keeps 
   const wrap = field.closest(".composer-input-wrap");
   fireEvent.change(field, { target: { value: "@Alan check" } });
   expect(wrap?.hasAttribute("data-mention-action")).toBe(false);
-  await userEvent.click(screen.getByRole("button", { name: "delegation.action_" + kind }));
+  await userEvent.click(await screen.findByRole("button", { name: "delegation.action_" + kind }));
   expect(wrap?.getAttribute("data-mention-action")).toBe(kind);
   expect(wrap?.querySelector(".mention-route-pill")?.textContent).toBe(
     kind === "delegate" ? "Alan ⇄ Ada" : "Ada → Alan",
   );
-  expect(wrap?.querySelector(".mention-footer-chip")?.textContent).toBe(
-    kind === "delegate" ? "delegation.return_to" : "delegation.no_return",
-  );
+  const chipLabel = kind === "delegate" ? "delegation.return_to" : "delegation.no_return";
+  expect((await screen.findByText(chipLabel)).textContent).toBe(chipLabel);
   expect(wrap?.querySelector(`[data-mention-send="${kind}"]`)?.textContent).toBe(
     "delegation.action_" + kind,
   );
@@ -301,10 +300,10 @@ it.each(["delegate", "handoff"] as const)("sends a single @ %s action and keeps 
   expect(onSend).toHaveBeenLastCalledWith(undefined, undefined, {});
 });
 
-it("does not offer delegation to a restricted target", () => {
+it("does not offer delegation to a restricted target", async () => {
   const { field } = setup({ sessionId: "s", requesterId: "a1", logicalAgents: AGENTS.map(agent => ({ ...agent, delegationAgentIds: [] })) });
   fireEvent.change(field, { target: { value: "@Alan check" } });
-  const delegateBtn = screen.getByRole<HTMLButtonElement>("button", { name: "delegation.action_delegate" });
+  const delegateBtn = await screen.findByRole<HTMLButtonElement>("button", { name: "delegation.action_delegate" });
   expect(delegateBtn.disabled).toBe(true);
   expect(delegateBtn.title).toBe("delegation.target_restricted");
   expect(screen.getByRole("status").textContent).toContain("delegation.no_delegation_short");

@@ -23,7 +23,6 @@ import {
   ComposerStop,
   ICON,
   NavProjects,
-  NavThreads,
 } from "../icons";
 import { AgentSelect, type ProjectRoomOption } from "./AgentSelect";
 import { ComposerContextLine } from "./ComposerContext";
@@ -80,6 +79,8 @@ export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; re
 export type ComposerDispatchOptions = { toProjectBot?: boolean; summaryOfRoundId?: string; replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog").then(m => ({ default: m.CreateAgentDialog })));
+const ComposerMentionActions = lazy(() => import("./ComposerMentionActions"));
+const ComposerMentionFooterChip = lazy(() => import("./ComposerMentionActions").then(m => ({ default: m.ComposerMentionFooterChip })));
 
 // Message composer: textarea, agent control, and the send/cancel
 // control. Draft state stays inside this component so every
@@ -575,61 +576,26 @@ const ComposerView = forwardRef<ComposerHandle, {
       >
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
-          {singleTarget && requesterId && sessionId && (!running || action) ? (() => {
-            const requesterName = requester?.displayName ?? t("delegation.requester");
-            const hasAttachmentWarning = Boolean(action && imageInput.images.length > 0);
-            const showStatus = Boolean(action) || !canDelegate;
-            const statusTone = hasAttachmentWarning ? "warn" : action?.kind ?? "restricted";
-            const routeText = hasAttachmentWarning
-              ? t("delegation.text_only_short")
-              : action?.kind === "delegate"
-                ? `${targetName} ⇄ ${requesterName}`
-                : action?.kind === "handoff"
-                  ? `${requesterName} → ${targetName}`
-                  : t("delegation.no_delegation_short");
-            const hintText = action
-              ? t(imageInput.images.length ? "delegation.text_only" : `delegation.hint_${action.kind}`,
-                { requester: requesterName, target: targetRole ? `${targetName} (${targetRole})` : targetName })
-              : t("delegation.target_restricted", { requester: requesterName, target: targetName });
-            const modeIcon = (kind: "direct" | "delegate" | "handoff") =>
-              kind === "delegate" ? <ActionRoute size={ICON.sm} aria-hidden="true" />
-              : kind === "handoff" ? <ActionHandoff size={ICON.sm} aria-hidden="true" />
-              : <NavThreads size={ICON.sm} aria-hidden="true" />;
-            return (
-              <div className="mention-actions">
-                <div className="mention-actions-seg" role="group" aria-label={t("delegation.mode")}>
-                  {(["direct", "delegate", "handoff"] as const).map(kind => (
-                    <button
-                      key={kind}
-                      type="button"
-                      className="mention-actions-btn"
-                      data-kind={kind}
-                      aria-pressed={(action?.kind ?? "direct") === kind}
-                      disabled={sendPending || (kind === "delegate" && !canDelegate)}
-                      title={kind === "delegate" && !canDelegate
-                        ? t("delegation.target_restricted", { requester: requesterName, target: targetName })
-                        : undefined}
-                      onClick={() => {
-                        setAction(kind === "direct" ? null : { kind, requesterId, sessionId, targetId: singleTarget });
-                        textareaRef.current?.focus();
-                      }}
-                    >
-                      {modeIcon(kind)}
-                      <span>{t(`delegation.action_${kind}`)}</span>
-                    </button>
-                  ))}
-                </div>
-                {showStatus ? (
-                  <div className="mention-actions-status" role="status">
-                    <span className="mention-route-pill" data-tone={statusTone}>{routeText}</span>
-                    <span className="mention-actions-copy" data-tone={hasAttachmentWarning ? "warn" : undefined}>
-                      {hintText}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })() : null}
+          {singleTarget && requesterId && sessionId && (!running || action) ? (
+            <Suspense fallback={null}>
+              <ComposerMentionActions
+                action={action}
+                canDelegate={Boolean(canDelegate)}
+                hasImages={imageInput.images.length > 0}
+                requesterId={requesterId}
+                requesterName={requester?.displayName ?? t("delegation.requester")}
+                sendPending={sendPending}
+                sessionId={sessionId}
+                targetId={singleTarget}
+                targetName={targetName}
+                targetRole={targetRole}
+                onSelect={(next) => {
+                  setAction(next);
+                  textareaRef.current?.focus();
+                }}
+              />
+            </Suspense>
+          ) : null}
           <MentionPopup matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
@@ -759,11 +725,12 @@ const ComposerView = forwardRef<ComposerHandle, {
                 />
               ) : null}
               {!running && !groupNames && action ? (
-                <span className="mention-footer-chip" data-kind={action.kind}>
-                  {action.kind === "delegate"
-                    ? t("delegation.return_to", { requester: requester?.displayName ?? t("delegation.requester") })
-                    : t("delegation.no_return")}
-                </span>
+                <Suspense fallback={null}>
+                  <ComposerMentionFooterChip
+                    kind={action.kind}
+                    requesterName={requester?.displayName ?? t("delegation.requester")}
+                  />
+                </Suspense>
               ) : null}
             </div>
             {/* Keep one element mounted across Send and Stop so focus survives.
@@ -773,8 +740,7 @@ const ComposerView = forwardRef<ComposerHandle, {
               data-mention-send={!running && !groupNames && action ? action.kind : undefined}
               className={running
                 ? "send-button send-button-cancel h-(--control-h-sm) w-auto px-3"
-                : groupNames ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
-                : action ? "send-button send-button-group send-button-mention h-(--control-h-sm) w-auto px-3"
+                : groupNames || action ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
                 : "send-button h-(--control-h-sm) w-(--control-h-sm) px-0"}
               disabled={!running && (sendPending || cannotSend)}
               onClick={running ? onCancelRun : undefined}
