@@ -9,7 +9,11 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from ...agents.snapshots import PLACEMENT_RELEVANT_AGENT_FIELDS
+from ...collaboration.workflow.events import current_workflow_attempt
+from ...collaboration.workflow.parallel import parallel_attempt_index
 from ...collaboration.workflow.results import workflow_answer_text
+from ...core.model_policy import UNSUPPORTED_REASONING_EFFORT
 from ...core.workflows import workflow_thread_matches_snapshot
 from ...daemon_registry.workflow.requests import workflow_gate_lock_key, workflow_node_ids, workflow_request_id
 from ...daemon_registry.workflow.tasks import sync_workflow_task
@@ -70,6 +74,30 @@ def _validate_body(body: dict[str, Any]) -> None:
             raise HTTPException(400, "workflow_gate_revision_invalid")
 
 
+def _retry_profile(
+    ctx: AppContext, session: dict[str, Any], decision: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Only an owner retry can adopt a model edit. Keep other version changes fenced."""
+    run = current_workflow_attempt(session, {**decision, "sessionId": session["id"]})
+    index = parallel_attempt_index(run, decision) if "parallelSteps" in run else run["currentIndex"]
+    step = run["assignments"][index]
+    version = step.get("agentVersion")
+    if type(version) is not int:
+        return None
+    agent = ctx.agent_store.get_agent(step["agentId"], for_update=True)
+    if (not agent or agent.get("deletedAt") or not agent.get("enabled")
+            or agent.get("supervisorUserId") != session["ownerUserId"]
+            or agent["version"] <= version):
+        return None
+    # The assignment doesn't include the Agent's skill policy. Compare the
+    # recorded version before allowing a newer model to cross the version fence.
+    previous = ctx.agent_store.get_agent_version(step["agentId"], version)
+    protected = (PLACEMENT_RELEVANT_AGENT_FIELDS - {"modelPolicy"}) | {"computerId", "executorKind"}
+    if not previous or any(previous.get(key) != agent.get(key) for key in protected):
+        return None
+    return {"version": agent["version"], "modelPolicy": agent["modelPolicy"]}
+
+
 @router.post("/threads/{session_id}/workflow-decisions")
 def workflow_decision(
     session_id: str, request: Request, ctx: AppContextDep, *, _request_body: JsonBodyDep,
@@ -96,8 +124,13 @@ def workflow_decision(
         session = get_session_header_for_actor(ctx.session_store, session_id, {"userId": owner, "isAdmin": False})
         if _request_body["kind"] in ("retry", "cancel", "answer", "rework"):
             try:
-                result = ctx.registry.decide_workflow_recovery(session_id, {**_request_body, "actorUserId": owner})
+                decision = {**_request_body, "actorUserId": owner}
+                if decision["kind"] == "retry" and (profile := _retry_profile(ctx, session, decision)):
+                    decision["retryProfile"] = profile
+                result = ctx.registry.decide_workflow_recovery(session_id, decision)
             except ValueError as error:
+                if decision["kind"] == "retry" and str(error) == UNSUPPORTED_REASONING_EFFORT:
+                    raise HTTPException(409, {"code": "unsupported_reasoning_effort", "message": str(error)}) from error
                 raise HTTPException(409, str(error)) from error
             return {
                 **workflow_transcript(ctx.session_store, result),

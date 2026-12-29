@@ -16,6 +16,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from ...core.model_policy import assignment_model_policy, normalize_model_policy
 from ...core.next_steps import sanitize_next_steps
 from ...core.team_workflows import REVIEW_VERDICT
 from ...core.workflows import snapshot_team_id, workflow_thread_matches_snapshot
@@ -233,11 +234,35 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
     session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
 
 
+def _apply_retry_profile(run: dict[str, Any], event: dict[str, Any]) -> None:
+    """Carry a model correction through the retry and its pending successors."""
+    index = parallel_attempt_index(run, event) if "parallelSteps" in run else run["currentIndex"]
+    step = run["assignments"][index]
+    profile = event["retryProfile"]
+    if (not isinstance(profile, dict) or type(profile.get("version")) is not int
+            or profile["version"] <= step["agentVersion"] or not isinstance(profile.get("modelPolicy"), dict)):
+        raise ValueError("workflow_retry_profile_invalid")
+    policy = normalize_model_policy(profile["modelPolicy"], step["executorKind"])
+    model = assignment_model_policy({"modelPolicy": policy})
+    version = step["agentVersion"]
+    for item in run["assignments"][index:]:
+        if item["agentId"] != step["agentId"] or item.get("agentVersion") != version:
+            continue
+        if "parallelSteps" in run and item is not step and run["parallelSteps"][item["workflowStepId"]] != "pending":
+            continue
+        item["agentVersion"] = profile["version"]
+        item.pop("agentModel", None)
+        item.pop("agentReasoningEffort", None)
+        item.update(model)
+
+
 def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, Any]) -> None:
     current = current_workflow_attempt(session, event)
     if not event.get("actorUserId") or event["actorUserId"] != session.get("ownerUserId"):
         raise ValueError("workflow_owner_required")
     updated = deepcopy(current)
+    if event["kind"] == "retry" and "retryProfile" in event:
+        _apply_retry_profile(updated, event)
     if "parallelSteps" in current and event["kind"] != "cancel":
         if event["kind"] == "answer":
             workflow_answer_text(event.get("answer"))
@@ -251,7 +276,7 @@ def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, An
             raise ValueError("workflow_retry_requires_blocked_attempt")
         index = current["currentIndex"]
         updated.pop("admissionError", None)
-        updated["assignments"][index] = retry_workflow_assignment(current["assignments"][index])
+        updated["assignments"][index] = retry_workflow_assignment(updated["assignments"][index])
         updated["status"] = "awaiting_approval" if updated["assignments"][index]["awaitApproval"] else "ready"
     elif event.get("kind") == "answer":
         # The owner answered the step's question: rerun the step as a new

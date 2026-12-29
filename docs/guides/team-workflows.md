@@ -70,6 +70,14 @@ give another Agent the next turn. Automatic recovery from runtime failure
 requires an eligible Agent in the same role or a compatible implementation
 role. If no suitable Agent is available, choose a recipient manually.
 
+## Retry a step after a model error
+
+If the model does not support the selected reasoning effort, open the
+stopped step's Agent profile. Choose a supported effort or restore the
+runtime default, then return to the Thread and choose **Retry step**.
+Relay keeps earlier results and review feedback. Later pending steps for
+the same Agent also use the corrected settings. Approval gates still apply.
+
 ## Run steps in parallel
 
 In the Workflow editor, open a step and choose **In parallel with previous step**

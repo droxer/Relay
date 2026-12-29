@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 MODEL_ID_MAX_LENGTH = 128
+UNSUPPORTED_REASONING_EFFORT = "This model does not support the agent's reasoning effort. Edit the agent profile."
 # Covers bare ids (claude-opus-5-5, gpt-5.1-codex), provider-qualified ids
 # (openai/gpt-5), tagged ids (qwen3:32b), and context suffixes ([1m]).
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@\[\]+-]*$")

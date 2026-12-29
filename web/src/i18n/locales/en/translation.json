@@ -205,6 +205,7 @@
     "go_home": "Go to Home",
     "open_project_lead": "Could not open the discussion with the Project Bot. Try again.",
     "workflow_decision": "Could not record the workflow decision. Refresh the thread and try again.",
+    "workflow_retry_effort": "This model does not support the agent’s reasoning effort. Edit the agent profile, then retry the step.",
     "workflow_decision_conflict": "This step has changed. The thread has been refreshed with the current state."
   },
   "skip_to_content": "Skip to content",

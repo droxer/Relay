@@ -125,11 +125,11 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
     if (path.endsWith("/threads/release-2/workflow-decisions")) {
       const active = sessions[2];
       const payload = route.request().postDataJSON();
-      if (question) {
+      if (question || (blocked && payload.kind === "retry")) {
         active.updatedAt = "2026-11-18T03:01:00Z";
         active.events.push({
           ...payload, type: "workflow.recovery_decided",
-          id: "answer-event", sessionId: active.id, timestamp: active.updatedAt, actorUserId: userId,
+          id: `${payload.kind}-event`, sessionId: active.id, timestamp: active.updatedAt, actorUserId: userId,
         });
         active.eventCount = active.events.length;
       }
@@ -494,6 +494,26 @@ test("parallel multi-blocked branches show independent reasons, all dependencies
   await expect(slip).toContainText("Release step 2");
   await expect(slip).toContainText("An expected output was not recorded.");
 });
+
+for (const width of [390, 1280]) {
+  test(`workflow retry distinguishes unsupported effort from a stale step at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixture(page, "en", { blocked: true });
+    const endpoint = "**/threads/release-2/workflow-decisions";
+    await page.route(endpoint, route => route.fulfill({ status: 409, json: {
+      detail: { code: "unsupported_reasoning_effort", message: "Unsupported effort" },
+    } }));
+    await page.goto("/threads/release-2");
+    const retry = page.locator(".workflow-slip").getByRole("button", { name: /^Retry step\b/ });
+    await retry.click();
+    const stale = page.getByText("This step has changed. The thread has been refreshed with the current state.");
+    await expect(page.getByText("This model does not support the agent’s reasoning effort. Edit the agent profile, then retry the step.")).toBeVisible();
+    await expect(stale).toHaveCount(0);
+    await page.route(endpoint, route => route.fulfill({ status: 409, json: { detail: "workflow_stale_revision" } }));
+    await retry.click();
+    await expect(stale).toBeVisible();
+  });
+}
 
 test("serial dependency focuses prerequisite, non-owner sees no action, and retry clears current block after reload", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

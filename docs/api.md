@@ -2925,6 +2925,17 @@ and cancels the workflow without requiring a valid live roster. Delivered
 execution reservations remain held until daemon exit or recorded human
 reconciliation; late success cannot advance a cancelled workflow.
 
+When the owner corrects the assigned Agent's model or reasoning effort and
+retries, the server records the updated Agent version and model policy in
+`workflow.recovery_decided.retryProfile`. Clients cannot supply this field.
+The retry and later pending steps for that Agent use the corrected settings.
+Completed results and active branches keep their original assignments.
+Changes to instructions, skills, tools, runtime or Computer still prevent
+the retry from adopting the new version.
+If the model still rejects the reasoning effort, a sequential retry returns
+409 with `detail.code` set to `unsupported_reasoning_effort` and a readable
+`detail.message`. The blocked attempt remains available for retry.
+
 Parallel Workflow Runs use the same decision route. Each attempt still
 carries its own binding. Synthesis waits for both accepted investigations,
 and review waits for synthesis. The final review submits `work.outputs.reviewVerdict`
