@@ -169,7 +169,7 @@ def test_waits_never_trigger_execution(setup_env, kind):
     assert {"approval": "approval", "budget": "budget", "question": "Which environment?"}[kind] in item["message"]
 
 
-@pytest.mark.parametrize("case", ["gate", "cancelled", "edited", "manual_retry", "multiple"])
+@pytest.mark.parametrize("case", ["gate", "cancelled", "unconfirmed", "edited", "manual_retry", "multiple"])
 def test_parallel_step_recovery_defers_to_owner(monkeypatch, case):
     with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
         ctx = app.state.context
@@ -181,6 +181,8 @@ def test_parallel_step_recovery_defers_to_owner(monkeypatch, case):
         finish(ctx.registry, node, sibling, {} if case == "multiple" else {"Design": "done"})
         if case == "cancelled":
             finish(ctx.registry, node, first, {}, type="run.cancelled", reason="Stopped")
+        elif case == "unconfirmed":
+            finish(ctx.registry, node, first, {}, type="run.failed", exitCode=1, runtimeInputUnconfirmed=True)
         else:
             finish(ctx.registry, node, first, {})
         if case == "edited":
@@ -323,3 +325,72 @@ def test_supervised_retry_keeps_its_private_update(setup_env):
     tick(ctx)
     [report] = supervision.rows(ctx, reports)
     assert "Retry queued" in report["body"]
+
+
+def test_failed_agent_exit_preserves_owner_control(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        project = bot(client, project, taskRecoveryMode="autonomous", taskUpdatesEnabled=True)
+        task = client.post("/api/v1/tasks", json={"title": "Investigate", "projectId": project["id"],
+                                                "assignedAgentId": payload["memberAgentIds"][0]}).json()
+        start_task(client, task)
+        [command] = take(ctx.registry, node)
+        finish(ctx.registry, node, command, {}, type="run.failed", exitCode=42, error="Private log", roundResult=None)
+        tick(ctx)
+        assert not take(ctx.registry, node)
+        [note] = activity(ctx, task)
+        assert note["recoveryAction"] == "suggest"
+        assert "exit code 42" in note["message"]
+        assert "Private log" not in note["message"]
+        assert len([row for row in supervision.rows(ctx, reports) if row["body"]]) == 1
+
+
+@pytest.mark.parametrize("status, attempts, expected", [
+    ("failed", 3, "Verification failed"), ("error", 1, "check could not run"),
+])
+def test_task_verification_recovery_stops_at_owner_gate(monkeypatch, status, attempts, expected):
+    from test_project_predefined_workflows import saved_project_task
+    from test_task_verification import CHECK
+    from test_unified_workflows import unified_world
+
+    with unified_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        ctx.registry.register({**node, "protocolVersion": 1, "sandboxId": node["id"], "token": "token_node_here",
+                               "sandboxMode": "boxlite", "supportedAgents": ["codex", "claude"],
+                               "capabilities": [*node["capabilities"], "work-results", "task-verification"]})
+        for agent, role in zip(payload["memberAgentIds"], ["implementer", "reviewer"], strict=True):
+            assert client.patch(f"/api/v1/agents/{agent}", json={"defaultRole": role}).is_success
+        project = bot(client, project, taskRecoveryMode="autonomous")
+        task = saved_project_task(app, client, project, "preset:build_review")
+        ctx.task_store.update_task(task["id"], {"verificationCheck": CHECK})
+        start_task(client, task)
+        for index in range(attempts):
+            [builder] = take(ctx.registry, node)
+            finish(ctx.registry, node, builder, {})
+            [reviewer] = take(ctx.registry, node)
+            result = {"check": CHECK, "status": status, "candidateCommit": str(index + 1) * 40, "output": status}
+            finish(ctx.registry, node, reviewer, {}, verificationResult=result)
+            tick(ctx)
+        assert not take(ctx.registry, node)
+        [note] = activity(ctx, task)
+        assert expected in note["message"]
+        assert ctx.task_store.get_task_record(task["id"])["status"] == "waiting_for_human"
+
+
+def test_owner_retry_of_one_blocked_step_does_not_retry_another(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        ctx = app.state.context
+        node = configure(app, node, payload)
+        project = bot(client, project, taskRecoveryMode="autonomous")
+        task, _ = task_workflow(client, project, payload, permissionMode="ask")
+        session = start_task(client, task)
+        first, sibling = take(ctx.registry, node)
+        finish(ctx.registry, node, sibling, {})
+        finish(ctx.registry, node, first, {})
+        current = ctx.session_store.get_session(session["id"])
+        response = client.post(f"/api/v1/threads/{session['id']}/workflow-decisions", json=decision(current, "retry"))
+        assert response.is_success
+        tick(ctx)
+        commands = take(ctx.registry, node)
+        assert len(commands) == 1
+        assert all(item["recoveryAction"] == "suggest" for item in activity(ctx, task))

@@ -266,7 +266,9 @@ def bot_retry_allowed(run: dict[str, Any], assignment_id: str) -> bool:
     step = run["assignments"][run["currentIndex"]]
     if (step["assignmentId"] != assignment_id or not step.get("workflowReadOnly") or step["awaitApproval"]
             or step.get("verificationCheck") or step["workflowAttempt"] != 1
-            or any(item.get("actorBotId") for item in run.get("recoveryDecisions", []))):
+            # A manual retry can expose an earlier blocked sibling. The
+            # owner has taken over recovery for this Workflow run.
+            or any(item["kind"] in ("retry", "rework") for item in run.get("recoveryDecisions", []))):
         return False
     return any(item["assignmentId"] == assignment_id and item["status"] == "blocked" and item.get("observedExit")
                and item.get("reason") in ("workflow_execution_failed", "workflow_outputs_required",

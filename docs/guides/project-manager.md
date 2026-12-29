@@ -460,7 +460,8 @@ failed read-only step in an isolated parallel Workflow when Relay saw the
 attempt end. The step must ask for permissions, have no Service Connection
 grants and require no approval or verification. Successful steps keep their
 results. If another step is blocked or a question is pending, you decide
-what to do next.
+what to do next. Once you retry a step or request rework, the bot leaves
+further retries in that Workflow run to you.
 
 For example, if one of two investigation steps returns no required output,
 the bot can retry that step and keep the other result for synthesis. If the

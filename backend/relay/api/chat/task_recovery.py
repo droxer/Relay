@@ -5,6 +5,7 @@ from typing import Any
 from ...agents.location import agent_placed_on_computer
 from ...automations.reporting import clean
 from ...collaboration.policy import select_handoff_target
+from ...collaboration.workflow.brief import workflow_failure_reason
 from ...collaboration.workflow.events import active_workflow_run, bot_retry_allowed
 from ...core.ids import new_relay_id, now_iso
 from ...core.project_roles import private_bot, project_member_ids
@@ -21,15 +22,14 @@ from ...persistence.task.rules import compact_task_writes
 from ...security.user_handles import user_record
 from ...tasks.review import task_review
 
-_STEP_CAUSES = {
-    "workflow_execution_failed": "The Agent run failed. Check for partial work before retrying.",
-    "workflow_outputs_required": "A required output is missing. Check the named outputs and retry this step.",
-    "workflow_evidence_required": "Request concrete evidence from the Agent before retrying this step.",
+_STEP_GUIDANCE = {
+    "workflow_outputs_required": "Check the named outputs and retry this step.",
+    "workflow_evidence_required": "Request evidence from the Agent before retrying.",
     "workflow_verification_failed": "Verification failed. Send the check findings to the implementing Agent, then retry the check.",
     "workflow_loop_limit_reached": "The review limit was reached. Resolve the findings before retrying.",
     "workflow_review_changes_requested": "Review requested changes. Rerun the affected steps with the review findings.",
-    "workflow_result_missing": "The completion report is missing. Inspect existing work before retrying this step.",
-    "workflow_result_incomplete": "The report was incomplete. Check existing work and retry with a shorter report.",
+    "workflow_result_incomplete": "Check existing work and retry with a shorter report.",
+    "workflow_outputs_too_large": "Reduce the output size before retrying.",
 }
 
 
@@ -39,8 +39,10 @@ def _dependents(ctx: Any, task: dict[str, Any]) -> str:
         return ""
     numbers = [f'#{child["number"]}' for child in ctx.task_store.prerequisite_summaries(task["ownerUserId"], ids)
                if str(child["projectId"]) == task["projectId"] and child.get("number")
-               and child["status"] != "cancelled"]
-    return " Waiting on this Task: " + ", ".join(numbers) + "." if numbers else ""
+               and child["status"] not in ("cancelled", "done")]
+    if len(numbers) == 1:
+        return f" Task {numbers[0]} depends on this Task."
+    return " Dependent Tasks include " + ", ".join(numbers) + "." if numbers else ""
 
 
 def _alternative(ctx: Any, task: dict[str, Any], project: dict[str, Any]) -> str:
@@ -63,18 +65,20 @@ def _alternative(ctx: Any, task: dict[str, Any], project: dict[str, Any]) -> str
     return f" Consider reassigning this Task to {name}." if name else ""
 
 
-def _advice(task: dict[str, Any], run: dict[str, Any] | None) -> str:
-    if run:
-        index = run["currentIndex"]
-        step = run["assignments"][index]
-        blocked = [str(i + 1) for i, item in enumerate(run["assignments"])
-                   if run.get("parallelSteps", {}).get(item["workflowStepId"]) == "blocked"]
-        if len(blocked) > 1:
-            return f"Steps {', '.join(blocked)} are blocked. Review their results and retry the affected steps individually."
-        result: dict[str, Any] = next((item for item in reversed(run.get("attemptResults", []))
-                       if item["assignmentId"] == step["assignmentId"]), {})
-        cause = _STEP_CAUSES.get(result.get("reason", ""), "Review the failure in the Thread before retrying this step.")
-        return f'Step {index + 1} of {len(run["assignments"])}. {cause}'
+def _step_advice(run: dict[str, Any]) -> str:
+    index = run["currentIndex"]
+    step = run["assignments"][index]
+    blocked = [str(i + 1) for i, item in enumerate(run["assignments"])
+               if run.get("parallelSteps", {}).get(item["workflowStepId"]) == "blocked"]
+    if len(blocked) > 1:
+        return f"Steps {', '.join(blocked)} are blocked. Review their results and retry the affected steps individually."
+    reason = next((item.get("reason", "") for item in reversed(run.get("attemptResults", []))
+                   if item["assignmentId"] == step["assignmentId"]), "")
+    guidance = _STEP_GUIDANCE.get(reason, "Check the Thread for partial work before retrying this step.")
+    return " ".join(filter(None, (f'Step {index + 1} of {len(run["assignments"])}.', workflow_failure_reason(reason), guidance)))
+
+
+def _advice(task: dict[str, Any], session: dict[str, Any]) -> str:
     if task["status"] == "waiting_for_human":
         wait = task.get("waitingRequest") or {}
         if wait.get("kind") == "approval":
@@ -90,7 +94,19 @@ def _advice(task: dict[str, Any], run: dict[str, Any] | None) -> str:
         return "Relay could not start this Task. Check its assignment, access and Computer before retrying."
     if attention.get("code") == "workflow_blocked":
         return "Check the blocked Workflow in its original Thread. Retry only the affected step."
-    return "Execution failed. Check the Thread for partial work and confirm the run stopped before you retry or reassign."
+    cause = "Execution failed."
+    if attention.get("code") in ("execution_failed", "agent_exit_failed") and session.get("agentRuns"):
+        latest = session["agentRuns"][-1]
+        code = latest.get("exitCode")
+        rounds = session.get("collaborationRounds", [])
+        active = rounds[-1] if rounds else {}
+        matches = (active.get("roundId") == session.get("activeRoundId")
+                   and active.get("workScope") == {"kind": "task", "taskId": task["id"]}
+                   and any(item["assignmentId"] == latest.get("assignmentId") for item in active["assignments"]))
+        if (matches and latest.get("status") == "failed" and isinstance(code, int) and code != 0
+                and latest["id"] == attention.get("runId", latest["id"])):
+            cause = f"The Agent reported exit code {code}."
+    return cause + " Check the Thread for partial work and confirm the run stopped before you retry or reassign."
 
 
 def _retry_dispatch(ctx: Any, task: dict[str, Any]) -> bool:
@@ -110,9 +126,7 @@ def _retry_dispatch(ctx: Any, task: dict[str, Any]) -> bool:
 
 
 def _workflow(task: dict[str, Any], session: dict[str, Any]) -> dict[str, Any] | None:
-    if (not session or session.get("archived") or session["id"] not in task.get("linkedSessionIds", [])
-            or session.get("projectId") != task["projectId"] or session.get("ownerUserId") != task["ownerUserId"]
-            or session.get("deletionRequestedAt") or session.get("status") in ("cancelled", "completed", "failed")):
+    if (not session or session.get("archived") or session.get("deletionRequestedAt") or session.get("status") in ("cancelled", "completed", "failed")):
         return None
     run = active_workflow_run(session)
     if (run and run.get("taskId") == task["id"] and run["status"] == "blocked" and run["workflowRunId"] == session.get("activeWorkflowRunId")
@@ -123,6 +137,9 @@ def _workflow(task: dict[str, Any], session: dict[str, Any]) -> dict[str, Any] |
 
 def _intervene(ctx: Any, conn: Any, task: dict[str, Any], job: dict[str, Any],
                session: dict[str, Any], autonomous: bool) -> tuple[str, bool]:
+    if session and (session["id"] not in task.get("linkedSessionIds", [])
+                    or session.get("projectId") != task["projectId"] or session.get("ownerUserId") != task["ownerUserId"]):
+        session = {}
     run = _workflow(task, session)
     if task["status"] == "waiting_for_human" and session.get("workflowRuns"):
         pending = active_workflow_run(session)
@@ -134,7 +151,7 @@ def _intervene(ctx: Any, conn: Any, task: dict[str, Any], job: dict[str, Any],
             return "Verification failed after repair. Review the check findings with the implementing Agent.", False
         if result == "error":
             return "The required check could not run. Fix the check environment before retrying.", False
-    advice = _advice(task, run)
+    advice = _step_advice(run) if run else _advice(task, session)
     if not autonomous or task["status"] == "waiting_for_human":
         return advice, False
     if retry_used(conn, task["id"]):
@@ -144,7 +161,8 @@ def _intervene(ctx: Any, conn: Any, task: dict[str, Any], job: dict[str, Any],
             return "The Agent was unavailable before execution. Queued one retry through the Task scheduler.", True
         return advice, False
     binding = workflow_binding(run)
-    if (not bot_retry_allowed(run, binding["assignmentId"]) or session.get("permissionRequests")
+    if ((task.get("attention") or {}).get("workflowAssignmentId") != binding["assignmentId"]
+            or not bot_retry_allowed(run, binding["assignmentId"]) or session.get("permissionRequests")
             or ctx.task_store.open_prerequisites_for([task["id"]]).get(task["id"])):
         return advice, False
     result = next(item for item in reversed(run["attemptResults"]) if item["assignmentId"] == binding["assignmentId"])

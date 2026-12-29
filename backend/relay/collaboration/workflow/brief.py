@@ -37,6 +37,10 @@ _RETRY_FEEDBACK = {
 }
 
 
+def workflow_failure_reason(reason: str) -> str:
+    return _RETRY_FEEDBACK.get(reason, "")
+
+
 def _retry_feedback(run: dict[str, Any], attempt: dict[str, Any]) -> str:
     prior_retry = next((decision for decision in reversed(run.get("recoveryDecisions", []))
                         if decision["kind"] == "retry" and decision["workflowStepId"] == attempt["workflowStepId"]
@@ -45,7 +49,7 @@ def _retry_feedback(run: dict[str, Any], attempt: dict[str, Any]) -> str:
         return ""
     for result in reversed(run.get("attemptResults", [])):
         if result["assignmentId"] == prior_retry["assignmentId"] and result["status"] == "blocked":
-            reason = _RETRY_FEEDBACK.get(result.get("reason", ""))
+            reason = workflow_failure_reason(result.get("reason", ""))
             if reason:
                 return (f"Previous attempt: {reason} Check existing work before repeating any actions. "
                         "Address the failure and use the report path and run ID for this attempt.\n")
