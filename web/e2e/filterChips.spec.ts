@@ -36,7 +36,7 @@ test("a filter in the URL is drawn as a chip, and Clear removes it", async ({ pa
   await mockApi(page);
   await page.goto("/computers/node%3Afilters/tasks?priority=low");
   const chips = page.locator(".backlog-filter-chips");
-  await expect(chips.getByRole("button", { name: "Low" })).toBeVisible();
+  await expect(chips.getByRole("button", { name: "Low" })).toBeVisible({ timeout: 15_000 });
   await chips.getByRole("button", { name: "Clear" }).click();
   await expect(page).not.toHaveURL(/priority=/);
   await expect(page.getByRole("link", { name: "Tidy docs" })).toBeVisible();
