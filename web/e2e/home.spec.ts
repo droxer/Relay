@@ -588,7 +588,10 @@ test("all-time monthly labels fit a narrow Chinese chart", async ({ page }) => {
     } });
   });
   await page.goto("/home?tab=usage");
-  await page.getByRole("combobox", { name: "日期范围" }).click();
+  const picker = page.getByRole("combobox", { name: "日期范围" });
+  await expect(picker).toContainText("最近 7 天");
+  await expect(page.locator(".home-chart-col")).toHaveCount(7);
+  await picker.click();
   await page.getByRole("option", { name: "全部时间" }).click();
   await expect(page.locator(".home-chart-col")).toHaveCount(120);
   await expect(page.locator(".home-chart-axis:visible").last()).toHaveText("2026年12月");

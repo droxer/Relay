@@ -311,6 +311,8 @@ for (const theme of ["light", "dark"] as const) {
       await expect(field).toHaveCSS("border-top-color", await tokenStyle(field, "border-top-color", "var(--field-border)"));
       for (const input of [field, page.getByRole("textbox", { name: "Overlay notes" })]) {
         await input.focus();
+        await expect(input).toHaveCSS("border-top-width", "1px");
+        await expect(input).toHaveCSS("outline-offset", "2px");
         await expect(input).toHaveCSS("outline", await tokenStyle(input, "outline", "var(--focus-outline)"));
         await expect(input).toHaveCSS("border-top-color", await tokenStyle(input, "color", "var(--field-border)"));
       }
@@ -319,10 +321,14 @@ for (const theme of ["light", "dark"] as const) {
       await expect(invalid).toHaveCSS("border-top-width", "1px");
       await expect(invalid).toHaveCSS("border-top-style", "solid");
       await expect(invalid).toHaveCSS("outline-style", "none");
-      await invalid.focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(invalid).toBeFocused();
+      await expect(invalid).toHaveCSS("border-top-width", "1px");
       await expect(invalid).toHaveCSS("outline", await tokenStyle(invalid, "outline", "var(--focus-outline-danger)"));
       await expect(invalid).toHaveCSS("outline-offset", "2px");
-      await field.focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(field).toBeFocused();
+      await expect(field).toHaveCSS("outline", await tokenStyle(field, "outline", "var(--focus-outline)"));
       await expect(invalid).toHaveCSS("outline-style", "none");
     });
 
