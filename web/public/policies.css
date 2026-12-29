@@ -8,7 +8,7 @@
   color-scheme: light dark;
   --ink: #121a1c;
   --muted: #3f4a4e;
-  --line: #c2cbcd;
+  --line: #d4dcde;
   --accent: #005d58;
   background: #eef3f4;
   color: var(--ink);
@@ -22,7 +22,7 @@
     background: #0f1417;
     --ink: #f5f9f9;
     --muted: #c6d0d4;
-    --line: color-mix(in srgb, var(--ink) 18%, transparent);
+    --line: color-mix(in srgb, var(--ink) 14%, transparent);
     --accent: #57e0cc;
   }
 }

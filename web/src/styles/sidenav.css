@@ -140,6 +140,14 @@
 }
 
 @media (width > 820px) {
+  .sidenav-panel .sidenav-btn.active {
+    background: transparent;
+  }
+
+  .sidenav-panel .sidenav-btn.active:hover {
+    background: var(--row-hover);
+  }
+
   .sidenav-btn.active::before {
     content: "";
     position: absolute;

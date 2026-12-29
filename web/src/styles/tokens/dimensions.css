@@ -79,7 +79,7 @@
   --space-w: 384px;
   --space-w-min: 288px;
   --space-w-cap: 30vw;
-  --header-h: 48px; /* compact application header */
+  --header-h: 52px; /* calm application header */
   /* Mobile chrome & safe-area inset tokens — declared once at :root so
      responsive, mobile-native, and mobile-overlays share one geometry source. */
   --tabbar-h: 50px;

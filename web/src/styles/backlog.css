@@ -13,8 +13,9 @@
   overflow-x: auto;
   overflow-y: hidden;
   display: flex;
-  gap: 0;
+  gap: var(--sp-5);
   scroll-snap-type: x proximity;
+  padding-inline: var(--page-gutter);
   padding-bottom: var(--sp-2);
   /* `black` here is an alpha carrier for the mask, not a palette colour — it
      never paints. Kept as a keyword so it doesn't read as an untokenised hex. */
@@ -68,7 +69,7 @@
    carried by a single hairline between lanes (see .backlog-lane-label's
    comment) and the lane-head's bottom rule. */
 .backlog-lane + .backlog-lane {
-  border-left: var(--hairline-soft);
+  border-left: 0;
 }
 
 /* Snapping re-snaps every small programmatic scrollLeft change back to the
@@ -119,9 +120,9 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-4);
-  border-bottom: var(--hairline-soft);
-  background: var(--surface-band);
+  padding: var(--sp-3) var(--sp-1);
+  border-bottom: 0;
+  background: transparent;
 }
 
 /* No colored lane rail: the status icon, the label and the count sit together
@@ -139,15 +140,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-3) var(--sp-7);
+  padding: var(--sp-2) 0 var(--sp-7);
 }
 
 /* ── Task cards ──────────────────────────────────────────────────────── */
 
-/* Cards own surface-1 on the palette ladder (the lane beneath them is
-   transparent, so there is no parent plane to lift off). */
+/* Cards sit cleanly on a soft surface with a quiet hairline edge. */
 .backlog-task {
-  --agent-pip-surface: var(--surface-1);
+  --agent-pip-surface: var(--surface-list);
   position: relative;
   content-visibility: auto;
   contain-intrinsic-size: auto var(--card-h-tile);
@@ -155,11 +155,11 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  border: var(--hairline);
+  gap: var(--sp-2);
+  border: var(--hairline-soft);
   border-radius: var(--r-3);
-  background: var(--surface-1);
-  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-list);
+  padding: var(--sp-4);
   transition: border-color var(--t-fast) var(--ease);
 }
 
@@ -280,7 +280,6 @@
 
 .backlog-card-eyebrow .priority-badge[data-priority="high"] {
   background: var(--action-soft);
-  box-shadow: var(--ring-hairline-strong);
   color: var(--ink-1);
 }
 
@@ -292,9 +291,9 @@
 
 .backlog-card-eyebrow .priority-badge[data-priority="low"] .priority-glyph { --prio-accent: var(--ink-4); }
 
-/* A high-priority tile also takes the stronger hairline, so the rank reads
-   from the frame as well as from the chip. */
-.backlog-task[data-priority="high"] { border-color: var(--line-strong); }
+/* Keep high-priority cards aligned to the same quiet frame as their peers;
+   the badge itself carries the rank without multiplying border weights. */
+.backlog-task[data-priority="high"] { border-color: var(--line-1); }
 
 @media (forced-colors: active) {
   .backlog-card-eyebrow .priority-badge[data-priority="high"] { box-shadow: none; border: var(--stroke-w) solid CanvasText; background: Highlight; color: HighlightText; }

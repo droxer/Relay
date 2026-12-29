@@ -5,7 +5,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--sp-2);
   align-items: center;
-  padding: var(--sp-2) var(--sp-5);
+  padding: var(--sp-3) 0;
   color: inherit;
   text-decoration: none;
 }
@@ -44,7 +44,7 @@ a.home-count:hover .home-count-label {
 
 .home-list.home-setup > li + li {
   border-top: 0;
-  border-left: var(--hairline-soft);
+  border-left: 0;
 }
 
 .home-setup > li:first-child .home-count { padding-left: 0; }
@@ -70,7 +70,7 @@ a.home-count:hover .home-count-label {
   grid-template-columns: var(--icon-sm) minmax(0, 1fr) auto;
   gap: var(--sp-2);
   align-items: center;
-  padding: var(--sp-2) var(--sp-5);
+  padding: var(--sp-3) 0;
   color: inherit;
   font: var(--type-body-sm);
   letter-spacing: var(--type-body-sm-track);
@@ -99,6 +99,7 @@ a.home-count:hover .home-count-label {
 .home-projects {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--sp-6);
 }
 
 .home-list.home-projects > li + li {
@@ -114,14 +115,14 @@ a.home-count:hover .home-count-label {
 }
 
 .home-list.home-projects > li:nth-child(even) {
-  border-inline-start: var(--hairline-soft);
+  border-inline-start: 0;
 }
 
 .home-project {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1-5);
-  padding: var(--sp-2) var(--sp-5);
+  padding: var(--sp-3) 0;
   color: inherit;
   text-decoration: none;
 }
@@ -186,7 +187,7 @@ a.home-count:hover .home-count-label {
   display: flex;
   align-items: start;
   gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-5);
+  padding: var(--sp-3) 0;
 }
 
 .home-plan-copy {
@@ -209,7 +210,7 @@ a.home-count:hover .home-count-label {
 .home-plan-outcome,
 .home-data-state {
   margin: 0;
-  padding: var(--sp-4) var(--sp-5);
+  padding: var(--sp-4) 0;
   color: var(--ink-2);
   font: var(--type-body-sm);
   letter-spacing: var(--type-body-sm-track);
@@ -217,7 +218,7 @@ a.home-count:hover .home-count-label {
 
 .home-plan-note {
   margin: 0;
-  padding: var(--sp-2) var(--sp-5);
+  padding: var(--sp-2) 0;
   border-top: var(--hairline-soft);
   color: var(--ink-3);
   font: var(--type-meta);
@@ -257,7 +258,7 @@ a.home-count:hover .home-count-label {
 }
 
 .home-blocker-row {
-  padding: var(--sp-2) var(--sp-5);
+  padding: var(--sp-3) 0;
 }
 
 .home-blocker-dependents {
@@ -276,5 +277,5 @@ a.home-count:hover .home-count-label {
 
 .home-show-all {
   align-self: flex-start;
-  margin: var(--sp-1) var(--sp-3) var(--sp-2);
+  margin: var(--sp-1) 0 var(--sp-2);
 }

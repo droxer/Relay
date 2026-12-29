@@ -14,7 +14,7 @@
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  padding: var(--sp-4) var(--sp-5);
+  padding: var(--sp-4) 0;
 }
 
 .home-chart-frame {
@@ -144,7 +144,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-1) var(--sp-4);
-  padding: var(--sp-3) var(--sp-5);
+  padding: var(--sp-3) 0;
   border-top: var(--hairline-soft);
   color: var(--ink-3);
   font: var(--type-meta);
@@ -161,7 +161,7 @@
 
 .home-chart-skeleton {
   height: 186px;
-  margin: var(--sp-4) var(--sp-5);
+  margin: var(--sp-4) 0;
   border-radius: var(--r-2);
   background: var(--skeleton-fill);
   --blink-from: 0.45;

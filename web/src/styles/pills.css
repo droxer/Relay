@@ -19,8 +19,8 @@
   height: var(--icon-md);
   padding: 0 var(--sp-1);
   border-radius: var(--r-full);
-  background: var(--ink-1);
-  color: var(--surface-0);
+  background: var(--action-soft);
+  color: var(--ink-2);
   font: var(--type-micro);
   letter-spacing: var(--type-micro-track);
   line-height: var(--icon-md);

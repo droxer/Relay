@@ -46,8 +46,8 @@
 .chat-header,
 .page-header {
   position: relative;
-  border-bottom: var(--hairline);
-  background: var(--surface-header-bg);
+  border-bottom: 0;
+  background: transparent;
 }
 
 body {
@@ -78,16 +78,12 @@ html[data-theme="dark"] .page-header {
   --surface-header-bg: var(--surface-0);
 }
 
-/* ── Shell framing — continuous ruled ground on dark, Framed Sheet on light ──
-   On light, the shell and sidenav share the cool-mist rail ground
-   (--surface-rail) with no rule between them, and every route's work canvas
-   sits inside as a Framed Sheet (--surface-sheet) inset 8px from the top,
-   right, and bottom edges with a single hairline edge and no shadow.
-   On dark, rail-to-sheet contrast is only 1.04:1, so panes sit flush on the
-   continuous obsidian ground separated by crisp --line-1 hairlines instead.
-   On phones (<=820px) both frames fill the viewport edge to edge. */
+/* ── Shell framing — continuous open canvas separated by a single soft seam ──
+   Drop the inset 8px card border around every route so the workspace reads as
+   one calm, continuous sheet instead of a box inside a window. A single soft
+   hairline separates the rail from the working pane on both registers. */
 html[data-theme="light"] .sidenav-panel {
-  border-right-color: transparent;
+  border-right-color: var(--line-2);
 }
 
 html[data-theme="light"] :is(
@@ -105,53 +101,46 @@ html[data-theme="light"] :is(
   .channels-page,
   .route-not-found
 ) {
-  margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
-  height: calc(100% - var(--sp-4));
-  border: var(--hairline);
-  border-radius: var(--r-3);
+  margin: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
   background: var(--surface-sheet);
 }
 
-/* Activity and Projects share .messenger-shell's grid tracks directly instead
-   of wrapping both panes in one route container. Frame their outer edges with
-   the same inset, hairline, and radius on light so every split route sits
-   inside one continuous Framed Sheet. */
+/* Split routes sit flush on the open canvas with one quiet seam between panes. */
 html[data-theme="light"] .thread-panel {
-  margin: var(--sp-2) 0 var(--sp-2) 0;
-  height: calc(100% - var(--sp-4));
-  border-top: var(--hairline);
-  border-bottom: var(--hairline);
-  border-left: var(--hairline);
-  border-radius: var(--r-3) 0 0 var(--r-3);
+  margin: 0;
+  height: 100%;
+  border: 0;
+  border-right: var(--hairline-soft);
+  border-radius: 0;
   overflow: hidden;
 }
 
 html[data-theme="light"] :is(.chat-panel, .project-workspace-page) {
-  margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
-  height: calc(100% - var(--sp-4));
-  border: var(--hairline);
-  border-left: 0;
-  border-radius: 0 var(--r-3) var(--r-3) 0;
+  margin: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
   background: var(--surface-sheet);
   overflow: hidden;
 }
 
 html[data-theme="light"] .thread-space-panel {
-  margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
-  height: calc(100% - var(--sp-4));
-  border: var(--hairline);
-  border-radius: 0 var(--r-3) var(--r-3) 0;
+  margin: 0;
+  height: 100%;
+  border: 0;
+  border-left: var(--hairline-soft);
+  border-radius: 0;
   background: var(--surface-sheet);
 }
 
-/* Task threads omit the thread rail, so the chat canvas owns all four edges. */
 html[data-theme="light"] .messenger-shell[data-task-thread="true"] .chat-panel {
-  border-left: var(--hairline);
-  border-radius: var(--r-3);
+  border-left: 0;
+  border-radius: 0;
 }
 
-/* Space panel open: the space panel takes the right edge of the Framed Sheet,
-   and when the thread rail is collapsed the chat canvas takes the left edge. */
 html[data-theme="light"] .messenger-shell[data-space="open"] .chat-panel {
   margin-right: 0;
   border-right: 0;
@@ -159,12 +148,11 @@ html[data-theme="light"] .messenger-shell[data-space="open"] .chat-panel {
 }
 
 html[data-theme="light"] .messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .chat-panel {
-  border-left: var(--hairline);
-  border-radius: var(--r-3) 0 0 var(--r-3);
+  border-left: 0;
+  border-radius: 0;
 }
 
-/* Nested panes inside a Framed Sheet stay flush so a selected record or
-   embedded project tab never draws a second frame inside the sheet. */
+/* Nested panes stay flush with no inner frame. */
 html[data-theme="light"] .messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .thread-panel,
 html[data-theme="light"] :is(.agents-page, .teams-page, .skills-page, .backlog-page, .routine-page) .workspace-page,
 html[data-theme="light"] :is(.computer-workspace, .project-workspace-page) :is(.backlog-page, .routine-page) {
@@ -174,9 +162,9 @@ html[data-theme="light"] :is(.computer-workspace, .project-workspace-page) :is(.
   border-radius: 0;
 }
 
-/* Dark theme continuous ruled ground: keep split panes separated by hairlines. */
+/* Dark theme continuous ruled ground: keep split panes separated by soft hairlines. */
 html[data-theme="dark"] .thread-space-panel {
-  border-left: var(--hairline);
+  border-left: var(--hairline-soft);
 }
 
 html[data-theme="light"] .page-header {
@@ -221,8 +209,8 @@ html[data-theme="light"] .page-header {
   }
 
   html[data-theme="light"] .messenger-shell[data-space="open"]:where([data-threadlist="open"]) .chat-panel {
-    border-left: var(--hairline);
-    border-radius: var(--r-3) 0 0 var(--r-3);
+    border-left: 0;
+    border-radius: 0;
   }
 }
 
@@ -238,22 +226,22 @@ html[data-theme="light"] .page-header {
   }
 
   html[data-theme="light"] .messenger-shell[data-space="open"] .thread-panel {
-    margin: var(--sp-2) 0 var(--sp-2) 0;
-    height: calc(100% - var(--sp-4));
-    border: var(--hairline);
-    border-radius: var(--r-3) 0 0 var(--r-3);
+    margin: 0;
+    height: 100%;
+    border: 0;
+    border-right: var(--hairline-soft);
+    border-radius: 0;
   }
 
   html[data-theme="light"] .messenger-shell[data-space="open"] .chat-panel {
-    margin: var(--sp-2) var(--sp-2) var(--sp-2) 0;
-    border: var(--hairline);
-    border-left: 0;
-    border-radius: 0 var(--r-3) var(--r-3) 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
   }
 
   html[data-theme="light"] .messenger-shell[data-task-thread="true"]:where([data-space="open"]) .chat-panel {
-    border-left: var(--hairline);
-    border-radius: var(--r-3);
+    border-left: 0;
+    border-radius: 0;
   }
 }
 

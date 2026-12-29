@@ -24,8 +24,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
-  padding: var(--sp-2) var(--page-gutter);
-  border-bottom: var(--hairline-soft);
+  padding: var(--sp-3) var(--page-gutter);
+  border-bottom: 0;
   background: var(--surface-sheet);
 }
 

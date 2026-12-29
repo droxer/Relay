@@ -78,7 +78,7 @@
   }
 
   .home-stat {
-    padding: var(--sp-3) var(--sp-4);
+    padding: var(--sp-2) 0;
   }
 
   .home-chart-card .home-card-header {
@@ -122,7 +122,7 @@
   .home-project,
   .home-run,
   .home-clear {
-    padding-inline: var(--sp-4);
+    padding-inline: 0;
   }
 
   .home-snooze-label {
@@ -132,7 +132,7 @@
   .home-item {
     grid-template-columns: var(--icon-lg) minmax(0, 1fr) auto;
     gap: var(--sp-2);
-    padding: var(--sp-3) var(--sp-4);
+    padding: var(--sp-3) 0;
   }
 
   .home-item-glyph {

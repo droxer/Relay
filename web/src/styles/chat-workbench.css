@@ -106,9 +106,7 @@
      hairline aligned to the content track so the left rail stays bound to the
      exchange while the right track separates prompt from reply. */
   .transcript-turn-separator[data-kind="intra"] {
-    display: block;
-    margin: calc(var(--sp-4) - var(--sp-7)) 0 calc(var(--sp-4) - var(--sp-7)) calc(var(--thread-rail-w) + var(--sp-5));
-    background: var(--line-2);
+    display: none;
   }
 
   /* Grouped continuations keep no horizontal rule so they stay bound to the
@@ -119,13 +117,6 @@
   }
 
   .msg-agent.grouped::before {
-    content: "";
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-    width: var(--sp-3);
-    height: var(--stroke-w);
-    margin-top: var(--sp-3);
-    background: var(--line-1);
+    content: none;
   }
 }
