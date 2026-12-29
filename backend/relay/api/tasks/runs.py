@@ -18,6 +18,7 @@ from ...tasks.requests import (
     ensure_issue_in_project,
     update_task_unless_dispatching,
 )
+from ...tasks.run_usage import task_usage
 from ...tasks.start import PreparedStart, prepare_task_start, start_prepared_task
 from ...tasks.workspace import task_artifacts_dir
 from ..actors import (
@@ -190,6 +191,12 @@ def run_row(
         ended_at = None
         failure_message = None
     session_ids = list(task.get("linkedSessionIds") or [])
+    if artifact_sessions is None:
+        artifact_sessions = (
+            ctx.session_store.list_artifact_sources(set(session_ids), task.get("ownerUserId"))
+            if session_ids else {}
+        )
+    usage = task_usage(task, artifact_sessions)
     artifacts = newest_artifacts_by_file(
         ctx, [(task["id"], session_id) for session_id in session_ids], owner_user_id=task.get("ownerUserId"),
         artifact_sessions=artifact_sessions,
@@ -205,6 +212,7 @@ def run_row(
         "sessionIds": session_ids,
         "latestSessionId": session_ids[-1] if session_ids else None,
         "artifactCount": len(artifacts),
+        **({"usage": usage} if usage else {}),
         # The folder this run's deliverables live in, relative to the shared
         # workspace the Runs tab browses; null when the workspace is that folder.
         "artifactsDir": task_artifacts_dir(task),

@@ -237,6 +237,22 @@ status changes, execution claims, and Thread links in event order.
 `GET /tasks/{id}/runs` returns scheduled runs newest first with
 `nextCursor`. Pass it as `before` to load an older page. The Runs tab polls
 the first page and fetches older pages on demand.
+
+Each row may include `usage` for the Task or Automation occurrence. It counts
+finished Agent runs in linked Threads, including retries, failures and
+cancellations. Task-scoped round assignments and Workflow attempts identify
+the runs. A legacy Thread without scope information must link to just one Task.
+Deleting a Thread removes its contribution. The admin ledger retains its
+separate history.
+
+- `runCount` counts finished attempts and `reportedRuns` counts those with tokens.
+- `tokens` is present when any counts were reported. It includes uncached
+  `input`, `output`, `cacheRead`, `cacheWrite`, their combined `cache`, and
+  `total` (input + output + cache). Fresh tokens exclude cache reads.
+- `costUsd` is present only when every finished attempt has a run-specific
+  USD amount. It is a runtime estimate unless `costFromProvider: true` indicates
+  all amounts were provider-reported. Missing prices are never treated as zero.
+
 `GET /tasks/{id}/workflow-history` returns `{threads}` with Workflow projections
 for all of the Task's linked Threads owned by the caller. Task Activity uses
 that response to open the timeline and keeps polling per active Thread.

@@ -3074,3 +3074,34 @@ test("admin retention confirms removal and persists zero on a narrow screen", as
     await page.context().close();
   }
 });
+
+test("task usage expands within the Activity panel on desktop and phone", async ({ browser }) => {
+  const finished = { ...task, status: "done", linkedSessionIds: [], events: [], activity: [] };
+  const run = {
+    taskId: task.id, status: "done", startedAt: stamp, endedAt: stamp, artifactCount: 0,
+    usage: {
+      runCount: 3, reportedRuns: 3, costUsd: 0.18, costFromProvider: true,
+      tokens: { input: 8200, output: 3100, cacheWrite: 1100, cacheRead: 42600, cache: 43700, total: 55000 },
+    },
+  };
+  for (const touch of [false, true]) {
+    const page = await openPage(browser, "/tasks/task-1", touch, undefined, undefined,
+      { tasks: [finished], runs: [run], events: [], artifacts: [] },
+      async page => {
+        await page.route(url => url.pathname.includes("/api/") && url.pathname.endsWith("/tasks/task-1"), route => route.fulfill({ json: finished }));
+      });
+    await page.getByRole("tab", { name: "Activity", exact: true }).click();
+    const usage = page.locator(".task-usage");
+    const summary = usage.locator("summary");
+    await expect(summary).toContainText("12.4K fresh tokens");
+    await expect(summary).toContainText("$0.18 reported cost");
+    await expect(usage.locator("dl")).toBeHidden();
+    if (touch) await summary.tap();
+    else await summary.press("Enter");
+    await expect(usage.locator("dl")).toBeVisible();
+    await expect(usage.locator("dd")).toHaveText(["8,200", "3,100", "1,100", "42,600"]);
+    await expect(usage).toContainText("55,000 total tokens · 3 runs");
+    expect(await usage.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.context().close();
+  }
+});

@@ -7,6 +7,7 @@ import { listTaskRuns } from "../../api";
 import { RELAY_POLL_INTERVALS_MS } from "../../lib/relayPolling";
 import { pathForAppState } from "../../lib/appRoute";
 import { formatRunDuration, runDurationMs, runOutcome } from "../../lib/taskRuns";
+import { RecordUsage } from "./RecordUsage";
 import type { TaskRun } from "../../types";
 
 /**
@@ -41,6 +42,9 @@ export function RecordResultLine({
     queryKey: ["task-runs", taskId, 1],
     queryFn: ({ signal }) => listTaskRuns(taskId, { limit: 1 }, signal),
     staleTime: RELAY_POLL_INTERVALS_MS.tasks,
+    // Agent attempts can finish without changing the Task revision.
+    refetchInterval: (query) => query.state.data?.runs[0]?.status === "running"
+      ? RELAY_POLL_INTERVALS_MS.tasks : false,
   });
   useTaskQueryRevision("task-runs", taskId, revision, query.isFetching);
   const run: TaskRun | undefined = query.data?.runs[0];
@@ -55,7 +59,7 @@ export function RecordResultLine({
   /* A queued run can carry nothing but a thread id. A strip whose only
      content is a right-floating "Open thread" link reads as a stray, and the
      timeline below already links that thread — so with no facts, no strip. */
-  if (!when && duration === null && run.artifactCount === 0 && !reason) return null;
+  if (!when && duration === null && run.artifactCount === 0 && !reason && !run.usage) return null;
 
   return (
     <section className="task-result-summary" data-outcome={outcome} aria-label={t("backlog.result_title")}>
@@ -92,6 +96,7 @@ export function RecordResultLine({
           {t("backlog.open_thread")}
         </a>
       ) : null}
+      {run.usage ? <RecordUsage key={taskId} usage={run.usage} /> : null}
     </section>
   );
 }

@@ -59,6 +59,54 @@
   margin-left: auto;
 }
 
+.task-usage {
+  container-type: inline-size;
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-top: var(--sp-2);
+  border-top: var(--hairline-soft);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.task-usage summary {
+  cursor: pointer;
+  padding-block: var(--sp-1);
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+.task-usage-cost::before {
+  content: " · ";
+  color: var(--ink-3);
+}
+
+.task-usage dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin: var(--sp-2) 0;
+}
+
+.task-usage dt { font: var(--type-meta); }
+
+.task-usage dd {
+  margin: 0;
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+@container (max-width: 420px) {
+  .task-usage dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .task-usage-cost {
+    display: block;
+    padding-inline-start: var(--sp-4);
+  }
+
+  .task-usage-cost::before { content: none; }
+}
+
 /* ── Generated artifacts and workspace files ──────────────────────── */
 
 /* A tab that opens on a panel already sits under the band's rule; a second

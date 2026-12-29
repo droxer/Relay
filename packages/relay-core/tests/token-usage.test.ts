@@ -117,3 +117,39 @@ describe("OpenCode reasoning token usage", () => {
     }), "codex")?.total, 13);
   });
 });
+
+describe("runtime-reported cost", () => {
+  it("uses Claude's latest cumulative result once and omits it on resume or an unfinished follow-up", () => {
+    const first = { ...result(10, 2), total_cost_usd: 0.03 };
+    const second = { ...result(8, 3), total_cost_usd: 0.05 };
+    assert.equal(claudeUsage([first, second])?.costUsd, 0.05);
+    assert.equal(claudeUsage([first, start("next", 12)])?.costUsd, undefined);
+    const resumed = new TokenUsageAccumulator("claude", true);
+    resumed.record(second);
+    assert.equal(resumed.finish()?.costUsd, undefined);
+    assert.equal(resumed.finish()?.total, 11);
+  });
+
+  it("sums Pi message costs only when every counted message has a valid price", () => {
+    const message = (total: unknown, totalFromProvider = true) => JSON.stringify({
+      type: "message_end", message: { usage: { input: 2, cost: { total, totalFromProvider } } },
+    });
+    const priced = extractTokenUsageFromJsonl([message(0), message(0.00016)].join("\n"), "pi");
+    assert.equal(priced?.costUsd, 0.00016);
+    assert.equal(priced?.costFromProvider, true);
+    const mixed = extractTokenUsageFromJsonl([message(1), message(0.5, false)].join("\n"), "pi");
+    assert.equal(mixed?.costUsd, 1.5);
+    assert.equal(mixed?.costFromProvider, undefined);
+    for (const bad of [undefined, "1.0", -1, null]) {
+      const partial = extractTokenUsageFromJsonl([message(1), message(bad)].join("\n"), "pi");
+      assert.equal(partial?.total, 4);
+      assert.equal(partial?.costUsd, undefined);
+    }
+  });
+
+  it("adds OpenCode step prices without inferring a price from generic usage", () => {
+    const step = JSON.stringify({ type: "step_finish", part: { cost: 0.02, tokens: { output: 1 } } });
+    assert.equal(extractTokenUsageFromJsonl(step + "\n" + step, "opencode")?.costUsd, 0.04);
+    assert.equal(extractTokenUsageFromJsonl('{"usage":{"input":2,"cost":1}}', "codex")?.costUsd, undefined);
+  });
+});
