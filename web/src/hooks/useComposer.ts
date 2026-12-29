@@ -5,7 +5,7 @@ const DRAFT_UPDATED_EVENT = "relay:composer-draft-updated";
 
 // Composer text and textarea sizing stay local so every keystroke does not
 // re-render the full application shell and transcript.
-export function useComposer(draftKey?: string): {
+export function useComposer(draftKey?: string, editorVisible = true): {
   composerText: string;
   setComposerText: Dispatch<SetStateAction<string>>;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -46,8 +46,8 @@ export function useComposer(draftKey?: string): {
   }, []);
 
   useLayoutEffect(() => {
-    resizeTextarea();
-  }, [composerText, resizeTextarea]);
+    if (editorVisible) resizeTextarea();
+  }, [composerText, editorVisible, resizeTextarea]);
 
   return {
     composerText, setComposerText,

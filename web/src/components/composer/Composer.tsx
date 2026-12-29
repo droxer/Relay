@@ -154,9 +154,10 @@ type ComposerProps = {
 };
 
 const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
+  composer: ReturnType<typeof useComposer>;
   imageInput: ReturnType<typeof useComposerImages>;
 }>(function MessageComposer({
-  imageInput,
+  composer, imageInput,
   draftKey, setupUserId, sessionId, requesterId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
   teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, showWorkingLine = false, selectedUser,
   initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
@@ -172,7 +173,6 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const composer = useComposer(draftKey);
   const currentDraft = useRef({ key: draftKey, text: "" });
   const connections = useComposerConnections({
     draftKey,
@@ -771,13 +771,14 @@ const MessageComposer = forwardRef<ComposerHandle, ComposerProps & {
   );
 });
 
-// Keep the Thread's image draft alive while the Workflow owns the controls.
+// Keep both drafts alive across Workflow controls, even with storage disabled.
 // Unmount the editor so hidden shortcuts and imperative sends cannot bypass it.
 export const Composer = memo(forwardRef<ComposerHandle, ComposerProps & {
   workflowControls?: { cancel?: ReactNode; prompt?: ReactNode };
 }>(function Composer({ workflowControls, ...props }, ref) {
+  const composer = useComposer(props.draftKey, !workflowControls);
   const imageInput = useComposerImages(props.draftKey);
-  if (!workflowControls) return <MessageComposer {...props} imageInput={imageInput} ref={ref} />;
+  if (!workflowControls) return <MessageComposer {...props} composer={composer} imageInput={imageInput} ref={ref} />;
   return (
     <div className="workflow-controls mx-auto flex w-full flex-col items-end gap-(--sp-2)">
       {props.onPermissionModeChange || workflowControls.cancel ? (
