@@ -6,7 +6,7 @@ import { conversationFor, discussionStage } from "../lib/discussion";
 import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
 import "../styles/features/thread.css";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActionRoute,
@@ -45,12 +45,10 @@ import { awaitingInput } from "../lib/awaitingInput";
 import { threadNextSteps } from "../lib/nextSteps";
 import { deriveRunFollowUp, type StepFollowUp } from "../lib/stepFollowUp";
 import { ThreadHeader } from "./ThreadHeader";
-import { ThreadMeta } from "./ThreadMeta";
 import { TranscriptEmpty } from "./TranscriptEmpty";
 import { useTaskThreadLifecycle, type OpenTaskRecord } from "../hooks/useTaskThreadLifecycle";
 import { useTaskStatusActions } from "../hooks/useTaskStatusActions";
-import { TaskStatusTimeline } from "./TaskStatusTimeline";
-import { TaskActionBar, taskNeedsAction } from "./TaskActionBar";
+import { taskNeedsAction } from "../lib/taskThreadLifecycle";
 import { directDelegations, placeDelegations } from "../lib/directDelegations";
 import { handoffSource, isGroupedContinuation, phaseDividerLabel, turnSeparatorKind, type DerivedMessage } from "../lib/projectMessages";
 import { parseAutomationOpening } from "../lib/automationOpening";
@@ -84,6 +82,9 @@ import { loadComposer, loadConversationPanel, loadMessageBlock, loadProjectWorks
 import { RelayEmptyState } from "./RelayEmptyState";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import type { LandingMode } from "./composer/LandingModeTabs";
+import type { QuickTaskComposerHandle } from "./composer/QuickTaskComposer";
 
 const ThreadWorkflowSlip = lazy(() => import("./composer/WorkflowSlip").then(m => ({ default: m.ThreadWorkflowSlip })));
 const ProjectDrawer = lazy(() => import("./ProjectDrawer").then(m => ({ default: m.ProjectDrawer })));
@@ -94,6 +95,11 @@ const NextSteps = lazy(() => import("./NextSteps").then(m => ({ default: m.NextS
 const MessageBlock = lazy(() => loadMessageBlock().then(m => ({ default: m.MessageBlock })));
 const ConversationPanel = lazy(loadConversationPanel);
 const Composer = lazy(() => loadComposer().then(m => ({ default: m.Composer })));
+const LandingModeTabs = lazy(() => import("./composer/LandingModeTabs").then(m => ({ default: m.LandingModeTabs })));
+const QuickTaskComposer = lazy(() => import("./composer/QuickTaskComposer").then(m => ({ default: m.QuickTaskComposer })));
+const ThreadMeta = lazy(() => import("./ThreadMeta").then(m => ({ default: m.ThreadMeta })));
+const TaskStatusTimeline = lazy(() => import("./TaskStatusTimeline").then(m => ({ default: m.TaskStatusTimeline })));
+const TaskActionBar = lazy(() => import("./TaskActionBar").then(m => ({ default: m.TaskActionBar })));
 const WorkflowProgress = lazy(() => import("./workflow/WorkflowProgress").then(m => ({ default: m.WorkflowProgress })));
 const TaskReviewPanel = lazy(() => import("./task-record/TaskReviewPanel").then(m => ({ default: m.TaskReviewPanel })));
 const ThreadSpacePanel = lazy(() => import("./space/ThreadSpacePanel").then(m => ({ default: m.ThreadSpacePanel })));
@@ -515,6 +521,25 @@ export function ThreadsView({
     hasPendingMessage: Boolean(pendingUserMessage),
     hasOnboardingPanel: showOnboarding,
   });
+  const showLandingTabs = landing && !projectReadOnly;
+  const [landingMode, setLandingMode] = useState<LandingMode>("chat");
+  const [taskTabOpened, setTaskTabOpened] = useState(false);
+  const [taskFocusRequestKey, setTaskFocusRequestKey] = useState(0);
+  const quickTaskRef = useRef<QuickTaskComposerHandle | null>(null);
+  const effectiveLandingMode: LandingMode = showLandingTabs ? landingMode : "chat";
+  const handleLandingModeChange = useCallback((next: LandingMode) => {
+    setLandingMode(next);
+    if (next === "task") setTaskTabOpened(true);
+  }, []);
+  const handleLandingModePointerActivate = useCallback((next: LandingMode) => {
+    if (next === "task") {
+      setTaskTabOpened(true);
+      setTaskFocusRequestKey((current) => current + 1);
+      requestAnimationFrame(() => quickTaskRef.current?.focusTitle());
+    } else {
+      requestAnimationFrame(() => composerRef.current?.focus());
+    }
+  }, [composerRef]);
   const initialThreadLoadError = transcriptPending ? threadLoadError : null;
   const needsFirstMessages = transcriptVisible && !transcriptPending && restoringOpening && !earlierPending;
   useEffect(() => {
@@ -882,23 +907,27 @@ export function ThreadsView({
           taskThread={taskThread}
           activeSession={activeSession}
           facts={activeSession ? (
-            <ThreadMeta
-              session={activeSession}
-              task={lifecycle.task}
-              taskStatus={lifecycle.task ? (
-                <TaskStatusTimeline
-                  task={lifecycle.task}
-                  markers={lifecycle.markers}
-                  actions={taskActions}
-                />
-              ) : null}
-              agentName={bandAgentName}
-              participants={threadParticipants}
-              computer={activeRuntimeNode}
-              onOpenProject={onSelectProject}
-              mobileActive={!listOnScreen}
-              liveProgressInTranscript={liveProgressInTranscript}
-            />
+            <Suspense fallback={null}>
+              <ThreadMeta
+                session={activeSession}
+                task={lifecycle.task}
+                taskStatus={lifecycle.task ? (
+                  <Suspense fallback={null}>
+                    <TaskStatusTimeline
+                      task={lifecycle.task}
+                      markers={lifecycle.markers}
+                      actions={taskActions}
+                    />
+                  </Suspense>
+                ) : null}
+                agentName={bandAgentName}
+                participants={threadParticipants}
+                computer={activeRuntimeNode}
+                onOpenProject={onSelectProject}
+                mobileActive={!listOnScreen}
+                liveProgressInTranscript={liveProgressInTranscript}
+              />
+            </Suspense>
           ) : null}
           artifactCount={artifactCount}
           spaceOpen={spaceOpen}
@@ -1139,162 +1168,211 @@ export function ThreadsView({
         </div>
         )}
 
-        <Composer
-          key={currentUser.userId ?? currentUser.username}
-          workflowControls={workflowActive ? {
-            cancel: workflowRun.status === "ready" ? workflowAction : null,
-            prompt: permissionPrompt ?? (workflowOwnerWait ? workflowAction : null),
-          } : undefined}
-          draftKey={threadDraftKey(currentUser, activeSession?.id)}
-          requesterId={!recordReadOnly && !waiting && threadDetailsReady ? recordOwnerAgentId(activeSession) : undefined}
-          sessionId={activeSession?.id}
-          taskId={lifecycle.task?.id}
-          canEditConnections={!activeSession || (
-            !activeSession.deletionRequestedAt
-            && activeSession.ownerUserId === (currentUser.userId ?? currentUser.username)
-          )}
-          ref={composerRef}
-          setupUserId={landing && agentsReady && !logicalAgents.length && !projectReadOnly
-            && !projectName && !draftProject?.projectId && !projectRoom && !composerTeams.length
-            ? currentUser.userId : undefined}
-          logicalAgents={composerLogicalAgents}
-          activeLogicalAgentId={activeLogicalAgentId}
-          onLogicalAgentPicked={onLogicalAgentPicked}
-          teams={composerTeams}
-          activeTeamId={activeTeamId}
-          onTeamPicked={onTeamPicked}
-          activeAgentDisplayName={activeAgentDisplayName}
-          workingAgentName={workingAgentId ? logicalAgentNames[workingAgentId] : undefined}
-          showWorkingLine={!liveChat && (transcriptScrolledUp || !hasTranscriptProgressCue)}
-          discussionProgress={running && activeSession && (
-            <DiscussionProgress key={activeSession.activeRoundId} session={activeSession}
-              onStop={onCancelRun} readOnly={recordReadOnly || projectReadOnly} queueCause={activeQueuedRun?.cause} />
-          )}
-          selectedUser={selectedUser}
-          initializingThread={initializingThread}
-          contextPending={threadsLoading || projectLoading || taskContextPending}
-          projectName={projectName}
-          draftProject={draftProject}
-          projectRoom={projectRoom}
-          projectRoomSelected={projectRoomSelected}
-          onProjectRoomPicked={onProjectRoomPicked}
-          readOnly={projectReadOnly}
-          runtimeNodes={runtimeNodes}
-          runtimeNodeId={runtimeNodeId}
-          selectedRuntimeNode={selectedRuntimeNode}
-          activeRuntimeNode={activeRuntimeNode}
-          mentionCandidates={mentionCandidates}
-          onRuntimeNodeChange={onRuntimeNodeChange}
-          running={running}
-          permissionMode={activeSession
-            ? activeSession.permissionMode ?? activeSession.execution?.permissionMode ?? inheritedPermissionMode ?? "ask"
-            : undefined}
-          reserveThreadControls={transcriptVisible && !threadDetailsReady && !threadLoadError}
-          permissionModePending={permissionModePending}
-          onPermissionModeChange={!activeSession?.deletionRequestedAt
-            && activeSession?.ownerUserId === (currentUser.userId ?? currentUser.username)
-            ? onPermissionModeChange : undefined}
-          onSend={sendAnswering}
-          messageRetry={messageRetry}
-          queueMessageRetry={threadQueue.messageRetry}
-          onCancelRun={onCancelRun}
-          groupChat={conversation}
-          onQueue={queueEnabled && (!latestRound?.deliberation || conversation) ? threadQueue.enqueue : undefined}
-          onSendNow={threadQueue.sending ? undefined : threadQueue.sendNow}
-          queuePending={threadQueue.pending}
-          queue={queueEnabled ? (
-            <MessageQueue
-              messages={threadQueue.messages}
-              chat={liveChat}
-              discussionPaused={activeSession?.discussionPaused}
-              recipients={Object.fromEntries([
-                ...(threadBot ? [[PROJECT_BOT_ADDRESS, { name: threadBot.displayName, profileImageUrl: threadBot.profileImageUrl, kind: "agent" as const }]] : []),
-                ...threadAgents.map(agent => [agent.id, { name: agent.displayName, profileImageUrl: agent.profileImageUrl, kind: "agent" as const }]),
-                ...composerTeams.map(team => [team.id, { name: team.name, profileImageUrl: team.profileImageUrl, kind: "team" as const }]),
-              ])}
-              removedAt={threadQueue.removedAt}
-              onUndo={threadQueue.undoRemove}
-              pending={threadQueue.pending}
-              paused={threadQueue.paused}
-              waiting={threadQueue.waiting}
-              sending={threadQueue.sending}
-              failed={threadQueue.failed}
-              error={threadQueue.error}
-              onResume={threadQueue.resume}
+        {(() => {
+          const composerNode = (
+            <Composer
+              key={currentUser.userId ?? currentUser.username}
+              workflowControls={workflowActive ? {
+                cancel: workflowRun.status === "ready" ? workflowAction : null,
+                prompt: permissionPrompt ?? (workflowOwnerWait ? workflowAction : null),
+              } : undefined}
+              draftKey={threadDraftKey(currentUser, activeSession?.id)}
+              requesterId={!recordReadOnly && !waiting && threadDetailsReady ? recordOwnerAgentId(activeSession) : undefined}
+              sessionId={activeSession?.id}
+              taskId={lifecycle.task?.id}
+              canEditConnections={!activeSession || (
+                !activeSession.deletionRequestedAt
+                && activeSession.ownerUserId === (currentUser.userId ?? currentUser.username)
+              )}
+              ref={composerRef}
+              setupUserId={landing && agentsReady && !logicalAgents.length && !projectReadOnly
+                && !projectName && !draftProject?.projectId && !projectRoom && !composerTeams.length
+                ? currentUser.userId : undefined}
+              logicalAgents={composerLogicalAgents}
+              activeLogicalAgentId={activeLogicalAgentId}
+              onLogicalAgentPicked={onLogicalAgentPicked}
+              teams={composerTeams}
+              activeTeamId={activeTeamId}
+              onTeamPicked={onTeamPicked}
+              activeAgentDisplayName={activeAgentDisplayName}
+              workingAgentName={workingAgentId ? logicalAgentNames[workingAgentId] : undefined}
+              showWorkingLine={!liveChat && (transcriptScrolledUp || !hasTranscriptProgressCue)}
+              discussionProgress={running && activeSession && (
+                <DiscussionProgress key={activeSession.activeRoundId} session={activeSession}
+                  onStop={onCancelRun} readOnly={recordReadOnly || projectReadOnly} queueCause={activeQueuedRun?.cause} />
+              )}
+              selectedUser={selectedUser}
+              initializingThread={initializingThread}
+              contextPending={threadsLoading || projectLoading || taskContextPending}
+              projectName={projectName}
+              draftProject={draftProject}
+              projectRoom={projectRoom}
+              projectRoomSelected={projectRoomSelected}
+              onProjectRoomPicked={onProjectRoomPicked}
+              readOnly={projectReadOnly}
+              runtimeNodes={runtimeNodes}
+              runtimeNodeId={runtimeNodeId}
+              selectedRuntimeNode={selectedRuntimeNode}
+              activeRuntimeNode={activeRuntimeNode}
+              mentionCandidates={mentionCandidates}
+              onRuntimeNodeChange={onRuntimeNodeChange}
               running={running}
-              onSteer={threadQueue.steer}
-              onEdit={threadQueue.edit}
-              onRevise={threadQueue.revise}
-              onRemove={threadQueue.remove}
+              permissionMode={activeSession
+                ? activeSession.permissionMode ?? activeSession.execution?.permissionMode ?? inheritedPermissionMode ?? "ask"
+                : undefined}
+              reserveThreadControls={transcriptVisible && !threadDetailsReady && !threadLoadError}
+              permissionModePending={permissionModePending}
+              onPermissionModeChange={!activeSession?.deletionRequestedAt
+                && activeSession?.ownerUserId === (currentUser.userId ?? currentUser.username)
+                ? onPermissionModeChange : undefined}
+              onSend={sendAnswering}
+              messageRetry={messageRetry}
+              queueMessageRetry={threadQueue.messageRetry}
+              onCancelRun={onCancelRun}
+              groupChat={conversation}
+              onQueue={queueEnabled && (!latestRound?.deliberation || conversation) ? threadQueue.enqueue : undefined}
+              onSendNow={threadQueue.sending ? undefined : threadQueue.sendNow}
+              queuePending={threadQueue.pending}
+              queue={queueEnabled ? (
+                <MessageQueue
+                  messages={threadQueue.messages}
+                  chat={liveChat}
+                  discussionPaused={activeSession?.discussionPaused}
+                  recipients={Object.fromEntries([
+                    ...(threadBot ? [[PROJECT_BOT_ADDRESS, { name: threadBot.displayName, profileImageUrl: threadBot.profileImageUrl, kind: "agent" as const }]] : []),
+                    ...threadAgents.map(agent => [agent.id, { name: agent.displayName, profileImageUrl: agent.profileImageUrl, kind: "agent" as const }]),
+                    ...composerTeams.map(team => [team.id, { name: team.name, profileImageUrl: team.profileImageUrl, kind: "team" as const }]),
+                  ])}
+                  removedAt={threadQueue.removedAt}
+                  onUndo={threadQueue.undoRemove}
+                  pending={threadQueue.pending}
+                  paused={threadQueue.paused}
+                  waiting={threadQueue.waiting}
+                  sending={threadQueue.sending}
+                  failed={threadQueue.failed}
+                  error={threadQueue.error}
+                  onResume={threadQueue.resume}
+                  running={running}
+                  onSteer={threadQueue.steer}
+                  onEdit={threadQueue.edit}
+                  onRevise={threadQueue.revise}
+                  onRemove={threadQueue.remove}
+                />
+              ) : null}
+              placeholder={waiting && !followUpWait
+                ? t(waiting.kind === "approval" ? "awaiting.placeholder_changes" : "awaiting.placeholder", { agent: waitingAgentName })
+                : landing && selectedUser && activeAgentDisplayName
+                  ? t("composer.placeholder_landing", { agent: activeAgentDisplayName })
+                  : undefined}
+              prompt={permissionPrompt ?? (awaitingDecision ? (
+                <DecisionBar
+                  key={`${activeSession?.id}:${activeSession?.activeRoundId}`}
+                  logicalAgents={selectableLogicalAgents}
+                  sendDecision={sendDecision}
+                  sendHandoff={sendHandoff}
+                  onRequestChanges={() => composerRef.current?.focus()}
+                />
+              ) : showFollowUpSteps || taskContextPending ? null : waiting ? (
+                <AwaitingInputPrompt
+                  key={`${activeSession?.id}:${waitingQuestionId ?? waiting.kind}`}
+                  waiting={waiting}
+                  agentName={waitingAgentName}
+                  nextAgentName={waiting.nextAgentId ? logicalAgentNames[waiting.nextAgentId] : undefined}
+                  supersededNotice={supersededNotice}
+                  onDismissSuperseded={dismissSuperseded}
+                  onChoose={(reply, options) => composerRef.current?.send(reply, options) ?? Promise.resolve(false)}
+                  onPrefill={(reply) => {
+                    composerRef.current?.setText(reply);
+                    composerRef.current?.focus();
+                  }}
+                  onReply={() => composerRef.current?.focus()}
+                  onMarkDone={canMarkWaitingTaskDone ? () => sendDecision("mark_done") : undefined}
+                />
+              ) : supersededNotice ? (
+                <div className="composer-slip" role="status">
+                  <div className="awaiting-input-superseded">
+                    <span>{t("awaiting.superseded_closed")}</span>
+                    <button
+                      type="button"
+                      className="awaiting-input-superseded-dismiss"
+                      aria-label={t("awaiting.dismiss_notice")}
+                      onClick={dismissSuperseded}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              ) : actionTask?.status === "review" && !running ? (
+                <Suspense fallback={null}>
+                  <TaskReviewPanel
+                    key={actionTask.id}
+                    taskId={actionTask.id}
+                    compact
+                    onRequestChanges={() => composerRef.current?.focus()}
+                  />
+                </Suspense>
+              ) : actionTask && !running ? (
+                <Suspense fallback={null}>
+                  <TaskActionBar
+                    key={`${activeSession?.id}:${actionTask.id}:${actionTask.status}`}
+                    task={actionTask}
+                    busy={taskStatusActions.busy}
+                    onAccept={() => void taskStatusActions.accept()}
+                    onUnblock={() => void taskStatusActions.unblock()}
+                    onReply={() => composerRef.current?.focus()}
+                  />
+                </Suspense>
+              ) : null)}
             />
-          ) : null}
-          placeholder={waiting && !followUpWait
-            ? t(waiting.kind === "approval" ? "awaiting.placeholder_changes" : "awaiting.placeholder", { agent: waitingAgentName })
-            : landing && selectedUser && activeAgentDisplayName
-              ? t("composer.placeholder_landing", { agent: activeAgentDisplayName })
-              : undefined}
-          // Every wait on a person docks here, one at a time. They rarely
-          // overlap — a permission prompt needs a live run, a question a
-          // settled one, a sent-back turn a parked one — and when they do,
-          // the paused run goes first because it holds a computer.
-          prompt={permissionPrompt ?? (awaitingDecision ? (
-            <DecisionBar
-              key={`${activeSession?.id}:${activeSession?.activeRoundId}`}
-              logicalAgents={selectableLogicalAgents}
-              sendDecision={sendDecision}
-              sendHandoff={sendHandoff}
-              onRequestChanges={() => composerRef.current?.focus()}
-            />
-          ) : showFollowUpSteps || taskContextPending ? null : waiting ? (
-            <AwaitingInputPrompt
-              key={`${activeSession?.id}:${waitingQuestionId ?? waiting.kind}`}
-              waiting={waiting}
-              agentName={waitingAgentName}
-              nextAgentName={waiting.nextAgentId ? logicalAgentNames[waiting.nextAgentId] : undefined}
-              supersededNotice={supersededNotice}
-              onDismissSuperseded={dismissSuperseded}
-              onChoose={(reply, options) => composerRef.current?.send(reply, options) ?? Promise.resolve(false)}
-              onPrefill={(reply) => {
-                composerRef.current?.setText(reply);
-                composerRef.current?.focus();
-              }}
-              onReply={() => composerRef.current?.focus()}
-              onMarkDone={canMarkWaitingTaskDone ? () => sendDecision("mark_done") : undefined}
-            />
-          ) : supersededNotice ? (
-            <div className="composer-slip" role="status">
-              <div className="awaiting-input-superseded">
-                <span>{t("awaiting.superseded_closed")}</span>
-                <button
-                  type="button"
-                  className="awaiting-input-superseded-dismiss"
-                  aria-label={t("awaiting.dismiss_notice")}
-                  onClick={dismissSuperseded}
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-          ) : actionTask?.status === "review" && !running ? (
-            <Suspense fallback={null}>
-              <TaskReviewPanel
-                key={actionTask.id}
-                taskId={actionTask.id}
-                compact
-                onRequestChanges={() => composerRef.current?.focus()}
-              />
-            </Suspense>
-          ) : actionTask && !running ? (
-            <TaskActionBar
-              key={`${activeSession?.id}:${actionTask.id}:${actionTask.status}`}
-              task={actionTask}
-              busy={taskStatusActions.busy}
-              onAccept={() => void taskStatusActions.accept()}
-              onUnblock={() => void taskStatusActions.unblock()}
-              onReply={() => composerRef.current?.focus()}
-            />
-          ) : null)}
-        />
+          );
+
+          return (
+            <Tabs
+              data-slot="tabs"
+              className="flex flex-col min-w-0"
+              value={effectiveLandingMode}
+              onValueChange={(value) => handleLandingModeChange(value === "task" ? "task" : "chat")}
+            >
+              {showLandingTabs ? (
+                <Suspense fallback={null}>
+                  <LandingModeTabs onPointerActivate={handleLandingModePointerActivate} />
+                </Suspense>
+              ) : null}
+              <TabsContent
+                value="chat"
+                keepMounted
+                className="min-w-0"
+                role={showLandingTabs ? undefined : "none"}
+                tabIndex={showLandingTabs ? undefined : -1}
+              >
+                {composerNode}
+              </TabsContent>
+              <TabsContent value="task" keepMounted={showLandingTabs && taskTabOpened} className="min-w-0">
+                {showLandingTabs && taskTabOpened ? (
+                  <Suspense fallback={null}>
+                    <QuickTaskComposer
+                      ref={quickTaskRef}
+                      currentUser={currentUser}
+                      projects={projects}
+                      logicalAgents={logicalAgents}
+                      teams={composerTeams}
+                      draftProject={draftProject}
+                      projectName={projectName}
+                      contextPending={threadsLoading || projectLoading || taskContextPending}
+                      runtimeNodes={runtimeNodes}
+                      runtimeNodeId={runtimeNodeId}
+                      selectedRuntimeNode={selectedRuntimeNode}
+                      onRuntimeNodeChange={onRuntimeNodeChange}
+                      onSelectThread={onSelectThread}
+                      onOpenTaskRecord={onOpenTaskRecord}
+                      focusRequestKey={taskFocusRequestKey}
+                    />
+                  </Suspense>
+                ) : null}
+              </TabsContent>
+            </Tabs>
+          );
+        })()}
       </ConversationPanel>
       )}
 

@@ -23,6 +23,7 @@ for (const [name, path, panel, ready] of views) {
         await expect(page.locator(ready)).toBeVisible();
         const surface = page.locator(panel);
         await expect(surface).toBeVisible();
+        if (name === "threads") await expect(surface.locator(".landing-mode-tabs")).toBeVisible();
         if (name === "tasks") await expect(surface.getByText("Urgent fix", { exact: true }).first()).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         // Appearance & Language renders unvendored macOS system CJK glyphs

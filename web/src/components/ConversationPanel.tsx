@@ -4,7 +4,6 @@ import "../styles/features/composer-slip.css";
 import "../styles/features/chat-panel.css";
 import "../styles/features/chat.css";
 import "../styles/features/awaiting-input.css";
-import "../styles/features/thread-task-status.css";
 import "../styles/thread-collaboration.css";
 
 import type { ReactNode } from "react";

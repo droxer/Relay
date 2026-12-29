@@ -1,16 +1,13 @@
 "use client";
 
+import "../styles/features/thread-task-status.css";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { ThreadTaskFact } from "./ThreadMeta";
 import { TaskStatusIcon } from "./TaskStatusIcon";
 import type { TaskStatusAction } from "../hooks/useTaskStatusActions";
 
-/** The statuses that wait on a person's hand without an agent's question —
- *  a question has its own prompt (`AwaitingInputPrompt`) in this slot. */
-export function taskNeedsAction(status: ThreadTaskFact["status"] | undefined): boolean {
-  return status === "review" || status === "blocked";
-}
+export { taskNeedsAction } from "../lib/taskThreadLifecycle";
 
 /**
  * The one line that says the thread's task needs you, docked on the composer.

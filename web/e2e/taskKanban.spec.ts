@@ -18,7 +18,22 @@ function task(id: string, status: string, extra: Record<string, unknown> = {}) {
    `locator.dragTo` (which dispatches native drag events) cannot drive it.
    Press, travel past the 10px activation distance, then glide to the lane. */
 async function dragCard(page: Page, card: Locator, lane: Locator) {
-  const from = (await card.boundingBox())!;
+  // On first paint, `.backlog-task` uses `content-visibility: auto` with a
+  // content-box `contain-intrinsic-size: auto var(--card-h-tile)` (128px) plus
+  // 34px padding/border = 162px, then shrinks to its laid-out 128px box a
+  // frame later. Wait for two animation frames and a stable bounding box so
+  // grabbing near the bottom edge never clicks below the settled card.
+  let from = (await card.boundingBox())!;
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await expect.poll(async () => {
+    const next = (await card.boundingBox())!;
+    const settled = next.x === from.x && next.y === from.y
+      && next.width === from.width && next.height === from.height;
+    from = next;
+    return settled;
+  }).toBe(true);
   const start = { x: from.x + from.width / 2, y: from.y + from.height - 8 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
