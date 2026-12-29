@@ -33,12 +33,13 @@ function makeRun(id: string, status: WorkflowRun["status"], startedAt: string): 
   };
 }
 
-async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, changesRequested, transfers, userId = "alice", theme = "light" }: {
+async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, changesRequested, queued, transfers, userId = "alice", theme = "light" }: {
   assignedWorkflowId?: string;
   question?: string;
   parallel?: boolean | "multi_blocked";
   blocked?: boolean;
   changesRequested?: boolean;
+  queued?: boolean;
   transfers?: boolean;
   userId?: string;
   theme?: "light" | "dark";
@@ -94,6 +95,7 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
       timestamp: current.startedAt, status: "question", reason: "workflow_question", outputs: {}, question,
     });
   }
+  if (queued) current.status = "ready";
   const runs = [
     makeRun("First release", "cancelled", "2026-11-18T01:00:00Z"),
     makeRun("Earlier release", "completed", "2026-11-18T02:00:00Z"),
@@ -108,6 +110,7 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
       roundId: "transfer", taskId: "ship", kind: "recovery", from: "builder", to: "reviewer",
       stage: "failed", note: "", result: null, description: "long-path".repeat(100), evidence: ["Check logs"],
     }] : [],
+    execution: queued && index === 2 ? { phase: "queued", computerOnline: false, queueWaitConfirmed: true } : undefined,
     workflowRuns: [run], activeWorkflowRunId: run.workflowRunId,
     eventCount: 0, artifactCount: 0, runCount: 0, createdAt: run.startedAt, updatedAt: run.startedAt,
   }));
@@ -584,6 +587,7 @@ for (const width of [375, 1280]) {
     await page.goto("/threads/release-2");
     const panel = page.locator(".workflow-slip");
     await expect(panel.getByRole("heading")).toContainText("2/2 automatic iterations");
+    await expect(page.getByRole("combobox", { name: "Tool permissions" })).toBeEnabled();
     await expect(panel).toContainText("Keep the selected Workflow while loading.");
     await expect(page.locator(".composer-textarea")).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /Recheck with Release Builder/ })).toBeVisible();
@@ -611,3 +615,35 @@ test("Task Activities can request rework on the active review", async ({ page })
     kind: "rework", redoStepId: "step-17", workflowStepId: "step-18", expectedRevision: 18,
   });
 });
+
+for (const queued of [false, true]) {
+  test(`Owner confirms a bound cancellation while ${queued ? "queued" : "running"}`, async ({ page }) => {
+    await page.setViewportSize({ width: queued ? 375 : 1280, height: 812 });
+    await fixture(page, "en", { queued, parallel: !queued });
+    const requests: string[] = [];
+    page.on("request", req => {
+      if (/\/(workflow-decisions|cancellations)$/.test(new URL(req.url()).pathname)) requests.push(req.url());
+    });
+    await page.goto("/threads/release-2");
+    const controls = page.locator(".workflow-controls");
+    await expect(controls.getByRole("combobox", { name: "Tool permissions" })).toBeEnabled();
+    if (queued) {
+      await expect(page.locator(".queued-run")).toBeVisible();
+      await expect(page.locator(".queued-run button")).toHaveCount(0);
+    }
+    const cancel = controls.getByRole("button", { name: "Cancel run" });
+    await cancel.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(requests).toHaveLength(0);
+    await cancel.click();
+    const request = page.waitForRequest(req => req.url().endsWith("/workflow-decisions"));
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel run" }).click();
+    const step = queued ? 18 : 0;
+    expect((await request).postDataJSON()).toEqual({
+      kind: "cancel", workflowRunId: "Release checklist", workflowStepId: `step-${step}`,
+      workflowAttempt: 1, assignmentId: `Release checklist-attempt-${step}`, expectedRevision: 18,
+    });
+    expect(requests).toHaveLength(1);
+  });
+}

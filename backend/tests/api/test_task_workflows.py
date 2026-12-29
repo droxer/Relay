@@ -355,3 +355,22 @@ def test_completion_at_workflow_approval_releases_the_gate_without_starting_anot
         assert registry.daemon_store.active_run_request_for_task(task["id"]) is None
         assert client.post(f"{thread_url}/workflow-decisions", json=decision(waiting, "approve")).status_code == 409
         assert take(registry, node) == []
+
+
+def test_cancel_before_delivery_is_bound_to_the_displayed_run(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        task, _ = task_workflow(client, project, payload, acceptancePolicy="human")
+        first = start_task(client, task)
+        sid = first["id"]
+        _run_to_review(app, client, node, sid)
+        assert client.patch(f"/api/v1/tasks/{task['id']}", json={"status": "assigned"}).status_code == 200
+        second = start_task(client, task)
+        assert second["id"] == sid
+        url = f"/api/v1/threads/{sid}/workflow-decisions"
+        assert client.post(url, json=decision(first, "cancel")).status_code == 409
+        assert app.state.session_store.get_session(sid)["workflowRuns"][-1]["status"] == "ready"
+        assert client.post(url, json=decision(second, "cancel")).status_code == 200
+        saved = app.state.session_store.get_session(sid)
+        assert [run["status"] for run in saved["workflowRuns"]] == ["completed", "cancelled"]
+        assert saved["status"] == app.state.task_store.get_task(task["id"])["status"] == "cancelled"
+        assert take(app.state.registry, node) == []
