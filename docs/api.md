@@ -335,13 +335,14 @@ The signed-in browser can send `POST /api/v1/threads/summary-lookup` with
 search of the original prompts. Both forms use the caller's global Thread
 directory scope and exclude private bot discussions.
 
-Thread detail retains each finished Agent Run's bounded `nextSteps` on
-`agentRuns[]` and its `agent.completed` event, including unsuccessful exits.
-Workflow detail and Task Workflow history also retain `nextSteps` on each
-`attemptResults[]` entry. Later steps retire the current actionable offer but
-do not erase earlier steps' suggestions. Suggestions are attributed Agent
-output, not execution approval; selecting one fills the composer and sending
-the message requires the User's confirmation. Question options and Workflow
+Thread detail retains bounded `nextSteps` on `agentRuns[]` and the corresponding
+`agent.completed` events, including unsuccessful exits. Workflow Runs request
+and record suggestions only for steps in the final stage of the frozen
+Workflow. This includes every parallel step in that stage. Workflow detail
+and Task Workflow history also expose these suggestions on `attemptResults[]`.
+Older records may contain suggestions from intermediate steps.
+Selecting a suggestion fills the composer. Sending the message requires
+the User's confirmation. Question options and Workflow
 approval/recovery decisions continue through their existing fenced endpoints.
 
 `GET /api/v1/threads/{id}/handoff-record` reads the authorized Thread's

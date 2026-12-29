@@ -256,19 +256,23 @@ describe("deriveWorkflowAttemptFollowUp", () => {
     ...partial,
   });
 
-  it("keeps intermediate and gated workflow attempts read-only while allowing prefill on completed final attempt", () => {
+  it("omits the entire follow-up for intermediate steps in the transcript and ledger", () => {
     const a1 = attempt({ nextSteps: ["Check build logs"] });
     const a2 = attempt({ workflowStepId: "step_2", assignmentId: "asg_2", runId: "run_2", nextSteps: ["Prepare release notes"] });
-    const runningWf = wfRun({ status: "ready", currentIndex: 1, attemptResults: [a1] });
-    assert.deepEqual(deriveWorkflowAttemptFollowUp(runningWf, a1, { canPrefill: true }), {
-      suggestions: ["Check build logs"],
-      interactive: false,
-      statusKey: "step_followup.advanced",
-      tone: "neutral",
-    });
+    const first = makeRun({ nextSteps: a1.nextSteps });
+    const last = makeRun({ id: "run_2" });
+    const runningWf = wfRun({ attemptResults: [a1] });
+    const pending = session({ agentRuns: [first], workflowRuns: [runningWf] });
+    assert.equal(deriveWorkflowAttemptFollowUp(runningWf, a1, { canPrefill: true }), null);
+    assert.equal(deriveRunFollowUp(pending, first, baseContext({ workflowRun: runningWf })), null);
+    assert.deepEqual(threadNextSteps(pending, { busy: false }), []);
 
-    const completedWf = wfRun({ status: "completed", currentIndex: 1, attemptResults: [a1, a2] });
-    assert.equal(deriveWorkflowAttemptFollowUp(completedWf, a1, { canPrefill: true }).interactive, false);
+    const completedWf = wfRun({ status: "completed", attemptResults: [a1, a2] });
+    const done = session({ agentRuns: [first, last], workflowRuns: [completedWf] });
+    const context = baseContext({ workflowRun: completedWf });
+    assert.equal(deriveWorkflowAttemptFollowUp(completedWf, a1, { canPrefill: true }), null);
+    assert.equal(deriveRunFollowUp(done, first, context), null);
+    assert.deepEqual(deriveRunFollowUp(done, last, context)?.suggestions, a2.nextSteps);
     assert.deepEqual(deriveWorkflowAttemptFollowUp(completedWf, a2, { canPrefill: true }), {
       suggestions: ["Prepare release notes"],
       interactive: true,
@@ -277,9 +281,33 @@ describe("deriveWorkflowAttemptFollowUp", () => {
     });
   });
 
-  it("reports truthful status for blocked and question workflow attempts without bypassing gates", () => {
+  it("recognizes an intermediate assignment before the ledger refresh and after a retry", () => {
+    const first = makeRun({ assignmentId: "asg_1" });
+    const beforeRefresh = wfRun({ currentIndex: 0 });
+    assert.equal(deriveRunFollowUp(session({ agentRuns: [first] }), first, baseContext({ workflowRun: beforeRefresh })), null);
+
+    const blocked = attempt({ status: "blocked", nextSteps: ["Inspect build"] });
+    const old = wfRun({ status: "completed", attemptResults: [blocked] });
+    old.assignments[0] = { ...old.assignments[0], assignmentId: "retry", workflowAttempt: 2 };
+    const latest = wfRun({ workflowRunId: "wf_2", status: "completed", assignments: [] });
+    const ordinary = makeRun({ id: "chat", nextSteps: ["Continue chat"] });
+    const s = session({ agentRuns: [first, ordinary], workflowRuns: [old, latest] });
+    const context = baseContext({ workflowRun: latest });
+    assert.equal(deriveRunFollowUp(s, first, context), null);
+    assert.equal(deriveWorkflowAttemptFollowUp(old, blocked), null);
+    assert.equal(deriveRunFollowUp(s, ordinary, context)?.interactive, true);
+  });
+
+  it("retains suggestions on parallel steps in the final stage regardless of finish order", () => {
+    const result = attempt({ nextSteps: ["Inspect output"] });
+    const workflow = wfRun({ status: "completed", attemptResults: [result] });
+    workflow.assignments = workflow.assignments.map(item => ({ ...item, workflowStageId: "step_1" }));
+    assert.deepEqual(deriveWorkflowAttemptFollowUp(workflow, result)?.suggestions, result.nextSteps);
+  });
+
+  it("reports truthful status for blocked and question final attempts without bypassing gates", () => {
     const blocked = attempt({ status: "blocked", reason: "workflow_execution_failed", nextSteps: ["Fix flaky test"] });
-    const blockedWf = wfRun({ status: "blocked", currentIndex: 0, attemptResults: [blocked] });
+    const blockedWf = wfRun({ assignments: wfRun().assignments.slice(0, 1), status: "blocked", currentIndex: 0, attemptResults: [blocked] });
     assert.deepEqual(deriveWorkflowAttemptFollowUp(blockedWf, blocked, { canPrefill: true }), {
       suggestions: ["Fix flaky test"],
       interactive: false,
@@ -288,7 +316,7 @@ describe("deriveWorkflowAttemptFollowUp", () => {
     });
 
     const question = attempt({ status: "question", question: "Which region?", options: ["eu", "us"] });
-    const questionWf = wfRun({ status: "awaiting_input", currentIndex: 0, attemptResults: [question] });
+    const questionWf = wfRun({ assignments: wfRun().assignments.slice(0, 1), status: "awaiting_input", currentIndex: 0, attemptResults: [question] });
     assert.deepEqual(deriveWorkflowAttemptFollowUp(questionWf, question, { canPrefill: true }), {
       suggestions: [],
       interactive: false,

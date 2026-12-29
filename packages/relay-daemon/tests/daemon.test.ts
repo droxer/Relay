@@ -8247,7 +8247,7 @@ test("parallel project runs retain their own verdicts and next steps", async () 
         if (isInventoryProbe(args)) return { exit_code: 0, stdout: "", stderr: "" };
         const prompt = args?.join(" ") ?? "";
         const result = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
-        const steps = /After each Task or Workflow step, write `([^`]+)`/.exec(prompt)?.[1];
+        const steps = /At the end of this turn, write `([^`]+)`/.exec(prompt)?.[1];
         const runId = /Include "runId": "([^"\n]+)"/.exec(prompt)?.[1];
         assert.ok(result && steps && runId, prompt);
         mkdirSync(join(root, "projects/shared/.relay"), { recursive: true });
@@ -8317,7 +8317,7 @@ for (const mode of ["linked", "node-root", "boxlite"] as const) {
         const prompt = args?.join(" ") ?? "";
         if (report !== "unrequested") {
           const file = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
-          const steps = /After each Task or Workflow step, write `([^`]+)`/.exec(prompt)?.[1];
+          const steps = /At the end of this turn, write `([^`]+)`/.exec(prompt)?.[1];
           assert.ok(file && steps, prompt);
           const paths = mode === "boxlite" ? posix : { dirname, join };
           for (const controlPath of [file, steps]) {

@@ -10,6 +10,7 @@ from ...collaboration.workflow.parallel import workflow_review_attempt
 from ...core.team_workflows import REVIEW_VERDICT
 from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
 from ...sessions.agent_state import initial_agent_state
+from .requests import is_final_workflow_step
 
 
 def populate_workflow_command(
@@ -21,10 +22,14 @@ def populate_workflow_command(
         **initial_agent_state(task_goal),
         **command["state"],
         "round_result_file": ".relay/round-result.json",
-        "next_steps_file": NEXT_STEPS_RELATIVE_PATH,
         "assignment_brief": workflow_step_brief(run, index),
         "workflow_expected_outputs": step["expectedOutputs"],
     }
+    if is_final_workflow_step(run, step["workflowStepId"]):
+        state["next_steps_file"] = NEXT_STEPS_RELATIVE_PATH
+    else:
+        # Generic preparation sees each parallel child as a one-step request.
+        state.pop("next_steps_file", None)
     if check := step.get("verificationCheck"):
         command["verificationCheck"] = check
         state["assignment_brief"] += ("\n\nThis step checks the committed Git candidate from the preceding work. "

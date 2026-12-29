@@ -411,6 +411,7 @@ describe("prompts", () => {
   it("asks for suggested next steps only when a file will be read back, and keeps them private", () => {
     const asked = claudeTaskPrompt(state({ task_goal: "Ship it", next_steps_file: ".relay/next-steps.json" }));
     const plain = claudeTaskPrompt(state({ task_goal: "Ship it" }));
+    const intermediate = claudeTaskPrompt(state({ task_goal: "Ship it", workflow_expected_outputs: ["Design"] }));
 
     assert.match(asked, /\[Next steps\]/);
     assert.match(asked, /write `\.relay\/next-steps\.json` as JSON: \{"nextSteps"/);
@@ -418,6 +419,7 @@ describe("prompts", () => {
     assert.match(asked, /If you stopped before the work was done, suggest the specific requests that would finish it/);
     assert.match(asked, /Never mention Relay control files in your reply/);
     assert.doesNotMatch(plain, /\[Next steps\]/);
+    assert.doesNotMatch(intermediate, /\[Next steps\]/);
   });
   it("omits the project section outside a project", () => {
     const prompt = codexTaskPrompt(state({ task_goal: "Fix the build" }));
