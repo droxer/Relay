@@ -41,6 +41,30 @@ dismisses them. Proposal application uses ordinary validation, revision checks
 and idempotency, and leaves new Tasks in backlog. The owner accepts outcomes
 and reconciles runs.
 
+### Review a proposed assignment
+
+Ask the bot to plan a change and explain how it should be checked. The bot
+can recommend a single Agent or an existing Project Workflow for each new
+Task. Compare the steps, approval requirements and rationale. Edit the goal,
+acceptance criteria and prerequisites as needed. When two Workflows are
+plausible, you can choose one or leave the Task unassigned. If a Workflow
+changed while you were reviewing it, review its latest steps and select it
+again. An unavailable Workflow cannot be applied.
+
+If this Thread has earlier completed group discussions led by the bot,
+choose a source discussion to attach to the new Tasks. The selector shows
+up to 20 recent rounds. Leaving it empty keeps the Tasks independent of
+those discussions. Task review links to the original Thread and provides a
+download for the selected round. A discussion is context for a decision.
+Execution reports and checks still supply the evidence for acceptance.
+
+Use the links on the applied proposal to open the new Tasks. The labels
+describe the moment of application. Check the Task for its current state
+before starting it. With Task updates enabled, the bot flags missing reports,
+verification evidence and expected deliverables. When a supervised Task
+finishes, the bot checks up to 20 direct dependents and identifies Backlog
+Tasks whose prerequisites have all cleared. You decide whether to start them.
+
 ## Ask the bot to lead a discussion
 
 Start a text message with the bot and the Agents you want to hear from.

@@ -151,6 +151,7 @@ class ReportWorker:
                 return "stop"
             project, routine, task = records
             details = job["details"]
+            live_review = details.get("taskUpdate") and "subscription" in details and job["kind"] in ("done", "review")
             result: dict[str, Any] = {}
             if details.get("taskUpdate") or job["kind"] in ("done", "review"):
                 relevant = job["kind"] == "done" and details["settings"].get("mode") == "relevant"
@@ -168,7 +169,11 @@ class ReportWorker:
                         result = {**result, **original, "summary": result.get("summary") or ""}
                 elif "prompt" not in details:
                     if details.get("taskUpdate"):
-                        if "subscription" in details and not details.get("advice"):
+                        # Dependent Tasks can change while a summary is being generated.
+                        # Add their current state only when rendering the final message.
+                        if live_review:
+                            details.pop("advice", None)
+                        elif "subscription" in details and not details.get("advice"):
                             details["advice"] = review(ctx, task)
                         result, notes = {}, [details.get("advice", ""), (task.get("milestone") or {}).get("summary", ""),
                                              task.get("blockerReason") or task.get("waitingReason") or "",
@@ -197,6 +202,9 @@ class ReportWorker:
                 )):
                     skip(conn, job, "No new findings")
                     return "stop"
+            if live_review:
+                details["language"] = ctx.auth_store.language_for_user(job["owner"])
+                details["advice"] = review(ctx, task, language=details["language"])
             job["body"] = render(job, project, routine, result)
             thread = discussion(conn, job)
             if thread:

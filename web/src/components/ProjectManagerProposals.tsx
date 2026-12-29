@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getProjectManager, listThreadProposals } from "../api-client/project-manager";
-import type { AppliedManagerProposal, ManagerProposal } from "../domain-types/project-manager";
+import type { AppliedManagerProposal, ManagerProposal, ProposalWorkflow } from "../domain-types/project-manager";
 import type { RelaySession, RelayTaskListItem } from "../types";
 import { HOME_TASKS_QUERY_KEY, ISSUES_PAGE_KEY, SESSIONS_QUERY_KEY, TASKS_QUERY_KEY, THREAD_TASKS_QUERY_KEY } from "../hooks/useRelayData";
 import { TASK_RECORD_QUERY_KEY } from "../hooks/useTaskRecord";
@@ -77,32 +77,34 @@ export function useThreadManagerProposals({ projectId, threadId, running }: {
   };
   return {
     proposals,
-    agents: manager?.manager?.candidates?.filter(agent => agent.id !== manager.project.botAgentId),
+    workflows: manager?.workflows,
+    agents: manager?.proposalAgents ?? manager?.manager?.candidates?.filter(agent => agent.id !== manager.project.botAgentId),
     teams: manager?.teams,
     refresh,
   };
 }
 
-export function ManagerProposalList({ projectId, proposals, readOnly, agents, teams, onChanged }: {
+export function ManagerProposalList({ projectId, proposals, readOnly, agents, teams, workflows, onChanged }: {
   projectId: string;
   proposals: readonly ManagerProposal[];
   readOnly: boolean;
   agents?: Array<{ id: string; displayName: string }>;
+  workflows?: ProposalWorkflow[];
   teams?: Array<{ id: string; displayName: string }>;
   onChanged: (applied?: AppliedManagerProposal) => void;
 }) {
   return <Suspense fallback={null}>{proposals.map(proposal => <ManagerProposalCard
     key={`${proposal.id}:${proposal.revision}`} projectId={projectId} proposal={proposal} disabled={readOnly}
-    agents={agents} teams={teams} onChanged={onChanged}
+    agents={agents} teams={teams} workflows={workflows} onChanged={onChanged}
   />)}</Suspense>;
 }
 
 export function ProjectManagerProposals({ projectId, threadId, readOnly, running }: {
   projectId: string; threadId: string; readOnly: boolean; running: boolean;
 }) {
-  const { proposals, agents, teams, refresh } = useThreadManagerProposals({ projectId, threadId, running });
+  const { proposals, agents, teams, workflows, refresh } = useThreadManagerProposals({ projectId, threadId, running });
   return <ManagerProposalList
     projectId={projectId} proposals={proposals} readOnly={readOnly}
-    agents={agents} teams={teams} onChanged={refresh}
+    agents={agents} teams={teams} workflows={workflows} onChanged={refresh}
   />;
 }

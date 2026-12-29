@@ -21,12 +21,14 @@ class DatabaseWorkflowStore:
     def __init__(self, database_url: str):
         self.engine = shared_engine(database_url)
 
-    def get_workflow(self, workflow_id: str, *, include_deleted: bool = False) -> dict[str, Any] | None:
+    def get_workflow(self, workflow_id: str, *, include_deleted: bool = False, lock: bool = False) -> dict[str, Any] | None:
         if names_no_uuid_row(self.engine, workflow_id):
             return None
         statement = select(workflows.c.snapshot, workflows.c.event_version).where(workflows.c.id == workflow_id)
         if not include_deleted:
             statement = statement.where(workflows.c.deleted_at.is_(None))
+        if lock:
+            statement = statement.with_for_update()
         with store_transaction(self.engine) as conn:
             row = conn.execute(statement).one_or_none()
         return {**deepcopy(row.snapshot), 'version': row.event_version} if row else None

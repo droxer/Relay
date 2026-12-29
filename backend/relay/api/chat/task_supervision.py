@@ -6,6 +6,7 @@ from loguru import logger
 from sqlalchemy import select, update
 
 from ...automations.reporting import clean
+from ...core.user_preferences import UserLanguage
 from ...persistence.engine import store_transaction
 from ...persistence.reporting.outbox import enqueue, task_update_enabled
 from ...persistence.reporting.supervision import CHECK_SECONDS, WATCH, current
@@ -15,38 +16,91 @@ from ...tasks.review import task_review
 QUESTION = "What milestone have you reached, what evidence supports it, and what is blocking the next step?"
 
 
-def impact(ctx: Any, task: dict[str, Any]) -> str:
+def impact(ctx: Any, task: dict[str, Any], *, language: UserLanguage = "en") -> str:
     """The scheduler alone starts assigned dependents after all prerequisites clear."""
     ids = ctx.task_store.task_dependents(task["id"])
     if not ids:
         return ""
     waiting = ctx.task_store.open_prerequisites_for(ids[:20])
     ready = []
+    backlog = []
     for child in ctx.task_store.prerequisite_summaries(task["ownerUserId"], ids[:20]):
         key = str(child["id"])
-        if (str(child.get("projectId")) == task["projectId"] and str(child.get("ownerUserId")) == task["ownerUserId"]
-                and child["status"] in ("assigned", "queued") and not waiting.get(key)):
+        if (str(child.get("projectId")) != task["projectId"] or str(child.get("ownerUserId")) != task["ownerUserId"]
+                or waiting.get(key)):
+            continue
+        if child["status"] in ("assigned", "queued"):
             ready.append(f'#{child.get("number")}')
+        elif child["status"] == "backlog" and task["status"] == "done":
+            backlog.append(f'#{child["number"]}')
+    if language != "en":
+        simplified = language == "zh-CN"
+        message = f"有 {len(ids)} 项后续任务。" if simplified else f"有 {len(ids)} 項後續任務。"
+        if ready:
+            numbers = "、".join(ready)
+            message += (f"{numbers} 的前置任务均已完成，仍按原规则调度和审批。" if simplified
+                        else f"{numbers} 的前置任務均已完成，仍依原規則排程及審批。")
+        if backlog:
+            numbers = "、".join(backlog)
+            message += (f"{numbers} 的前置任务均已完成。请核对分工，决定是否启动。" if simplified
+                        else f"{numbers} 的前置任務均已完成。請核對分工，決定是否啟動。")
+        return message
     message = f"{len(ids)} dependent Task(s)."
     if ready:
         message += " Prerequisites clear for " + ", ".join(ready) + ". Normal dispatch and approval rules apply."
+    if backlog:
+        message += " Prerequisites clear for " + ", ".join(backlog) + ". Review the assignments and decide whether to start."
     return message
 
 
-def review(ctx: Any, task: dict[str, Any]) -> str:
+_REVIEW = {
+    "en": {
+        "not_recorded": "Verification has not been recorded.", "pending": "Verification is pending.",
+        "passed": "Verification passed.", "failed": "Verification failed.", "error": "Verification encountered an error.",
+        "no_reports": "No execution report. Request one before relying on the result.",
+        "report_evidence": "Ask for the missing verification evidence.",
+        "expected_artifacts": "Request the missing deliverables.",
+        "unresolved": "Check unresolved items and failed checks before relying on the result.",
+        "review": "Owner review is pending.",
+    },
+    "zh-CN": {
+        "not_recorded": "尚未验证。", "pending": "等待验证。", "error": "验证出错。",
+        "passed": "验证通过。", "failed": "验证未通过。",
+        "no_reports": "缺少执行报告，请先向智能体索取。", "report_evidence": "请补齐验证证据。",
+        "expected_artifacts": "请索取缺少的交付物。", "unresolved": "请核对未解决的问题和失败的检查。",
+        "review": "等待你验收。",
+    },
+    "zh-TW": {
+        "not_recorded": "尚未驗證。", "pending": "等待驗證。", "error": "驗證出錯。",
+        "passed": "驗證通過。", "failed": "驗證未通過。",
+        "no_reports": "缺少執行報告，請先向智能體索取。", "report_evidence": "請補齊驗證證據。",
+        "expected_artifacts": "請索取缺少的交付物。", "unresolved": "請核對未解決的問題和失敗的檢查。",
+        "review": "等待你驗收。",
+    },
+}
+
+
+def review(ctx: Any, task: dict[str, Any], *, language: UserLanguage = "en") -> str:
     status = task["status"]
     if status in ("review", "done"):
         brief = task_review(ctx, task)
-        advice = f'Verification: {brief["verification"]}.'
-        if brief["missingEvidence"] or brief["unresolvedItems"] or brief["verification"] == "failed":
-            advice += " Request clarification on missing evidence or unresolved items before relying on the result."
+        text = _REVIEW[language]
+        verification = brief["verification"]
+        parts = [text.get(verification, text["not_recorded"])]
+        gaps = {gap["kind"] for gap in brief["missingEvidence"]}
+        if not brief["reports"]:
+            gaps.add("no_reports")
+        parts.extend(text[key] for key in ("no_reports", "report_evidence", "expected_artifacts") if key in gaps)
+        if brief["unresolvedItems"] or verification in ("error", "failed"):
+            parts.append(text["unresolved"])
         if status == "review":
-            advice += " Owner review is pending."
+            parts.append(text["review"])
+        advice = (" " if language == "en" else "").join(parts)
     elif status == "waiting_for_human":
         advice = "Answer the pending question in its original Thread."
     else:
         advice = "Check the blocker before retrying. Consider reassignment if the assigned Agent is unavailable."
-    return " ".join(filter(None, (advice, impact(ctx, task))))
+    return " ".join(filter(None, (advice, impact(ctx, task, language=language))))
 
 
 def assess(ctx: Any, task: dict[str, Any], watch: dict[str, Any]) -> tuple[str, str, str | None]:

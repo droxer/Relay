@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -260,3 +261,63 @@ def test_deletion_drops_the_pending_supervision_record(setup_env):
     ctx.task_store.append_event(key, relay_task_event("task.deleted", key, {}))
     assert not rows(ctx, supervision)
     assert not rows(ctx, reports)
+
+
+@pytest.mark.parametrize(("language", "action", "gap"), [
+    ("en", "decide whether to start", "No execution report"),
+    ("zh-CN", "决定是否启动", "缺少执行报告"),
+    ("zh-TW", "決定是否啟動", "缺少執行報告"),
+])
+def test_done_update_names_only_backlog_tasks_with_no_remaining_prerequisites(setup_env, language, action, gap):
+    ctx, project, parent = private_task(setup_env)
+    assert setup_env[1].patch("/api/v1/auth/preferences", json={"language": language}).is_success
+
+    def create(title):
+        return ctx.task_store.create_task({
+            "projectId": project["id"], "title": title, "ownerUserId": project["ownerUserId"],
+            "createdByAgentId": project["botAgentId"],
+        })
+    ready, other, blocked = create("Login"), create("Review"), create("Deployment")
+    ctx.task_store.set_task_prerequisites(ready["id"], [parent["id"]])
+    ctx.task_store.set_task_prerequisites(blocked["id"], [parent["id"], other["id"]])
+    for _ in range(2):
+        ctx.task_store.append_event(parent["id"], relay_task_event("task.status", parent["id"], {"status": "done"}))
+        asyncio.run(ReportWorker(ctx).tick())
+    [report] = rows(ctx, reports)
+    assert f'#{ready["number"]}' in report["body"] and f'#{blocked["number"]}' not in report["body"]
+    assert action in report["body"]
+    assert gap in report["body"]
+    assert ctx.task_store.get_task_record(ready["id"])["status"] == "backlog"
+    assert not ctx.daemon_store.active_run_request_for_task(ready["id"])
+
+
+def test_done_update_rechecks_dependents_after_summary_generation(setup_env):
+    from test_project_bot_discussion import _ready
+
+    app, _, node, *_ = setup_env
+    ctx, project, parent = private_task(setup_env)
+    _ready(app, node)
+    child = ctx.task_store.create_task({
+        "projectId": project["id"], "title": "Release", "ownerUserId": project["ownerUserId"],
+    })
+    ctx.task_store.set_task_prerequisites(child["id"], [parent["id"]])
+    key = parent["id"]
+    ctx.task_store.append_event(key, relay_task_event("task.status", key, {"status": "done"}))
+    worker = ReportWorker(ctx)
+    asyncio.run(worker.tick())
+    command = manager._take_command(app, node)
+    assert "decide whether to start" not in command["state"]["task_goal"]
+    other = ctx.task_store.create_task({
+        "projectId": project["id"], "title": "Audit", "ownerUserId": project["ownerUserId"],
+    })
+    ctx.task_store.set_task_prerequisites(child["id"], [key, other["id"]])
+    answer = json.dumps({"notify": True, "summary": "Release preparation complete."})
+    log = json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": answer}})
+    manager._complete(app, node, command, command["sessionId"], agent_log=log)
+    with store_transaction(ctx.task_store.engine) as conn:
+        conn.execute(update(reports).values(due=0))
+    asyncio.run(worker.tick())
+    [report] = rows(ctx, reports)
+    assert "Release preparation complete." in report["body"]
+    assert "No execution report" in report["body"]
+    assert "decide whether to start" not in report["body"]

@@ -73,7 +73,17 @@ def get_thread_proposals(
     matched = ctx.session_store.project_thread_id(thread_id, project["id"], project["ownerUserId"])
     if matched is None:
         raise HTTPException(404, "thread_not_found")
-    return {"proposals": visible_manager_proposals(ctx, project["id"], thread_id=matched)}
+    proposals = visible_manager_proposals(ctx, project["id"], thread_id=matched)
+    pending = [p for p in proposals if p["state"] == "pending" and p.get("discussionRefs")]
+    if pending:
+        ids = {ref["messageId"] for proposal in pending for ref in proposal["discussionRefs"]}
+        topics = ctx.session_store.discussion_topics(matched, ids)
+        for proposal in pending:
+            proposal["discussionRefs"] = [
+                {**ref, "topic": topics[ref["messageId"]]} for ref in proposal["discussionRefs"]
+                if ref["messageId"] in topics
+            ]
+    return {"proposals": proposals}
 
 
 @router.put("/projects/{project_id}/manager")

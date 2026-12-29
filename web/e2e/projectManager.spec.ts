@@ -32,8 +32,9 @@ for (const width of [390, 1440]) {
   });
 }
 
-for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:true,zh:true}]) {
+for (const variant of [{mobile:false,zh:false},{mobile:false,zh:true},{mobile:true,zh:false},{mobile:true,zh:true}]) {
   const {mobile,zh}=variant;
+  const hasWorkflow = mobile || zh;
   test(`Project Bot is an Agent role named on the dashboard (${mobile ? 'mobile' : 'desktop'} ${zh ? 'Chinese' : 'English'})`, async ({page}, testInfo) => {
     await page.setViewportSize(mobile ? {width:390,height:844} : {width:1440,height:900});
     const stamp='2026-11-06T00:00:00Z';
@@ -44,7 +45,12 @@ for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:tr
     let sent=0; let managerReads=0; let conversations=0;
     const agentReads:string[]=[];
     const applications: unknown[]=[];const tasks: Array<Record<string,unknown>>=[];
-    const proposal={id:'proposal',projectId:'launch',threadId:'manager-thread',agentId:'ada',runId:'run',state:'pending',revision:1,createdAt:stamp,operations:[{id:'0',kind:'create',key:'design',fields:{title:'Design login',description:'List accepted login states.',priority:'high'},after:[],afterTaskIds:[]},{id:'1',kind:'create',key:'build',fields:{title:'Build login'},after:[],afterTaskIds:[]}]};
+    const workflows=hasWorkflow?[{id:'delivery',version:2,name:'Delivery',available:true,workflowSteps:[{name:'Build',requiresApproval:true}]}]:[];
+    const proposal={id:'proposal',projectId:'launch',threadId:'manager-thread',agentId:'ada',runId:'run',state:'pending',revision:1,createdAt:stamp,
+      discussionRefs:[{roundId:'initial',timestamp:stamp,topic:'Check login?'}],
+      operations:[{id:'0',kind:'create',key:'design',fields:{title:'Design login',description:'List accepted login states.',priority:'high'},after:[],afterTaskIds:[]},
+        {id:'1',kind:'create',key:'build',fields:{title:'Build login',...(hasWorkflow?{assignedWorkflowId:'delivery'}:{})},
+         workflowVersion:hasWorkflow?(zh?1:2):undefined,rationale:'Review login',after:[],afterTaskIds:[]}]};
     await page.route('**/api/**', async route => {
       const {pathname:path, searchParams}=new URL(route.request().url());const method=route.request().method();
       let body: unknown={sessions,agents:[agent],teams:[],nodes:[],projects:[project],tasks,sandboxes:[],skills:[]};
@@ -57,12 +63,25 @@ for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:tr
         sessions.push({...session,id:threadId,taskGoal:'',projectLeadDiscussion:true});
         body={threadId,agentId:agent.id};
       }
-      if(path.endsWith('/manager')) {managerReads++;body={project,manager:{agentId:'ada',agentName:'Ada',threadId:'manager-thread',toolsAvailable:true,reason:null,candidates:[{id:'ada',displayName:'Ada'},{id:'builder',displayName:'Ben'}]},proposals:[proposal]};}
+      if(path.endsWith('/manager')) {managerReads++;body={project,workflows,manager:{agentId:'ada',agentName:'Ada',threadId:'manager-thread',toolsAvailable:true,reason:null,candidates:[{id:'ada',displayName:'Ada'},{id:'builder',displayName:'Ben'}]},proposals:[proposal]};}
       if(path.endsWith('/manager/proposals')) body={proposals:searchParams.get('threadId')===proposal.threadId?[proposal]:[]};
       const thread=sessions.find(item=>path.endsWith(`/threads/${item.id}`));
       if(thread) body=thread;
       if(path.endsWith('/messages') && method==='POST') {sent++;body=session;}
-      if(path.endsWith('/proposal/apply')) {const input=route.request().postDataJSON();applications.push(input);tasks.push({id:'created-task',title:input.fields['0'].title,projectId:'launch',status:'backlog',priority:'high',isRoutine:false,ownerUserId:'u',linkedSessionIds:[],createdAt:stamp,updatedAt:stamp});proposal.state='applied';proposal.revision=2;body={proposal,tasks};}
+      if(path.endsWith('/proposal/apply')) {
+        const input=route.request().postDataJSON();
+        applications.push(input);
+        proposal.state='applied';
+        proposal.revision=2;
+        for(const [index, op] of proposal.operations.entries()) {
+          const id=index===0?'created-task':'build-login';
+          const fields=input.fields[op.id]??op.fields;
+          tasks.push({...fields,id,projectId:'launch',status:'backlog',isRoutine:false,ownerUserId:'u',
+            prerequisiteTaskIds:index===0?[]:['created-task'],linkedSessionIds:[],createdAt:stamp,updatedAt:stamp});
+          Object.assign(op,{fields,taskId:id,atApplication:index===0?'ready':'waiting'});
+        }
+        body={proposal,tasks};
+      }
       if(path.endsWith('/events')) {await route.fulfill({status:200,contentType:'text/event-stream',body:''});return;}
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
     });
@@ -107,10 +126,19 @@ for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:tr
     await expect(page.locator(".manager-actions").first()).toHaveCSS("display", "flex");
     await title.fill('Design sign in');
     await page.getByRole('textbox',{name:zh?'描述和验收标准':'Description and acceptance criteria'}).last().fill('Reject invalid credentials');
-    const assignee=page.getByRole('combobox',{name:zh?'指派智能体':'Assigned agent'}).last();
-    await expect(assignee).toHaveValue('');
+    await page.getByRole('combobox',{name:zh?'依据的讨论':'Source discussion'}).selectOption('initial');
+    const assignments=page.getByRole('combobox',{name:hasWorkflow?(zh?'执行方式':'Execution'):'Assigned agent',exact:true});
+    await assignments.first().selectOption('builder');
+    const assignee=assignments.last();
+    await expect(assignee).toHaveValue(zh?'stale':hasWorkflow?'workflow:delivery':'');
+    if(zh) await expect(page.getByRole('button',{name:'应用变更',exact:true})).toBeDisabled();
     await expect(assignee.locator('option[value="ada"]')).toHaveCount(0);
     await assignee.selectOption('builder');
+    if(hasWorkflow) {
+      await assignee.selectOption('');
+      await assignee.selectOption('workflow:delivery');
+      await expect(page.getByText(zh?'Build (人工审批)':'Build (Human approval)',{exact:true})).toBeVisible();
+    }
     await page.getByRole('checkbox',{name:'Design sign in'}).last().click();
     // The proposal sits inline in the Thread: no fold or close control over it.
     const notice=page.getByRole('region',{name:zh?'建议的任务变更':'Proposed task changes'});
@@ -118,10 +146,15 @@ for (const variant of [{mobile:false,zh:false},{mobile:true,zh:false},{mobile:tr
     expect(applications).toHaveLength(0);
     await page.screenshot({path:testInfo.outputPath(`project-manager-${mobile?'mobile':'desktop'}-${zh?'zh-dark':'en'}.png`),fullPage:true});
     await page.getByRole('button',{name:zh?'应用变更':'Apply changes',exact:true}).click();
-    // Applied, the proposal shrinks to one line that still says so.
+    await expect(notice.getByRole('link',{name:'Design sign in'})).toHaveAttribute('href','/projects/launch?task=created-task');
+    await expect(notice.getByRole('link',{name:'Build login'})).toHaveAttribute('href','/projects/launch?task=build-login');
     await expect(notice).toContainText(zh?'已应用变更':'Changes applied');
     await expect(title).toBeHidden();
-    expect(applications).toMatchObject([{operationIds:['0','1'],fields:{'1':{assignedAgentId:'builder',description:'Reject invalid credentials'}},dependencies:{'1':{after:['design'],afterTaskIds:[]}}}]);
+    expect(applications).toMatchObject([{operationIds:['0','1'],discussionRoundId:'initial',
+      ...(hasWorkflow?{workflowReviews:{'1':{id:'delivery',version:2}}}:{}),
+      fields:{'0':{assignedAgentId:'builder'},'1':{...(hasWorkflow?{assignedWorkflowId:'delivery'}:{assignedAgentId:'builder'}),description:'Reject invalid credentials'}},
+      dependencies:{'1':{after:['design'],afterTaskIds:[]}}}]);
+    if(hasWorkflow) expect(applications[0]).not.toHaveProperty('fields.1.assignedAgentId');
     expect(applications).toHaveLength(1);expect(tasks[0].status).toBe('backlog');expect(tasks[0].title).toBe('Design sign in');
   });
 }

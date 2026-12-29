@@ -103,6 +103,10 @@ def generated(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
 def render(job: dict[str, Any], project: dict[str, Any], routine: dict[str, Any], result: dict[str, Any]) -> str:
     kind = job["kind"]
     label = LABELS[kind]
+    live_review = kind in ("done", "review") and job["details"].get("taskUpdate")
+    if live_review:
+        labels = {"zh-CN": {"done": "已完成", "review": "等待验收"}, "zh-TW": {"done": "已完成", "review": "等待驗收"}}
+        label = labels.get(job["details"].get("language"), {}).get(kind, label)
     severity = result.get("severity")
     icon = "🔴" if kind == "failed" or severity == "critical" else (
         "🟠" if kind in ("paused", "review", "attention") or severity in ("warning", "high") else
@@ -113,11 +117,13 @@ def render(job: dict[str, Any], project: dict[str, Any], routine: dict[str, Any]
     title = clean(routine["title"], 150) or "Automation"
     name = clean(project.get("botName"), 64) or "Project Bot"
     lines = [f"{name} · {title}", f"{icon} {label}"]
-    if summary := clean(result.get("summary")):
+    summary = clean(result.get("summary"))
+    advice = clean(job["details"].get("advice"))
+    if summary:
         lines.append(summary)
-    elif advice := clean(job["details"].get("advice")):
+    if advice and (not summary or (live_review and advice not in summary)):
         lines.append(advice)
-    elif kind == "done":
+    elif not summary and kind == "done":
         lines.append("Review the result in Relay.")
     params = {"tab": "automations"}
     if kind != "test":

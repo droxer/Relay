@@ -6,6 +6,7 @@ from typing import Any, TypeGuard
 from ..core.ids import now_iso
 from ..core.computer_identity import computer_id
 from ..core.project_roles import project_member_ids
+from .workflow import proposal_workflows
 from ..tasks.review import task_review
 from ..persistence.reporting.supervision import summaries
 from .manager import ManagerError, manager_candidates
@@ -41,7 +42,7 @@ def task_revision(task: dict[str, Any]) -> str:
 
 def _compact(project: dict[str, Any], task: dict[str, Any]) -> dict[str, Any]:
     return {**{k: task[k] for k in (
-        "id", "number", "title", "status", "priority", "dueDate", "assignedAgentId", "assignedTeamId",
+        "id", "number", "title", "status", "priority", "dueDate", "assignedAgentId", "assignedTeamId", "assignedWorkflowId",
         "tags", "updatedAt", "waitingRequest", "awaiting", "blockerReason", "prerequisiteTaskIds", "waitingOn",
     ) if k in task}, "url": task_link(project["id"], task["id"]), "revision": task_revision(task)}
 
@@ -56,6 +57,8 @@ def manager_overview(
         recent = project_task_page(ctx, project, limit=20, recent=True)["tasks"]
         watched = summaries(ctx.task_store.engine, project, recent) if include_management_details else {}
         roster = project_member_ids(project)
+        candidates = manager_candidates(ctx, project)
+        available = {a["id"] for a in candidates if a["id"] in roster and a["id"] != project.get("botAgentId")}
         flow_policy = {"flowPolicy": {
             "wipLimit": ctx.task_store.wip_limit_for_user(project["ownerUserId"]),
             "occupied": ctx.task_store.count_wip(project["ownerUserId"]),
@@ -63,8 +66,9 @@ def manager_overview(
         return {
             "project": {k: project.get(k) for k in ("id", "name", "goal", "description", "context", "contextRevision", "version", "members", "botAgentId", "botName", "managerAgentId", "computerId")},
             "readAt": now_iso(), **counts, "total": total,
+            **(proposal_workflows(ctx, project, available, brief=True) if include_management_details else {}),
             "agents": [{"id": a["id"], "name": a["displayName"], "role": a.get("defaultRole")}
-                       for a in manager_candidates(ctx, project) if include_management_details or a["id"] in roster],
+                       for a in candidates if include_management_details or a["id"] in roster],
             "teams": [{"id": team["id"], "name": team.get("name") or team.get("displayName")}
                       for team in ctx.team_store.list_teams(project["ownerUserId"])
                       if team.get("computerId") == project["computerId"]

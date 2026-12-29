@@ -306,7 +306,14 @@ def update_task(
 def review_task(task_id: str, request: Request, ctx: AppContextDep) -> dict[str, Any]:
     actor = request_actor(request, ctx.auth_store)
     task = get_task_for_actor(ctx.task_store, task_id, actor)
-    return task_review(ctx, task)
+    brief = task_review(ctx, task)
+    source = task.get("sourceDiscussion")
+    if (source and task.get("projectId") and actor["userId"] == task.get("ownerUserId")
+            and ctx.session_store.project_thread_id(source["threadId"], task["projectId"], actor["userId"])):
+        topics = ctx.session_store.discussion_topics(source["threadId"], {source["messageId"]})
+        if source["messageId"] in topics:
+            brief["sourceDiscussion"] = {**source, "topic": topics[source["messageId"]]}
+    return brief
 
 
 @router.get("/tasks/{task_id}/workflow-history")

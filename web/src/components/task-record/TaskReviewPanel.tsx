@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DetailSkeleton } from "../DetailSkeleton";
 import { getTaskReview, RelayApiError } from "../../api";
+import { relayApiEndpoint } from "../../lib/apiOrigin";
 import { useUpdateTaskMutation } from "../../hooks/mutations/useTaskMutations";
 import { artifactRawHref, formatArtifactDate } from "../../lib/artifactPreview";
 import { pathForAppState } from "../../lib/appRoute";
@@ -206,6 +207,15 @@ export function TaskReviewPanel({
         ) : null}
       </div>
 
+      {brief.sourceDiscussion && <p className="task-review-caption">
+        <a href={pathForAppState({ route: "main", mobileView: "chat", sessionId: brief.sourceDiscussion.threadId })}>
+          {t("project_manager.view_source")}
+        </a>{" · "}
+        <a href={relayApiEndpoint(`/threads/${encodeURIComponent(brief.sourceDiscussion.threadId)}/deliberations/${encodeURIComponent(brief.sourceDiscussion.roundId)}/export`)} download>
+          {t("project_manager.source_export")}
+        </a><br />
+        {new Date(brief.sourceDiscussion.timestamp).toLocaleString()} · {brief.sourceDiscussion.topic}
+      </p>}
       {acceptanceState === "accepted" && brief.acceptance?.acceptedAt ? (
         <p className="task-review-caption muted-meta tnum">
           {t("task_review.accepted_at", {

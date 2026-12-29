@@ -275,6 +275,7 @@ export interface TaskReviewArtifact extends ArtifactIndexItem {
 }
 
 export interface TaskReview {
+  sourceDiscussion?: { threadId: string; roundId: string; topic: string; timestamp: string };
   taskId: string;
   revision: string;
   status: TaskStatus;
