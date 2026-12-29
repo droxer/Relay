@@ -1,0 +1,335 @@
+/* ============================ quick task composer ============================ */
+/* Centered quick-task creation card on the new-thread landing screen.
+   Uses .composer-input-wrap and semantic theme tokens for full dark/light/
+   forced-colors parity. */
+
+.composer-input-wrap.quick-task-input-wrap:has(:is(.quick-task-title, .quick-task-description):focus) {
+  border-color: var(--line-drag);
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
+}
+
+.quick-task-title {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: var(--sp-4) var(--composer-inline) var(--sp-2);
+  background: transparent;
+  color: var(--ink-1);
+  font: var(--type-title);
+  letter-spacing: var(--type-title-track);
+  line-height: var(--leading-title);
+}
+
+.quick-task-title::placeholder { color: var(--ink-3); font-weight: 400; }
+.quick-task-title:focus-visible, .quick-task-description:focus-visible { outline: none; }
+.quick-task-title:disabled { opacity: var(--opacity-disabled); }
+.quick-task-divider { margin: 0 var(--composer-inline); border: 0; border-top: var(--hairline-soft); }
+
+.quick-task-description {
+  width: 100%;
+  min-width: 0;
+  min-height: 76px;
+  max-height: 240px;
+  resize: none;
+  border: 0;
+  padding: var(--sp-2) var(--composer-inline);
+  background: transparent;
+  color: var(--ink-1);
+  font: var(--type-transcript);
+  letter-spacing: var(--type-transcript-track);
+  overflow-y: auto;
+}
+
+.quick-task-description::placeholder { color: var(--ink-3); }
+
+/* Keep iOS Safari from auto-zooming on focus inside touch inputs. */
+@media (pointer: coarse) {
+  .quick-task-title, .quick-task-description { font-size: var(--fs-input-touch); }
+}
+
+.quick-task-chips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1-5);
+  padding: 0 var(--composer-inline) var(--sp-2);
+}
+
+.quick-task-attachment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  max-width: 100%;
+  min-height: var(--control-h-xs);
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border: var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--control-fill);
+  color: var(--ink-1);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.quick-task-chip[data-status="failed"] { border-color: var(--err); color: var(--err); }
+.quick-task-chip-name { min-width: 0; max-width: 180px; font-weight: 500; }
+.quick-task-chip-meta { flex: none; color: var(--ink-3); }
+
+.quick-task-chip-error {
+  min-width: 0;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--err);
+}
+
+.quick-task-chip-action,
+.quick-task-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-2xs);
+  height: var(--control-h-2xs);
+  flex: none;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.quick-task-chip-action:hover:not(:disabled),
+.quick-task-chip-remove:hover:not(:disabled) {
+  background: var(--row-hover);
+  color: var(--ink-1);
+}
+
+.quick-task-connections, .quick-task-compat { padding: 0 var(--composer-inline) var(--sp-2); }
+
+.quick-task-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0 var(--composer-inline) var(--sp-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.quick-task-notice--error { color: var(--err); }
+.quick-task-notice--warn { color: var(--warn); }
+.quick-task-notice--status { color: var(--ink-3); }
+
+.quick-task-footer {
+  flex-wrap: wrap;
+  row-gap: var(--sp-2);
+}
+
+.quick-task-targets {
+  gap: var(--sp-1);
+}
+
+.composer-targets .quick-task-add-trigger {
+  color: var(--ink-2);
+}
+
+.composer-targets .quick-task-add-trigger:not(:disabled):hover,
+.composer-targets .quick-task-add-trigger[data-popup-open],
+.composer-targets .quick-task-tool-btn:not(:disabled):hover,
+.composer-targets .quick-task-tool-btn[data-popup-open] {
+  background: var(--control-fill);
+  color: var(--ink-1);
+}
+
+.composer-targets .quick-task-add-trigger[data-active],
+.composer-targets .quick-task-tool-btn[data-active] {
+  color: var(--ink-1);
+}
+
+.quick-task-assign-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  max-width: 180px;
+}
+
+.quick-task-assign-label {
+  min-width: 0;
+  color: inherit;
+}
+
+.composer-targets .inline-field--assignee {
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.composer-targets .quick-task-tool-btn {
+  height: var(--control-h-xs);
+  padding-inline: var(--sp-2);
+  gap: var(--sp-1-5);
+  border-color: transparent;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-2);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+}
+
+.quick-task-tool-chevron { color: var(--ink-4); }
+
+.quick-task-more-dot {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: var(--r-full);
+  background: var(--signature);
+  flex: none;
+}
+
+.quick-task-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  flex: none;
+}
+
+.quick-task-submit-btn {
+  border-color: transparent;
+  background: var(--action);
+  color: var(--on-action);
+  font: var(--type-label-strong);
+}
+
+.quick-task-submit-btn:not(:disabled):hover {
+  background: var(--action-hover);
+}
+
+.quick-task-submit-btn:disabled {
+  background: var(--control-fill);
+  color: var(--ink-4);
+}
+
+.quick-task-start-btn {
+  gap: var(--sp-1);
+  font: var(--type-label);
+}
+
+/* Popovers for +, Priority, and More options */
+.quick-task-popover {
+  width: min(240px, calc(100vw - 2 * var(--sp-4)));
+  padding: var(--sp-1-5);
+  gap: var(--sp-0-5);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+}
+
+.quick-task-popover--compact {
+  width: min(192px, calc(100vw - 2 * var(--sp-4)));
+}
+
+.quick-task-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--control-h-sm);
+  padding: var(--sp-1-5) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-1);
+  font: var(--type-body-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.quick-task-menu-item:not(:disabled):hover,
+.quick-task-menu-item:not(:disabled):focus-visible {
+  background: var(--row-hover);
+}
+
+.quick-task-menu-item[data-selected] { font-weight: 500; }
+
+.quick-task-menu-item:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.quick-task-more-popover {
+  width: min(360px, calc(100vw - 2 * var(--sp-4)));
+  max-height: min(72vh, 520px);
+  overflow-y: auto;
+  padding: var(--sp-4);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+}
+
+@media (pointer: coarse) {
+  .composer-targets .quick-task-tool-btn,
+  .composer-targets .quick-task-add-trigger,
+  .quick-task-menu-item,
+  .quick-task-submit-btn,
+  .quick-task-start-btn {
+    min-height: var(--touch-target);
+  }
+
+  .composer-targets .quick-task-add-trigger {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .quick-task-chip { min-height: var(--control-h); }
+
+  .quick-task-chip-action,
+  .quick-task-chip-remove {
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+  }
+}
+
+@media (max-width: 820px) {
+  .quick-task-title { padding-top: var(--sp-3); }
+}
+
+@media (max-width: 640px) {
+  .quick-task-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .quick-task-targets { width: 100%; }
+
+  .quick-task-actions {
+    width: 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .quick-task-tool-label { display: none; }
+}
+
+@media (max-width: 820px) and (max-height: 500px) {
+  .quick-task-description { min-height: 56px; }
+  .quick-task-title { padding-block: var(--sp-2) var(--sp-1-5); }
+}

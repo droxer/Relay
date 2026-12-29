@@ -1,0 +1,1254 @@
+"use client";
+
+import "../../styles/features/composer.css";
+import "../../styles/features/attachment-preview.css";
+import "../../styles/features/quick-task-composer.css";
+import "../../styles/features/form-options.css";
+import "../../styles/features/task-drawer.css";
+
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { TaskAttachment, TaskPermissionMode } from "relay-core";
+import { Button } from "@/components/ui/button";
+import { ChoiceGroup } from "@/components/ui/choice-group";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Field } from "@/components/ui/field";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Textarea } from "@/components/ui/textarea";
+import { useDialogs } from "@/components/ui/DialogProvider";
+import { RelayApiError } from "../../api-client/client";
+import { validConnectionGrants } from "../../api-client/connections";
+import { startTask, uploadTaskAttachment } from "../../api-client/tasks";
+import { TASK_PRIORITIES } from "../../lib/backlog";
+import { computerId } from "../../lib/createAgent";
+import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
+import { assignmentComputerId, taskAssignmentOptions } from "../../lib/taskAssignment";
+import {
+  attachmentExtensionLabel,
+  createAttachmentQueue,
+  formatAttachmentSize,
+  MAX_TASK_ATTACHMENTS,
+  TASK_ATTACHMENT_ACCEPT,
+  validateTaskAttachmentFile,
+} from "../../lib/taskAttachments";
+import {
+  NEW_TASK_ACCEPTANCE_POLICY,
+  taskStartMutationInput,
+  type AcceptancePolicy,
+} from "../../lib/taskBoardForm";
+import { taskRef } from "../../lib/taskRef";
+import {
+  projectWorkflowName,
+  projectWorkflowOptions,
+  projectWorkflowSelectionIssue,
+  standaloneWorkflowOptions,
+  standaloneWorkflowSelectionIssue,
+  type ProjectWorkflowOption,
+} from "../../lib/workflowSelection";
+import { useCreateTaskMutation } from "../../hooks/mutations/useTaskMutations";
+import { invalidateNodes } from "../../hooks/mutations/invalidation";
+import { publishTaskState } from "../../hooks/mutations/taskCache";
+import { cacheSession } from "../../hooks/mutations/threadCache";
+import { invalidateTaskState } from "../../hooks/taskStateQueries";
+import { useProjectWorkflowChoices, useStandaloneWorkflowChoices } from "../../hooks/useProjectWorkflows";
+import type { OpenTaskRecord } from "../../hooks/useTaskThreadLifecycle";
+import type {
+  AgentTeam,
+  CurrentUser,
+  DaemonNodeMonitorRecord,
+  ProjectListItem,
+  TaskPriority,
+  UserAgent,
+} from "../../types";
+import { AssignmentSelect, type AgentView } from "../assignment/AssignmentField";
+import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
+import { ConnectionGrantField } from "../connections/ConnectionGrantField";
+import {
+  ActionAdd,
+  ActionRemove,
+  ActionRetry,
+  ActionStart,
+  CheckIcon,
+  ChevronDownIcon,
+  ICON,
+  NavAgents,
+  NavConnections,
+  NavMore,
+  NavProjects,
+  StreamAttachment,
+} from "../icons";
+import { PriorityGlyph } from "../PriorityBadge";
+import { RosterTriggerValue } from "../roster/RosterOption";
+import { TaskTagsField } from "../task-board/TaskTagsField";
+import { workflowComputerCompatibility, WorkflowComputerCompatibility } from "../workflow/WorkflowComputerCompatibility";
+import { connectionRuntimeSupported } from "./ComposerAddMenu";
+import { ComposerContextLine } from "./ComposerContext";
+import { ThreadProjectSelect, type DraftProjectSelection } from "./ThreadProjectSelect";
+import { ThreadRuntimeSelect } from "./ThreadRuntimeSelect";
+import {
+  DEFAULT_QUICK_TASK_DRAFT,
+  quickTaskDraftKey,
+  quickTaskMoreCount,
+  useQuickTaskDraftStore,
+} from "./quickTaskDraft";
+
+export type QuickTaskComposerHandle = {
+  focusTitle: () => void;
+};
+
+type DraftUpload = {
+  key: string;
+  file: File;
+} & ({ status: "uploading" } | { status: "failed"; error: string });
+
+export type QuickTaskComposerProps = {
+  currentUser: CurrentUser;
+  projects: readonly ProjectListItem[];
+  logicalAgents: UserAgent[];
+  teams?: AgentTeam[];
+  draftProject?: DraftProjectSelection;
+  projectName?: string;
+  contextPending?: boolean;
+  runtimeNodes: DaemonNodeMonitorRecord[];
+  runtimeNodeId: string | null;
+  selectedRuntimeNode: DaemonNodeMonitorRecord | null;
+  onRuntimeNodeChange: (nodeId: string) => void;
+  onSelectThread: (sessionId: string) => void;
+  onOpenTaskRecord: OpenTaskRecord;
+  /** Incremented by pointer activation on the Task tab so focus jumps to title. */
+  focusRequestKey?: number;
+};
+
+function startFailureReason(error: unknown, fallback: string): string {
+  if (error instanceof RelayApiError && error.message.trim()) return error.message;
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
+}
+
+export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskComposerProps>(
+  function QuickTaskComposer(
+    {
+      currentUser,
+      projects,
+      logicalAgents,
+      teams = [],
+      draftProject,
+      projectName,
+      contextPending = false,
+      runtimeNodes,
+      runtimeNodeId,
+      selectedRuntimeNode,
+      onRuntimeNodeChange,
+      onSelectThread,
+      onOpenTaskRecord,
+      focusRequestKey = 0,
+    },
+    ref,
+  ) {
+    const { t } = useTranslation();
+    const { announce } = useDialogs();
+    const queryClient = useQueryClient();
+
+    const draftKey = quickTaskDraftKey(currentUser);
+    const draft = useQuickTaskDraftStore((state) => state.drafts[draftKey] ?? DEFAULT_QUICK_TASK_DRAFT);
+    const patchDraft = useQuickTaskDraftStore((state) => state.patchDraft);
+    const resetDraft = useQuickTaskDraftStore((state) => state.resetDraft);
+    const clearAssignee = useQuickTaskDraftStore((state) => state.clearAssignee);
+
+    const updateDraft = useCallback(
+      (patch: Partial<typeof DEFAULT_QUICK_TASK_DRAFT>) => patchDraft(draftKey, patch),
+      [draftKey, patchDraft],
+    );
+
+    const titleInputRef = useRef<HTMLInputElement>(null);
+    const refocusTitleRef = useRef(false);
+    const descriptionRef = useRef<HTMLTextAreaElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const mountedRef = useRef(true);
+    const nextUploadKeyRef = useRef(0);
+    const controllersRef = useRef(new Map<string, AbortController>());
+    const attachmentsRef = useRef<TaskAttachment[]>(draft.attachments);
+    attachmentsRef.current = draft.attachments;
+    const [enqueueUpload] = useState(createAttachmentQueue);
+
+    const [uploads, setUploads] = useState<DraftUpload[]>([]);
+    const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
+    const [showConnectionsPanel, setShowConnectionsPanel] = useState(false);
+    const [addMenuOpen, setAddMenuOpen] = useState(false);
+    const [priorityOpen, setPriorityOpen] = useState(false);
+    const [moreOpen, setMoreOpen] = useState(false);
+    const [assignmentOpen, setAssignmentOpen] = useState(false);
+    const [titleError, setTitleError] = useState<string | null>(null);
+    const [saveErrorKey, setSaveErrorKey] = useState<string | null>(null);
+    const [submittingMode, setSubmittingMode] = useState<"create" | "start" | null>(null);
+    const [resetNotice, setResetNotice] = useState(false);
+
+    const titleErrorId = useId();
+    const dueLabelId = useId();
+    const permissionLabelId = useId();
+    const permissionHintId = useId();
+    const acceptanceLabelId = useId();
+    const formErrorId = useId();
+    const shortcutLabel = useMemo(() => submitShortcutLabel(), []);
+
+    const createTaskMutation = useCreateTaskMutation({ onTaskSaveError: setSaveErrorKey });
+
+    useImperativeHandle(ref, () => ({
+      focusTitle: () => titleInputRef.current?.focus(),
+    }), []);
+
+    useEffect(() => {
+      if (focusRequestKey > 0) {
+        titleInputRef.current?.focus();
+      }
+    }, [focusRequestKey]);
+
+    useEffect(() => {
+      if (submittingMode === null && refocusTitleRef.current) {
+        refocusTitleRef.current = false;
+        titleInputRef.current?.focus();
+      }
+    }, [submittingMode]);
+
+    useEffect(() => {
+      mountedRef.current = true;
+      const controllers = controllersRef.current;
+      return () => {
+        mountedRef.current = false;
+        for (const controller of controllers.values()) controller.abort();
+        controllers.clear();
+      };
+    }, []);
+
+    // Auto-size description textarea softly within min/max bounds.
+    useEffect(() => {
+      const el = descriptionRef.current;
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${Math.min(Math.max(el.scrollHeight, 76), 240)}px`;
+    }, [draft.description]);
+
+    const effectiveProjectId = draftProject?.projectId ?? null;
+    const effectiveProject = useMemo(
+      () => (effectiveProjectId ? projects.find((item) => item.id === effectiveProjectId) ?? null : null),
+      [effectiveProjectId, projects],
+    );
+    const effectiveComputerId = effectiveProject
+      ? effectiveProject.computerId
+      : selectedRuntimeNode
+        ? computerId(selectedRuntimeNode)
+        : undefined;
+
+    const assigneeUserId = currentUser.userId ?? currentUser.username;
+    const { agents: agentOptions } = useMemo(
+      () => taskAssignmentOptions({
+        project: effectiveProject,
+        computerId: effectiveProject ? undefined : effectiveComputerId,
+        agents: logicalAgents,
+        teams,
+        assigneeUserId,
+        allowWorkflowSelection: true,
+      }),
+      [effectiveProject, effectiveComputerId, logicalAgents, teams, assigneeUserId],
+    );
+
+    const shouldLoadWorkflows = assignmentOpen || Boolean(draft.assignedWorkflowId);
+    const projectWorkflowQuery = useProjectWorkflowChoices(
+      effectiveProject?.id,
+      Boolean(effectiveProject) && shouldLoadWorkflows,
+    );
+    const standaloneWorkflowQuery = useStandaloneWorkflowChoices(
+      !effectiveProject && shouldLoadWorkflows,
+    );
+    const activeWorkflowQuery = effectiveProject ? projectWorkflowQuery : standaloneWorkflowQuery;
+
+    const projectWorkflows = useMemo(
+      () => effectiveProject
+        ? projectWorkflowOptions(
+          effectiveProject,
+          projectWorkflowQuery.isError ? [] : projectWorkflowQuery.data?.workflows,
+        )
+        : [],
+      [effectiveProject, projectWorkflowQuery.isError, projectWorkflowQuery.data?.workflows],
+    );
+    const standaloneWorkflows = useMemo(
+      () => !effectiveProject
+        ? standaloneWorkflowOptions(
+          standaloneWorkflowQuery.isError ? [] : standaloneWorkflowQuery.data?.workflows,
+          effectiveComputerId,
+          logicalAgents,
+        )
+        : [],
+      [effectiveProject, standaloneWorkflowQuery.isError, standaloneWorkflowQuery.data?.workflows, effectiveComputerId, logicalAgents],
+    );
+    const workflowChoices: ProjectWorkflowOption[] = effectiveProject ? projectWorkflows : standaloneWorkflows;
+
+    const selectedAgent = useMemo(
+      () => agentOptions.find((agent) => agent.id === draft.assignedAgentId),
+      [agentOptions, draft.assignedAgentId],
+    );
+    const selectedWorkflow = useMemo(
+      () => activeWorkflowQuery.data?.workflows.find((workflow) => workflow.id === draft.assignedWorkflowId),
+      [activeWorkflowQuery.data?.workflows, draft.assignedWorkflowId],
+    );
+    const selectedWorkflowOption = useMemo(
+      () => workflowChoices.find((workflow) => workflow.id === draft.assignedWorkflowId),
+      [workflowChoices, draft.assignedWorkflowId],
+    );
+
+    // Clear assignee automatically when switching project or computer makes it invalid.
+    // For workflows whose choice list loads asynchronously, remember the pending scope
+    // and validate once the new scope's query settles so stale selections are never dropped silently.
+    const scopeKey = `${effectiveProject?.id ?? ""}|${effectiveComputerId ?? ""}`;
+    const prevScopeRef = useRef(scopeKey);
+    const pendingWorkflowValidationScopeRef = useRef<string | null>(null);
+    const workflowQuerySettling = activeWorkflowQuery.isPending
+      || (activeWorkflowQuery.isFetching && activeWorkflowQuery.isPlaceholderData);
+    const selectedWorkflowLoading = Boolean(draft.assignedWorkflowId && workflowQuerySettling);
+    const selectedWorkflowLoadFailed = Boolean(draft.assignedWorkflowId && activeWorkflowQuery.isError);
+    const workflowValidationBlocked = selectedWorkflowLoading || selectedWorkflowLoadFailed;
+
+    useEffect(() => {
+      if (prevScopeRef.current !== scopeKey) {
+        prevScopeRef.current = scopeKey;
+        if (draft.assignedAgentId) {
+          pendingWorkflowValidationScopeRef.current = null;
+          const stillValid = agentOptions.some((agent) => agent.id === draft.assignedAgentId);
+          if (!stillValid) {
+            clearAssignee(draftKey);
+            setResetNotice(true);
+          }
+          return;
+        }
+        if (draft.assignedWorkflowId) {
+          pendingWorkflowValidationScopeRef.current = scopeKey;
+        } else {
+          pendingWorkflowValidationScopeRef.current = null;
+        }
+      }
+
+      if (pendingWorkflowValidationScopeRef.current === scopeKey && draft.assignedWorkflowId) {
+        if (workflowQuerySettling || activeWorkflowQuery.isError) return;
+        pendingWorkflowValidationScopeRef.current = null;
+        const stillValid = workflowChoices.some((workflow) => workflow.id === draft.assignedWorkflowId);
+        if (!stillValid) {
+          clearAssignee(draftKey);
+          setResetNotice(true);
+        }
+      }
+    }, [
+      scopeKey,
+      draft.assignedAgentId,
+      draft.assignedWorkflowId,
+      agentOptions,
+      workflowChoices,
+      workflowQuerySettling,
+      activeWorkflowQuery.isError,
+      clearAssignee,
+      draftKey,
+    ]);
+
+    const workflowIssue = useMemo(() => {
+      if (!draft.assignedWorkflowId || workflowQuerySettling || activeWorkflowQuery.isError) return null;
+      return effectiveProject
+        ? projectWorkflowSelectionIssue(draft.assignedWorkflowId, projectWorkflows)
+        : standaloneWorkflowSelectionIssue(draft.assignedWorkflowId, standaloneWorkflows);
+    }, [draft.assignedWorkflowId, workflowQuerySettling, activeWorkflowQuery.isError, effectiveProject, projectWorkflows, standaloneWorkflows]);
+
+    const workflowNeedsComputerCheck = Boolean(
+      selectedWorkflow?.requiresParallelComputer || selectedWorkflow?.requiresVerificationComputer,
+    );
+    const workflowTargetIdentity = effectiveProject?.computerId ?? effectiveComputerId;
+    const workflowIncompatible = useMemo(() => {
+      if (!workflowNeedsComputerCheck || !workflowTargetIdentity) return false;
+      return !workflowComputerCompatibility(runtimeNodes, workflowTargetIdentity, {
+        parallel: selectedWorkflow?.requiresParallelComputer,
+        verification: selectedWorkflow?.requiresVerificationComputer,
+      }).compatible;
+    }, [
+      workflowNeedsComputerCheck,
+      workflowTargetIdentity,
+      runtimeNodes,
+      selectedWorkflow?.requiresParallelComputer,
+      selectedWorkflow?.requiresVerificationComputer,
+    ]);
+
+    // Check connection grant compatibility with the target computer & assignee runtimes.
+    const connectionCompatibilityWarning = useMemo(() => {
+      const grants = draft.connectionGrants ?? [];
+      if (!grants.length) return null;
+      const targetNode = effectiveProject
+        ? runtimeNodes.find((node) => !node.retiredAt && computerId(node) === effectiveProject.computerId)
+        : selectedRuntimeNode;
+      const participantAgents = selectedAgent
+        ? [selectedAgent]
+        : selectedWorkflow
+          ? logicalAgents.filter((agent) => selectedWorkflow.stepAgentIds?.includes(agent.id))
+          : [];
+      const runtimes = participantAgents.map((agent) => agent.executorKind);
+      const needsAdapter = runtimes.some((runtime) => !["claude", "codex"].includes(runtime));
+      if (targetNode && (!targetNode.capabilities?.includes("service-connections")
+        || (needsAdapter && !targetNode.capabilities.includes("connection-adapters")))) {
+        return t("composer.connections_client_outdated");
+      }
+      if (runtimes.some((runtime) => !connectionRuntimeSupported(runtime))) {
+        return t("composer.connections_runtime_unsupported");
+      }
+      return null;
+    }, [draft.connectionGrants, effectiveProject, runtimeNodes, selectedRuntimeNode, selectedAgent, selectedWorkflow, logicalAgents, t]);
+
+    const uploadingCount = uploads.filter((item) => item.status === "uploading").length;
+    const attachmentsUploading = uploadingCount > 0;
+    const activeAttachmentCount = draft.attachments.length + uploadingCount;
+    const attachmentsAtLimit = activeAttachmentCount >= MAX_TASK_ATTACHMENTS;
+    const busy = submittingMode !== null;
+    const moreChangedCount = quickTaskMoreCount(draft);
+
+    const hasValidAgent = Boolean(draft.assignedAgentId && selectedAgent);
+    const hasValidWorkflow = Boolean(
+      draft.assignedWorkflowId
+      && !workflowValidationBlocked
+      && !workflowIssue
+      && !workflowIncompatible,
+    );
+    const hasAssignee = hasValidAgent || hasValidWorkflow;
+    const derivedComputerId = useMemo(() => {
+      if (effectiveProject) return undefined;
+      if (effectiveComputerId) return effectiveComputerId;
+      if (!hasAssignee) return undefined;
+      return assignmentComputerId(
+        {
+          assignedAgentId: draft.assignedAgentId || undefined,
+          assignedWorkflowId: draft.assignedWorkflowId || undefined,
+        },
+        logicalAgents,
+        teams,
+        standaloneWorkflowQuery.data?.workflows ?? [],
+      );
+    }, [
+      effectiveProject,
+      effectiveComputerId,
+      hasAssignee,
+      draft.assignedAgentId,
+      draft.assignedWorkflowId,
+      logicalAgents,
+      teams,
+      standaloneWorkflowQuery.data?.workflows,
+    ]);
+    const hasCompleteScope = Boolean(effectiveProject || derivedComputerId);
+    const canSubmit = !busy
+      && !contextPending
+      && !attachmentsUploading
+      && !workflowValidationBlocked
+      && !workflowIssue
+      && !workflowIncompatible
+      && !connectionCompatibilityWarning
+      && validConnectionGrants(draft.connectionGrants);
+    const canCreateAndStart = hasAssignee && hasCompleteScope && canSubmit;
+
+    const assignedAgentView: AgentView | undefined = draft.assignedAgentId
+      ? selectedAgent ?? (draft.assignedAgent ? {
+        displayName: t("backlog.assignment_unavailable_agent"),
+        executorKind: draft.assignedAgent,
+        enabled: false,
+        availability: "offline",
+      } : undefined)
+      : undefined;
+
+    const assignmentValue = draft.assignedWorkflowId
+      ? `workflow:${draft.assignedWorkflowId}`
+      : draft.assignedAgentId
+        ? `agent:${draft.assignedAgentId}`
+        : "__none__";
+
+    const runUpload = useCallback(async (key: string, file: File) => {
+      const controller = new AbortController();
+      controllersRef.current.set(key, controller);
+      try {
+        const uploaded = await enqueueUpload(controller.signal, () => uploadTaskAttachment(file, controller.signal));
+        if (!mountedRef.current || controller.signal.aborted) return;
+        controllersRef.current.delete(key);
+        setUploads((prev) => prev.filter((item) => item.key !== key));
+        const next = [...attachmentsRef.current.filter((item) => item.id !== uploaded.id), uploaded];
+        attachmentsRef.current = next;
+        updateDraft({ attachments: next });
+      } catch (cause) {
+        controllersRef.current.delete(key);
+        if (!mountedRef.current || controller.signal.aborted) return;
+        const message = cause instanceof RelayApiError
+          ? cause.message
+          : t("backlog.attachment_upload_failed");
+        setUploads((prev) => prev.map((item) => (item.key === key ? { ...item, status: "failed", error: message } : item)));
+      }
+    }, [enqueueUpload, t, updateDraft]);
+
+    const handleSelectFiles = (files: File[]) => {
+      if (busy || !files.length) return;
+      setAttachmentNotice(null);
+      const remaining = MAX_TASK_ATTACHMENTS - activeAttachmentCount;
+      if (remaining <= 0) {
+        setAttachmentNotice(t("backlog.attachment_limit_reached", { max: MAX_TASK_ATTACHMENTS }));
+        return;
+      }
+      const valid: File[] = [];
+      let firstError: string | null = null;
+      for (const file of files) {
+        const issue = validateTaskAttachmentFile(file);
+        if (issue) {
+          if (!firstError) {
+            firstError = issue === "too_large"
+              ? t("backlog.attachment_too_large", { filename: file.name })
+              : issue === "empty"
+                ? t("backlog.attachment_empty", { filename: file.name })
+                : t("backlog.attachment_unsupported", { filename: file.name });
+          }
+          continue;
+        }
+        valid.push(file);
+      }
+      if (valid.length > remaining) {
+        firstError = t("backlog.attachment_limit_exceeded", { max: MAX_TASK_ATTACHMENTS });
+      }
+      if (firstError) setAttachmentNotice(firstError);
+      const accepted = valid.slice(0, remaining);
+      if (!accepted.length) return;
+      const created: DraftUpload[] = accepted.map((file) => ({
+        key: `qt-upload-${++nextUploadKeyRef.current}`,
+        file,
+        status: "uploading",
+      }));
+      setUploads((prev) => [...prev, ...created]);
+      for (const item of created) void runUpload(item.key, item.file);
+    };
+
+    const retryUpload = (key: string) => {
+      const target = uploads.find((item) => item.key === key && item.status === "failed");
+      if (!target || busy) return;
+      setAttachmentNotice(null);
+      if (activeAttachmentCount >= MAX_TASK_ATTACHMENTS) {
+        setAttachmentNotice(t("backlog.attachment_limit_reached", { max: MAX_TASK_ATTACHMENTS }));
+        return;
+      }
+      setUploads((prev) => prev.map((item) => (
+        item.key === key ? { key: item.key, file: item.file, status: "uploading" } : item
+      )));
+      void runUpload(target.key, target.file);
+    };
+
+    const removeUpload = (key: string) => {
+      const controller = controllersRef.current.get(key);
+      if (controller) {
+        controller.abort();
+        controllersRef.current.delete(key);
+      }
+      setUploads((prev) => prev.filter((item) => item.key !== key));
+    };
+
+    const removeAttachment = (attachmentId: string) => {
+      if (busy) return;
+      const next = draft.attachments.filter((item) => item.id !== attachmentId);
+      attachmentsRef.current = next;
+      updateDraft({ attachments: next });
+    };
+
+    const clearAllLocalFormState = useCallback(() => {
+      pendingWorkflowValidationScopeRef.current = null;
+      for (const controller of controllersRef.current.values()) controller.abort();
+      controllersRef.current.clear();
+      setUploads([]);
+      setAttachmentNotice(null);
+      setShowConnectionsPanel(false);
+      setResetNotice(false);
+      setTitleError(null);
+      setSaveErrorKey(null);
+      resetDraft(draftKey);
+    }, [draftKey, resetDraft]);
+
+    const clearSelectedWorkflow = () => {
+      pendingWorkflowValidationScopeRef.current = null;
+      setResetNotice(false);
+      updateDraft({ assignedWorkflowId: "" });
+    };
+
+    const submitTask = async (mode: "create" | "start") => {
+      if (busy || contextPending || workflowValidationBlocked) return;
+      if (!draft.title.trim()) {
+        setTitleError(t("quick_task.title_required"));
+        titleInputRef.current?.focus();
+        return;
+      }
+      if (attachmentsUploading) {
+        setAttachmentNotice(t("quick_task.attachments_uploading_hint"));
+        return;
+      }
+      if (workflowIssue || workflowIncompatible || connectionCompatibilityWarning || !validConnectionGrants(draft.connectionGrants)) {
+        return;
+      }
+      if (mode === "start" && !canCreateAndStart) return;
+
+      setTitleError(null);
+      setSaveErrorKey(null);
+      setResetNotice(false);
+      setSubmittingMode(mode);
+
+      const targetComputerId = effectiveProject ? undefined : derivedComputerId;
+      const intake = !effectiveProject && !targetComputerId;
+
+      const payload: import("../../types").CreateTaskInput = {
+        title: draft.title.trim(),
+        ...(draft.description ? { description: draft.description } : {}),
+        priority: draft.priority,
+        tags: draft.tags,
+        acceptancePolicy: draft.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
+        permissionMode: draft.permissionMode ?? "yolo",
+        dueDate: draft.dueDate,
+        ...(draft.attachments.length ? { attachmentIds: draft.attachments.map((item) => item.id) } : {}),
+        ...(draft.connectionGrants !== undefined ? { connectionGrants: draft.connectionGrants } : {}),
+        ...(effectiveProject ? { projectId: effectiveProject.id } : {}),
+        ...(targetComputerId ? { computerId: targetComputerId } : {}),
+        ...(hasAssignee ? {
+          assignedAgentId: draft.assignedAgentId || null,
+          assignedTeamId: null,
+          assignedWorkflowId: draft.assignedWorkflowId || null,
+        } : intake ? {} : {
+          assignedAgentId: null,
+          assignedTeamId: null,
+          assignedWorkflowId: null,
+        }),
+      };
+
+      let created;
+      try {
+        created = await createTaskMutation.mutateAsync(payload);
+      } catch {
+        // Error key is recorded by useCreateTaskMutation -> onTaskSaveError.
+        if (mountedRef.current) setSubmittingMode(null);
+        return;
+      }
+
+      const ref = taskRef(created);
+
+      if (mode === "create") {
+        clearAllLocalFormState();
+        if (mountedRef.current) {
+          refocusTitleRef.current = true;
+          setSubmittingMode(null);
+        }
+        announce({
+          message: t("quick_task.created_toast", { ref }),
+          tone: "success",
+          action: {
+            label: t("quick_task.view_task"),
+            onClick: () => onOpenTaskRecord({ taskId: created.id }),
+          },
+        });
+        return;
+      }
+
+      // Create & start: clear form immediately once the task exists so a failed
+      // start never tempts the user into creating a duplicate record.
+      clearAllLocalFormState();
+      let result;
+      try {
+        result = await startTask(created.id, taskStartMutationInput(created));
+      } catch (error) {
+        invalidateTaskState(queryClient, [created.id]);
+        const reason = startFailureReason(error, t("quick_task.start_failed_generic"));
+        announce({
+          message: t("quick_task.created_start_failed_toast", { ref, reason }),
+          tone: "warn",
+          action: {
+            label: t("quick_task.view_task"),
+            onClick: () => onOpenTaskRecord({ taskId: created.id }),
+          },
+        });
+        if (mountedRef.current) setSubmittingMode(null);
+        return;
+      }
+
+      try {
+        if (result.session) cacheSession(queryClient, result.session);
+        await publishTaskState(queryClient, result.task, created.id);
+        void invalidateNodes(queryClient);
+      } catch {
+        // The task already started; list polling reconciles any cache miss.
+      }
+
+      if (result.dispatch.state === "rejected") {
+        const reason = result.dispatch.message ?? t("backlog.toast_start_rejected");
+        announce({
+          message: t("quick_task.created_start_failed_toast", { ref, reason }),
+          tone: "warn",
+          action: {
+            label: t("quick_task.view_task"),
+            onClick: () => onOpenTaskRecord({ taskId: created.id }),
+          },
+        });
+        if (mountedRef.current) setSubmittingMode(null);
+        return;
+      }
+
+      announce({
+        message: result.dispatch.code === "task_wip_limit"
+          ? t("backlog.wip_wait")
+          : (result.dispatch.message ?? t("backlog.toast_started")),
+        tone: result.dispatch.state === "started" ? "success" : "info",
+      });
+
+      if (result.session?.id) {
+        onSelectThread(result.session.id);
+      } else {
+        onOpenTaskRecord({ taskId: created.id });
+      }
+      if (mountedRef.current) setSubmittingMode(null);
+    };
+
+    const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      void submitTask("create");
+    };
+
+    const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+      if (busy || contextPending || workflowValidationBlocked || moreOpen || priorityOpen || addMenuOpen || assignmentOpen) return;
+      const { key, metaKey, ctrlKey, altKey } = event;
+      if (isSubmitChord({ key, metaKey, ctrlKey, altKey, isComposing: event.nativeEvent.isComposing })) {
+        event.preventDefault();
+        void submitTask("create");
+      }
+    };
+
+    const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+      if (event.key === "Enter" && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        descriptionRef.current?.focus();
+      }
+    };
+
+    const hasAttachmentsOrDrafts = draft.attachments.length > 0 || uploads.length > 0 || Boolean(attachmentNotice);
+    const shouldRenderConnections = showConnectionsPanel || (draft.connectionGrants?.length ?? 0) > 0;
+    const priorityLabel = t(`backlog.priorities.${draft.priority}`);
+    const assignmentTriggerLabel = draft.assignedWorkflowId
+      ? projectWorkflowName(draft.assignedWorkflowId, t, selectedWorkflowOption?.name) ?? t("workflow.assigned_workflow")
+      : assignedAgentView
+        ? null
+        : t("quick_task.assign_placeholder");
+
+    const computerSlot = draftProject?.projectId ? null : contextPending ? (
+      <span className="composer-context" aria-hidden="true" />
+    ) : projectName ? (
+      <ComposerContextLine
+        label={t("thread.runs_in")}
+        mark={<NavProjects size={ICON.sm} aria-hidden="true" />}
+        name={projectName}
+        title={t("project.shared_workspace")}
+        srDetail={t("project.shared_workspace")}
+      />
+    ) : (
+      <ThreadRuntimeSelect
+        nodes={runtimeNodes}
+        value={runtimeNodeId}
+        selectedNode={selectedRuntimeNode}
+        onValueChange={onRuntimeNodeChange}
+      />
+    );
+
+    return (
+      <form
+        className="composer quick-task-composer"
+        onSubmit={handleFormSubmit}
+        onKeyDown={handleFormKeyDown}
+        noValidate
+      >
+        <div className="composer-input-wrap quick-task-input-wrap">
+          <div className="composer-input quick-task-input">
+            <input
+              ref={titleInputRef}
+              type="text"
+              name="quick-task-title"
+              className="quick-task-title"
+              aria-label={t("quick_task.title_label")}
+              aria-required="true"
+              aria-invalid={Boolean(titleError) || undefined}
+              aria-describedby={titleError ? titleErrorId : undefined}
+              autoComplete="off"
+              disabled={busy}
+              placeholder={t("quick_task.title_placeholder")}
+              value={draft.title}
+              onChange={(event) => {
+                updateDraft({ title: event.target.value });
+                if (titleError && event.target.value.trim()) setTitleError(null);
+                if (saveErrorKey) setSaveErrorKey(null);
+              }}
+              onKeyDown={handleTitleKeyDown}
+            />
+            {titleError ? (
+              <p id={titleErrorId} className="quick-task-notice quick-task-notice--error" role="alert">
+                {titleError}
+              </p>
+            ) : null}
+
+            <hr className="quick-task-divider" aria-hidden="true" />
+
+            <Textarea
+              ref={descriptionRef}
+              name="quick-task-description"
+              className="quick-task-description"
+              rows={2}
+              aria-label={t("quick_task.description_label")}
+              autoComplete="off"
+              disabled={busy}
+              placeholder={t("quick_task.description_placeholder")}
+              value={draft.description}
+              onChange={(event) => {
+                updateDraft({ description: event.target.value });
+                if (saveErrorKey) setSaveErrorKey(null);
+              }}
+            />
+
+            {hasAttachmentsOrDrafts ? (
+              <div className="quick-task-chips">
+                {draft.attachments.length > 0 || uploads.length > 0 ? (
+                  <ul className="quick-task-attachment-list" aria-label={t("backlog.attachments")}>
+                    {draft.attachments.map((attachment) => (
+                      <li key={attachment.id} className="quick-task-chip">
+                        <span className="inline-flex shrink-0 text-(--ink-3)" aria-hidden="true">
+                          <WorkspaceFileIcon name={attachment.filename} contentType={attachment.mediaType} size={ICON.xs} />
+                        </span>
+                        <span className="quick-task-chip-name truncate" title={attachment.filename}>
+                          {attachment.filename}
+                        </span>
+                        <span className="quick-task-chip-meta">
+                          {attachmentExtensionLabel(attachment.filename, attachment.mediaType)} · {formatAttachmentSize(attachment.bytes)}
+                        </span>
+                        <button
+                          type="button"
+                          className="quick-task-chip-remove"
+                          disabled={busy}
+                          aria-label={t("backlog.attachment_remove_named", { filename: attachment.filename })}
+                          onClick={() => removeAttachment(attachment.id)}
+                        >
+                          <ActionRemove size={ICON.xs} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                    {uploads.map((item) => (
+                      <li
+                        key={item.key}
+                        className="quick-task-chip"
+                        data-status={item.status}
+                      >
+                        <span className="inline-flex shrink-0 text-(--ink-3)" aria-hidden="true">
+                          <WorkspaceFileIcon name={item.file.name} contentType={item.file.type} size={ICON.xs} />
+                        </span>
+                        <span className="quick-task-chip-name truncate" title={item.file.name}>
+                          {item.file.name}
+                        </span>
+                        {item.status === "uploading" ? (
+                          <span className="quick-task-chip-meta" role="status">
+                            {t("quick_task.attachments_uploading")}
+                          </span>
+                        ) : (
+                          <span className="quick-task-chip-error" role="alert">
+                            {item.error}
+                          </span>
+                        )}
+                        {item.status === "failed" ? (
+                          <button
+                            type="button"
+                            className="quick-task-chip-action"
+                            disabled={busy}
+                            aria-label={t("backlog.attachment_retry_named", { filename: item.file.name })}
+                            onClick={() => retryUpload(item.key)}
+                          >
+                            <ActionRetry size={ICON.xs} aria-hidden="true" />
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="quick-task-chip-remove"
+                          disabled={busy}
+                          aria-label={t("backlog.attachment_remove_named", { filename: item.file.name })}
+                          onClick={() => removeUpload(item.key)}
+                        >
+                          <ActionRemove size={ICON.xs} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {attachmentNotice ? (
+                  <p className="quick-task-notice quick-task-notice--warn" role="alert">{attachmentNotice}</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {shouldRenderConnections ? (
+              <div className="quick-task-connections">
+                <ConnectionGrantField
+                  targetType="task"
+                  value={draft.connectionGrants}
+                  disabled={busy}
+                  onChange={(connectionGrants, baseline) =>
+                    updateDraft({ connectionGrants, expectedGrantIds: draft.expectedGrantIds ?? baseline })
+                  }
+                />
+              </div>
+            ) : null}
+
+            {resetNotice ? (
+              <p className="quick-task-notice quick-task-notice--status" role="status">
+                {t("quick_task.assignee_reset")}
+              </p>
+            ) : null}
+
+            {selectedWorkflowLoading ? (
+              <p className="quick-task-notice quick-task-notice--status" role="status">
+                {t("quick_task.workflow_validating")}
+              </p>
+            ) : null}
+
+            {selectedWorkflowLoadFailed ? (
+              <div className="quick-task-notice quick-task-notice--error" role="alert">
+                <span>{t("workflow.load_failed")}</span>
+                <Button type="button" variant="ghost" size="xs" onClick={() => void activeWorkflowQuery.refetch()}>
+                  {t("workspace.retry")}
+                </Button>
+                <Button type="button" variant="ghost" size="xs" onClick={clearSelectedWorkflow}>
+                  {t("quick_task.clear_workflow")}
+                </Button>
+              </div>
+            ) : null}
+
+            {workflowIssue ? (
+              <p className="quick-task-notice quick-task-notice--error" role="alert">
+                {t(`workflow.${workflowIssue}`)}
+              </p>
+            ) : null}
+
+            {workflowNeedsComputerCheck ? (
+              <div className="quick-task-compat">
+                <WorkflowComputerCompatibility
+                  identity={workflowTargetIdentity}
+                  parallel={selectedWorkflow?.requiresParallelComputer}
+                  verification={selectedWorkflow?.requiresVerificationComputer}
+                  role={workflowIncompatible ? "alert" : "status"}
+                />
+              </div>
+            ) : null}
+
+            {connectionCompatibilityWarning ? (
+              <p className="quick-task-notice quick-task-notice--warn" role="alert">
+                {connectionCompatibilityWarning}
+              </p>
+            ) : null}
+
+            {saveErrorKey ? (
+              <p id={formErrorId} className="quick-task-notice quick-task-notice--error" role="alert">
+                {t(saveErrorKey)}
+              </p>
+            ) : null}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept={TASK_ATTACHMENT_ACCEPT}
+              hidden
+              disabled={busy || attachmentsAtLimit}
+              onChange={(event) => {
+                const selected = Array.from(event.target.files ?? []);
+                event.target.value = "";
+                handleSelectFiles(selected);
+              }}
+            />
+
+            <div className="composer-footer quick-task-footer">
+              <div className="composer-targets quick-task-targets">
+                <Popover open={addMenuOpen} onOpenChange={setAddMenuOpen}>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="quick-task-add-trigger size-(--control-h-xs) rounded-full"
+                        disabled={busy}
+                        aria-label={t("quick_task.add_trigger")}
+                        title={addMenuOpen ? undefined : t("quick_task.add_trigger")}
+                        data-active={shouldRenderConnections || hasAttachmentsOrDrafts ? "" : undefined}
+                      >
+                        <ActionAdd size={ICON.md} aria-hidden="true" />
+                      </Button>
+                    }
+                  />
+                  <PopoverContent
+                    className="quick-task-popover"
+                    side="top"
+                    align="start"
+                    sideOffset={10}
+                    aria-label={t("quick_task.add_trigger")}
+                  >
+                    <button
+                      type="button"
+                      className="quick-task-menu-item"
+                      disabled={busy || attachmentsAtLimit}
+                      onClick={() => {
+                        setAddMenuOpen(false);
+                        fileInputRef.current?.click();
+                      }}
+                    >
+                      <StreamAttachment size={ICON.sm} aria-hidden="true" />
+                      <span>{t("quick_task.add_attachment")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="quick-task-menu-item"
+                      disabled={busy}
+                      onClick={() => {
+                        setAddMenuOpen(false);
+                        setShowConnectionsPanel(true);
+                      }}
+                    >
+                      <NavConnections size={ICON.sm} aria-hidden="true" />
+                      <span>{t("quick_task.add_connection")}</span>
+                    </button>
+                  </PopoverContent>
+                </Popover>
+
+                <AssignmentSelect
+                  value={assignmentValue}
+                  agents={agentOptions}
+                  teams={[]}
+                  hideAgents={false}
+                  hideTeams={true}
+                  selectedAgent={assignedAgentView}
+                  workflows={workflowChoices}
+                  workflowMessage={activeWorkflowQuery.isError
+                    ? t("workflow.load_failed")
+                    : workflowQuerySettling
+                      ? t("workflow.loading")
+                      : undefined}
+                  workflowAction={!effectiveProject ? { label: t("workflows.create_action"), href: "/workflows?dialog=create" } : undefined}
+                  onOpenChange={setAssignmentOpen}
+                  inline={{
+                    label: t("backlog.assignment_label"),
+                    content: (
+                      <span className="quick-task-assign-trigger">
+                        {assignedAgentView ? (
+                          <RosterTriggerValue agent={assignedAgentView} />
+                        ) : (
+                          <>
+                            <NavAgents size={ICON.sm} aria-hidden="true" />
+                            <span className="quick-task-assign-label truncate">{assignmentTriggerLabel}</span>
+                          </>
+                        )}
+                      </span>
+                    ),
+                  }}
+                  onSelect={(selection) => {
+                    pendingWorkflowValidationScopeRef.current = null;
+                    setResetNotice(false);
+                    if (selection.kind === "none") {
+                      updateDraft({ assignedAgentId: "", assignedAgent: "", assignedWorkflowId: "" });
+                      return;
+                    }
+                    if (selection.kind === "workflow") {
+                      updateDraft({ assignedWorkflowId: selection.id, assignedAgentId: "", assignedAgent: "" });
+                      return;
+                    }
+                    if (selection.kind === "agent") {
+                      const agent = logicalAgents.find((item) => item.id === selection.id);
+                      if (!agent) return;
+                      updateDraft({
+                        assignedAgentId: agent.id,
+                        assignedAgent: agent.executorKind,
+                        assignedWorkflowId: "",
+                      });
+                    }
+                  }}
+                />
+
+                <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="quick-task-tool-btn"
+                        disabled={busy}
+                        aria-label={`${t("quick_task.priority_label")}: ${priorityLabel}`}
+                      >
+                        <PriorityGlyph priority={draft.priority} />
+                        <span className="quick-task-tool-label">{priorityLabel}</span>
+                        <ChevronDownIcon size={ICON.xs} aria-hidden="true" className="quick-task-tool-chevron" />
+                      </Button>
+                    }
+                  />
+                  <PopoverContent
+                    className="quick-task-popover quick-task-popover--compact"
+                    side="top"
+                    align="start"
+                    sideOffset={10}
+                    aria-label={t("quick_task.priority_label")}
+                  >
+                    {TASK_PRIORITIES.map((priority: TaskPriority) => (
+                      <button
+                        key={priority}
+                        type="button"
+                        className="quick-task-menu-item"
+                        data-selected={draft.priority === priority || undefined}
+                        onClick={() => {
+                          updateDraft({ priority });
+                          setPriorityOpen(false);
+                        }}
+                      >
+                        <PriorityGlyph priority={priority} />
+                        <span className="flex-1 text-left">{t(`backlog.priorities.${priority}`)}</span>
+                        {draft.priority === priority ? <CheckIcon size={ICON.sm} aria-hidden="true" /> : null}
+                      </button>
+                    ))}
+                  </PopoverContent>
+                </Popover>
+
+                <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="quick-task-tool-btn"
+                        disabled={busy}
+                        aria-label={moreChangedCount > 0
+                          ? t("quick_task.more_active", { count: moreChangedCount })
+                          : t("quick_task.more_label")}
+                        data-active={moreChangedCount > 0 ? "" : undefined}
+                      >
+                        <NavMore size={ICON.sm} aria-hidden="true" />
+                        <span className="quick-task-tool-label">{t("quick_task.more_label")}</span>
+                        {moreChangedCount > 0 ? (
+                          <span className="quick-task-more-dot" aria-hidden="true" />
+                        ) : null}
+                      </Button>
+                    }
+                  />
+                  <PopoverContent
+                    className="quick-task-more-popover"
+                    side="top"
+                    align="start"
+                    sideOffset={10}
+                    aria-label={t("quick_task.more_label")}
+                  >
+                    <div className="flex flex-col gap-(--sp-4) min-w-0">
+                      <Field label={t("backlog.due")} wrapper="div" labelId={dueLabelId}>
+                        <DatePicker
+                          labelId={dueLabelId}
+                          name="quick-task-due-date"
+                          value={draft.dueDate}
+                          onValueChange={(dueDate) => updateDraft({ dueDate })}
+                        />
+                      </Field>
+
+                      <Field
+                        label={t("backlog.permission_mode")}
+                        labelId={permissionLabelId}
+                        hint={<span id={permissionHintId}>{t("backlog.permission_mode_hint")}</span>}
+                        wrapper="div"
+                      >
+                        <ChoiceGroup<TaskPermissionMode>
+                          name="quick-task-permission"
+                          aria-labelledby={permissionLabelId}
+                          aria-describedby={permissionHintId}
+                          value={draft.permissionMode}
+                          disabled={busy}
+                          onValueChange={(permissionMode) => updateDraft({ permissionMode })}
+                          options={[
+                            { value: "yolo", label: t("backlog.permission_yolo") },
+                            { value: "ask", label: t("backlog.permission_ask") },
+                          ]}
+                        />
+                      </Field>
+
+                      <Field label={t("backlog.acceptance_policy")} labelId={acceptanceLabelId} wrapper="div">
+                        <ChoiceGroup<AcceptancePolicy>
+                          name="quick-task-acceptance"
+                          aria-labelledby={acceptanceLabelId}
+                          value={draft.acceptancePolicy}
+                          disabled={busy}
+                          onValueChange={(acceptancePolicy) => updateDraft({ acceptancePolicy })}
+                          options={[
+                            { value: "automatic", label: t("backlog.acceptance_automatic") },
+                            { value: "human", label: t("backlog.acceptance_human") },
+                          ]}
+                        />
+                      </Field>
+
+                      <TaskTagsField
+                        name="quick-task-tags"
+                        tags={draft.tags}
+                        disabled={busy}
+                        onChange={(tags) => updateDraft({ tags })}
+                      />
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              <div className="quick-task-actions">
+                {canCreateAndStart ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="quick-task-start-btn"
+                    loading={submittingMode === "start"}
+                    disabled={busy}
+                    onClick={() => void submitTask("start")}
+                  >
+                    <ActionStart size={ICON.xs} aria-hidden="true" />
+                    <span>{submittingMode === "start" ? t("quick_task.starting") : t("quick_task.create_and_start")}</span>
+                  </Button>
+                ) : null}
+                <Button
+                  type="submit"
+                  variant="default"
+                  size="sm"
+                  className="quick-task-submit-btn"
+                  loading={submittingMode === "create"}
+                  disabled={!canSubmit}
+                  aria-busy={busy || undefined}
+                  aria-label={submittingMode === "create" ? t("quick_task.creating") : t("quick_task.create")}
+                  aria-describedby={saveErrorKey ? formErrorId : undefined}
+                  tooltip={attachmentsUploading ? t("quick_task.attachments_uploading_hint") : t("quick_task.shortcut_hint", { shortcut: shortcutLabel })}
+                >
+                  {submittingMode === "create" ? t("quick_task.creating") : t("quick_task.create")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="composer-meta">
+          {draftProject ? (
+            <ThreadProjectSelect {...draftProject} loading={contextPending} locked={draftProject.locked || busy} />
+          ) : null}
+          {computerSlot}
+        </div>
+      </form>
+    );
+  },
+);

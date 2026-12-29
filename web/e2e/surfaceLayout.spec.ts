@@ -1611,6 +1611,79 @@ test("new chat header blends into the landing page", async ({ browser }) => {
   await page.context().close();
 });
 
+for (const scenario of [
+  { name: "desktop-light", width: 1280, height: 800, touch: false, theme: "light" as const },
+  { name: "desktop-dark", width: 1280, height: 800, touch: false, theme: "dark" as const },
+  { name: "phone-light", width: 390, height: 844, touch: true, theme: "light" as const },
+  { name: "phone-dark", width: 390, height: 844, touch: true, theme: "dark" as const },
+  { name: "landscape-phone", width: 740, height: 360, touch: true, theme: "dark" as const },
+]) {
+  test(`quick task tab layout and theme parity (${scenario.name})`, async ({ browser }) => {
+    const landingAgent = {
+      id: "landing-agent",
+      displayName: "Ada",
+      executorKind: "claude",
+      enabled: true,
+      availability: "ready",
+      supervisorUserId: USER.id,
+      placements: [{ computerId: "node:layout", desiredState: "active" }],
+    };
+    const page = await openPage(
+      browser,
+      "/threads/new",
+      scenario.touch,
+      undefined,
+      undefined,
+      {
+        user: { ...USER, theme: scenario.theme, onboarding: { introSeenAt: stamp, dismissedAt: stamp } },
+        agents: [landingAgent],
+      },
+      async (tab) => {
+        await tab.setViewportSize({ width: scenario.width, height: scenario.height });
+      },
+    );
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scenario.theme);
+    const tabs = page.locator(".landing-mode-tabs");
+    await expect(tabs).toBeVisible();
+    const taskTab = page.getByRole("tab", { name: "Task" });
+    const chatTab = page.getByRole("tab", { name: "Chat" });
+    if (scenario.touch) {
+      const box = await taskTab.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    await taskTab.click();
+    const title = page.locator(".quick-task-title");
+    await expect(title).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create task" })).toBeVisible();
+    await title.fill("Check responsive layout");
+
+    // Verify no horizontal overflow on the page or card.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const cardBox = await page.locator(".quick-task-input-wrap").boundingBox();
+    expect(cardBox).not.toBeNull();
+    expect((cardBox!.x + cardBox!.width)).toBeLessThanOrEqual(scenario.width + 1);
+
+    // Distinct active tab vs track surface contrast in both themes.
+    const contrastCheck = await page.evaluate(() => {
+      const track = document.querySelector(".landing-mode-tabs");
+      const active = document.querySelector('.landing-mode-tab[data-active]');
+      if (!track || !active) return { distinct: false };
+      return {
+        distinct: getComputedStyle(track).backgroundColor !== getComputedStyle(active).backgroundColor,
+      };
+    });
+    expect(contrastCheck.distinct).toBe(true);
+
+    // Switching back to Chat and returning to Task preserves draft.
+    await chatTab.click();
+    await expect(page.locator(".composer-textarea")).toBeVisible();
+    await taskTab.click();
+    await expect(title).toHaveValue("Check responsive layout");
+    await page.context().close();
+  });
+}
+
 test("wide desktop threads use the 1280px editorial workbench stage and collapse cleanly below 900px", async ({ browser }) => {
   const longProse = "Both keys are accepted during cutover so services rolling forward and services rolling back validate tokens cleanly across every worker pool without interruption.";
   const wideReply = [

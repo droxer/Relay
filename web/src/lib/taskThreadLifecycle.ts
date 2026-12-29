@@ -117,3 +117,9 @@ export function threadLifecycleMarkers(
       ...(item.reason ? { reason: item.reason } : {}),
     }));
 }
+
+/** The statuses that wait on a person's hand without an agent's question —
+ *  a question has its own prompt (`AwaitingInputPrompt`) in this slot. */
+export function taskNeedsAction(status: TaskStatus | undefined): boolean {
+  return status === "review" || status === "blocked";
+}
