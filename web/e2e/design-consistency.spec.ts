@@ -164,6 +164,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(number).toHaveValue("4");
       await expect(number.locator("..")).toHaveCSS("outline", await tokenStyle(number, "outline", "var(--focus-outline)"));
       await expect(number).toHaveCSS("outline-style", "none");
+      await expect(number.locator("..")).toHaveCSS("border-top-color", await tokenStyle(number, "color", "var(--field-border)"));
       await date.click();
       await expect(page.locator("[data-slot=popover-content]")).toBeVisible();
       await page.keyboard.press("Escape");
@@ -308,8 +309,21 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Open drawer" }).click();
       const field = page.getByRole("textbox", { name: "Overlay input", exact: true });
       await expect(field).toHaveCSS("border-top-color", await tokenStyle(field, "border-top-color", "var(--field-border)"));
+      for (const input of [field, page.getByRole("textbox", { name: "Overlay notes" })]) {
+        await input.focus();
+        await expect(input).toHaveCSS("outline", await tokenStyle(input, "outline", "var(--focus-outline)"));
+        await expect(input).toHaveCSS("border-top-color", await tokenStyle(input, "color", "var(--field-border)"));
+      }
       const invalid = page.getByRole("textbox", { name: "Invalid overlay input" });
       await expect(invalid).toHaveCSS("border-top-color", await tokenStyle(invalid, "border-top-color", "var(--err)"));
+      await expect(invalid).toHaveCSS("border-top-width", "1px");
+      await expect(invalid).toHaveCSS("border-top-style", "solid");
+      await expect(invalid).toHaveCSS("outline-style", "none");
+      await invalid.focus();
+      await expect(invalid).toHaveCSS("outline", await tokenStyle(invalid, "outline", "var(--focus-outline-danger)"));
+      await expect(invalid).toHaveCSS("outline-offset", "2px");
+      await field.focus();
+      await expect(invalid).toHaveCSS("outline-style", "none");
     });
 
     test("prompt fields keep the shared field border and keyboard focus", async ({ page }) => {

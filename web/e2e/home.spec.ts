@@ -137,6 +137,10 @@ async function serve(page: Page, theme: Theme, onboarding: Record<string, string
             date: isoDay(new Date(now - (29 - i) * 86400000)), fresh: i < 20 ? 9000 : 10000,
             input: i < 20 ? 6000 : 6200, output: i < 20 ? 3000 : 3800,
             cacheWrite: 0, cacheRead: 800, cache: 800, total: i < 20 ? 9800 : 10800,
+          })) : spanDays === 7 ? Array.from({ length: 7 }, (_, i) => ({
+            date: new Date(Date.parse(start!) + i * 86400000).toISOString().slice(0, 10),
+            fresh: 20000, input: 13000, output: 7000, cacheWrite: 0,
+            cacheRead: i === 0 ? 0 : 2000, cache: i === 0 ? 0 : 2000, total: i === 0 ? 20000 : 22000,
           })) : period === "today" ? [
             { date: todayIso, fresh: 140000, input: 91000, output: 49000, cacheWrite: 0, cacheRead: 12000, cache: 12000, total: 152000 },
           ] : [
@@ -432,6 +436,39 @@ test("stacks into one column on a phone", async ({ page }, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath("home-phone.png"), fullPage: true });
 });
 
+test("usage requests seven local days and restores them from all time with the runtime filter", async ({ page }) => {
+  await serve(page, "light");
+  await page.clock.setFixedTime(new Date(2026, 0, 3, 12));
+  const first = page.waitForRequest("**/home/stats?*");
+  await page.goto("/home?tab=usage");
+  const params = new URL((await first).url()).searchParams;
+  expect(params.get("start")).toBe("2025-12-28");
+  expect(params.get("end")).toBe("2026-01-03");
+  expect(params.get("tz")).toBe(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
+  const usage = page.locator("#home-usage-section");
+  await usage.getByRole("button", { name: /^Claude/ }).click();
+  const picker = usage.getByRole("combobox", { name: "Date range" });
+  await picker.click();
+  await expect(page.getByRole("option")).toHaveCount(6);
+  await page.getByRole("option", { name: "All time" }).click();
+  await picker.click();
+  await page.getByRole("option", { name: "Custom range" }).click();
+  await expect(usage.getByRole("button", { name: "Clear Claude filter" })).toBeVisible();
+  const dates = usage.locator('input[type="date"]');
+  const apply = usage.getByRole("button", { name: "Apply" });
+  await expect(dates.first()).toHaveValue("2025-12-28");
+  await expect(dates.last()).toHaveValue("2026-01-03");
+  for (const invalid of ["2026-01-04", "2024-12-01"]) {
+    await dates.first().fill(invalid);
+    await expect(apply).toBeDisabled();
+    await expect(usage.locator('input[aria-invalid="true"]')).toHaveCount(2);
+  }
+  await dates.first().fill("2026-01-02");
+  const applied = page.waitForRequest("**/home/stats?*start=2026-01-02*");
+  await apply.click();
+  expect(new URL((await applied).url()).searchParams.get("runtime")).toBe("claude");
+});
+
 for (const width of [320, 768, 1440]) {
   test(`usage filters and distribution stay in sync at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
@@ -447,8 +484,8 @@ for (const width of [320, 768, 1440]) {
     await expect(usage).toBeInViewport();
     await expect(usage.getByRole("link", { name: /Agent runs.*8/ })).toBeVisible();
     const rangeTrigger = usage.getByRole("combobox", { name: "Date range" });
-    await expect(rangeTrigger).toContainText("Today");
-    await expect(chart.getByRole("button")).toHaveCount(1);
+    await expect(rangeTrigger).toContainText("Last 7 days");
+    await expect(chart.getByRole("button")).toHaveCount(7);
     await rangeTrigger.click();
     await page.getByRole("option", { name: "Last 30 days" }).click();
     await expect(usage.getByRole("link", { name: /Tasks completed.*6/ })).toBeVisible();
@@ -515,10 +552,9 @@ test.describe("touch usage", () => {
     await page.emulateMedia({ contrast: "more" });
     await serve(page, "dark", SET_UP, "zh-TW");
     await page.goto("/home?tab=usage");
-    await page.getByRole("combobox", { name: "日期範圍" }).tap();
-    await page.getByRole("option", { name: "最近 7 天" }).tap();
+    await expect(page.getByRole("combobox", { name: "日期範圍" })).toContainText("最近 7 天");
     const columns = page.locator(".home-chart-col");
-    await expect(columns).toHaveCount(2);
+    await expect(columns).toHaveCount(7);
     await columns.last().tap();
     await expect(columns.last()).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".home-chart-card .home-card-note")).toHaveText(
@@ -575,7 +611,7 @@ test("usage can retry independently of work", async ({ page }) => {
   await expect(retry).toBeVisible({ timeout: 20000 });
   fail = false;
   await retry.click();
-  await expect(usage.locator(".home-chart-bar")).toHaveCount(1);
+  await expect(usage.locator(".home-chart-bar")).toHaveCount(7);
 });
 
 test("recommends ready work when urgent items are clear and preserves queued outcomes", async ({page}) => {
@@ -897,7 +933,7 @@ test("Chinese usage stays independent while loading, switching and showing an em
   await chip.click();
   await usage.getByRole("combobox", { name: "日期范围" }).click();
   await page.getByRole("option", { name: "全部时间" }).click();
-  await expect(usage.locator('[data-updating="true"] .home-chart-bar')).toHaveCount(1);
+  await expect(usage.locator('[data-updating="true"] .home-chart-bar')).toHaveCount(7);
   showAll();
   await expect(usage).toContainText("此期间暂无运行");
   await expect(usage.locator(".home-runtime-row, .home-active-filter")).toHaveCount(0);

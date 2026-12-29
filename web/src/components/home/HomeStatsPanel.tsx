@@ -17,6 +17,8 @@ import { HomeRuntimeDistribution } from "./HomeRuntimeDistribution";
 import { HomeLink } from "./HomePanels";
 import { HomeTokenChart } from "./HomeTokenChart";
 
+const DEFAULT_PRESET = "7d";
+
 export interface HomeStatsPanelProps {
   tasksHref: string;
   threadsHref: string;
@@ -33,8 +35,8 @@ export function HomeStatsPanel({
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? "en";
 
-  const [preset, setPreset] = useState<DashboardRangeSelection>("today");
-  const [customRange, setCustomRange] = useState<DashboardDateRange>(() => dashboardPresetRange("today"));
+  const [preset, setPreset] = useState<DashboardRangeSelection>(DEFAULT_PRESET);
+  const [customRange, setCustomRange] = useState<DashboardDateRange>(() => dashboardPresetRange(DEFAULT_PRESET));
   const range: DashboardRange = preset === "custom" ? customRange : preset === "all" ? "all" : dashboardPresetRange(preset);
   const [runtime, setRuntime] = useState<string>();
   const { data: stats, isLoading, isFetching, isError, refetch } = useHomeStats(range, runtime);
@@ -111,9 +113,9 @@ export function HomeStatsPanel({
         <DashboardRangePicker
           preset={preset}
           range={range}
-          fallbackPreset="today"
+          fallbackPreset={DEFAULT_PRESET}
           onPreset={(next) => {
-            if (next === "custom") setCustomRange(range === "all" ? dashboardPresetRange("today") : range);
+            if (next === "custom") setCustomRange(range === "all" ? dashboardPresetRange(DEFAULT_PRESET) : range);
             setPreset(next);
           }}
           onApply={setCustomRange}
