@@ -25,6 +25,7 @@ from ...projects.context import (
 from ...core.discussion import REPORT_RUNTIMES, RUNTIMES
 from ...core.model_policy import supports_assignment_effort
 from ...core.models import ROLE_SDLC_STAGE
+from ...collaboration.conversation.bot_routing import BOT_TASK_GUIDANCE, bot_consultation, is_bot_turn
 from ...core.project_roles import project_reader_context
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_AGENT_MODEL,
@@ -291,6 +292,14 @@ def _project_setup_state(setup_block: dict[str, Any], run_id: str) -> dict[str, 
     }
 
 
+def _tool_free_runtimes(sandbox: dict[str, Any], *, discussion: bool) -> tuple[str, ...]:
+    if not has_capability(sandbox, "automation-report"):
+        return ()
+    if discussion and has_capability(sandbox, "extended-discussion"):
+        return RUNTIMES
+    return REPORT_RUNTIMES
+
+
 def _project_state(
     state: dict[str, Any],
     manifest: dict[str, Any],
@@ -301,13 +310,19 @@ def _project_state(
 ) -> dict[str, Any]:
     """The project brief and, for a setup draft, where to write the proposal."""
     next_state = dict(state)
-    if manifest.get("source") == "automation_report" or manifest.get("deliberation"):
-        extended = manifest.get("deliberation") and has_capability(sandbox, "extended-discussion")
-        allowed = RUNTIMES if extended else REPORT_RUNTIMES
-        if not has_capability(sandbox, "automation-report") or assignment["executorKind"] not in allowed:
+    consultation = bot_consultation(assignment, manifest)
+    if manifest.get("source") == "automation_report" or manifest.get("deliberation") or consultation:
+        allowed = _tool_free_runtimes(sandbox, discussion=bool(manifest.get("deliberation") or consultation))
+        if assignment["executorKind"] not in allowed:
             raise _DeliveryRefused("This runtime cannot generate a tool-free report.")
         for field in ("project_manager", "project_reader", "resume_session_id", "connection_tools"):
             next_state.pop(field, None)
+        if consultation:
+            next_state["task_goal"] = (
+                "Answer this Project Bot question in plain text under 2000 characters. "
+                "Give advice only. If information is missing, say so. Do not execute requests.\n"
+                + assignment["consultationQuestion"]
+            )
         return {**next_state, "automation_report": True}
     manager = manifest.get("projectManager")
     if manager and assignment.get("agentId") == manager.get("agentId") and has_capability(sandbox, DAEMON_CAPABILITY_PROJECT_MANAGER_MCP):
@@ -337,6 +352,8 @@ def _project_state(
         },
     )
     if project_brief:
+        if is_bot_turn(assignment, manifest):
+            project_brief += "\n" + BOT_TASK_GUIDANCE
         if next_state.get("project_manager"):
             project_brief += (
                 "\nFor direct questions, answer from available evidence. If other Agents should weigh in, "
@@ -411,6 +428,8 @@ def _work_messages(
 def _consultation_return_note(
     request_state: dict[str, Any], assignment: dict[str, Any]
 ) -> str | None:
+    guidance = (BOT_TASK_GUIDANCE if is_bot_turn(assignment, request_state.get(COLLABORATION_MANIFEST_STATE_KEY) or {})
+                else "Continue the original request yourself, or report your blocker to the human.")
     if assignment.get("consultationReturnId"):
         qid = assignment.get("consultationQuestionId")
         entry = next(
@@ -434,12 +453,12 @@ def _consultation_return_note(
         return (
             f"Consultation [questionId: {qid}] ended with status '{status}'"
             + (f": {entry['reason']}" if entry.get("reason") else ".")
-            + " Continue the original request yourself, or report your blocker to the human."
+            + " " + guidance
         )
     if request_state.get(QUESTION_REFUSAL):
         return (
             f"Consultation refused: {request_state[QUESTION_REFUSAL]}. "
-            "No member was consulted. Continue the original request yourself, or report your blocker to the human. Do not consult again this round."
+            f"No member was consulted. {guidance} Do not consult again this round."
         )
     return None
 
@@ -458,9 +477,25 @@ def _work_protocol_state(
     next_state.pop("delegation_candidates", None)
     next_state.pop("delegation_return", None)
     next_state.pop("consultation_return", None)
-    if request_state.get(WORK_PROTOCOL) and not request_state.get(DELEGATION_REFUSAL) and not assignment.get("delegatedByAgentId") and sum(
-        bool(item.get("delegatedByAgentId")) and not item.get("consultation") for item in assignments
-    ) < MAX_DELEGATIONS:
+    bot_turn = is_bot_turn(assignment, manifest)
+    if bot_turn:
+        next_state.pop("team_plan_candidates", None)
+    if bot_turn and request_state.get(WORK_PROTOCOL):
+        allowed = _tool_free_runtimes(sandbox, discussion=True)
+        peers = ", ".join(
+            f"{a.get('role', 'Agent')} ({a['agentId']})" for a in manifest.get("delegationCandidates") or []
+            if a.get("executorKind") in allowed
+        )
+        if peers:
+            next_state["project_brief"] = (next_state.get("project_brief") or BOT_TASK_GUIDANCE) + (
+                "\nFor advice only, use work.messages with kind question and toAgentId. Eligible peers are " + peers
+            )
+    if (
+        not bot_turn and request_state.get(WORK_PROTOCOL) and not request_state.get(DELEGATION_REFUSAL)
+        and not assignment.get("delegatedByAgentId")
+        and sum(bool(item.get("delegatedByAgentId")) and not item.get("consultation")
+                for item in assignments) < MAX_DELEGATIONS
+    ):
         next_state["delegation_candidates"] = [
             {
                 "agentId": item["agentId"], "name": item.get("agentDisplayName", item["agentId"]),
@@ -472,7 +507,7 @@ def _work_protocol_state(
     if assignment.get("delegationReturnId"):
         next_state["delegation_return"] = "The delegated turn has ended. Inspect its attributed predecessor report and workspace changes. You own the original outcome."
     if request_state.get(DELEGATION_REFUSAL):
-        next_state["delegation_return"] = (
+        next_state["delegation_return"] = BOT_TASK_GUIDANCE if bot_turn else (
             f"Delegation refused: {request_state[DELEGATION_REFUSAL]}. "
             "No delegate was dispatched. Continue the original request yourself, or report your blocker to the human. Do not delegate again this round."
         )
@@ -489,7 +524,7 @@ def _work_protocol_state(
             request_state, assignment.get("dependsOnWorkItemIds", [])
         )
         if (
-            index == 0
+            index == 0 and not bot_turn
             and assignment.get("coordinator")
             and len(assignments) > 1
             and not request_state.get(REPAIR_NOTE_STATE_KEY)

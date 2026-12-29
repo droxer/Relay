@@ -17,6 +17,7 @@ from dataclasses import replace
 from datetime import datetime, UTC
 from typing import Any
 from loguru import logger
+from ...collaboration.conversation.bot_routing import bot_consultation, consultation_result
 from ...collaboration.work import (
     QUESTION_ID,
     QUESTION_LOG,
@@ -414,6 +415,10 @@ class RunProgressionMixin(RegistryState):
             reports_round_result=reports_round_result,
             reported_round_result=self._round_result(turn.event) if reports_round_result else None,
         )
+        if bot_consultation(turn.assignment, turn.state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}):
+            log = turn.event.get("agentLog") or self.output_for_run(turn.event["sessionId"], turn.event["runId"])
+            answer = consultation_result(turn.assignment, extract_last_assistant_text(log)) if decision.succeeded else None
+            decision = replace(decision, work_result=answer, round_result=None)
         if not decision.succeeded:
             target = self._runtime_handoff_target(run_request, turn.assignment, sandbox, session_before)
             if target:

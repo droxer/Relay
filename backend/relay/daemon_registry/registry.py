@@ -121,7 +121,7 @@ class DaemonNodeRegistry(
         self.logical_assignment_validator: Callable[[dict[str, Any]], None] | None = (
             None
         )
-        self.delegation_publication_validator: Callable[[str, str], None] | None = None
+        self.delegation_publication_validator: Callable[[str, str, dict[str, Any] | None], None] | None = None
         self.runtime_handoff_candidates: Callable[[dict[str, Any], str, str | None], list[dict[str, Any]]] | None = None
         self.logical_skill_bundle_resolver: (
             Callable[

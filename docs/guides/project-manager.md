@@ -378,6 +378,23 @@ A plain follow-up goes to the Project Bot. Mention an Agent to address
 that Agent directly, or choose **Continue with group** to ask the same
 participants again. **Retry summary** uses the recorded discussion.
 
+## Coordinating execution
+
+Ask the Project Bot to check the existing Task first. For example, “Check
+#12, tell me what is blocking it and start it if it is ready.” The bot can
+read its assignment, check progress, review evidence and request an update.
+Starting the same active Task again returns `task_execution_active`.
+A replacement assignment needs owner approval. Create a separate Task
+for a distinct deliverable and link its prerequisites as needed.
+
+An unaddressed action in a Project Conversation goes to the bot when one
+is configured. Address a worker directly for a separate conversation.
+For a group discussion, invite the bot and the Agents together. A targeted
+question from the bot uses a tool-free turn on supported Computers. The bot
+cannot send execution directly to another Agent from a conversation. If its own
+runtime fails, Relay does not transfer the bot's work to a specialist.
+Agents executing a Task can still collaborate within that Task.
+
 ## Task supervision
 
 The current Project Bot follows new Tasks it creates or starts, including

@@ -40,7 +40,7 @@ class RegistryState:
     plain_node_tokens: dict[str, str]
     dispatch_lock: GlobalDispatchLock
     logical_assignment_validator: Callable[[dict[str, Any]], None] | None
-    delegation_publication_validator: Callable[[str, str], None] | None
+    delegation_publication_validator: Callable[[str, str, dict[str, Any] | None], None] | None
     runtime_handoff_candidates: Callable[[dict[str, Any], str, str | None], list[dict[str, Any]]] | None
     connection_grant_resolver: Callable[[dict[str, Any], dict[str, Any]], list[dict[str, Any]]] | None
     logical_skill_bundle_resolver: (

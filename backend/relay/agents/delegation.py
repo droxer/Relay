@@ -6,7 +6,7 @@ from typing import Any
 from ..core.agent_delegation import delegation_agent_ids
 from ..core.daemon_capabilities import DAEMON_CAPABILITY_DIRECT_DELEGATION, has_capability
 from ..core.role_charters import role_charter
-from ..core.project_roles import project_member_ids
+from ..core.project_roles import private_bot, project_member_ids
 from .routing import resolve_agent_assignments
 
 
@@ -50,7 +50,8 @@ def delegation_candidates(
     ctx: Any, assignment: dict[str, Any], *, project: dict[str, Any] | None = None,
     require_delegation_capability: bool = True,
 ) -> list[dict[str, Any]]:
-    agent = ctx.agent_store.get_agent(assignment.get("agentId")) or {}
+    requester_id = assignment.get("agentId")
+    agent = private_bot(project, requester_id) or ctx.agent_store.get_agent(requester_id) or {}
     if not agent.get("supervisorUserId"):
         return []
     members = project_member_ids(project) if project else set()

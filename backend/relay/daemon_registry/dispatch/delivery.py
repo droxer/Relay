@@ -17,7 +17,8 @@ from ...collaboration.models import (
 )
 from ...core.ids import new_database_id, new_relay_id, now_iso
 from ...core.models import AGENT_NAMES
-from ...core.project_roles import project_bot_id, project_member_ids
+from ...collaboration.conversation.bot_routing import bot_consultation, is_bot_turn
+from ...core.project_roles import private_bot, project_bot_id, project_member_ids
 from ...core.runtime_status import executor_not_ready_message
 from ...core.task_verification import CHECK_FIELD, CHECK_STATE_KEY
 from ...core.workspace_scheduling import session_workspace_key, workspace_is_contended
@@ -283,7 +284,6 @@ class AssignmentDeliveryMixin(RegistryState):
     ) -> dict[str, Any] | None:
         command_id = command["id"]
         assignment = request["assignments"][request.get("currentIndex", 0)]
-        snapshot = assignment.get("projectSnapshot") or {}
         requester_id = assignment.get("delegatedByAgentId")
         agent_id = command.get("logicalAgentId")
         manifest = (request.get("state") or {}).get(COLLABORATION_MANIFEST_STATE_KEY) or {}
@@ -291,6 +291,9 @@ class AssignmentDeliveryMixin(RegistryState):
         runtime_handoff = manifest.get("source") == RUNTIME_FAILURE_HANDOFF
         if runtime_handoff:
             requester_id = context["sourceAgentId"]
+        snapshot = assignment.get("projectSnapshot") or {}
+        if requester_id and not snapshot:
+            snapshot = manifest.get("projectSnapshot") or {}
         task_id = request.get("taskId")
         task_handoff = (
             project_id_for_task_handoff(manifest, task_id)
@@ -303,7 +306,12 @@ class AssignmentDeliveryMixin(RegistryState):
         coordinator = (manifest.get("deliberation") or {}).get("coordinatorAgentId")
         if coordinator:
             project_id = manifest["projectSnapshot"]["projectId"]
-        if not (project_id or requester_id):
+        # Pre-upgrade room plans could schedule workers after the bot even
+        # without a delegation receipt. Refuse their pending execution turns.
+        mixed_work = (not task_id and manifest.get("purpose") == "accomplish"
+                      and manifest.get("projectManager") and not is_bot_turn(assignment, manifest)
+                      and assignment.get("mode", "action") == "action")
+        if not (project_id or requester_id or mixed_work):
             return self.daemon_store.publish_command(command_id, request_id=request["id"])
 
         # Publication and staged-command recovery share this check. Keep the
@@ -311,10 +319,15 @@ class AssignmentDeliveryMixin(RegistryState):
         # Refusing a staged turn can immediately admit the next speaker.
         # Recovery enters without the global lock and admission may refresh liveness.
         with self.dispatch_lock, self.dispatch_scope([request["nodeId"]]), store_transaction(self.daemon_store.engine):
+            consultation = (not runtime_handoff and bot_consultation(assignment, manifest)
+                            and (command.get("state") or {}).get("automation_report") is True)
             refusal = self._publication_refusal(
-                project_id, agent_id, requester_id, task_id=task_id, coordinator=coordinator,
+                project_id, agent_id, requester_id, task_id=task_id, coordinator=coordinator, consultation=consultation,
                 invited_guest=bool(coordinator and agent_id not in project_member_ids(manifest["projectSnapshot"])),
             )
+            pinned_bot = requester_id and is_bot_turn(assignment, manifest, requester_id=requester_id)
+            if not refusal and (mixed_work or (pinned_bot and not consultation)):
+                refusal = "project_bot_task_required"
             if not (task_handoff or runtime_handoff):
                 if refusal:
                     staged = self.daemon_store.get_command(command_id)
@@ -344,14 +357,17 @@ class AssignmentDeliveryMixin(RegistryState):
 
     def _publication_refusal(
         self, project_id: str | None, agent_id: str | None, requester_id: str | None, *, task_id: str | None,
-        coordinator: str | None = None, invited_guest: bool = False,
+        coordinator: str | None = None, invited_guest: bool = False, consultation: bool = False,
     ) -> str | None:
+        project = None
         if project_id:
             project = self.project_store.get_project(project_id, for_update=True) if self.project_store else None
             if not project or project.get("archivedAt") or not project.get("enabled", True):
                 return "project_unavailable"
             if coordinator and project_bot_id(project) != coordinator:
                 return "project_bot_changed"
+            if requester_id and requester_id == project.get("botAgentId") and not consultation:
+                return "project_bot_task_required"
             if task_id and agent_id == project.get("botAgentId"):
                 return "project_bot_cannot_take_tasks"
             members = project_member_ids(project)
@@ -361,7 +377,8 @@ class AssignmentDeliveryMixin(RegistryState):
             if not self.delegation_publication_validator or not agent_id:
                 return "Delegation requires logical agent validation."
             try:
-                self.delegation_publication_validator(requester_id, agent_id)
+                bot = private_bot(project, requester_id) if consultation else None
+                self.delegation_publication_validator(requester_id, agent_id, bot)
             except ValueError as error:
                 return str(error)
         return None

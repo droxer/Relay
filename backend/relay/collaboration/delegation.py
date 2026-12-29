@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
+from .conversation.bot_routing import BOT_TASK_GUIDANCE, is_bot_turn
 from .contracts import text_list
 
 MAX_DELEGATIONS = 2
@@ -31,10 +32,12 @@ def delegation_request(value: Any) -> dict[str, Any]:
 
 def compile_delegation(
     assignments: list[dict[str, Any]], index: int, proposal: Any,
-    candidates: list[dict[str, Any]],
+    candidates: list[dict[str, Any]], *, manifest: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    request = delegation_request(proposal)
     requester = assignments[index]
+    if is_bot_turn(requester, manifest or {}):
+        raise ValueError(BOT_TASK_GUIDANCE)
+    request = delegation_request(proposal)
     count = sum(bool(item.get("delegatedByAgentId")) and not item.get("consultation") for item in assignments)
     if requester.get("delegatedByAgentId") or count >= MAX_DELEGATIONS:
         raise ValueError("Nested delegation is unavailable; at most two delegations are allowed per round.")

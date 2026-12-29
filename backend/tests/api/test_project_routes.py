@@ -1442,7 +1442,7 @@ def test_scheduler_dispatches_assigned_project_task(monkeypatch) -> None:
         assert command["role"] == "planner"
 
 
-def test_project_room_run_expands_fixed_roster(monkeypatch) -> None:
+def test_project_room_without_bot_expands_fixed_roster(monkeypatch) -> None:
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
     with TemporaryDirectory() as root:
         app = create_app(root)
@@ -1457,7 +1457,6 @@ def test_project_room_run_expands_fixed_roster(monkeypatch) -> None:
             json={
                 "name": "Project room run",
                 "daemonNodeId": computer["id"],
-                "botAgentId": lead["id"],
                 "members": [
                     {
                         "agentId": lead["id"],
