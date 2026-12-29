@@ -5,6 +5,9 @@ import { compareAppearance } from "./visual";
 // The Thread greeting depends on local time.
 test.use({ timezoneId: "Asia/Singapore" });
 
+// Cold static-export chunks and mocked auth/data can exceed 5s under CI load.
+const startupTimeout = 15_000;
+
 const views = [
   ["threads", "/threads/new", "#chat-panel", "form.composer"],
   ["tasks", "/computers/node%3Afilters/tasks", ".tasks-workspace", ".backlog-rows"],
@@ -19,8 +22,8 @@ for (const [name, path, panel, ready] of views) {
         await page.clock.setFixedTime(new Date("2026-09-02T12:00:00Z"));
         await mockApi(page, {}, { theme, onboarding: { dismissedAt: "2026-09-01T00:00:00Z" } });
         await page.goto(path);
-        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(page.locator(ready)).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: startupTimeout });
+        await expect(page.locator(ready)).toBeVisible({ timeout: startupTimeout });
         const surface = page.locator(panel);
         await expect(surface).toBeVisible();
         if (name === "tasks") await expect(surface.getByText("Urgent fix", { exact: true }).first()).toBeVisible();
