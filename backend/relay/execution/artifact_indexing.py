@@ -14,7 +14,6 @@ never duplicates an artifact or event.
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import time
 from collections.abc import Iterator
@@ -23,6 +22,7 @@ from typing import Any
 from loguru import logger
 
 from ..persistence.session.artifact_indexing import ARTIFACT_INDEX_BATCH_LIMIT
+from ..workers.periodic import ThreadedWorker
 
 
 def _decode_content(encoded: Any) -> bytes | None:
@@ -34,7 +34,7 @@ def _decode_content(encoded: Any) -> bytes | None:
         return None
 
 
-class ArtifactIndexWorker:
+class ArtifactIndexWorker(ThreadedWorker):
     def __init__(
         self,
         session_store: Any,
@@ -43,13 +43,12 @@ class ArtifactIndexWorker:
         lease_seconds: float = 300.0,
         max_attempts: int = 5,
     ):
+        super().__init__("relay-artifact-indexer")
         self.store = session_store
         self.interval_seconds = interval_seconds
         self.lease_seconds = lease_seconds
         self.max_attempts = max_attempts
         self.batch_limit = ARTIFACT_INDEX_BATCH_LIMIT
-        self._task: asyncio.Task | None = None
-        self._stop = asyncio.Event()
 
     def _index_batch(self, batch: dict[str, Any]) -> int:
         session_id = batch["sessionId"]
@@ -154,26 +153,3 @@ class ArtifactIndexWorker:
         for batch in batches:
             self._process_batch(batch)
         return len(batches)
-
-    def start(self) -> None:
-        if self._task and not self._task.done():
-            return
-        self._stop.clear()
-        self._task = asyncio.create_task(self._run(), name="relay-artifact-indexer")
-
-    async def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                await asyncio.to_thread(self.tick)
-            except Exception:  # noqa: BLE001 - recovery loop supervisor: logs and retries next tick
-                logger.exception("Artifact index tick failed; retrying")
-            try:
-                await asyncio.wait_for(self._stop.wait(), self.interval_seconds)
-            except TimeoutError:
-                pass
-
-    async def stop(self) -> None:
-        self._stop.set()
-        if self._task:
-            await self._task  # Don't abandon a thread still mutating stores.
-            self._task = None

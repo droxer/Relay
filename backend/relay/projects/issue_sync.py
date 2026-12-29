@@ -1,6 +1,5 @@
 """Read GitHub Issues into a Project without writing to the repository."""
 
-import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
@@ -17,6 +16,7 @@ from ..security.actor import Actor
 from ..tasks.github.imports import ImportDestination, ImportRequest, create_issue_task, imported_tasks, issue_ref
 from ..tasks.github.issues import GitHubError, GitHubIssueClient, Repository, parse_repository
 from ..tasks.requests import TaskRequestReader
+from ..workers.periodic import ThreadedWorker
 from .access import ProjectAccessError, project_for_owner
 
 
@@ -30,18 +30,17 @@ def repository_id(client: GitHubIssueClient, repo: Repository) -> int:
     return value
 
 
-class IssueSyncWorker:
+class IssueSyncWorker(ThreadedWorker):
     interval_seconds = 15
 
     def __init__(
         self, ctx: Any, reader: TaskRequestReader, session_fields: Callable[[dict[str, Any]], dict[str, Any]],
     ):
+        super().__init__("relay-github-issue-sync")
         self.ctx = ctx
         self.store = IssueSyncStore(ctx.task_store.engine)
         self.reader = reader
         self.session_fields = session_fields
-        self._stop = asyncio.Event()
-        self._task: asyncio.Task[None] | None = None
 
     def tick(self) -> None:
         for project in self.store.due_projects():
@@ -131,25 +130,3 @@ class IssueSyncWorker:
                 )
             except TaskAlreadyImportedError:
                 continue
-
-    def start(self) -> None:
-        if not self._task or self._task.done():
-            self._stop.clear()
-            self._task = asyncio.create_task(self._run(), name="relay-github-issue-sync")
-
-    async def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                await asyncio.to_thread(self.tick)
-            except Exception:  # noqa: BLE001 - retry unavailable storage next tick
-                logger.exception("GitHub Issue sync tick failed")
-            try:
-                await asyncio.wait_for(self._stop.wait(), self.interval_seconds)
-            except TimeoutError:
-                pass
-
-    async def stop(self) -> None:
-        if self._task:
-            self._stop.set()
-            await self._task
-            self._task = None

@@ -5,7 +5,6 @@ Only terminal command evidence releases a delivered execution reservation.
 """
 from __future__ import annotations
 
-import asyncio
 import os
 from contextlib import nullcontext
 from datetime import datetime, UTC
@@ -33,6 +32,7 @@ from ..core.permission_requests import effective_permission_mode
 from ..persistence.events import relay_event
 from ..sessions.controller import SessionController
 from ..sessions.task_scope import thread_task_scope
+from ..workers.periodic import ThreadedWorker
 
 TERMINAL = {"completed", "failed", "cancelled"}
 # How long a requested stop may go unconfirmed before Relay gives up on it.
@@ -259,14 +259,13 @@ def _stop_grace_elapsed(session: dict[str, Any], state: dict[str, Any], now: dat
         return True  # An unreadable mark must not hold the thread hostage.
 
 
-class ExecutionLifecycleService:
+class ExecutionLifecycleService(ThreadedWorker):
     def __init__(self, registry: Any, chat_store: Any, *, interval_seconds: float = 5.0):
+        super().__init__("relay-execution-recovery")
         self.registry = registry
         self.chat_store = chat_store
         self.interval_seconds = interval_seconds
         self.clock = lambda: datetime.now(UTC)
-        self._task: asyncio.Task | None = None
-        self._stop = asyncio.Event()
         self._deletion_cursor: tuple[datetime, str] | None = None
 
     @staticmethod
@@ -620,26 +619,3 @@ class ExecutionLifecycleService:
                 pass  # Another replica completed deletion.
             except Exception:  # noqa: BLE001 - recovery loop supervisor: logs and retries next tick
                 logger.exception("Thread deletion recovery failed", session_id=session_id)
-
-    def start(self) -> None:
-        if self._task and not self._task.done():
-            return
-        self._stop.clear()
-        self._task = asyncio.create_task(self._run(), name="relay-execution-recovery")
-
-    async def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                await asyncio.to_thread(self.tick)
-            except Exception:  # noqa: BLE001 - recovery loop supervisor: logs and retries next tick
-                logger.exception("Execution recovery tick failed; retrying")
-            try:
-                await asyncio.wait_for(self._stop.wait(), self.interval_seconds)
-            except TimeoutError:
-                pass
-
-    async def stop(self) -> None:
-        self._stop.set()
-        if self._task:
-            await self._task  # Don't abandon a thread still mutating stores.
-            self._task = None

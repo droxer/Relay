@@ -2,7 +2,6 @@
 checkpoint and pending event together, only while the same grant still exists.
 """
 
-import asyncio
 from datetime import UTC, datetime
 from email.utils import parseaddr
 from typing import Any
@@ -13,6 +12,7 @@ from ..connections import mail, providers
 from ..core.connections import ConnectionError
 from ..persistence.connection.polls import claim_poll, finish_poll
 from ..persistence.engine import store_transaction
+from ..workers.periodic import ThreadedWorker
 from .model import connection_grant, is_active
 from .service import AutomationService, lock_automation_state
 
@@ -69,14 +69,13 @@ def observe(provider: str, token: str, state: dict[str, Any], now: datetime) -> 
     return {**next_state, "states": states, "filtered": filtered}, matches
 
 
-class ConnectionPoller:
+class ConnectionPoller(ThreadedWorker):
     interval_seconds = 15
 
     def __init__(self, automations: AutomationService):
+        super().__init__("relay-connection-polls")
         self.service = automations
         self.engine = automations.task_store.engine
-        self._stop = asyncio.Event()
-        self._task: asyncio.Task[None] | None = None
 
     def tick(self) -> None:
         for _ in range(4):
@@ -142,26 +141,3 @@ class ConnectionPoller:
             for summary in matches:
                 service.automation_store.mark_pending(target, {"eventType": "connection", "depth": 0,
                     "trigger": trigger, "grantId": row["id"], "summary": summary}, now)
-
-    def start(self) -> None:
-        if self._task and not self._task.done():
-            return
-        self._stop.clear()
-        self._task = asyncio.create_task(self._run(), name="relay-connection-polls")
-
-    async def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                await asyncio.to_thread(self.tick)
-            except Exception:  # noqa: BLE001 - transient storage errors retry on the next tick
-                logger.exception("Connection polling failed")
-            try:
-                await asyncio.wait_for(self._stop.wait(), self.interval_seconds)
-            except TimeoutError:
-                pass
-
-    async def stop(self) -> None:
-        self._stop.set()
-        if self._task:
-            await self._task
-            self._task = None
