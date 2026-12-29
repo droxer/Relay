@@ -327,8 +327,8 @@ for (const theme of ["dark", "light"] as const) {
     await expect(queue(page)).toHaveCSS("border-top-width", "0px");
     await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");
     await page.screenshot({ path: testInfo.outputPath(`home-${theme}.png`), fullPage: true });
-    await page.getByRole("tab", { name: "Usage statistics" }).click();
-    await expect(page.getByRole("tab", { name: "Usage statistics" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Usage" }).click();
+    await expect(page.getByRole("tab", { name: "Usage" })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".home-stats-strip")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.screenshot({ path: testInfo.outputPath(`home-usage-${theme}.png`), fullPage: true });
     await page.getByRole("link", { name: "3 items need attention", exact: true }).click();
@@ -475,9 +475,9 @@ for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await serve(page, width === 320 ? "dark" : "light");
     await page.goto("/home");
-    await page.getByRole("tab", { name: "Usage statistics" }).click();
+    await page.getByRole("tab", { name: "Usage" }).click();
     await expect(page).toHaveURL(/\/home\?tab=usage$/);
-    const usage = page.getByRole("tabpanel", { name: "Usage statistics" });
+    const usage = page.getByRole("tabpanel", { name: "Usage" });
     const chart = usage.getByRole("region", { name: "Token usage over time" });
     await expect(usage.locator(".home-runtime-options")).toHaveCount(0);
     const distribution = usage.getByRole("region", { name: "By Agent Runtime" });
@@ -609,7 +609,7 @@ test("usage can retry independently of work", async ({ page }) => {
   await page.route("**/home/stats?*", route => fail ? route.fulfill({ status: 503 }) : route.fallback());
   await page.goto("/home");
   await expect(queue(page)).toBeVisible();
-  await page.getByRole("tab", { name: "Usage statistics" }).click();
+  await page.getByRole("tab", { name: "Usage" }).click();
   const usage = page.locator("#home-usage-section");
   const retry = usage.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible({ timeout: 20000 });
@@ -923,8 +923,8 @@ test("Chinese usage stays independent while loading, switching and showing an em
   });
   await page.goto("/home");
   await expect(page.getByRole("tabpanel", { name: "事项" })).toContainText("下一步");
-  await page.getByRole("tab", { name: "用量统计" }).click();
-  const usage = page.getByRole("tabpanel", { name: "用量统计" });
+  await page.getByRole("tab", { name: "用量" }).click();
+  const usage = page.getByRole("tabpanel", { name: "用量" });
   await expect(usage.locator(".home-stat-skeleton")).toHaveCount(4);
   showInitial();
   await expect(usage.locator(".home-chart-footer")).toContainText("1 次运行未上报用量");
