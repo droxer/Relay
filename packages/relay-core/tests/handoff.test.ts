@@ -416,6 +416,9 @@ describe("prompts", () => {
     assert.match(asked, /\[Next steps\]/);
     assert.match(asked, /write `\.relay\/next-steps\.json` as JSON: \{"nextSteps"/);
     assert.match(asked, /1–3 follow-up requests/);
+    assert.match(asked, /Follow-up suggestions are optional/);
+    assert.doesNotMatch(asked, /report "done" even if you suggest more work/);
+    assert.match(asked, /Never treat optional improvements as unresolved findings/);
     assert.match(asked, /If you stopped before the work was done, suggest the specific requests that would finish it/);
     assert.match(asked, /Never mention Relay control files in your reply/);
     assert.doesNotMatch(plain, /\[Next steps\]/);
@@ -507,6 +510,7 @@ describe("prompts", () => {
     assert.match(prompt, /"status": "done" \| "continue" \| "blocked"/);
     assert.match(prompt, /"runId": "run_current"/);
     assert.match(prompt, /Copy "runId" exactly/);
+    assert.match(prompt, /report "done" even if you suggest more work/);
     // A blocked verdict's question lives in note; options are a closed choice
     // or nothing, so a lone option never stands in for the question.
     assert.match(prompt, /When blocked, put the question for the human in "note"/);

@@ -138,7 +138,9 @@ export function deriveRunFollowUp(
   if (run.status === "cancelled") {
     return { suggestions, interactive: false, statusKey: "step_followup.cancelled", tone: "neutral" };
   }
-  if (context.followUpWait || run.workResult?.status === "blocked" || session.workOutcome === "blocked") {
+  // awaitingInput resolves the current wait against the Task. A run or
+  // session can still carry its blocked report after that wait was resolved.
+  if (context.followUpWait) {
     return {
       suggestions,
       interactive,

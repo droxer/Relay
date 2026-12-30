@@ -29,6 +29,7 @@ function fixture(outcome: "completed" | "failed" | "blocked" | "advancing", sugg
     participantAgentIds: [agent.id], createdAt: stamp, updatedAt: stamp,
     status: outcome === "advancing" ? "running" : outcome === "failed" ? "failed" : "completed",
     phase: outcome === "advancing" ? "assigned" : outcome === "failed" ? "failed" : "completed",
+    ...(outcome === "blocked" ? { workOutcome: "blocked" } : {}),
     execution: { phase: outcome === "advancing" ? "queued" : "terminal" },
     agentRuns: runs, artifacts: [], decisions: [], collaborationRounds: [], events,
     eventCount: events.length, runCount: runs.length, artifactCount: 0,
@@ -85,6 +86,16 @@ for (const width of [1440, 390]) {
     await expect(editor).toHaveValue("Keep this unsent draft");
   });
 }
+
+test("a past blocked report cannot turn optional suggestions into a request for input", async ({ page }) => {
+  const writes = await serve(page, { ...fixture("blocked"), workOutcome: "reported_done" });
+  await page.goto("/threads/followup");
+  const turn = page.locator(".msg-agent").filter({ hasText: "verify step result" });
+  await expect(turn.getByRole("button", { name: "Inspect verification results", exact: true })).toBeVisible();
+  await expect(turn.getByText(/Step is blocked/)).toHaveCount(0);
+  await expect(page.locator(".awaiting-input")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
 
 for (const outcome of ["failed", "blocked", "advancing"] as const) {
   test(`shows the next state without invented suggestions (${outcome})`, async ({ page }) => {

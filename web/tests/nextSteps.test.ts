@@ -200,9 +200,26 @@ describe("deriveRunFollowUp", () => {
       { suggestions: [], interactive: false, statusKey: "step_followup.failed", tone: "error" },
     );
     assert.deepEqual(
-      deriveRunFollowUp(session({ agentRuns: [blockedWithout], workOutcome: "blocked", nextSteps: undefined }), blockedWithout, baseContext()),
+      deriveRunFollowUp(session({ agentRuns: [blockedWithout], workOutcome: "blocked", nextSteps: undefined }), blockedWithout, baseContext({
+        waiting: { kind: "check", text: "Missing evidence", options: [], notes: [] },
+        followUpWait: true,
+      })),
       { suggestions: [], interactive: false, statusKey: "step_followup.blocked", tone: "warning" },
     );
+  });
+
+  it("offers suggestions without reopening a resolved wait", () => {
+    const run = makeRun({ workResult: { status: "blocked", evidence: [] }, nextSteps: ["Add benchmarks"] });
+    const s = session({ agentRuns: [run], workOutcome: "blocked" });
+    assert.deepEqual(deriveRunFollowUp(s, run, baseContext({ taskStatus: "done" })), {
+      suggestions: ["Add benchmarks"], interactive: true, statusKey: null, tone: "neutral",
+    });
+    const pending = deriveRunFollowUp(s, run, baseContext({
+      taskStatus: "waiting_for_human",
+      waiting: { kind: "budget", text: "Round limit reached", options: [], notes: [] },
+      followUpWait: true,
+    }));
+    assert.equal(pending?.statusKey, "step_followup.blocked_with_suggestions");
   });
 
   it("keeps suggestions read-only while auto-advancing or behind question/approval/workflow fences", () => {
