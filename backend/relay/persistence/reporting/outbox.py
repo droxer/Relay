@@ -87,7 +87,8 @@ def record_transition(conn: Any, before: dict[str, Any], task: dict[str, Any]) -
             if project and task_bot_active(project, task):
                 watch = current(conn, task, project)
                 mode = project.get("taskRecoveryMode", "assisted")
-                recover = recovery_trigger(task) and mode in ("assisted", "autonomous")
+                # Notify only still checks unresolved decisions, independently of private updates.
+                recover = recovery_trigger(task) and mode in ("notify", "assisted", "autonomous")
                 if recover or (project.get("taskUpdatesEnabled") and (kind or watch)):
                     enqueue(conn, project, task, task, kind or "review", task_update=True, watch=watch,
                             recovery_mode=mode if recover else None)

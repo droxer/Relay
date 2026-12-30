@@ -2317,6 +2317,11 @@ the notice list on opening. Desktop notifications keep the list poll active
 when enabled and granted by the browser. The list stays `no-store` and
 supports `If-None-Match` for revalidation with an in-memory copy.
 
+`project_task_decision` opens the affected Task for its owner. Its data
+contains `taskId`, `projectId`, `botAgentId`, `title`, `status` and an optional
+`number`. A current prompt takes precedence. This inbox kind is independent
+of private Task updates and excluded from muted kinds and decision email.
+
 `GET /api/v1/notifications/decision-email` returns `available` and `enabled` for
 the signed-in Account. `PUT` on the same path accepts `{"enabled": true}` or
 `{"enabled": false}`. Enabling requires an Account email address, a configured
@@ -2654,6 +2659,14 @@ staging require the current Lead's run grant.
 run. It uses the Task's saved assignment and the ordinary Task dispatch path,
 including prerequisites, capacity and Workflow approval gates. The response
 includes `task`, `dispatch` and a nullable `threadId`.
+
+When ordinary Project work enters execution, Relay records
+`task.supervision_started` for the current private Project Bot unless it
+already follows the Task. The reason `project` identifies automatic
+supervision. No Task creation parameter is needed. The Task record’s
+`supervision` includes the pinned `projectId` and `botAgentId`. During active
+execution, `?view=record` adds `phase`, including `consulting` while the Bot
+answers a question. The projection excludes the question and the reply.
 
 The Project Bot sees supervision details in `relay_get_task` and the
 recent Tasks in `relay_project_overview`. The checkpoint carries the

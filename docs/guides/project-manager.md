@@ -421,11 +421,20 @@ Agents executing a Task can still collaborate within that Task.
 
 ## Task supervision
 
-The current Project Bot follows new Tasks it creates or starts, including
-Tasks created when the owner applies the bot’s proposal. Ask the bot
-“What has changed on the Tasks you started? Which ones need me?”
-It can check the Project overview, then read a specific Task and its
-review evidence. Ordinary Project Tasks still use their saved assignments.
+Choose the Agent or Workflow that should do the work. When execution starts,
+the Project’s private Bot automatically follows the Task, whoever created it.
+The Task record shows the Bot and follow-up status beside the assignment.
+Tasks the Bot created or proposed for you to apply keep their existing
+supervision. The Bot receives the result at review or completion and
+checks verification and dependent Tasks. Ask it “Which Tasks need me?”
+
+On a supported Computer, an individual Agent can ask the Bot for a next
+step when progress stalls. The Bot reads the goal, Project context and
+question in a tool-free turn. The same Agent resumes and checks the advice.
+A decision reserved for you opens a question in the Task Thread. Each
+round allows up to two consultations. These use additional Agent turns.
+Notify only disables this exchange. Teams, Workflows and Tasks with a
+verification check keep their own execution steps and still get supervision.
 
 An Agent with Relay MCP can report a milestone at a natural checkpoint.
 For example, it can report that the API contract is ready, three checks
@@ -474,10 +483,13 @@ retry fails, check the step report in the original Thread before trying again.
 The bot can suggest another Project Agent and list affected Tasks. It never
 reassigns work, answers a question, approves a step or accepts a result.
 
-Turn on **Task updates** to receive private notices. Changing recovery mode
-or renaming a Task can stop a pending intervention. You still receive a
-notice if the failure is current. Turning off updates leaves recovery
-and Task history available.
+If the Bot cannot resolve a failure or confirm an execution, you get an
+in-app decision notice. Open it to see the Task and any suggested next step.
+Relay uses an existing approval, question or permission request when one
+already covers the decision. No separate mute setting applies.
+
+Changing recovery mode or renaming a Task can stop a pending intervention.
+A current failure still reaches your inbox. Private Task updates are optional.
 
 ## Task updates
 

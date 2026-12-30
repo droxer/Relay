@@ -14,12 +14,13 @@ from ...core.computer_identity import computer_id
 from ...core.daemon_records import ComputerNotDispatchableError, ComputerRunCapacityError
 from ...core.models import AGENT_NAMES
 from ...core.discussion import EXTENDED_RUNTIMES
-from ..scheduling import node_accepts_run, normalize_run_capacity
+from ..scheduling import node_accepts_run, normalize_run_capacity, tool_free_runtimes
 from ...core.workspace_scheduling import session_workspace_key, workspace_is_contended, workspace_key
 from ...core.daemon_capabilities import DAEMON_CAPABILITY_WORK_RESULTS, has_capability
 from ...agents.routing import (
     placement_node,
     AgentRoutingError,
+    resolve_agent_assignments,
     resolve_legacy_session_computer_id,
 )
 from ...tasks.execution import require_open_execution
@@ -62,7 +63,10 @@ class RunTargetValidationMixin(NodeBackendState):
             raise ValueError("Delegation requires logical agent validation.")
         if bot:
             # The caller holds the Project row that owns this private bot.
-            _assert_delegation_grant(bot, self.agent_store.get_agent(target_id, for_update=True))
+            if bot["id"] == target_id:
+                _assert_delegation_grant(self.agent_store.get_agent(requester_id, for_update=True), bot)
+            else:
+                _assert_delegation_grant(bot, self.agent_store.get_agent(target_id, for_update=True))
             return
         # Both Agents' policy and eligibility must stay current until the
         # enclosing publication transaction commits. Lock in stable order.
@@ -220,6 +224,35 @@ class RunTargetValidationMixin(NodeBackendState):
             resolved_assignments.append(resolved)
         return {**request, "assignments": resolved_assignments}
 
+    def _task_advisor(self, task_id: str, assignment: dict[str, Any], project: dict[str, Any]) -> dict[str, Any] | None:
+        """Pin an answer-only target separately from executable delegation candidates."""
+        snapshot = assignment.get("projectSnapshot") or {}
+        bot = private_bot(project, snapshot.get("botAgentId"))
+        if (not bot or project.get("archivedAt") or not project.get("enabled", True)
+                or project.get("taskRecoveryMode") == "notify" or not self.registry.task_store
+                or not self.agent_store or not self.agent_placement_store
+                or assignment["agentId"] not in project_member_ids(project)):
+            return None
+        node = next((n for n in self.registry.monitor_nodes() if n["id"] == assignment["daemonNodeId"]), None)
+        if (not node or not has_capability(node, DAEMON_CAPABILITY_WORK_RESULTS)
+                or bot["executorKind"] not in tool_free_runtimes(node, discussion=True)):
+            return None
+        task = self.registry.task_store.get_task_record(task_id)
+        if (task.get("sourceRoutineId") or task.get("isRoutine") or task.get("projectId") != project["id"]
+                or task.get("ownerUserId") != project["ownerUserId"] or task.get("verificationCheck")):
+            return None
+        try:
+            _assert_delegation_grant(self.agent_store.get_agent(assignment["agentId"]), bot)
+            [target] = resolve_agent_assignments(
+                [{"agentId": bot["id"], "mode": "ask", "phase": "discussion"}],
+                user_id=project["ownerUserId"], is_admin=False, project=project,
+                agent_store=self.agent_store, placement_store=self.agent_placement_store,
+                daemon_nodes=[node], required_node_id=node["id"],
+            )
+        except ValueError:
+            return None
+        return {**target, "projectSnapshot": snapshot}
+
     def _task_delegation_request(self, request: dict[str, Any]) -> dict[str, Any]:
         """Manual and scheduled tasks share the individual delegation contract."""
         collaboration = request.get("collaboration") or {}
@@ -228,7 +261,7 @@ class RunTargetValidationMixin(NodeBackendState):
         if (
             not request.get("taskId")
             or len(assignments) != 1 or manifest.get("teamSnapshot") or manifest.get("workflow")
-            or manifest.get("style") or manifest.get("projectSetup") or "delegationCandidates" in manifest
+            or manifest.get("style") or manifest.get("projectSetup") or manifest.get("handoffContext")
             or assignments[0].get("mode", "action") != "action"
             or not assignments[0].get("agentId")
         ):
@@ -240,9 +273,13 @@ class RunTargetValidationMixin(NodeBackendState):
                 return request
         elif manifest.get("projectSnapshot") or assignments[0].get("projectSnapshot"):
             return request
-        candidates = delegation_candidates(self, assignments[0], project=project)
+        candidates = manifest.get("delegationCandidates")
+        if candidates is None:
+            candidates = delegation_candidates(self, assignments[0], project=project)
+        advisor = self._task_advisor(request["taskId"], assignments[0], project) if project else None
         return {**request, "collaboration": {**collaboration, "manifest": {
             **manifest, "delegationCandidates": candidates,
+            **({"taskAdvisor": advisor} if advisor else {}),
         }}}
 
     def _active_runs_by_node(self, node_ids: set[str]) -> dict[str, builtins.list[dict[str, Any]]]:

@@ -1,5 +1,6 @@
 """Project Bot execution policy shared by round progression and command delivery."""
 
+from itertools import pairwise
 from typing import Any
 
 BOT_TASK_GUIDANCE = (
@@ -20,11 +21,32 @@ def is_bot_turn(assignment: dict[str, Any], manifest: dict[str, Any], *, request
     ))
 
 
+def task_advice(assignment: dict[str, Any], manifest: dict[str, Any]) -> bool:
+    """The Bot may answer a Task question but can never take its action turn."""
+    return bool(manifest.get("source") == "direct_consultation"
+                and (manifest.get("workScope") or {}).get("kind") == "task"
+                and assignment.get("agentId") == (manifest.get("taskAdvisor") or {}).get("agentId")
+                and is_bot_turn(assignment, manifest))
+
+
+def task_advice_turns(manifest: dict[str, Any]) -> set[str]:
+    """The yielded question and tool-free reply are intermediate turns, not deliverables."""
+    bot = (manifest.get("taskAdvisor") or {}).get("agentId")
+    if not bot or (manifest.get("workScope") or {}).get("kind") != "task":
+        return set()
+    items = manifest.get("assignments") or []
+    excluded: set[str] = set()
+    for requester, answer in pairwise(items):
+        if answer.get("agentId") == bot and answer.get("mode") == "ask":
+            excluded.update((requester["assignmentId"], answer["assignmentId"]))
+    return excluded
+
+
 def bot_consultation(assignment: dict[str, Any], manifest: dict[str, Any]) -> bool:
     requester = assignment.get("delegatedByAgentId")
     return bool(requester and assignment.get("consultation") is True
                 and assignment.get("mode") == "ask" and assignment.get("phase") == "discussion"
-                and is_bot_turn(assignment, manifest, requester_id=requester))
+                and (is_bot_turn(assignment, manifest, requester_id=requester) or task_advice(assignment, manifest)))
 
 
 def consultation_result(assignment: dict[str, Any], reply: str | None) -> dict[str, Any] | None:

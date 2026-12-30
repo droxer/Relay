@@ -5,6 +5,8 @@
 Accepted for new Project Bot work. [ADR-031](031-project-bot-task-recovery.md)
 supersedes the automatic retry restriction only for explicitly enabled Task recovery.
 
+[ADR-032](032-project-bot-execution.md) extends supervision and owner notifications.
+
 ## Context
 
 The [discussion mailbox](029-project-bot-discussion-messages.md) closes

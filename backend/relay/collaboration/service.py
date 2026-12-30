@@ -247,6 +247,11 @@ class CollaborationConductor(
         task_goal = _round_task_goal(intent, session)
         team_id, project_id = _round_scope_ids(intent, session)
         is_recovery = _is_recovery_decision(intent.decision)
+        # A plain reply can resume a Task just like a question-ID reply. Resolve
+        # it before choosing the Project roster so both paths use the same Task.
+        if (project_id and session and intent.source == "message" and intent.purpose == "accomplish"
+                and not is_recovery and answered_task is None):
+            answered_task = self._awaiting_task(session)
         round_team_id = self._round_team_id(
             team_id,
             intent.address_team_id,

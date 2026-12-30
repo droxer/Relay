@@ -6,6 +6,8 @@ Accepted. This narrows the automatic retry restriction in
 [ADR-030](030-project-bot-task-supervision.md). Supervision alone continues
 to grant no execution authority.
 
+[ADR-032](032-project-bot-execution.md) extends supervision and owner notifications.
+
 ## Context
 
 An owner can start a Task directly, outside a supervision subscription.

@@ -10,6 +10,7 @@ from loguru import logger
 from ...core.home_tasks import HOME_TASK_FIELDS
 from ...core.task_attachments import parse_task_attachment_ids
 from ...core.task_verification import CHECK_FIELD
+from ...persistence.reporting.supervision import WATCH, record_phase
 from ...security.home_snoozes import normalize_home_snoozes
 from ...tasks.review import task_review
 from ...security.actor import Actor
@@ -240,6 +241,11 @@ def get_task(task_id: str, request: Request, ctx: AppContextDep) -> Response | d
     # The record's Runs and Activity tabs read their own pages.
     result.pop("occurrenceIds", None)
     result.pop("lastActivity", None)
+    if task.get("supervision") and task["status"] in WATCH:
+        if phase := record_phase(ctx.task_store.engine, task):
+            result["supervision"] = {**task["supervision"], "phase": phase}
+        else:
+            result.pop("supervision", None)
     if agent_id := task.get("createdByAgentId"):
         agents = ctx.agent_store.get_agents_by_ids([agent_id])
         result["creatorDisplayName"] = agents[0].get("displayName") if agents else None

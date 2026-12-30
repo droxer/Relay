@@ -150,7 +150,8 @@ def _prepare_project_task_start(
             node, result = dispatcher.prepare()
             project = scoped_project(ctx, grant, task["projectId"])
             with store_transaction(ctx.task_store.engine) as conn:
-                watching = current(conn, task, project)
+                # Preparing a Workflow or queueing a start can already have subscribed the Task.
+                watching = current(conn, result["task"] if result else dispatcher.task, project)
             if node is not None:
                 if not watching and dispatcher.claim_id:
                     dispatcher.task = ctx.task_store.append_event(task["id"], relay_task_event(

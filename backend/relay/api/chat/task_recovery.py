@@ -13,7 +13,9 @@ from ...daemon_registry.workflow.command import isolated_retry_command
 from ...daemon_registry.workflow.requests import (
     workflow_binding, workflow_gate_lock_key, workflow_node_ids, workflow_request_id,
 )
+from ...notifications.rules import project_task_decision_rows
 from ...persistence.events import relay_task_event
+from ...persistence.notification.store import insert_notification_rows
 from ...persistence.reporting.outbox import task_bot_active, task_update_kind
 from ...persistence.reporting.recovery import retry_used, superseded
 from ...persistence.reporting.store import change, locked, skip
@@ -135,9 +137,6 @@ def _workflow(task: dict[str, Any], session: dict[str, Any]) -> dict[str, Any] |
 
 def _intervene(ctx: Any, conn: Any, task: dict[str, Any], job: dict[str, Any],
                session: dict[str, Any], autonomous: bool) -> tuple[str, bool]:
-    if session and (session["id"] not in task.get("linkedSessionIds", [])
-                    or session.get("projectId") != task["projectId"] or session.get("ownerUserId") != task["ownerUserId"]):
-        session = {}
     run = _workflow(task, session)
     if task["status"] == "waiting_for_human" and session.get("workflowRuns"):
         pending = active_workflow_run(session)
@@ -215,8 +214,15 @@ def recover(ctx: Any, job: dict[str, Any]) -> bool:
                 or task_update_kind(task) != job["kind"]):
             skip(conn, job, "Recovery superseded")
             return False
-        if (project.get("taskRecoveryMode", "assisted") != trigger["mode"]
+        if session and (session["id"] not in task.get("linkedSessionIds", [])
+                        or session.get("projectId") != task["projectId"] or session.get("ownerUserId") != task["ownerUserId"]):
+            session = {}
+        if (trigger["mode"] == "notify" or project.get("taskRecoveryMode", "assisted") != trigger["mode"]
                 or superseded(conn, task["id"], trigger["sequence"])):
+            if not superseded(conn, task["id"], trigger["sequence"], notice=True):
+                insert_notification_rows(conn, project_task_decision_rows(
+                    task, job["bot"], trigger["sequence"], session=session,
+                ))
             if not trigger["notify"] or not project.get("taskUpdatesEnabled"):
                 skip(conn, job, "Recovery superseded")
                 return False
@@ -239,6 +245,10 @@ def recover(ctx: Any, job: dict[str, Any]) -> bool:
         updated = ctx.task_store.append_event(
             task["id"], relay_task_event("task.activity", task["id"], {"activity": activity}),
         )
+        if not retried:
+            insert_notification_rows(conn, project_task_decision_rows(
+                task, job["bot"], trigger["sequence"], session=session,
+            ))
         if not trigger["notify"] or not project.get("taskUpdatesEnabled"):
             skip(conn, job, "Private Task updates disabled")
             return False

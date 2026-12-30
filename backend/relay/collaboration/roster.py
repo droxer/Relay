@@ -5,8 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..core.human_waits import QUESTION_ID_PREFIX
-from ..core.project_roles import PROJECT_BOT_ADDRESS, project_bot_id, project_member_ids
+from ..core.project_roles import PROJECT_BOT_ADDRESS, project_bot_id
 from ..core.workflow_selection import default_workflow_id, predefined_style, require_selectable_workflow
 from ..projects.runtime import (
     ProjectDispatchError,
@@ -21,6 +20,7 @@ from ..teams.dispatch import (
     team_runtime_snapshot,
 )
 from ..security.actor import Actor
+from .conversation.roster import task_reply_agents
 from .errors import CollaborationError
 from .intake import _PreparedRound, _is_recovery_decision, _mode
 from .state import ConductorState
@@ -146,8 +146,8 @@ class RosterMixin(ConductorState):
                     raise CollaborationError(error.code, error.task_message) from error
                 return _RoundRoster(raw_assignments=assignments, project=project, project_snapshot=snapshot)
         if selected_ids is None and answered_task is not None:
-            selected_ids = self._asking_outside_agent_ids(
-                project, intent.question_id
+            selected_ids = task_reply_agents(
+                project, intent, answered_task, self.ctx.registry.daemon_store.get_run_request,
             )
         elif (
             session and intent.source == "message" and intent.address.get("kind") == "room"
@@ -350,31 +350,6 @@ class RosterMixin(ConductorState):
                 "projectSnapshot": snapshot,
             }
         ]
-
-    def _asking_outside_agent_ids(
-        self, project: dict[str, Any], question_id: str | None
-    ) -> list[str] | None:
-        """The agents of the round that asked, when it ran outside the crew.
-
-        A run's question id derives from its run request, so an unaddressed
-        answer can go back to whoever asked. A crew round keeps the room rule
-        (None), so only work handed to agents off the roster changes course.
-        """
-        prefix = f"{QUESTION_ID_PREFIX}_"
-        if not question_id or not question_id.startswith(prefix):
-            return None
-        request = self.ctx.registry.daemon_store.get_run_request(
-            question_id[len(prefix):]
-        )
-        agent_ids = list(dict.fromkeys(
-            item["agentId"]
-            for item in (request or {}).get("assignments") or []
-            if isinstance(item, dict) and isinstance(item.get("agentId"), str)
-        ))
-        crew = project_member_ids(project)
-        if not agent_ids or all(agent_id in crew for agent_id in agent_ids):
-            return None
-        return agent_ids
 
     def _team_user_id(
         self, session: dict[str, Any] | None, actor: Actor

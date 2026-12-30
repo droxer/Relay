@@ -25,6 +25,18 @@ function notice(kind: string, data: unknown, overrides: Record<string, unknown> 
 }
 
 describe("notificationView", () => {
+  it("opens a Project Bot decision on the affected Task", () => {
+    const data = { taskId: "t1", projectId: "p1", botAgentId: "b1", title: "Release checks", number: 12, status: "blocked" };
+    const view = notificationView(notice("project_task_decision", data));
+    assert.ok(view);
+    assert.equal(view.tone, "warn");
+    assert.equal(view.title.key, "notifications.project_task_decision");
+    assert.deepEqual(view.detail.params, { ref: "#12", title: "Release checks" });
+    assert.equal(notificationHref(view.target), "/tasks/t1");
+    assert.equal(notificationView(notice("project_task_decision", { ...data, projectId: "" })), null);
+    assert.equal(notificationView(notice("project_task_decision", { ...data, sourceRoutineId: "a1" })), null);
+  });
+
   it("opens an approval notice in the thread where the person can answer", () => {
     const view = notificationView(notice("approval_requested", {
       taskId: "t1", sessionId: "s1", questionId: "q_1", title: "Ship it", projectId: "p1",

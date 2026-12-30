@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .conversation.bot_routing import BOT_TASK_GUIDANCE, is_bot_turn
+from .conversation.bot_routing import BOT_TASK_GUIDANCE, is_bot_turn, task_advice
 from .models import COLLABORATION_MANIFEST_STATE_KEY, RUNTIME_FAILURE_HANDOFF
 from .styles import BUILDER_ROLES, collaboration_snapshot
 from .work import (
@@ -294,6 +294,13 @@ def next_work_transition(
                 )
             state.pop(QUESTION_ID, None)
             state.pop(QUESTION_NOTE, None)
+            if (matched_answer and reported.get("status") == "done"
+                    and task_advice(assignment, state.get(COLLABORATION_MANIFEST_STATE_KEY) or {})):
+                reply = matched_answer["text"].strip()
+                if reply.startswith("NEEDS_OWNER:"):
+                    question = reply.removeprefix("NEEDS_OWNER:").strip() or assignment["consultationQuestion"]
+                    state[ROUND_RESULT_STATE_KEY] = {"status": "blocked", "note": question[:1000]}
+                    return WorkTransition(None, state)
         return WorkTransition(index + 1, state)
     reported = work_result or {"status": "missing", "evidence": []}
     question = question_transition(assignments, index, state, reported)
