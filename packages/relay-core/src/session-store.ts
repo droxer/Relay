@@ -872,7 +872,7 @@ export type RelayEvent =
   | { id: string; type: "workflow.started"; sessionId: string; timestamp: string; assignments: WorkflowAssignment[]; actorUserId?: string; taskId?: string; taskGoal?: string; projectSnapshot?: Record<string, unknown> }
   | ({ id: string; type: "workflow.gate_decided"; sessionId: string; timestamp: string; kind: "approve" | "reject"; actorUserId: string } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_delivery"; sessionId: string; timestamp: string; delivery: "queued" | "running" } & WorkflowAttemptBinding)
-  | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true; observedExit?: boolean } & WorkflowAttemptBinding)
+  | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true; optionalReport?: true; observedExit?: boolean } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.recovery_decided"; sessionId: string; timestamp: string } & WorkflowAttemptBinding & (
       | { kind: "retry" | "cancel" | "answer" | "rework"; answer?: string; redoStepId?: string; actorUserId: string }
       | { kind: "retry"; actorBotId: string }

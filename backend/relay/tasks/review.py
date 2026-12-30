@@ -130,14 +130,12 @@ def build_review_brief(
     ]
     work_items = [item for item in (manifest or {}).get("workGraph", {}).get("items", [])
                   if item.get("assignmentId") not in advice]
-    criteria = list(dict.fromkeys(
-        text for item in work_items
-        for text in item.get("acceptanceCriteria", [])
-    ))
-    expected_outputs = list(dict.fromkeys(
-        text for item in work_items
-        for text in item.get("expectedOutputs", [])
-    ))
+
+    def unique_values(key: str) -> list[str]:
+        return list(dict.fromkeys(text for item in work_items for text in item.get(key, [])))
+
+    criteria = unique_values("acceptanceCriteria")
+    expected_outputs = unique_values("expectedOutputs")
     unresolved_items = _unresolved_items(latest.values())
     decisions = _relevant_decisions(source, current_round_id, latest.values(), legacy=legacy)
     agent_report_status = _agent_report_status(reports)
@@ -393,21 +391,21 @@ def _acceptance_state(task: dict[str, Any], events: list[dict[str, Any]]) -> dic
 
 
 def _missing_evidence(
-    reports: list[dict[str, Any]],
-    has_session: bool,
-    expected_outputs: list[str],
-    artifacts: list[dict[str, Any]],
+    reports: list[dict[str, Any]], has_session: bool, expected_outputs: list[str], artifacts: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     gaps: list[dict[str, Any]] = []
     if has_session and not reports:
         gaps.append({"kind": "no_reports"})
     for report in reports:
-        if not report["evidence"]:
-            gaps.append({
-                "kind": "report_evidence",
-                "runId": report["runId"],
-                "agentId": report.get("agentId"),
-            })
+        # Keep the factual absence in "missing". Only gaps that need a
+        # decision should prompt the owner or Project Bot to request evidence.
+        clean = (
+            report["status"] == "completed" and report["exitCode"] == 0
+            and report["workStatus"] in (None, "done")
+            and not report["outputTruncated"] and not report["findings"]
+        )
+        if not clean and not report["evidence"]:
+            gaps.append({"kind": "report_evidence", "runId": report["runId"], "agentId": report.get("agentId")})
     if expected_outputs and not artifacts:
         gaps.append({"kind": "expected_artifacts"})
     return gaps

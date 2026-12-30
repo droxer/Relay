@@ -221,7 +221,10 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
                for run in session.get("agentRuns", [])):
         raise ValueError("workflow_terminal_run_mismatch")
     # Replaying an older event must reconstruct the reason originally recorded.
-    result = workflow_step_result(assignment, evidence, report_diagnostics=event.get("reportDiagnostics") is True)
+    result = workflow_step_result(
+        assignment, evidence, report_diagnostics=event.get("reportDiagnostics") is True,
+        optional_report=event.get("optionalReport") is True,
+    )
     loop = current.get("loop")
     if parallel:
         result = parallel_result(current, index, result)

@@ -427,6 +427,7 @@ def round_event(
                 else {}
             ),
             **({"clearContinuation": True} if clear_continuation else {}),
+            **({"clearRoundResult": True} if clear_continuation and round_result is None else {}),
         },
     )
 

@@ -2,6 +2,9 @@
 
 ## Status
 
+[ADR-034](034-optional-completion-reports.md) supersedes the requirement
+to submit a completion report or evidence on every successful turn.
+
 Accepted for durable round metadata. Its execution-mode semantics are
 superseded and removed by
 [ADR-015](015-adaptive-agent-execution.md). This decision does not adopt the

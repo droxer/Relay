@@ -405,9 +405,14 @@ def _terminal_output_cursor(value: dict[str, Any]) -> EventFields:
 
 
 def _round_result_rejected(value: dict[str, Any]) -> EventFields:
+    # A supplied, invalid envelope must not become an absent optional report.
+    if value.get("roundResult") is not None and not isinstance(value["roundResult"], dict):
+        return {"roundResultRejected": {"reason": "not_object"}}
     rejected = value.get("roundResultRejected")
     if isinstance(rejected, dict) and isinstance(rejected.get("reason"), str) and rejected["reason"] in ROUND_RESULT_REJECTIONS:
         return {"roundResultRejected": {"reason": rejected["reason"]}}
+    if rejected is not None:
+        return {"roundResultRejected": {"reason": "malformed"}}
     return {}
 
 

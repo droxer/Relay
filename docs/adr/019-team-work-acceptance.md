@@ -2,6 +2,9 @@
 
 ## Status
 
+[ADR-034](034-optional-completion-reports.md) supersedes the requirement
+to submit a completion report or evidence on every successful turn.
+
 Accepted. Extends ADR-016. Execution remains sequential on the thread's node;
 the backend never executes an agent. Provider-native subagents remain internal
 to one Relay assignment.

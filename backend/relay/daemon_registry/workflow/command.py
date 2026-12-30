@@ -31,6 +31,7 @@ def populate_workflow_command(
         **command["state"],
         "round_result_file": ".relay/round-result.json",
         "assignment_brief": workflow_step_brief(run, index),
+        "optional_completion_report": True,
         "workflow_expected_outputs": step["expectedOutputs"],
     }
     if step.get("maxRetries"):

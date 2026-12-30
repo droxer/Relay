@@ -29,7 +29,6 @@ from ...collaboration.work import (
 from ...collaboration.policy import (
     ROUND_RESULT_REJECTED_STATE_KEY,
     ROUND_RESULT_STATE_KEY,
-    report_reminder_transition,
     without_report_reminder,
     is_question,
 )
@@ -422,7 +421,7 @@ class RunProgressionMixin(RegistryState):
             run_request,
             turn.event,
             reports_round_result=reports_round_result,
-            reported_round_result=self._round_result(turn.event) if reports_round_result else None,
+            reported_round_result=self._round_result(turn.event),
         )
         if bot_consultation(turn.assignment, turn.state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}):
             log = turn.event.get("agentLog") or self.output_for_run(turn.event["sessionId"], turn.event["runId"])
@@ -527,6 +526,7 @@ class RunProgressionMixin(RegistryState):
                 next_state,
                 turn.assignment,
                 effective.work_result,
+                completed=decision.succeeded and decision.rejected_reason is None,
                 answering=intra_answer or direct_answer,
                 requester=requester,
                 question_id=question_id,
@@ -600,12 +600,7 @@ class RunProgressionMixin(RegistryState):
                 )
         else:
             assignments = run_request["assignments"]
-            reminder = report_reminder_transition(
-                run_request, assignment, next_state,
-                unreported=decision.round_result is None
-                and self._owes_round_result(run_request),
-            )
-            next_index, next_state = reminder or self._next_index_after_success(
+            next_index, next_state = self._next_index_after_success(
                 run_request, without_report_reminder(next_state)
             )
         updated = self.daemon_store.update_run_request_if_claimed(
@@ -628,7 +623,8 @@ def _with_verification(
         target = assignments[0]
         note = f"Required check failed for {result['candidateCommit']}. {result['output']}"[:1000]
         work = {"status": "continue", "evidence": [note], "note": note, "findings": [
-            {"workItemId": target.get("workItemId") or target["assignmentId"], "note": note},
+            {"workItemId": target.get("workItemId") or target["assignmentId"], "note": note, "verificationFailure": True},
+            *(decision.work_result or {}).get("findings", []),
         ]}
     else:
         note = f"Required check could not run. {result['output']}"[:1000]

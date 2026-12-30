@@ -60,8 +60,9 @@ Execution reports and checks still supply the evidence for acceptance.
 
 Use the links on the applied proposal to open the new Tasks. The labels
 describe the moment of application. Check the Task for its current state
-before starting it. With Task updates enabled, the bot flags missing reports,
-verification evidence and expected deliverables. When a supervised Task
+before starting it. With Task updates enabled, the bot flags missing execution records,
+failed checks and missing deliverables. A successful run can omit its
+completion report. When a supervised Task
 finishes, the bot checks up to 20 direct dependents and identifies Backlog
 Tasks whose prerequisites have all cleared. You decide whether to start them.
 

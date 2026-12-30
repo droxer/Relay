@@ -197,6 +197,15 @@ const environment = {
       trace('runtime-ended', { commandId: command.id, aborted: false });
       return { exit_code: 0, stdout: stdout.join(''), stderr: '' };
     }
+    if (faults().kind === 'omit-completion-report') {
+      if (!prompt.includes('Only produce a report when the task explicitly requests one')) throw new Error('Expected optional completion');
+      const suggestionPath = /At the end of this turn, write `([^`]+)`/.exec(prompt)?.[1];
+      if (!suggestionPath) throw new Error('Missing suggestions path');
+      mkdirSync(join(options.probeWorkspace, '.relay'), { recursive: true });
+      writeFileSync(suggestionPath, JSON.stringify({ nextSteps: ['Compare this edition with yesterday'] }));
+      trace('runtime-ended', { commandId: command.id, aborted: false });
+      return { exit_code: 0, stdout: stdout.join(''), stderr: '' };
+    }
     const control = join(options.probeWorkspace, '.relay');
     mkdirSync(control, { recursive: true });
     let report = { status: 'done', runId: command.runId, work: { status: 'done' } };
@@ -223,7 +232,7 @@ const environment = {
     }
     // Follow the actual runtime prompt: concurrent Project runs receive private
     // result paths that differ from the state originally sent by the backend.
-    const resultFile = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
+    const resultFile = /(?:When you stop|For a control decision or required handoff), write `([^`]+)`/.exec(prompt)?.[1];
     if (!resultFile) throw new Error('E2E runtime prompt is missing its result path');
     let hostResultFile = resultFile;
     if (environment.sandboxMode === 'boxlite') {

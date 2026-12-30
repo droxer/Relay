@@ -863,9 +863,9 @@ the Reviewer slot, recovery returns `project_reviewer_required` before dispatch.
 
 New rounds record `workScope`: `{ "kind": "thread" }` for thread contributions,
 or `{ "kind": "task", "taskId": "..." }` for task executions. Recovery inherits
-the active source round's scope, including task workspace checks and required
-round verdicts on capable daemons. Missing verdicts leave the task waiting for
-a human. New messages start thread-scoped work, even inside task-linked threads.
+the active source round's scope, including task workspace checks. A successful
+turn may omit its completion report. Explicit blockers still stop work.
+New messages start thread-scoped work, even inside task-linked threads.
 Links alone never grant task execution ownership. Legacy linked threads without
 recorded scope return 409 `work_scope_required`; restart through the task run
 endpoint to establish scope. Unlinked legacy threads remain recoverable.
@@ -2078,11 +2078,14 @@ aggregate `status` and `runId`:
 }
 ```
 
-`work.status` is `done`, `continue`, or `blocked`. `done` requires evidence and
-cannot contain unresolved findings. Reports are attributed agent claims. The
-backend validates them and records `agent.completed.workResult`; an exit code
-alone does not establish work acceptance. Required failures and missing evidence
-prevent task completion. Final human acceptance remains independent.
+`work.status` is `done`, `continue`, or `blocked`. A successful turn may omit
+the control file or evidence when `optional_completion_report` is true.
+A report is a deliverable only when requested by the Task. Free-text requests
+guide the Agent. Use named Workflow outputs or a verification check to enforce
+delivery. Suggestions never require a response. Required failures, unanswered
+questions and unresolved findings still prevent completion. A reviewer can
+confirm a repair with `work.status: "done"` without an evidence narrative.
+Human acceptance remains independent.
 
 Execution completion and work outcome are separate. `session.completed` carries
 an optional `workOutcome`, projected on full threads and thread summaries:
@@ -2094,8 +2097,8 @@ the field replay as `unverified`. New execution clears the previous outcome;
 summaries may return `null` while no outcome exists.
 
 A valid `continue` report without unresolved findings can return a task to its
-existing bounded continuation queue. Missing reports and required blockers
-still need attention. A thread-only run records unfinished work for its next
+existing bounded continuation queue. Explicit blockers still need attention.
+A thread-only run records unfinished work for its next
 turn; it does not automatically become a scheduled task.
 
 A coordinator can include `work.plan`, a list of up to 16 items containing only
@@ -2819,7 +2822,7 @@ these fields. Legacy Teams omit both fields and keep their existing behavior.
 | step `maxRetries` | Integer from 0 to 3. Defaults to 0. Each additional attempt needs fresh approval if gated. |
 | step `executionMode` | Use `parallel` to join the previous stage or `review` for an independent reviewer outside the preceding stage. Omit for a sequential step. Incompatible with `repeatOnChanges` and legacy `parallelWithPrevious`. |
 | step `parallelWithPrevious` | Boolean. Set to `true` on the second step of a four-step Parallel Workflow. The first two steps use different Agents, and the fourth step has an Agent distinct from the third. The parallel group and the sequential review loop are mutually exclusive. |
-| step `acceptanceCriteria` | Optional array of up to 32 nonempty strings, each at most 2,000 characters. The Agent provides evidence against these criteria. |
+| step `acceptanceCriteria` | Optional array of up to 32 nonempty strings, each at most 2,000 characters. The Agent checks these criteria. Evidence is optional. |
 | step `kind` | Deprecated compatibility metadata (`work` or `deployment`); omitted for new steps. Steps have no predefined type. |
 | step `requiresApproval` | Boolean; defaults to `false` for every step, independently of legacy `kind` metadata. This records future per-attempt gates; W1 cannot approve or execute them. |
 
@@ -2920,10 +2923,9 @@ No client should use the legacy decision route for workflow gates.
 adapter (W2b).** Each command requires a daemon advertising both `round-result`
 and `workflow-results`. The latter guarantees the daemon forwards the verified
 `runId` with the structured report; older clients must update before dispatch.
-The agent writes the existing run-bound round-result envelope with outer
-`status: "done"`, matching `runId`, and `work: {status: "done", evidence: [...]}`.
-Evidence must describe concrete checks against the step’s acceptance criteria.
-Recorded `work.outputs` are optional unless the step declares output names.
+For a required handoff the Agent writes the run-bound result with outer
+`status: "done"`, matching `runId` and `work.status: "done"`. Completion
+evidence is optional. Omit the file on ordinary success without a handoff.
 Every frozen `expectedOutputs` name requires a nonblank value. When supplied,
 output maps contain at most 32 entries, keys at most 2,000 characters, values at most
 8,000 characters, and at most 65,536 characters combined. The normal work report
@@ -2931,12 +2933,11 @@ validation also applies. These are attributed reports, not backend verification
 of artifact correctness or satisfaction of the acceptance criteria.
 
 `workflow.step_finished` records the attempt result and advances the frozen
-index only for successful execution and a valid structured success report with
-nonempty completion evidence and any required outputs. Failed results either
-retry the same step within its allowance or block for the owner. New
-attempt results distinguish a missing report, an invalid report, a wrong run ID,
-an unfinished step, and missing completion evidence. Older events keep their
-original reason when replayed. A retry carries the previous attempt's
+index on successful execution with the required outputs, decisions and checks.
+Events with `optionalReport: true` permit missing reports and evidence.
+Older events retain their original requirements and reasons during replay.
+Failures can retry within the step allowance or block for the owner.
+A retry carries the previous attempt's
 recorded failure reason into the new step brief when one is available. Earlier
 successful results, including evidence and any recorded outputs, are included in
 every successor's assignment brief. Repeated assignees retain distinct step/attempt
@@ -2946,7 +2947,7 @@ consultation, delegation or report-reminder policy applies.
 Each step accepts optional `maxRetries`, an integer from 0 to 3. Omission means
 0. The editor initializes new steps to 1. An automatic retry requires matching
 `run.executing` and confirmed terminal evidence. Execution failures, invalid
-reports and missing required evidence, outputs or review fields are eligible.
+reports and missing required outputs or review fields are eligible.
 Questions, explicit blocks, uncertain delivery, cancellation, admission failures,
 review decisions and verification failures are ineligible. A step with a required
 check can retry automatically only after a nonzero exit before verification.

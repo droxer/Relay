@@ -4708,8 +4708,10 @@ def _pipeline_registry(
 @pytest.mark.parametrize("task_bound", [False, True])
 @pytest.mark.parametrize("report, expected, task_status", [
     ({"status": "done", "work": {"status": "done", "evidence": ["Reproduction and regression checks passed"]}}, "reported_done", "done"),
-    ({"status": "done"}, "blocked", "waiting_for_human"),
-    (None, "blocked", "waiting_for_human"),
+    ({"status": "done"}, "unverified", "done"),
+    ({"status": "done", "work": {"status": "done"}}, "unverified", "done"),
+    (None, "unverified", "done"),
+    ({"status": "continue"}, "unfinished", "assigned"),
     ({"status": "continue", "work": {"status": "continue", "note": "Implementation remains", "evidence": []}}, "unfinished", "assigned"),
     ({"status": "blocked", "work": {"status": "blocked", "note": "Need a fixture", "evidence": []}}, "blocked", "waiting_for_human"),
 ])
@@ -4722,19 +4724,15 @@ def test_single_agent_work_outcome_is_independent_of_execution(task_bound, repor
                 "taskGoal": "Resolve the failure", "assignments": [{"agent": "codex"}],
                 **({"taskId": task["id"]} if task else {}),
             })
-            # Missing work reports follow up automatically even when an
-            # overall verdict was filed. A repeated omission stops once.
-            missing_work = report is None or (report["status"] != "blocked" and "work" not in report)
-            for _turn in range(2 if missing_work else 1):
-                [command] = registry.take_commands("sbx_alice", "node_token")
-                assert command["state"].get("work_result_required") is True
-                assert ("repair_note" in command["state"]) is bool(_turn)
-                _start_run(registry, command)
-                registry.handle_event("sbx_alice", {
-                    "type": "run.completed", "commandId": command["id"], "sessionId": session["id"],
-                    "runId": command["runId"], "agent": command["agent"], "exitCode": 0,
-                    **({"roundResult": report} if report else {}),
-                }, "node_token")
+            [command] = registry.take_commands("sbx_alice", "node_token")
+            assert command["state"].get("work_result_required") is True
+            _start_run(registry, command)
+            registry.handle_event("sbx_alice", {
+                "type": "run.completed", "commandId": command["id"], "sessionId": session["id"],
+                "runId": command["runId"], "agent": command["agent"], "exitCode": 0,
+                **({"roundResult": report} if report else {}),
+            }, "node_token")
+            assert registry.take_commands("sbx_alice", "node_token") == []
             finished = sessions.get_session(session["id"])
             assert finished["status"] == "completed"
             assert finished["workOutcome"] == expected
@@ -4779,10 +4777,10 @@ def test_standalone_thread_answer_does_not_dispatch_a_second_turn(agent, streame
         finished = sessions.get_session(session["id"])
         assert finished["status"] == "completed"
         assert len(finished["agentRuns"]) == 1
-        assert finished["workOutcome"] == "blocked"
+        assert finished["workOutcome"] == "unverified"
 
 
-def test_missing_work_report_follows_up_and_finishes_without_a_user_message():
+def test_optional_suggestions_and_done_do_not_replay_a_task():
     async def flow():
         with TemporaryDirectory() as root:
             sessions, _, registry = _pipeline_registry(root, work_results=True)
@@ -4792,14 +4790,11 @@ def test_missing_work_report_follows_up_and_finishes_without_a_user_message():
             })
             [command] = registry.take_commands("sbx_alice", "node_token")
             _start_run(registry, command)
-            _complete_round_turn(registry, command, roundResult={"status": "done"})
-            assert registry.task_store.get_task(task["id"])["status"] != "waiting_for_human"
-            reminder = _take_report_reminder(registry, command)
-            _complete_round_turn(registry, reminder, roundResult={
-                "status": "done", "work": {"status": "done", "evidence": ["Regression checks passed"]},
-            })
+            _complete_round_turn(registry, command, roundResult={"status": "done"}, nextSteps=["Add benchmarks"])
             assert registry.task_store.get_task(task["id"])["status"] == "done"
-            assert sessions.get_session(session["id"])["workOutcome"] == "reported_done"
+            closed = sessions.get_session(session["id"])
+            assert closed["workOutcome"] == "unverified"
+            assert closed["nextSteps"] == ["Add benchmarks"]
             assert registry.take_commands("sbx_alice", "node_token") == []
 
     asyncio.run(flow())
@@ -5218,12 +5213,6 @@ def test_lead_repairs_a_failed_teammate_and_the_pipeline_resumes() -> None:
             assert retry["agent"] == "claude"
             assert "repair_note" not in retry["state"]
             _finish_run(registry, retry, 0)
-            # It filed no verdict, so it is asked once to file one.
-            [reminder] = registry.take_commands("sbx_alice", "node_token")
-            assert reminder["agent"] == "claude"
-            assert "round result file" in reminder["state"]["repair_note"]
-            _finish_run(registry, reminder, 0)
-
             assert registry.take_commands("sbx_alice", "node_token") == []
             assert session_store.get_session(session["id"])["status"] == "completed"
 
@@ -5652,25 +5641,6 @@ def _complete_round_turn(registry: Any, command: dict[str, Any], **extra: Any) -
     )
 
 
-def _take_report_reminder(registry: Any, command: dict[str, Any]) -> dict[str, Any]:
-    """The same step, asked once to file the report its last turn left out."""
-    [reminder] = registry.take_commands("sbx_alice", "node_token")
-    assert reminder["assignmentId"] == command["assignmentId"]
-    assert reminder["sessionId"] == command["sessionId"]
-    assert "without a complete required report" in reminder["state"]["repair_note"]
-    # The thread says why this turn exists, so it never reads as more of the
-    # answer the agent already finished.
-    registry.handle_event("sbx_alice", {
-        "type": "run.executing", "commandId": reminder["id"],
-        **({"leaseId": reminder["leaseId"]} if reminder.get("leaseId") else {}),
-        "sessionId": reminder["sessionId"], "runId": reminder["runId"], "agent": reminder["agent"],
-    }, "node_token")
-    runs ={run["id"]: run for run in registry.store.get_session(command["sessionId"])["agentRuns"]}
-    assert runs[reminder["runId"]]["followUp"] == "report_reminder"
-    assert "followUp" not in runs.get(command["runId"], {})
-    return reminder
-
-
 def test_task_admission_versions_owner_and_fences_stale_finalization() -> None:
     async def run_flow() -> None:
         from relay.persistence.events import relay_task_event
@@ -5812,7 +5782,22 @@ def test_an_unfinished_round_queues_the_task_for_another_round() -> None:
     asyncio.run(run_flow())
 
 
-def test_a_round_that_reports_no_verdict_waits_for_a_human() -> None:
+def test_a_clean_silent_turn_retires_a_previous_continuation_without_inventing_a_claim():
+    with TemporaryDirectory() as root:
+        _, tasks, registry = _round_result_registry(root)
+        task = tasks.create_task({"title": "Finish the export"})
+        tasks.record_round(task["id"], round_result={"status": "continue", "note": "Still working"},
+                           continuation_session_id="previous", round_count=1)
+        command = asyncio.run(_run_task_round(registry, ServerDaemonNodeBackend(registry), task["id"]))
+        _complete_round_turn(registry, command)
+        closed = tasks.get_task(task["id"])
+        assert closed["status"] == "done"
+        assert "lastRoundResult" not in closed
+        assert "continuationSessionId" not in closed
+        assert closed["roundCount"] == 1
+
+
+def test_success_without_a_verdict_does_not_retry_or_wait() -> None:
     async def run_flow() -> None:
         with TemporaryDirectory() as root:
             _sessions, task_store, registry = _round_result_registry(root)
@@ -5820,21 +5805,10 @@ def test_a_round_that_reports_no_verdict_waits_for_a_human() -> None:
             task = task_store.create_task({"title": "Migrate billing"})
             command = await _run_task_round(registry, backend, task["id"])
             _complete_round_turn(registry, command)
-            # The agent is asked once to decide before its human is.
-            assert task_store.get_task(task["id"])["status"] != "waiting_for_human"
-            reminder = _take_report_reminder(registry, command)
-            _complete_round_turn(registry, reminder)
             assert registry.take_commands("sbx_alice", "node_token") == []
-
-            waiting = task_store.get_task(task["id"])
-            assert waiting["status"] == "waiting_for_human"
-            assert any(
-                "did not write .relay/round-result.json" in item["message"]
-                for item in waiting["activity"]
-            )
-            # Its last message, not the gate, says what it needs.
-            assert waiting["waitingRequest"]["kind"] == "check"
-            assert waiting["waitingRequest"]["unreported"] is True
+            closed = task_store.get_task(task["id"])
+            assert closed["status"] == "done"
+            assert not closed.get("waitingRequest")
 
     asyncio.run(run_flow())
 
@@ -5848,7 +5822,7 @@ def test_a_malformed_round_result_is_ignored_rather_than_steering_the_task() -> 
             command = await _run_task_round(registry, backend, task["id"])
             malformed = {"roundResult": {"status": "whatever-i-want", "note": "trust me"}}
             _complete_round_turn(registry, command, **malformed)
-            _complete_round_turn(registry, _take_report_reminder(registry, command), **malformed)
+            assert registry.take_commands("sbx_alice", "node_token") == []
 
             assert task_store.get_task(task["id"])["status"] == "waiting_for_human"
 
@@ -9349,4 +9323,35 @@ def test_complete_work_report_survives_terminal_delivery_retry(lost_response):
             completed = [e for e in snapshot["events"] if e["type"] == "agent.completed"]
             assert len(completed) == 1
             assert completed[0]["workResult"]["evidence"] == report["work"]["evidence"]
+    asyncio.run(flow())
+
+
+@pytest.mark.parametrize("exit_code", [0, 1])
+@pytest.mark.parametrize("extra", [{}, {"work": {"status": "done"}}, {"work": {"status": "blocked", "evidence": None}}, {"work": {"status": "blocked"}}])
+def test_builder_question_stops_review_and_keeps_options(extra, exit_code):
+    async def flow():
+        with TemporaryDirectory() as root:
+            _, _, registry = _pipeline_registry(root, work_results=True)
+            task = registry.task_store.create_task({"title": "Publish", "acceptancePolicy": "automatic"})
+            session = await ServerDaemonNodeBackend(registry).run("sbx_alice", {
+                "taskGoal": "Publish", "taskId": task["id"],
+                "assignments": [
+                    {"assignmentId": "build", "agent": "codex", "mode": "action", "required": True},
+                    {"assignmentId": "review", "agent": "claude", "mode": "review", "required": True},
+                ],
+            })
+            command, = registry.take_commands("sbx_alice", "node_token")
+            _start_run(registry, command)
+            registry.handle_event("sbx_alice", {
+                "type": "run.completed", "commandId": command["id"], "sessionId": session["id"],
+                "runId": command["runId"], "agent": command["agent"], "exitCode": exit_code,
+                "roundResult": {"status": "blocked", "note": "Publish?", "options": ["Yes", "No"], **extra},
+                "nextSteps": ["Add tests"],
+            }, "node_token")
+            assert registry.take_commands("sbx_alice", "node_token") == []
+            current = registry.task_store.get_task(task["id"])
+            assert current["status"] == "waiting_for_human"
+            assert current["waitingRequest"]["inputQuestion"] == "Publish?"
+            assert current["waitingRequest"]["inputOptions"] == ["Yes", "No"]
+
     asyncio.run(flow())

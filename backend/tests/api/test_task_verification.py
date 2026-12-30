@@ -10,7 +10,7 @@ CHECK = {"commit": "a" * 40, "path": "tests/acceptance.sh"}
 
 
 @pytest.mark.parametrize("outcome", [
-    "passing_repair", "accept_task", "accept_thread", "exhausted", "infrastructure", "agent_claim_only",
+    "silent_repair", "passing_repair", "accept_task", "accept_thread", "exhausted", "infrastructure", "agent_claim_only",
 ])
 def test_required_check_owns_the_repair_and_acceptance_gate(monkeypatch, outcome):
     with unified_world(monkeypatch) as (app, client, node, _, project, payload):
@@ -30,7 +30,7 @@ def test_required_check_owns_the_repair_and_acceptance_gate(monkeypatch, outcome
         session_id = started.json()["session"]["id"]
         decision_path = f"/api/v1/threads/{session_id}/decisions"
 
-        statuses = {"passing_repair": ["failed", "passed"], "exhausted": ["failed"] * 3,
+        statuses = {"silent_repair": ["failed", "passed"], "passing_repair": ["failed", "passed"], "exhausted": ["failed"] * 3,
                     "infrastructure": ["error"], "agent_claim_only": ["error"]}.get(outcome, ["passed"])
         for index, status in enumerate(statuses):
             builder, = take(registry, node)
@@ -50,6 +50,8 @@ def test_required_check_owns_the_repair_and_acceptance_gate(monkeypatch, outcome
                 })
                 result = {"check": CHECK, "status": "error", "candidateCommit": None,
                           "output": "The Daemon Node did not report a valid verification result."}
+            elif outcome == "silent_repair":
+                event = finish(registry, node, reviewer, {}, verificationResult=result, roundResult=None)
             else:
                 event = finish(registry, node, reviewer, {}, verificationResult=result)
             registry.handle_event(node["id"], event, "token_node_here")

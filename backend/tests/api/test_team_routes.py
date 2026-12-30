@@ -2986,7 +2986,7 @@ def test_recovery_dispatches_current_user_turn(
 @pytest.mark.parametrize(
     "verdict,expected",
     [
-        (None, "waiting_for_human"),
+        (None, "done"),
         ("done", "done"),
         ("continue", "assigned"),
         ("blocked", "waiting_for_human"),
@@ -3067,11 +3067,7 @@ def test_task_recovery_preserves_round_verdict(
         )
 
     complete(command)
-    if verdict is None:
-        # A turn that filed no verdict is asked once to file it.
-        [reminder] = registry.take_commands("test_node_alice", "node_token")
-        assert reminder["assignmentId"] == command["assignmentId"]
-        complete(reminder)
+    assert registry.take_commands("test_node_alice", "node_token") == []
     updated = store.get_task(task["id"])
     assert updated["status"] == expected
     assert command["state"].get("round_result_file")
@@ -3083,7 +3079,7 @@ def test_task_recovery_preserves_round_verdict(
     assert store.get_task(task["id"]) == updated
 
 
-def _waiting_task_thread(recovery_team_thread, *, automation=False):
+def _waiting_task_thread(recovery_team_thread, *, automation=False, unreported=False):
     from relay.sessions.controller import SessionController
 
     client, _team_controller, _team_session, _team, reviewer = recovery_team_thread
@@ -3135,11 +3131,27 @@ def _waiting_task_thread(recovery_team_thread, *, automation=False):
     controller.task_id = task["id"]
     controller.complete_session(
         session["id"],
+        "A required step ended without reporting what it did." if unreported else
         "The round reported it is blocked. Which vault holds the staging key?",
+        input_request={"kind": "check", "questionId": "q_old", "unreported": True} if unreported else None,
         task_status="waiting_for_human",
         work_outcome="blocked",
     )
     return client, session, store, task
+
+
+@pytest.mark.parametrize("automation", [False, True])
+def test_owner_can_close_a_historical_report_wait_without_another_run(recovery_team_thread, automation):
+    client, session, store, task = _waiting_task_thread(
+        recovery_team_thread, automation=automation, unreported=True,
+    )
+    before = store.get_task(task["id"])
+    assert before["status"] == "waiting_for_human"
+    assert before["waitingRequest"]["unreported"] is True
+    response = client.post(f"/api/v1/threads/{session['id']}/decisions", json={"kind": "mark_done"})
+    assert response.status_code == 200, response.text
+    assert store.get_task(task["id"])["status"] == "done"
+    assert client.app.state.registry.take_commands("test_node_alice", "node_token") == []
 
 
 def test_a_waiting_task_records_what_it_is_waiting_for(recovery_team_thread):
@@ -4054,18 +4066,13 @@ def test_default_team_delegates_all_members_then_lead_reviews(monkeypatch, sourc
             assert command["logicalAgentId"] == member["id"]
             assert command["state"]["assignment_brief"].startswith(f"Implement {member['displayName']}")
             finish(command, good if member_reports or index else None)
-            if not (member_reports or index):
-                # A step that filed nothing is asked once to file it.
-                [reminder] = app.state.registry.take_commands(node_id, "node_token")
-                assert reminder["logicalAgentId"] == member["id"]
-                finish(reminder, None)
         [final] = app.state.registry.take_commands(node_id, "node_token")
         assert final["logicalAgentId"] == lead["id"]
         assert "Review every delegated contribution" in final["state"]["assignment_brief"]
         assert len(final["state"]["work_predecessor_results"]) == 3
         if not member_reports:
             assert any(
-                item["status"] == "missing"
+                item["status"] == "unverified"
                 for item in final["state"]["work_predecessor_results"].values()
             )
         if task:
@@ -4074,12 +4081,10 @@ def test_default_team_delegates_all_members_then_lead_reviews(monkeypatch, sourc
         assert app.state.registry.take_commands(node_id, "node_token") == []
         assert app.state.session_store.get_session(session_id)["status"] == "completed"
         assert app.state.session_store.get_session(session_id)["workOutcome"] == (
-            "reported_done" if member_reports else "blocked"
+            "reported_done" if member_reports else "unverified"
         )
         if task:
-            assert app.state.task_store.get_task(task["id"])["status"] == (
-                "done" if member_reports else "waiting_for_human"
-            )
+            assert app.state.task_store.get_task(task["id"])["status"] == "done"
 
 
 @pytest.mark.parametrize("new_thread", [False, True])
@@ -4155,22 +4160,12 @@ def test_team_message_defaults_to_build_review(monkeypatch, new_thread, disabled
             },
             "node_token",
         )
-        if not builder_reports:
-            # A step that filed nothing is asked once to file it.
-            [reminder] = app.state.registry.take_commands(node_id, "node_token")
-            assert reminder["logicalAgentId"] == builder["id"]
-            _mark_executing(app, node_id, reminder)
-            app.state.registry.handle_event(node_id, {
-                "type": "run.completed", "commandId": reminder["id"],
-                "sessionId": session["id"], "runId": reminder["runId"],
-                "agent": reminder["agent"], "exitCode": 0,
-            }, "node_token")
         [reviewer_command] = app.state.registry.take_commands(node_id, "node_token")
         assert reviewer_command["logicalAgentId"] == reviewer["id"]
         assert reviewer_command["state"]["team_phase"] == "review"
         if not builder_reports:
             predecessor = reviewer_command["state"]["work_predecessor_results"]
-            assert next(iter(predecessor.values()))["status"] == "missing"
+            assert next(iter(predecessor.values()))["status"] == "unverified"
             _mark_executing(app, node_id, reviewer_command)
             app.state.registry.handle_event(
                 node_id,
@@ -4185,7 +4180,7 @@ def test_team_message_defaults_to_build_review(monkeypatch, new_thread, disabled
                 },
                 "node_token",
             )
-            assert app.state.session_store.get_session(session["id"])["workOutcome"] == "blocked"
+            assert app.state.session_store.get_session(session["id"])["workOutcome"] == "unverified"
         updated = app.state.session_store.get_session(session["id"])
         assert updated["collaborationRounds"][-1]["style"] == "build_review"
 
@@ -4235,19 +4230,14 @@ def test_pipeline_continues_to_final_specialist_after_missing_member_report(monk
         [build] = app.state.registry.take_commands(node_id, "node_token")
         assert build["logicalAgentId"] == builder["id"]
         finish(build, False)
-        # A step that filed nothing is asked once to file it.
-        [reminder] = app.state.registry.take_commands(node_id, "node_token")
-        assert reminder["logicalAgentId"] == builder["id"]
-        finish(reminder, False)
         [review] = app.state.registry.take_commands(node_id, "node_token")
         assert review["logicalAgentId"] == reviewer["id"]
         assert review["state"]["work_kind"] == "review"
-        # The reminder spoke to the builder's turn only.
         assert "repair_note" not in review["state"]
-        assert any(item["status"] == "missing" for item in review["state"]["work_predecessor_results"].values())
+        assert any(item["status"] == "unverified" for item in review["state"]["work_predecessor_results"].values())
         finish(review, True)
         assert app.state.registry.take_commands(node_id, "node_token") == []
-        assert app.state.session_store.get_session(session_id)["workOutcome"] == "blocked"
+        assert app.state.session_store.get_session(session_id)["workOutcome"] == "unverified"
 
 
 def test_message_style_is_validated(monkeypatch) -> None:

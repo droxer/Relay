@@ -42,6 +42,7 @@ def workflow_review_result(result: dict[str, Any], loop: dict[str, Any]) -> dict
 
 def workflow_step_result(
     assignment: dict[str, Any], event: dict[str, Any], *, report_diagnostics: bool = True,
+    optional_report: bool = False,
 ) -> dict[str, Any]:
     def report_blocked(reason: str) -> dict[str, Any]:
         return _blocked(reason if report_diagnostics else "workflow_result_required")
@@ -65,6 +66,8 @@ def workflow_step_result(
     if event.get("type") != "run.completed" or event.get("exitCode") != 0:
         return _blocked("workflow_execution_failed")
     if report is None:
+        if optional_report:
+            return _check_outputs(assignment, event, {}, [], "")
         return report_blocked("workflow_result_missing")
     if not isinstance(report, dict):
         return report_blocked("workflow_result_invalid")
@@ -72,13 +75,15 @@ def workflow_step_result(
         return report_blocked("workflow_result_wrong_run")
     if report.get("status") in ("continue", "blocked"):
         return report_blocked("workflow_result_not_done")
+    if optional_report and report.get("status") == "done" and "work" not in report:
+        return _check_outputs(assignment, event, {}, [], "")
     work = report.get("work")
     if report.get("status") != "done" or not isinstance(work, dict):
         return report_blocked("workflow_result_invalid")
     if work.get("status") in ("continue", "blocked"):
         return report_blocked("workflow_result_not_done")
     evidence = work.get("evidence")
-    if work.get("status") == "done" and (
+    if not optional_report and work.get("status") == "done" and (
         evidence is None or isinstance(evidence, list)
         and all(isinstance(item, str) and not item.strip() for item in evidence)
     ):
@@ -86,7 +91,13 @@ def workflow_step_result(
     result = validate_work_result(work)
     if not result or result["status"] != "done" or result.get("plan") or result.get("delegation"):
         return report_blocked("workflow_result_invalid")
-    outputs = work.get("outputs", {})
+    return _check_outputs(assignment, event, work.get("outputs", {}), result["evidence"], result["note"])
+
+
+def _check_outputs(
+    assignment: dict[str, Any], event: dict[str, Any], outputs: Any, evidence: list[str], note: str,
+) -> dict[str, Any]:
+    """Named outputs and configured checks remain mandatory even without a claim."""
     if not isinstance(outputs, dict) or len(outputs) > MAX_WORKFLOW_OUTPUTS or any(
         not isinstance(key, str) or not key.strip() or len(key) > 2000
         or not isinstance(value, str) or not value.strip() or len(value) > 8000
@@ -102,8 +113,8 @@ def workflow_step_result(
         if verification["status"] != "passed":
             return {**_blocked("workflow_verification_failed"), "verificationResult": verification}
         return {"status": "succeeded", "outputs": dict(outputs), "verificationResult": verification,
-                "evidence": result["evidence"], "note": result["note"]}
-    return {"status": "succeeded", "outputs": dict(outputs), "evidence": result["evidence"], "note": result["note"]}
+                "evidence": evidence, "note": note}
+    return {"status": "succeeded", "outputs": dict(outputs), "evidence": evidence, "note": note}
 
 
 def _question(report: Any, event: dict[str, Any]) -> dict[str, Any] | None:

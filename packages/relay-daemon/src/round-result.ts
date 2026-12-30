@@ -95,6 +95,10 @@ export function evaluateRoundResult(raw: string, expectedRunId?: string): Parsed
     return { kind: "rejected", reason: "invalid_status" };
   }
   const blockedOptions = status === "blocked" ? blockedOptionsFields(options, optionEffects) : {};
+  const question = status === "blocked" && ((typeof note === "string" && note.trim()) || blockedOptions.options?.length);
+  if (!question && work !== undefined && (!work || typeof work !== "object" || Array.isArray(work))) {
+    return { kind: "rejected", reason: "malformed" };
+  }
   return {
     kind: "accepted",
     result: {

@@ -41,7 +41,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (method === "turn/start") {
     const prompt = params.input[0].text;
     firstRun = prompt.includes("First run check");
-    reportPath = prompt.match(/When you stop, write `([^`]+)` as JSON/)?.[1];
+    reportPath = prompt.match(/\[Finishing\]\s+[^\n]*?write `([^`]+)` as JSON/)?.[1];
     runId = prompt.match(/Include "runId": "([^"]+)"/)?.[1];
     send({ id, result: { turn: { id: turnId } } });
     next();

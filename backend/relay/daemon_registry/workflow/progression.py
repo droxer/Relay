@@ -27,6 +27,22 @@ def _observed_exit(event: dict[str, Any]) -> bool:
     )
 
 
+def _terminal_fields(run: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "expectedRevision": run["revision"], "terminalEvent": event,
+        "reportDiagnostics": True, "optionalReport": True,
+    }
+
+
+def _completion(run: dict[str, Any]) -> dict[str, str]:
+    succeeded = [item for item in run["attemptResults"] if item["status"] == "succeeded"]
+    supported = bool(succeeded) and all(item.get("evidence") for item in succeeded)
+    return {
+        "outcome": "Workflow completed with all required recorded outputs.",
+        "workOutcome": "reported_done" if supported else "unverified",
+    }
+
+
 class WorkflowProgressionMixin(RegistryState):
     def _finalize_workflow_step(self, request: dict[str, Any], event: dict[str, Any], claim: str) -> None:
         sid = request["sessionId"]
@@ -62,8 +78,7 @@ class WorkflowProgressionMixin(RegistryState):
                     raise ValueError("workflow_command_missing")
                 self._ensure_agent_started_for_command(request, {**command["command"], "_nodeId": request["nodeId"]})
             self._close_terminal_session_agent(event)
-            payload = {**workflow_binding(run), "expectedRevision": run["revision"],
-                       "terminalEvent": event, "reportDiagnostics": True}
+            payload = {**workflow_binding(run), **_terminal_fields(run, event)}
             payload.pop("revision")
             if request["state"].get(workflow_execution_key(event["commandId"])) and _observed_exit(event):
                 payload["observedExit"] = True
@@ -83,9 +98,7 @@ class WorkflowProgressionMixin(RegistryState):
                  "state": workflow_request_state(run, request)},
             )
             if status == "completed":
-                session = self.store.append_event(sid, relay_event("session.completed", sid, {
-                    "outcome": "Workflow completed with all required recorded outputs.", "workOutcome": "done",
-                }), hydrate_events=False)
+                session = self.store.append_event(sid, relay_event("session.completed", sid, _completion(run)), hydrate_events=False)
             sync_workflow_task(self, request, session)
             self.daemon_store.mark_cancel_commands_completed(request["nodeId"], event["commandId"])
         if run["status"] == "ready":
@@ -118,7 +131,7 @@ class WorkflowProgressionMixin(RegistryState):
             self._ensure_agent_started_for_command(request, {**command["command"], "_nodeId": request["nodeId"]})
         self._close_terminal_session_agent(event)
         session = self.store.append_event(sid, relay_event("workflow.step_finished", sid, {
-            **binding, "expectedRevision": run["revision"], "terminalEvent": event, "reportDiagnostics": True,
+            **binding, **_terminal_fields(run, event),
             # A preflight rejection also emits run.failed. Only run.executing
             # advances this assignment's delivery from queued to running.
             "observedExit": (
@@ -136,9 +149,7 @@ class WorkflowProgressionMixin(RegistryState):
             **({"assignments": run["assignments"]} if parent["assignments"] != run["assignments"] else {}),
         })
         if run["status"] == "completed":
-            session = self.store.append_event(sid, relay_event("session.completed", sid, {
-                "outcome": "Workflow completed with all required recorded outputs.", "workOutcome": "done",
-            }), hydrate_events=False)
+            session = self.store.append_event(sid, relay_event("session.completed", sid, _completion(run)), hydrate_events=False)
         sync_workflow_task(self, parent, session)
         self.daemon_store.mark_cancel_commands_completed(request["nodeId"], event["commandId"])
         if run["status"] != "completed":

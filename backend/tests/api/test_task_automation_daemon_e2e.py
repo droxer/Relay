@@ -32,6 +32,8 @@ def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, 
     h = task_daemon
     scheduler = h.scheduler()
     automation = entry != "task"
+    if entry == "schedule" or acceptance_policy == "human":
+        (h.root / "faults.json").write_text(json.dumps({"kind": "omit-completion-report"}))
     source = h.post("/tasks", {
         "title": f"{scope} {entry}", "assignedAgentId": h.agent["id"],
         **({"acceptancePolicy": acceptance_policy} if acceptance_policy else {}),
@@ -60,6 +62,10 @@ def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, 
     completed = h.settled(sid, 1)
     expected_status = "review" if acceptance_policy == "human" else "done"
     finished = eventually(lambda: (item if (item := h.ctx.task_store.get_task(task["id"]))["status"] == expected_status else None))
+    if entry == "schedule" or acceptance_policy == "human":
+        assert completed["nextSteps"] == ["Compare this edition with yesterday"]
+        assert completed["workOutcome"] == ("needs_review" if acceptance_policy == "human" else "unverified")
+        assert not finished.get("waitingRequest")
     assert finished["linkedSessionIds"] == [sid]
     assert completed.get("projectId") == (h.project["id"] if scope == "project" else None)
     assert not completed.get("teamId")
