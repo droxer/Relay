@@ -59,18 +59,22 @@ function presence(value: unknown): "online" | "offline" | null {
 
 type Body = Pick<NotificationView, "tone" | "title" | "detail" | "target" | "brief" | "diagnosticsHref">;
 
-function taskCompleted(data: Data): Body | null {
+function taskNotice(data: Data, decision = false): Body | null {
   const taskId = text(data.taskId);
   const status = data.status;
-  if (!taskId || (status !== "review" && status !== "done")) return null;
+  if (!taskId) return null;
+  if (decision) {
+    if (!text(data.projectId) || data.sourceRoutineId || !text(data.botAgentId)) return null;
+  } else if (status !== "review" && status !== "done") return null;
   const number = typeof data.number === "number" && Number.isInteger(data.number) ? data.number : undefined;
   // An occurrence of an automation is still an issue-style task: `#12`, never
   // `AUTO-12`. Only its address differs — it opens as a run of its routine.
   const ref = taskRef({ id: taskId, number });
   const title = text(data.title);
   return {
-    tone: status === "review" ? "warn" : "good",
-    title: { key: status === "review" ? "notifications.task_review" : "notifications.task_done", params: {} },
+    tone: decision || status === "review" ? "warn" : "good",
+    title: { key: decision ? "notifications.project_task_decision"
+      : status === "review" ? "notifications.task_review" : "notifications.task_done", params: {} },
     detail: title
       ? { key: "notifications.task_detail", params: { ref, title } }
       : { key: "notifications.task_detail_untitled", params: { ref } },
@@ -150,7 +154,8 @@ function computerTransport(data: Data): Body | null {
 }
 
 const READERS: Record<NotificationKind, (data: Data) => Body | null> = {
-  task_completed: taskCompleted,
+  task_completed: taskNotice,
+  project_task_decision: data => taskNotice(data, true),
   approval_requested: decisionRequested,
   question_requested: data => decisionRequested(data, true),
   permission_requested: permissionRequested,

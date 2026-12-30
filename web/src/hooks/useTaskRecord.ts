@@ -62,7 +62,8 @@ export function useTaskRecord(
     enabled: Boolean(taskId),
     placeholderData: compactList ? undefined : placeholder,
     refetchInterval: (current) => taskRecordPollIntervalMs(current.state.data?.status,
-      placeholder !== undefined && (!compactList || placeholder.isRoutine)),
+      placeholder !== undefined && (!compactList || placeholder.isRoutine),
+      Boolean(current.state.data?.supervision?.phase)),
   });
 
   const eventCount = placeholder && "eventCount" in placeholder && typeof placeholder.eventCount === "number"

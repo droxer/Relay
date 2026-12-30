@@ -1,11 +1,10 @@
 import { apiJson, privateConditionalJson, type PrivateResponseCache } from "./client.ts";
 
-/** The kinds this build knows how to render. A server may send others; the
-    inbox reads them through `notificationView`, which skips what it cannot
-    name. */
+/** Kinds with individual mute settings. The inbox also handles mandatory decisions. */
 export const NOTIFICATION_KINDS = ["task_completed", "approval_requested", "question_requested", "permission_requested", "computer_status", "computer_transport", "client_outdated"] as const;
 
-export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+// Project Bot decisions are always shown and have no preference switch.
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number] | "project_task_decision";
 
 /** One notice as the server stores it. `data` carries facts (ids, names,
     statuses), never prose, and is untrusted: parse it with

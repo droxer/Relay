@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 import test_project_manager_api as manager
 from test_relay_mcp_work import call, credential
 from test_project_work_delegation import delegation, finish
+from test_targeted_consultation_api import _started_event
 
 setup_env = manager.setup_env
 
@@ -170,3 +171,110 @@ def test_recovery_rechecks_bot_role_after_delegation_was_staged(setup_env, monke
     resumed = manager._take_command(app, node)
     assert resumed["logicalAgentId"] == requester["id"]
     assert "project_bot_task_required" in str(resumed["state"]["work_predecessor_results"])
+
+
+def start_with_bot(setup_env, *, mode="assisted", reports=("automation-report",)):
+    app, client, node, project, _, worker = setup_env
+    project = client.put(f"/api/v1/projects/{project['id']}/manager", json={
+        "expectedVersion": project["version"], "taskRecoveryMode": mode,
+        "agent": {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"},
+    }).json()["project"]
+    bot_id = project["botAgentId"]
+    manager._join(setup_env, worker)
+    register(app, node, reports=reports)
+    task = client.post("/api/v1/tasks", json={
+        "title": "Verify release", "projectId": project["id"], "assignedAgentId": worker["id"],
+    }).json()
+    assert not task.get("supervision")
+    assert client.post(f"/api/v1/tasks/{task['id']}/runs", json={}).status_code == 202
+    first = manager._take_command(app, node)
+    record = client.get(f"/api/v1/tasks/{task['id']}?view=record").json()
+    assert record["supervision"]["botAgentId"] == bot_id
+    return task, first, bot_id
+
+
+@pytest.mark.parametrize("mode,reports", [("notify", ("automation-report",)), ("assisted", ())])
+def test_supervision_does_not_require_or_offer_an_unavailable_advisor(setup_env, mode, reports):
+    app, _, node, *_ = setup_env
+    task, first, bot_id = start_with_bot(setup_env, mode=mode, reports=reports)
+    assert "proactively ask" not in first["state"]["project_brief"]
+    finish(app, node, first, {"status": "done", "evidence": ["All checks passed"]})
+    assert app.state.task_store.get_task_record(task["id"])["status"] in ("review", "done")
+
+
+@pytest.mark.parametrize("kind,needs_owner", [("question", False), ("question", True), ("blocker", True), ("blocker", False)])
+def test_task_asks_private_bot_for_help_before_yielding_to_owner(setup_env, kind, needs_owner):
+    app, client, node, _, _, worker = setup_env
+    ctx = app.state.context
+    task, first, bot_id = start_with_bot(setup_env)
+    assert bot_id in first["state"]["project_brief"]
+    assert bot_id not in {entry["agentId"] for entry in first["state"].get("delegation_candidates", [])}
+    assert "relay_task_progress" in first["state"]["task_goal"]
+    ctx.registry.handle_event(node["id"], _started_event(first), f"token_{node['id']}")
+    original = ctx.task_store.get_task_record(task["id"])["executionOwner"]
+    finish(app, node, first, {"status": "continue", "messages": [
+        {"kind": kind, **({"toAgentId": bot_id} if kind == "question" else {}),
+         "text": "The staging checks passed. What should I verify next?"},
+    ]})
+    advisor = manager._take_command(app, node)
+    ctx.registry.handle_event(node["id"], _started_event(advisor), f"token_{node['id']}")
+    assert advisor["logicalAgentId"] == bot_id
+    record = client.get(f"/api/v1/tasks/{task['id']}?view=record").json()
+    assert record["supervision"]["phase"] == "consulting"
+    assert advisor["state"]["automation_report"]
+    assert "staging checks" in advisor["state"]["task_goal"]
+    assert "Verify release" in advisor["state"]["task_goal"]
+    assert not advisor.get("connections")
+    for field in ("project_manager", "project_reader", "work_result_required", "round_result_file"):
+        assert not advisor["state"].get(field)
+    reply = "NEEDS_OWNER: Which region should we use?" if needs_owner else "Verify the rollback plan."
+    manager._complete(app, node, advisor, first["sessionId"], agent_log=json.dumps({"type": "result", "result": reply}))
+    current = ctx.task_store.get_task_record(task["id"])
+    assert current["executionOwner"] == original and current["assignedAgentId"] == worker["id"]
+    if needs_owner:
+        assert current["status"] == "waiting_for_human"
+        assert current["waitingRequest"]["inputQuestion"] == "Which region should we use?"
+        assert not ctx.registry.take_commands(node["id"], f"token_{node['id']}")
+        response = client.post(f"/api/v1/threads/{first['sessionId']}/messages", json={
+            "text": "Use the EU region.", "idempotencyKey": "region-answer",
+            **({"questionId": current["waitingRequest"]["questionId"]} if kind == "question" else {}),
+        })
+        assert response.status_code == 202, response.text
+    resumed = manager._take_command(app, node)
+    assert resumed["logicalAgentId"] == worker["id"]
+    assert resumed["sessionId"] == first["sessionId"]
+    if not needs_owner:
+        assert reply in resumed["state"]["consultation_return"]
+    ctx.registry.handle_event(node["id"], _started_event(resumed), f"token_{node['id']}")
+    finish(app, node, resumed, {"status": "done", "evidence": ["Rollback verified"]})
+    assert ctx.task_store.get_task_record(task["id"])["status"] in ("review", "done")
+    review = client.get(f"/api/v1/tasks/{task['id']}/review").json()
+    assert review["agentReportStatus"] == "done", review["reports"]
+    assert not review["unresolvedItems"]
+    assert [report["agentId"] for report in review["reports"]] == [worker["id"]]
+    assert "Typed answer" not in str(review["expectedOutputs"])
+
+
+def test_disabling_advice_before_publication_resumes_worker_without_bot(setup_env, monkeypatch):
+    app, client, node, project, _, worker = setup_env
+    task, first, bot_id = start_with_bot(setup_env)
+    registry = app.state.registry
+    store = registry.daemon_store
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "publish_command", lambda *args, **kwargs: None)
+        finish(app, node, first, {"status": "continue", "messages": [
+            {"kind": "question", "toAgentId": bot_id, "text": "How should we verify the release?"},
+        ]})
+    request = store.active_run_request_for_task(task["id"])
+    staged = store.pending_command_for_run_request(request["id"])
+    assert staged["command"]["logicalAgentId"] == bot_id
+    current = app.state.context.project_store.get_project(project["id"])
+    response = client.put(f"/api/v1/projects/{project['id']}/manager", json={
+        "expectedVersion": current["version"], "taskRecoveryMode": "notify",
+        "agent": {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"},
+    })
+    assert response.status_code == 200, response.text
+    registry.reap_stale_runs(force=True)
+    resumed = manager._take_command(app, node)
+    assert resumed["logicalAgentId"] == worker["id"]
+    assert "proactively ask" not in resumed["state"]["project_brief"]

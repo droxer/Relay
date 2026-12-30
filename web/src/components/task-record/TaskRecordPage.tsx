@@ -138,7 +138,6 @@ export function TaskRecordPage({
      the project is closed for work, which is what the actions below read. */
   const projectOf = useProjectLookup();
   const project = projectOf(task.projectId);
-  const projectName = project?.name;
   const readOnly = projectReadOnly(project);
   const statusEdits = useInlineTaskEdits({ readOnly });
   /* The band names the assignee and the timeline names assignment targets;
@@ -170,7 +169,7 @@ export function TaskRecordPage({
     runningRoutineIds,
     i18n.language,
     t,
-    task.projectId ? { id: task.projectId, name: projectName || task.projectId } : undefined,
+    project ?? (task.projectId ? { id: task.projectId, name: task.projectId } : undefined),
     assigneeName,
     {
       /* Inline controls in the record sidebar eliminate extra Edit-drawer trips

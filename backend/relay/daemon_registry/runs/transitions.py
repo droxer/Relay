@@ -193,7 +193,7 @@ class RunTransitionMixin(RegistryState):
         assignments = run_request["assignments"]
         if work_result and work_result.get("delegation") and not assignment.get("delegatedByAgentId"):
             return self._adopt_direct_delegation(run_request, controller, work_result["delegation"], next_state)
-        direct_question = _direct_consultation_question(assignment, work_result)
+        direct_question = _direct_consultation_question(assignment, work_result, next_state)
         if direct_question is not None:
             return self._adopt_direct_consultation(run_request, controller, direct_question, next_state)
         logs = next_state.get("agent_logs") or []
@@ -240,6 +240,7 @@ class RunTransitionMixin(RegistryState):
             ),
             "parentRoundId": parent.get("roundId"), "workScope": parent.get("workScope", {"kind": "thread"}),
             "humanStarted": is_human_started_round(parent), "delegation": receipt,
+            **({"taskAdvisor": parent["taskAdvisor"]} if parent.get("taskAdvisor") else {}),
             "delegationCandidates": parent.get("delegationCandidates") or [],
         }
         controller.record_collaboration_round_started(run_request["sessionId"], manifest)
@@ -284,18 +285,21 @@ class RunTransitionMixin(RegistryState):
             )
             return assignments, len(assignments), {**refused, WORK_PLAN_ERROR: state[QUESTION_REFUSAL]}
         try:
+            candidates = list(parent.get("delegationCandidates") or [])
+            if run_request.get("taskId") and parent.get("taskAdvisor"):
+                candidates.append(parent["taskAdvisor"])
             planned, receipt = compile_consultation(
                 assignments,
                 index,
                 message,
-                parent.get("delegationCandidates") or [],
+                candidates,
                 question_id=question_id,
                 question_count=question_count,
                 max_consultations=MAX_CONSULTATIONS,
             )
             if not self.logical_assignment_validator:
                 raise ValueError("Consultation requires logical agent validation.")
-            self.logical_assignment_validator(planned[index + 1])
+            self.logical_assignment_validator({**planned[index + 1], "_sessionId": run_request["sessionId"]})
         except ValueError as error:
             refused = record_question_entry(
                 state, {**base_entry, "status": "refused", "reason": str(error)[:500]}
@@ -318,6 +322,7 @@ class RunTransitionMixin(RegistryState):
             "workScope": parent.get("workScope", {"kind": "thread"}),
             "humanStarted": is_human_started_round(parent),
             "consultation": receipt,
+            **({"taskAdvisor": parent["taskAdvisor"]} if parent.get("taskAdvisor") else {}),
             "delegationCandidates": parent.get("delegationCandidates") or [],
         }
         controller.record_collaboration_round_started(run_request["sessionId"], manifest)
@@ -551,7 +556,7 @@ class RunTransitionMixin(RegistryState):
 
 
 def _direct_consultation_question(
-    assignment: dict[str, Any], work_result: Any
+    assignment: dict[str, Any], work_result: Any, state: dict[str, Any],
 ) -> dict[str, Any] | None:
     if (
         not isinstance(work_result, dict)
@@ -570,4 +575,13 @@ def _direct_consultation_question(
             and not message.get("toWorkItemId")
         ):
             return message
+    # A continuing Agent can report a blocker without knowing the Bot's ID.
+    # Never intercept a human wait, a targeted message or a repeat blocker.
+    advisor = (state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}).get("taskAdvisor")
+    if (advisor and work_result["status"] == "continue" and not state.get(QUESTION_COUNT)
+            and not state.get(QUESTION_REFUSAL)):
+        for item in work_result.get("messages") or []:
+            if (isinstance(item, dict) and item.get("kind") == "blocker" and item.get("text")
+                    and not item.get("toWorkItemId") and not item.get("toAgentId")):
+                return {"kind": "question", "toAgentId": advisor["agentId"], "text": item["text"]}
     return None

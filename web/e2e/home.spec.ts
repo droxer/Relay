@@ -948,3 +948,43 @@ test("Chinese usage stays independent while loading, switching and showing an em
   await expect(usage.locator(".home-stat-value")).toHaveText(["0", "0", "0", "0"]);
   expect(await usage.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
 });
+
+for (const width of [390, 1440]) {
+  test(`a Project Bot decision opens the blocked Task (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serve(page, "light", SET_UP, "zh-CN");
+    await page.route("**/api/v1/projects?*", route => route.fulfill({ json: {
+      projects: [{ ...projects[0], botName: "Atlas", botAgentId: "bot" }],
+    } }));
+    await page.route("**/api/v1/tasks/t-load?*", route => route.fulfill({ json: {
+      ...tasks.find(task => task.id === "t-load"), waitingOn: [], waitingOnSummaries: [],
+      supervision: { projectId: "p-billing", botAgentId: "bot" },
+    } }));
+    await page.route(/\/api\/v1\/notifications\?/, route => route.fulfill({ json: {
+      unreadCount: 1, notifications: [{
+        id: "decision", kind: "project_task_decision", createdAt: ago(2), readAt: null,
+        data: { taskId: "t-load", projectId: "p-billing", botAgentId: "bot", number: 16,
+          title: "Load-test invoice export", status: "blocked" },
+      }],
+    } }));
+    await page.goto("/home");
+    await page.locator('[data-nav="notifications"]:visible').click();
+    const link = page.locator(".notif-panel").getByRole("link", { name: /Project Bot 需要你决定下一步/ });
+    await expect(link).toContainText("#16");
+    await expect(link).toContainText("Load-test invoice export");
+    await expect(link).toHaveAttribute("href", "/tasks/t-load");
+    await link.click();
+    await expect(page).toHaveURL(/\/tasks\/t-load$/);
+    const bot = page.locator(".record-band-cell").filter({ hasText: "Project Bot" });
+    await expect(bot).toContainText("Atlas · 等待你决定");
+    let phase = "consulting";
+    await page.route("**/api/v1/tasks/t-sdk?*", route => route.fulfill({ json: {
+      ...tasks.find(task => task.id === "t-sdk"),
+      supervision: { projectId: "p-billing", botAgentId: "bot", phase },
+    } }));
+    await page.goto("/tasks/t-sdk");
+    await expect(bot).toContainText("Atlas · 协调中");
+    phase = "running";
+    await expect(bot).toContainText("Atlas · 跟进中", { timeout: 15_000 });
+  });
+}

@@ -3797,6 +3797,12 @@
     "sub": "Manage your computers, skills, and display preferences."
   },
   "record": {
+    "project_bot": "Project Bot",
+    "bot_tracking": "{{name}} · Following up",
+    "bot_coordinating": "{{name}} · Coordinating",
+    "bot_decision": "{{name}} · Waiting for your decision",
+    "bot_review": "{{name}} · Awaiting review",
+    "bot_done": "{{name}} · Completed",
     "mark_done_confirm": "Mark this task as complete? Relay will request a stop for any active work.",
     "detail_label": "Record: {{title}}",
     "record_label": "Record details",
@@ -4311,6 +4317,7 @@
     "clear_all": "Clear all",
     "dismiss": "Dismiss notification",
     "clear_failed": "Could not clear notifications. Try again.",
+    "project_task_decision": "Project Bot needs your decision",
     "task_review": "Ready for review",
     "task_done": "Task completed",
     "approval_requested": "Approval needed",

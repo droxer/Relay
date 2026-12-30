@@ -17,7 +17,7 @@ from ...collaboration.models import (
 )
 from ...core.ids import new_database_id, new_relay_id, now_iso
 from ...core.models import AGENT_NAMES
-from ...collaboration.conversation.bot_routing import bot_consultation, is_bot_turn
+from ...collaboration.conversation.bot_routing import bot_consultation, is_bot_turn, task_advice
 from ...core.project_roles import private_bot, project_bot_id, project_member_ids
 from ...core.runtime_status import executor_not_ready_message
 from ...core.task_verification import CHECK_FIELD, CHECK_STATE_KEY
@@ -323,6 +323,8 @@ class AssignmentDeliveryMixin(RegistryState):
                             and (command.get("state") or {}).get("automation_report") is True)
             refusal = self._publication_refusal(
                 project_id, agent_id, requester_id, task_id=task_id, coordinator=coordinator, consultation=consultation,
+                advising=bool(project_id and consultation and task_id and task_advice(assignment, manifest)
+                              and manifest["workScope"].get("taskId") == task_id),
                 invited_guest=bool(coordinator and agent_id not in project_member_ids(manifest["projectSnapshot"])),
             )
             pinned_bot = requester_id and is_bot_turn(assignment, manifest, requester_id=requester_id)
@@ -357,7 +359,7 @@ class AssignmentDeliveryMixin(RegistryState):
 
     def _publication_refusal(
         self, project_id: str | None, agent_id: str | None, requester_id: str | None, *, task_id: str | None,
-        coordinator: str | None = None, invited_guest: bool = False, consultation: bool = False,
+        coordinator: str | None = None, invited_guest: bool = False, consultation: bool = False, advising: bool = False,
     ) -> str | None:
         project = None
         if project_id:
@@ -368,7 +370,9 @@ class AssignmentDeliveryMixin(RegistryState):
                 return "project_bot_changed"
             if requester_id and requester_id == project.get("botAgentId") and not consultation:
                 return "project_bot_task_required"
-            if task_id and agent_id == project.get("botAgentId"):
+            if advising and (not private_bot(project, agent_id) or project.get("taskRecoveryMode") == "notify"):
+                return "project_bot_changed"
+            if task_id and agent_id == project.get("botAgentId") and not advising:
                 return "project_bot_cannot_take_tasks"
             members = project_member_ids(project)
             if (agent_id not in members and not invited_guest) or (requester_id and requester_id not in members):
@@ -377,7 +381,7 @@ class AssignmentDeliveryMixin(RegistryState):
             if not self.delegation_publication_validator or not agent_id:
                 return "Delegation requires logical agent validation."
             try:
-                bot = private_bot(project, requester_id) if consultation else None
+                bot = private_bot(project, agent_id if advising else requester_id) if consultation else None
                 self.delegation_publication_validator(requester_id, agent_id, bot)
             except ValueError as error:
                 return str(error)

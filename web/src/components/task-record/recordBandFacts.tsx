@@ -5,7 +5,7 @@ import { describeTriggers, triggersOf } from "../../lib/automationTrigger";
 import { routineState } from "../../lib/routine";
 import { taskRef } from "../../lib/taskRef";
 import { safeGitHubUrl } from "../../lib/githubImport";
-import type { RelayTaskListItem } from "../../types";
+import type { ProjectListItem, RelayTaskListItem } from "../../types";
 import { formatNextRunAt, formatNextRunDate } from "../task-board/RoutineChrome";
 import { RoutineStateBadge } from "../RoutineStateBadge";
 import { TaskStatusIcon } from "../TaskStatusIcon";
@@ -34,7 +34,8 @@ export function recordBandFacts(
   locale: string,
   t: (key: string, options?: Record<string, unknown>) => string,
   /** The project this task belongs to, when it has one and its name resolves. */
-  project?: { id: string; name: string },
+  project?: Pick<ProjectListItem, "id" | "name"> &
+    Partial<Pick<ProjectListItem, "botAgentId" | "botName" | "botAgent" | "enabled" | "archivedAt">>,
   /** The assignee's resolved display name; without it the raw user id
       would stand where a person's name belongs. */
   assigneeName?: string,
@@ -98,6 +99,19 @@ export function recordBandFacts(
     label: t("backlog.assignee"),
     value: overrides.assignee ?? (assigneeName ?? t("backlog.unassigned")),
   });
+  const watch = task.supervision;
+  if (variant === "task" && !task.sourceRoutineId && watch && project?.enabled && !project.archivedAt
+      && watch.projectId === project.id && watch.botAgentId === project.botAgentId) {
+    const name = project.botName || project.botAgent?.displayName;
+    const phase = followUpPhase(task);
+    if (name && phase) {
+      facts.push({
+        key: "project-bot",
+        label: t("record.project_bot"),
+        value: t(phase, { name }),
+      });
+    }
+  }
   facts.push({
     key: "ref",
     label: t("backlog.col_ref"),
@@ -123,6 +137,27 @@ export function recordBandFacts(
     });
   }
   return facts;
+}
+
+function followUpPhase(task: RelayTaskListItem): string | undefined {
+  switch (task.supervision?.phase) {
+    case "consulting":
+    case "prerequisites": return "record.bot_coordinating";
+    case "approval":
+    case "unconfirmed":
+    case "offline": return "record.bot_decision";
+  }
+  switch (task.status) {
+    case "assigned":
+      if (!task.executionOwner && task.dispatchOutcome?.state !== "queued") return;
+      return "record.bot_tracking";
+    case "queued":
+    case "running": return "record.bot_tracking";
+    case "blocked": return task.waitingOn?.length ? "record.bot_coordinating" : "record.bot_decision";
+    case "waiting_for_human": return "record.bot_decision";
+    case "review": return "record.bot_review";
+    case "done": return "record.bot_done";
+  }
 }
 
 function recordDate(value: string | undefined, locale: string): string {

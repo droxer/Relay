@@ -36,6 +36,11 @@ def tick(ctx):
     asyncio.run(ReportWorker(ctx).tick())
 
 
+def decisions(ctx, project):
+    return [item for item in ctx.notification_store.list_for_user(project["ownerUserId"])["notifications"]
+            if item["kind"] == "project_task_decision"]
+
+
 def test_recovery_preference(setup_env):
     _, client, _, project, *_ = setup_env
     project = bot(client, project)
@@ -67,6 +72,11 @@ def test_owner_task_recovery_and_private_updates(setup_env, mode):
     assert ctx.task_store.get_task_record(task["id"])["status"] == "blocked"
     [report] = supervision.rows(ctx, reports)
     assert report["body"]
+    [notice] = decisions(ctx, project)
+    assert notice["data"] == {
+        "taskId": task["id"], "projectId": project["id"], "botAgentId": project["botAgentId"],
+        "title": "Build", "number": task["number"], "status": "blocked",
+    }
     if mode == "notify":
         assert activity(ctx, task) == []
     else:
@@ -97,6 +107,7 @@ def test_dispatch_recovery_is_fenced_and_bounded(setup_env, change):
             "expectedVersion": project["version"], "agent": None}).is_success
     tick(ctx)
     current = ctx.task_store.get_task_record(task["id"])
+    assert len(decisions(ctx, project)) == int(change in ("edit", "downgrade"))
     if change != "none":
         assert current["status"] in ("cancelled", "blocked")
         assert not activity(ctx, task)
@@ -107,6 +118,7 @@ def test_dispatch_recovery_is_fenced_and_bounded(setup_env, change):
     tick(ctx)
     assert ctx.task_store.get_task_record(task["id"])["status"] == "blocked"
     assert [a["recoveryAction"] for a in activity(ctx, task)] == ["retry", "suggest"]
+    assert len(decisions(ctx, project)) == 1
     assert all(not row["body"] for row in supervision.rows(ctx, reports))
 
 
@@ -315,6 +327,7 @@ def test_workflow_approval_stays_with_owner(monkeypatch):
         assert ctx.task_store.get_task_record(task["id"])["status"] == "waiting_for_human"
         [suggestion] = activity(ctx, task)
         assert "approval" in suggestion["message"].lower()
+        assert not decisions(ctx, project)
 
 
 def test_supervised_retry_keeps_its_private_update(setup_env):
@@ -519,7 +532,49 @@ def test_same_lease_replay_before_delivery_is_idempotent(setup_env):
     asyncio.run(worker.process(stale))
     asyncio.run(worker.process(job))
     assert len(activity(ctx, task)) == 1
+    assert len(decisions(ctx, ctx.project_store.get_project(task["projectId"]))) == 1
     [report] = supervision.rows(ctx, reports)
     assert report["body"]
     thread = ctx.session_store.get_session(report["thread"])
     assert len([e for e in thread["events"] if e.get("reportId") == job["id"]]) == 1
+
+
+@pytest.mark.parametrize("kind", ["question", "approval", "budget", "check"])
+def test_decision_notices_are_independent_of_private_updates_and_do_not_duplicate_prompts(setup_env, kind):
+    app, client, _, project, *_ = setup_env
+    ctx = app.state.context
+    project = bot(client, project, taskUpdatesEnabled=False)
+    task = ctx.task_store.create_task({"title": "Check release", "projectId": project["id"],
+                                       "ownerUserId": project["ownerUserId"]})
+    sid = client.post(f"/api/v1/projects/{project['id']}/manager/conversation").json()["threadId"]
+    ctx.task_store.update_task(task["id"], {
+        "status": "waiting_for_human", "statusSessionId": sid,
+        "statusRequest": {"kind": kind, "questionId": "ask", "inputQuestion": "Untrusted private question"},
+    })
+    tick(ctx)
+    tick(ctx)
+    [notice] = client.get("/api/v1/notifications").json()["notifications"]
+    expected = {"question": "question_requested", "approval": "approval_requested"}.get(kind, "project_task_decision")
+    assert notice["kind"] == expected
+    assert "Untrusted" not in str(notice)
+    assert not any(row["body"] for row in supervision.rows(ctx, reports))
+    response = client.put("/api/v1/notifications/preferences", json={"mutedKinds": ["project_task_decision"]})
+    assert response.status_code == 400
+    assert client.get("/api/v1/notifications").json()["unreadCount"] == 1
+
+
+def test_notify_only_without_private_updates_escalates_only_automatic_blocks(setup_env):
+    app, client, _, project, *_ = setup_env
+    ctx = app.state.context
+    project = bot(client, project, taskRecoveryMode="notify", taskUpdatesEnabled=False)
+    task = ctx.task_store.create_task({"title": "Build", "projectId": project["id"],
+                                       "ownerUserId": project["ownerUserId"]})
+    ctx.task_store.update_task(task["id"], {"status": "blocked", "actorUserId": project["ownerUserId"]})
+    tick(ctx)
+    assert not decisions(ctx, project)
+    ctx.task_store.update_task(task["id"], {"status": "assigned"})
+    record_dispatch_failure(ctx.task_store, task, code="agent_offline", message="Offline")
+    tick(ctx)
+    assert len(decisions(ctx, project)) == 1
+    assert not activity(ctx, task)
+    assert not any(row["body"] for row in supervision.rows(ctx, reports))

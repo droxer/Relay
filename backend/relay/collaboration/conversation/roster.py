@@ -1,11 +1,39 @@
 """Distinguish a group chat, a single summary request and a structured discussion."""
 
+from collections.abc import Callable
 from typing import Any
 
 from ...core.discussion import INDEPENDENT_LIMIT, OPEN_LIMIT, RUNTIMES
+from ...core.human_waits import QUESTION_ID_PREFIX
 from ...core.project_roles import project_bot_id, project_member_ids
 from ..errors import CollaborationError
 from ..intake import _PreparedRound
+
+
+def task_reply_agents(
+    project: dict[str, Any], intent: _PreparedRound, task: dict[str, Any],
+    get_request: Callable[[str], dict[str, Any] | None],
+) -> list[str] | None:
+    """An owner decision resumes the supervised Agent. The Bot only advises."""
+    watch = task.get("supervision") or {}
+    worker = task.get("assignedAgentId")
+    crew = project_member_ids(project)
+    bot = project_bot_id(project)
+    if (worker and intent.purpose == "accomplish" and watch.get("projectId") == project["id"]
+            and watch.get("botAgentId") == bot and worker in crew and worker != bot):
+        return [worker]
+
+    # Return an outside Agent’s question to the original speakers. Other
+    # Project rounds keep the room rule.
+    prefix = f"{QUESTION_ID_PREFIX}_"
+    if not intent.question_id or not intent.question_id.startswith(prefix):
+        return None
+    request = get_request(intent.question_id[len(prefix):])
+    agent_ids = list(dict.fromkeys(
+        item["agentId"] for item in (request or {}).get("assignments") or []
+        if isinstance(item, dict) and isinstance(item.get("agentId"), str)
+    ))
+    return agent_ids if any(agent_id not in crew for agent_id in agent_ids) else None
 
 
 def discussion_config(

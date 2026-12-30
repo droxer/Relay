@@ -394,8 +394,9 @@ in another Project. The bot participates in Project Conversations, including
 direct mentions and group discussions. It never takes Tasks, runs Automations
 or performs Workflow steps. It coordinates the roster, explains progress and
 priorities, manages Project Tasks and Automations, and can start or stop Task
-execution. It coordinates execution through Tasks. It can consult Agents for
-answers and cannot initiate Direct Delegation. The Project Bot can stage batch Task proposals. The
+execution. It coordinates execution through Tasks. It can consult Agents and
+answer an executing Agent’s question in a tool-free turn. It cannot initiate
+Direct Delegation. The Project Bot can stage batch Task proposals. The
 owner applies proposals, accepts work and reconciles executions. Other enabled
 Project Agents can read Project records, create Tasks, and edit or delete the
 Tasks they created through Relay MCP. Relay records the creating Agent on the
@@ -608,8 +609,9 @@ completed discussion in the same Thread. Task review can show the source
 discussion alongside the separate evidence from execution.
 
 **Task supervision**:
-The Project Bot follows a Task it created, proposed for owner approval
-or started. It can request a milestone from the active Agent, review
+A private Project Bot automatically follows ordinary Project Tasks during
+execution, whoever created or started them. It also follows Tasks it created
+or proposed when applied. It can request a milestone from the active Agent, review
 results and identify affected dependents. The subscription belongs to
 the current bot within one Project and grants no execution authority.
 
@@ -617,8 +619,13 @@ the current bot within one Project and grants no execution authority.
 How a private Project Bot responds to a failed Task or Workflow step,
 including work started by the owner. Assisted recovery records guidance
 in Task history. Autonomous recovery also permits one eligible retry per
-Task. Notify only leaves reporting to Task updates. Automations have
-separate failure handling.
+Task. Notify only skips intervention. Automations have separate failure
+handling.
+
+**Project Task decision**:
+An in-app notice to the owner when the Project Bot cannot resolve a Task
+blocker. It opens the Task. A pending approval, permission request or
+question takes precedence. This notice is independent of private Task updates.
 
 **Milestone**:
 A short progress report from a Task’s executing Agent to its supervising

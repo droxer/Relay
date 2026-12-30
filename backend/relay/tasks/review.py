@@ -6,6 +6,7 @@ import hashlib
 import json
 from typing import Any
 
+from ..collaboration.conversation.bot_routing import task_advice_turns
 from ..core.workspace_artifacts import artifact_index_item, is_thread_record_artifact
 from ..core.task_verification import CHECK_FIELD, CHECK_REVISION_FIELD, RESULT_FIELD
 from .flow import task_acceptance_policy
@@ -117,6 +118,9 @@ def build_review_brief(
             }
             if not is_latest:
                 superseded_runs.append(run)
+    # Retain artifacts produced before asking for help. Review the resumed work.
+    advice = task_advice_turns(manifest or {})
+    latest = {key: run for key, run in latest.items() if key not in advice}
     reports = [_report(run) for run in latest.values()]
     run_ids = {run["id"] for run in runs}
     artifacts = [
@@ -124,7 +128,8 @@ def build_review_brief(
         if (item.get("agentRunId") in run_ids or legacy)
         and not is_thread_record_artifact(source, item)
     ]
-    work_items = (manifest or {}).get("workGraph", {}).get("items", [])
+    work_items = [item for item in (manifest or {}).get("workGraph", {}).get("items", [])
+                  if item.get("assignmentId") not in advice]
     criteria = list(dict.fromkeys(
         text for item in work_items
         for text in item.get("acceptanceCriteria", [])

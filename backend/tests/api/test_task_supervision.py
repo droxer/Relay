@@ -220,6 +220,8 @@ def test_stalled_execution_escalates_once_and_does_not_retry(setup_env):
     due(ctx)
     [watch] = rows(ctx, supervision)
     assert watch["phase"] == "unconfirmed" and watch["question"] is None
+    [notice] = setup_env[1].get("/api/v1/notifications").json()["notifications"]
+    assert notice["kind"] == "project_task_decision" and notice["data"]["taskId"] == task["id"]
     [job] = rows(ctx, reports)
     assert job["kind"] == "delayed"
     assert not ctx.daemon_store.active_run_request_for_task(task["id"])
@@ -321,3 +323,49 @@ def test_done_update_rechecks_dependents_after_summary_generation(setup_env):
     assert "Release preparation complete." in report["body"]
     assert "No execution report" in report["body"]
     assert "decide whether to start" not in report["body"]
+
+
+@pytest.mark.parametrize("updates", [False, True])
+def test_owner_task_reports_review_and_completion_to_private_bot(setup_env, updates):
+    app, owner, _, project, *_ = setup_env
+    ctx = app.state.context
+    project = owner.put(f"/api/v1/projects/{project['id']}/manager", json={
+        "expectedVersion": project["version"], "taskUpdatesEnabled": updates,
+        "agent": {"displayName": "Atlas", "executorKind": "codex", "defaultRole": "planner"},
+    }).json()["project"]
+    task = owner.post("/api/v1/tasks", json={"title": "Ship", "projectId": project["id"]}).json()
+    key = task["id"]
+    assert not rows(ctx, supervision)
+    for status in ("review", "done"):
+        for _ in range(2):
+            ctx.task_store.append_event(key, relay_task_event("task.status", key, {"status": status}))
+            asyncio.run(ReportWorker(ctx).tick())
+        [watch] = rows(ctx, supervision)
+        assert watch["bot"] == project["botAgentId"] and watch["phase"] == status
+        assert "Verification" in watch["advice"]
+    saved = ctx.task_store.get_task(key)
+    assert not saved.get("createdByAgentId")
+    assert materialize_task_events(saved["events"])["supervision"]["id"] == watch["subscription"]
+    assert len([e for e in saved["events"] if e["type"] == "task.supervision_started"]) == 1
+    assert sorted(job["kind"] for job in rows(ctx, reports)) == (["done", "review"] if updates else [])
+
+
+def test_owner_execution_gets_milestone_requests_and_reports_result(setup_env):
+    ctx, project, _ = private_task(setup_env)
+    task = ctx.task_store.create_task({"title": "Build", "projectId": project["id"],
+                                       "ownerUserId": project["ownerUserId"]})
+    key = task["id"]
+    claim = ctx.task_store.append_event(key, relay_task_event("task.execution.claimed", key, {
+        "requestId": "owner-request", "expectedRevision": 0,
+    }))
+    watch = next(row for row in rows(ctx, supervision) if row["task"] == key)
+    assert watch["bot"] == project["botAgentId"] and watch["revision"] == 1
+    assert watch["phase"] == "reserved"
+    ctx.task_store.append_events(key, [
+        relay_task_event("task.round", key, {"roundResult": {"status": "done", "note": "All checks passed"}}),
+        relay_task_event("task.status", key, {"status": "done"}),
+    ], execution_owner=claim["executionOwner"])
+    reconcile(ctx)
+    watch = next(row for row in rows(ctx, supervision) if row["task"] == key)
+    assert watch["phase"] == "done" and "All checks passed" in watch["advice"]
+    assert "Verification has not been recorded" in watch["advice"]

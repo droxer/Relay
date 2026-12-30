@@ -7,7 +7,9 @@ from sqlalchemy import select, update
 
 from ...automations.reporting import clean
 from ...core.user_preferences import UserLanguage
+from ...notifications.rules import project_task_decision_rows
 from ...persistence.engine import store_transaction
+from ...persistence.notification.store import insert_notification_rows
 from ...persistence.reporting.outbox import enqueue, notice_only, task_update_enabled, task_update_kind
 from ...persistence.reporting.supervision import CHECK_SECONDS, WATCH, current
 from ...persistence.tables.reports import supervision as inbox
@@ -114,7 +116,14 @@ def review(ctx: Any, task: dict[str, Any], *, language: UserLanguage = "en") -> 
 
 def assess(ctx: Any, task: dict[str, Any], watch: dict[str, Any]) -> tuple[str, str, str | None]:
     if task["status"] not in WATCH:
-        return task["status"], review(ctx, task), None
+        advice = review(ctx, task)
+        if (task["status"] in ("done", "review") and task.get("executionOwner")
+                and task.get("lastRoundExecutionOwner") == task["executionOwner"]):
+            # Keep the Agent's account separate from Relay's verification findings.
+            report = clean((task.get("lastRoundResult") or {}).get("note"), 500)
+            if report:
+                advice = f"{advice} Agent report: {report}"
+        return task["status"], advice, None
     if watch["phase"] in ("milestone", "round"):
         note = (task.get("milestone") or {}).get("summary") if watch["phase"] == "milestone" else (
             task.get("lastRoundResult") or {}).get("note")
@@ -126,7 +135,7 @@ def assess(ctx: Any, task: dict[str, Any], watch: dict[str, Any]) -> tuple[str, 
         if task["status"] == "running" or watch["phase"] == "reserved":
             return "unconfirmed", "Check execution ownership before attempting recovery.", None
         code = (task.get("dispatchOutcome") or {}).get("code")
-        if code == "agent_offline":
+        if code in ("agent_offline", "project_computer_offline"):
             return "offline", "Check the assigned Computer before retrying or reassigning.", None
         return "queued", "Waiting for scheduling or available capacity.", None
     owner = task.get("executionOwner") or {}
@@ -184,6 +193,8 @@ def reconcile(ctx: Any) -> None:
                 if not conn.execute(update(inbox).where(fence).values(
                         phase=phase, due=due, advice=advice, question=question)).rowcount:
                     continue
+                if phase != watch["phase"] and phase in ("offline", "unconfirmed") and project.get("botAgent"):
+                    insert_notification_rows(conn, project_task_decision_rows(task, watch["bot"], watch["sequence"]))
                 # Ordinary terminal transitions already have a private report.
                 kind = watch["phase"] if phase == "tracking" else "delayed"
                 if (phase != watch["phase"] and phase in ("tracking", "offline", "unconfirmed", "approval", "awaiting_progress")

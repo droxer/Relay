@@ -3,8 +3,18 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from ..core.daemon_capabilities import has_capability
+from ..core.discussion import REPORT_RUNTIMES, RUNTIMES
 from ..core.daemon_records import runtime_run_capacity
 from ..core.models import AGENT_NAMES, AGENT_ROLES
+
+
+def tool_free_runtimes(sandbox: dict[str, Any], *, discussion: bool) -> tuple[str, ...]:
+    if not has_capability(sandbox, "automation-report"):
+        return ()
+    if discussion and has_capability(sandbox, "extended-discussion"):
+        return RUNTIMES
+    return REPORT_RUNTIMES
 
 
 def normalize_agent_role_map(value: Any) -> dict[str, str]:

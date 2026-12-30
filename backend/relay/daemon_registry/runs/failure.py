@@ -114,6 +114,8 @@ class RunFailureMixin(RegistryState):
                 assignment["assignmentId"]: {"status": "blocked", "evidence": [], "note": outcome},
             }
             manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+            if (manifest.get("taskAdvisor") or {}).get("agentId") == assignment["agentId"]:
+                manifest = {key: value for key, value in manifest.items() if key != "taskAdvisor"}
             state[COLLABORATION_MANIFEST_STATE_KEY] = {
                 **manifest,
                 "delegationCandidates": [

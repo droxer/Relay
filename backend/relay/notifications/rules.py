@@ -14,12 +14,14 @@ from typing import Any
 from ..core.computer_identity import computer_id
 
 TASK_COMPLETED = "task_completed"
+PROJECT_TASK_DECISION = "project_task_decision"
 APPROVAL_REQUESTED = "approval_requested"
 QUESTION_REQUESTED = "question_requested"
 COMPUTER_STATUS = "computer_status"
 COMPUTER_TRANSPORT = "computer_transport"
 CLIENT_OUTDATED = "client_outdated"
 PERMISSION_REQUESTED = "permission_requested"
+# Kinds that the owner can mute. Project decisions always remain in the inbox.
 NOTIFICATION_KINDS: tuple[str, ...] = (
     TASK_COMPLETED, APPROVAL_REQUESTED, QUESTION_REQUESTED, PERMISSION_REQUESTED, COMPUTER_STATUS, CLIENT_OUTDATED, COMPUTER_TRANSPORT,
 )
@@ -103,7 +105,19 @@ def _new_decision_wait(
     before: dict[str, Any] | None, after: dict[str, Any],
 ) -> dict[str, Any] | None:
     """A newly opened decision, identified by the question an answer names."""
-    if before is None or after.get("deletedAt") or after.get("isRoutine"):
+    wait = _decision_wait(after)
+    if not wait or before is None:
+        return None
+    if (
+        before.get("status") == "waiting_for_human"
+        and (before.get("waitingRequest") or {}).get("questionId") == wait["questionId"]
+    ):
+        return None
+    return wait
+
+
+def _decision_wait(after: dict[str, Any]) -> dict[str, Any] | None:
+    if after.get("deletedAt") or after.get("isRoutine"):
         return None
     wait = after.get("waitingRequest") or {}
     if (
@@ -113,12 +127,28 @@ def _new_decision_wait(
         or not after.get("waitingSessionId")
     ):
         return None
-    if (
-        before.get("status") == "waiting_for_human"
-        and (before.get("waitingRequest") or {}).get("questionId") == wait["questionId"]
-    ):
-        return None
     return wait
+
+
+def project_task_decision_rows(
+    task: dict[str, Any], bot_id: str, sequence: int, *, session: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """One owner notice per unresolved checkpoint, unless another prompt already covers it."""
+    if _decision_wait(task):
+        return []
+    if session and (session.get("permissionRequests") or workflow_decision_rows(session)):
+        return []
+    wait = task.get("waitingRequest") or {}
+    key = wait.get("questionId") or sequence
+    return [{
+        "user_id": task["ownerUserId"], "kind": PROJECT_TASK_DECISION,
+        "dedupeKey": f'{task["id"]}/{key}',
+        "data": {
+            "projectId": task["projectId"], "botAgentId": bot_id, "taskId": task["id"],
+            "title": task.get("title") or "", "status": task["status"],
+            **({"number": task["number"]} if task.get("number") is not None else {}),
+        },
+    }]
 
 
 def workflow_decision_rows(session: dict[str, Any]) -> list[dict[str, Any]]:

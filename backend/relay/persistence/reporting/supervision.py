@@ -2,12 +2,13 @@
 import time
 from typing import Any
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import ColumnElement, Text, cast, delete, func, insert, literal, select, update
 
-from ...core.project_roles import project_bot_id
+from ...core.project_roles import private_bot, project_bot_id
 from ...core.run_request_ids import idempotent_run_request_id
 from ..engine import store_transaction
 from ..events import relay_task_event
+from ..tables.daemon import active_run_request, run_requests
 from ..tables.projects import projects
 from ..tables.reports import supervision
 
@@ -21,26 +22,54 @@ def subscription(task: dict[str, Any], bot: str, reason: str) -> dict[str, Any]:
     })
 
 
+def _starts_tracking(task: dict[str, Any], events: list[dict[str, Any]]) -> bool:
+    """Catch direct closeouts and already running work without subscribing idle Backlog Tasks."""
+    if any(e["type"] in ("task.deleted", "task.project_set", "task.supervision_started") for e in events):
+        return False
+    for event in events:
+        if (event["type"] == "task.dispatch_outcome" and task["status"] in ("assigned", "queued")
+                and event["outcome"]["state"] == "queued"):
+            return True
+        if event["type"] != "task.status" or event["status"] == task["status"]:
+            continue
+        if event["status"] in ("running", "review", "done", "failed", "waiting_for_human"):
+            return True
+        if event["status"] == "blocked" and (event.get("attention") or {}).get("source") in ("dispatch", "execution"):
+            return True
+    return False
+
+
 def admission(conn: Any, task: dict[str, Any], events: list[dict[str, Any]], *, creating: bool = False) -> list[dict[str, Any]]:
-    """Only activate a start request when its exact dispatch claim wins admission."""
-    if not task.get("projectId") or task.get("isRoutine") or task.get("sourceRoutineId"):
+    """Subscribe private Project work without attributing its creation or start to the bot."""
+    if not task.get("projectId") or task.get("isRoutine") or task.get("sourceRoutineId") or task.get("deletedAt"):
         return events
+    claimed = events[0]["type"] == "task.execution.claimed"
+    reason = "project"
+    expected = None
     if creating:
-        bot = task.get("createdByAgentId")
-    else:
-        pending = task.get("supervisionRequest")
-        if (not pending or pending["claimId"] != (task.get("dispatchClaim") or {}).get("id")
-                or events[0]["type"] != "task.execution.claimed"
+        expected = task.get("createdByAgentId")
+        if not expected:
+            return events
+        reason = "created"
+    elif claimed and (pending := task.get("supervisionRequest")):
+        # A deferred bot start still requires its exact dispatch claim.
+        if (pending["claimId"] != (task.get("dispatchClaim") or {}).get("id")
                 or events[0]["requestId"] != idempotent_run_request_id(pending["claimId"])):
             return events
-        bot = pending["botAgentId"]
-    if not bot:
+        expected = pending["botAgentId"]
+        reason = "started"
+    elif not claimed and (task.get("supervision") or not _starts_tracking(task, events)):
         return events
     project = conn.scalar(select(projects.c.snapshot).where(projects.c.id == task["projectId"]))
-    if (not project or project_bot_id(project) != bot or project.get("ownerUserId") != task.get("ownerUserId")
+    if (not project or project.get("ownerUserId") != task.get("ownerUserId")
             or project.get("archivedAt") or not project.get("enabled", True)):
         return events
-    return [*events, subscription(task, bot, "created" if creating else "started")]
+    bot = project_bot_id(project)
+    if not bot or (expected and bot != expected):
+        return events
+    if reason == "project" and (not private_bot(project, bot) or current(conn, task, project)):
+        return events
+    return [*events, subscription(task, bot, reason)]
 
 
 def apply_subscription(task: dict[str, Any], event: dict[str, Any]) -> None:
@@ -120,6 +149,34 @@ def current(conn: Any, task: dict[str, Any], project: dict[str, Any], *, lock: b
     )
     row = conn.execute(query.with_for_update() if lock else query).mappings().first()
     return dict(row) if row else None
+
+
+def record_phase(engine: Any, task: dict[str, Any]) -> str | None:
+    """Return only the checkpoint and whether the Bot is answering in this execution."""
+    sub = task["supervision"]
+    owner = task.get("executionOwner") or {}
+    watch = supervision.c
+    run = run_requests.c
+    with store_transaction(engine) as conn:
+        # Extract only the current Agent ID, never the command, logs or request state.
+        speaker: ColumnElement[str]
+        if conn.dialect.name == "postgresql":
+            speaker = run.assignments.op("->")(run.current_index).op("->>", return_type=Text())(literal("agentId"))
+        else:
+            path = literal("$[") + cast(run.current_index, Text) + literal("].agentId")
+            speaker = func.json_extract(run.assignments, path)
+        advising = select(run.id).where(
+            run.task_id == task["id"], run.id == owner.get("requestId"), active_run_request,
+            run.current_index >= 0, speaker == sub["botAgentId"],
+        ).exists()
+        row = conn.execute(select(watch.phase, advising).where(
+            watch.task == task["id"], watch.project == task["projectId"], watch.bot == sub["botAgentId"],
+            watch.owner == task["ownerUserId"], watch.subscription == sub["id"],
+            watch.revision == owner.get("revision", 0),
+        )).first()
+    if not row:
+        return None
+    return "consulting" if row[1] else row[0]
 
 
 def summaries(engine: Any, project: dict[str, Any], tasks: list[dict[str, Any]]) -> dict[str, Any]:

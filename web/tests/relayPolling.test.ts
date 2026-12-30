@@ -62,6 +62,7 @@ describe("relay polling budget", () => {
     assert.equal(taskRecordPollIntervalMs("blocked", false), RELAY_POLL_INTERVALS_MS.settledTaskRecord);
     assert.equal(taskRecordPollIntervalMs("done", true), false);
     assert.equal(taskRecordPollIntervalMs("running", false), RELAY_POLL_INTERVALS_MS.tasks);
+    assert.equal(taskRecordPollIntervalMs("running", true, true), RELAY_POLL_INTERVALS_MS.tasks);
   });
 
   it("watches workspace status while a note shows or the task can still run", () => {

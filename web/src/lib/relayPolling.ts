@@ -80,9 +80,12 @@ export function isSettledTaskStatus(status: TaskStatus | undefined): boolean {
 /**
  * The polled list row is the change signal for an open Task record. Records
  * outside the list own their polling, slowing down once they settle.
+ * A supervised execution can change speaker without changing the list row.
  */
-export function taskRecordPollIntervalMs(status: TaskStatus | undefined, hasListRow: boolean): number | false {
-  if (hasListRow) return false;
+export function taskRecordPollIntervalMs(
+  status: TaskStatus | undefined, hasListRow: boolean, hasSupervisionPhase = false,
+): number | false {
+  if (hasListRow && !hasSupervisionPhase) return false;
   return isSettledTaskStatus(status) ? RELAY_POLL_INTERVALS_MS.settledTaskRecord : RELAY_POLL_INTERVALS_MS.tasks;
 }
 

@@ -3707,6 +3707,12 @@
     "sub": "管理电脑、技能和显示偏好。"
   },
   "record": {
+    "project_bot": "Project Bot",
+    "bot_tracking": "{{name}} · 跟进中",
+    "bot_coordinating": "{{name}} · 协调中",
+    "bot_decision": "{{name}} · 等待你决定",
+    "bot_review": "{{name}} · 待验收",
+    "bot_done": "{{name}} · 已完成",
     "mark_done_confirm": "将此任务标记为已完成？Relay 会请求停止正在进行的工作。",
     "detail_label": "记录：{{title}}",
     "record_label": "记录详情",
@@ -4211,6 +4217,7 @@
     "clear_all": "全部清除",
     "dismiss": "移除通知",
     "clear_failed": "无法清除通知。请重试。",
+    "project_task_decision": "Project Bot 需要你决定下一步",
     "task_review": "待验收",
     "task_done": "任务已完成",
     "approval_requested": "需要审批",

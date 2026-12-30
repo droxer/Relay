@@ -26,8 +26,9 @@ export type RelayTask = CoreTask & {
   attachments?: TaskAttachment[];
   hasCompletedOccurrence?: boolean;
   verificationCheck?: TaskVerificationCheck;
+  supervision?: { botAgentId: string; projectId: string; phase?: string };
 };
-export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "attachments" | "hasCompletedOccurrence" | "verificationCheck">;
+export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "attachments" | "hasCompletedOccurrence" | "verificationCheck" | "supervision">;
 
 export type TaskLiveStatus =
   | "ok"
