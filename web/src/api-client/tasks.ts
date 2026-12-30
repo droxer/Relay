@@ -103,6 +103,14 @@ export function createTask(input: CreateTaskInput): Promise<RelayTask> {
   });
 }
 
+export function createAndStartTask(input: CreateTaskInput): Promise<StartTaskResponse> {
+  const { collaborationStyle, ...fields } = input;
+  return apiJson<StartTaskResponse>("/tasks/runs", {
+    method: "POST",
+    body: { ...fields, ...(collaborationStyle ? { collaborationStyle } : {}) },
+  });
+}
+
 /** One task or routine, by id. The list poll carries most records already,
  *  but a deep link to a record arrives before the list resolves — and an
  *  occurrence may sit outside whatever the list is showing. */

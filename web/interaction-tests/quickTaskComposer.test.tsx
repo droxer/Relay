@@ -12,7 +12,7 @@ import type { CurrentUser, DaemonNodeMonitorRecord, ProjectListItem, UserAgent }
 const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
   createTask: vi.fn(),
-  startTask: vi.fn(),
+  createAndStartTask: vi.fn(),
   uploadTaskAttachment: vi.fn(),
   listDaemonNodes: vi.fn(),
   listConnections: vi.fn(),
@@ -60,7 +60,7 @@ vi.mock("../src/api", async (importOriginal) => {
 });
 
 vi.mock("../src/api-client/tasks", () => ({
-  startTask: (...args: unknown[]) => mocks.startTask(...args),
+  createAndStartTask: (...args: unknown[]) => mocks.createAndStartTask(...args),
   uploadTaskAttachment: (...args: unknown[]) => mocks.uploadTaskAttachment(...args),
   taskAttachmentUrl: () => "/attachment",
 }));
@@ -404,35 +404,43 @@ describe("QuickTaskComposer", () => {
     expect(titleInput.value).toBe("Keep me");
   });
 
-  it("creates and starts task when assignee is selected, navigating to thread session", async () => {
-    mocks.createTask.mockResolvedValue({
-      id: "task_9",
-      number: 9,
+  it("creates and starts task in one request with visible loading state, navigating to thread session", async () => {
+    let resolveRequest: ((value: unknown) => void) | undefined;
+    mocks.createAndStartTask.mockImplementation(
+      () => new Promise((resolve) => {
+        resolveRequest = resolve;
+      }),
+    );
+    const { onSelectThread } = renderComposer();
+
+    const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: "Run now" } });
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_start" }));
+
+    // While in-flight, the start button stays mounted in loading state and the draft remains visible.
+    const startingBtn = await screen.findByRole("button", { name: "quick_task.starting" });
+    expect(startingBtn).toHaveProperty("disabled", true);
+    expect(screen.getByText("quick_task.starting_status")).toBeTruthy();
+    expect(titleInput.value).toBe("Run now");
+    expect(mocks.createAndStartTask).toHaveBeenCalledWith(expect.objectContaining({
       title: "Run now",
       assignedAgentId: "agent_a",
-    });
-    mocks.startTask.mockResolvedValue({
+    }));
+    expect(mocks.createTask).not.toHaveBeenCalled();
+
+    resolveRequest?.({
       task: { id: "task_9", number: 9, status: "running" },
       session: { id: "sess_9" },
       dispatch: { state: "started" },
     });
-    const { onSelectThread } = renderComposer();
 
-    fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "Run now" } });
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
-    fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_start" }));
-
-    await waitFor(() => expect(mocks.startTask).toHaveBeenCalledWith("task_9", expect.objectContaining({
-      taskId: "task_9",
-      assignments: [{ agentId: "agent_a" }],
-    })));
     await waitFor(() => expect(onSelectThread).toHaveBeenCalledWith("sess_9"));
   });
 
   it("queues on a paused project computer even if another computer accepts work", async () => {
-    mocks.createTask.mockResolvedValue({ id: "task_q", number: 11, assignedAgentId: AGENT_A.id });
-    mocks.startTask.mockResolvedValue({
-      task: { id: "task_q", status: "assigned" },
+    mocks.createAndStartTask.mockResolvedValue({
+      task: { id: "task_q", number: 11, status: "assigned" },
       dispatch: { state: "queued", code: "node_not_accepting_commands" },
     });
     const { onOpenTaskRecord, onSelectThread } = renderComposer({
@@ -444,20 +452,14 @@ describe("QuickTaskComposer", () => {
     fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
     fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_queue" }));
     await waitFor(() => expect(onOpenTaskRecord).toHaveBeenCalledWith({ taskId: "task_q" }));
-    expect(mocks.createTask).toHaveBeenCalledTimes(1);
-    expect(mocks.startTask).toHaveBeenCalledTimes(1);
+    expect(mocks.createAndStartTask).toHaveBeenCalledTimes(1);
+    expect(mocks.createTask).not.toHaveBeenCalled();
     expect(mocks.announce).toHaveBeenCalledWith({ tone: "info", message: "recovery.command_wait.body" });
     expect(onSelectThread).not.toHaveBeenCalled();
   });
 
   it("clears form and shows warning toast on partial failure (created but start rejected)", async () => {
-    mocks.createTask.mockResolvedValue({
-      id: "task_10",
-      number: 10,
-      title: "Start fails",
-      assignedAgentId: "agent_a",
-    });
-    mocks.startTask.mockResolvedValue({
+    mocks.createAndStartTask.mockResolvedValue({
       task: { id: "task_10", number: 10, status: "assigned" },
       dispatch: { state: "rejected", message: "Computer offline" },
     });
@@ -474,6 +476,21 @@ describe("QuickTaskComposer", () => {
     expect(call.tone).toBe("warn");
     call.action.onClick();
     expect(onOpenTaskRecord).toHaveBeenCalledWith({ taskId: "task_10" });
+  });
+
+  it("triggers task tab prefetch intent on pointer enter and focus", () => {
+    const onTaskTabIntent = vi.fn();
+    render(
+      <Tabs defaultValue="chat">
+        <LandingModeTabs onTaskTabIntent={onTaskTabIntent} />
+        <TabsContent value="chat">chat</TabsContent>
+        <TabsContent value="task">task</TabsContent>
+      </Tabs>,
+    );
+    const taskTab = screen.getByRole("tab", { name: "quick_task.mode_task" });
+    fireEvent.pointerEnter(taskTab);
+    fireEvent.focus(taskTab);
+    expect(onTaskTabIntent).toHaveBeenCalledTimes(2);
   });
 
   it("resets incompatible agent and announces status when project scope changes", () => {
@@ -763,7 +780,7 @@ describe("QuickTaskComposer", () => {
 
     fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "With GitHub" } });
     fireEvent.click(screen.getByRole("button", { name: "quick_task.add_connection" }));
-    fireEvent.click(screen.getByRole("button", { name: "attach-github-grant" }));
+    fireEvent.click(await screen.findByRole("button", { name: "attach-github-grant" }));
 
     // Switch to NODE_B (no service-connections capability) -> blocks submit.
     rerender(

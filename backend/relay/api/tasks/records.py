@@ -179,20 +179,21 @@ def list_tasks(request: Request, ctx: AppContextDep) -> dict[str, Any] | Respons
     return read_task_directory(request, ctx, actor["userId"], read, include_flow=True)
 
 
-@router.post("/tasks", status_code=201, openapi_extra=openapi_body(TaskCreateBody))
-def create_task(
-    request: Request, ctx: AppContextDep, *, _request_body: TaskCreateBodyDep
+def create_task_for_actor(
+    request: Request,
+    ctx: AppContext,
+    actor: Actor,
+    request_body: TaskCreateBody,
 ) -> dict[str, Any]:
-    actor = request_actor(request, ctx.auth_store)
-    title = _request_body.task_title()
+    title = request_body.task_title()
     if not title:
         raise HTTPException(400, "title is required.")
-    body = _request_body.as_dict()
+    body = request_body.as_dict()
     owner = owner_user_id_for_create(actor, body)
     if CHECK_FIELD in body:
         require_task_verification_owner(request, ctx.auth_store, owner)
     assignee = assignee_user_id_for_task(actor, body, owner)
-    project_id = _request_body.project_id or None
+    project_id = request_body.project_id or None
     project = project_for_owner(ctx, project_id, owner, require_enabled=True)
     with task_request_errors(), connection_errors(), store_transaction(ctx.task_store.engine):
         attachment_ids = parse_task_attachment_ids(body["attachmentIds"]) if "attachmentIds" in body else None
@@ -220,7 +221,15 @@ def create_task(
             connection_service(ctx).check_target(owner, "automation", task["id"])
         if "connectionGrants" in body or task.get("routineTriggers"):
             validate_work(ctx, task, owner)
-    return public_task(task)
+    return task
+
+
+@router.post("/tasks", status_code=201, openapi_extra=openapi_body(TaskCreateBody))
+def create_task(
+    request: Request, ctx: AppContextDep, *, _request_body: TaskCreateBodyDep
+) -> dict[str, Any]:
+    actor = request_actor(request, ctx.auth_store)
+    return public_task(create_task_for_actor(request, ctx, actor, _request_body))
 
 
 @router.get("/tasks/{task_id}", response_model=None)

@@ -78,7 +78,15 @@ import { buildSpaceItems, threadHasMultipleProducers } from "../lib/threadSpace"
 import { latestThreadArtifacts } from "../lib/threadArtifacts";
 import { indexThreadFileLinks } from "../lib/threadFileLinks";
 
-import { loadComposer, loadConversationPanel, loadMessageBlock, loadProjectWorkspace } from "../lib/routeChunks";
+import {
+  loadComposer,
+  loadConversationPanel,
+  loadLandingModeTabs,
+  loadMessageBlock,
+  loadProjectWorkspace,
+  loadQueuedRunCard,
+  loadQuickTaskComposer,
+} from "../lib/routeChunks";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { Button } from "@/components/ui/button";
@@ -89,14 +97,14 @@ import type { QuickTaskComposerHandle } from "./composer/QuickTaskComposer";
 const ThreadWorkflowSlip = lazy(() => import("./composer/WorkflowSlip").then(m => ({ default: m.ThreadWorkflowSlip })));
 const ProjectDrawer = lazy(() => import("./ProjectDrawer").then(m => ({ default: m.ProjectDrawer })));
 const DirectDelegationCard = lazy(() => import("./DirectDelegationCard").then(m => ({ default: m.DirectDelegationCard })));
-const QueuedRunCard = lazy(() => import("./QueuedRunCard").then(m => ({ default: m.QueuedRunCard })));
+const QueuedRunCard = lazy(() => loadQueuedRunCard().then(m => ({ default: m.QueuedRunCard })));
 const ExecutionRecoveryPanel = lazy(() => import("./ExecutionRecoveryPanel").then(m => ({ default: m.ExecutionRecoveryPanel })));
 const NextSteps = lazy(() => import("./NextSteps").then(m => ({ default: m.NextSteps })));
 const MessageBlock = lazy(() => loadMessageBlock().then(m => ({ default: m.MessageBlock })));
 const ConversationPanel = lazy(loadConversationPanel);
 const Composer = lazy(() => loadComposer().then(m => ({ default: m.Composer })));
-const LandingModeTabs = lazy(() => import("./composer/LandingModeTabs").then(m => ({ default: m.LandingModeTabs })));
-const QuickTaskComposer = lazy(() => import("./composer/QuickTaskComposer").then(m => ({ default: m.QuickTaskComposer })));
+const LandingModeTabs = lazy(() => loadLandingModeTabs().then(m => ({ default: m.LandingModeTabs })));
+const QuickTaskComposer = lazy(() => loadQuickTaskComposer().then(m => ({ default: m.QuickTaskComposer })));
 const ThreadMeta = lazy(() => import("./ThreadMeta").then(m => ({ default: m.ThreadMeta })));
 const TaskStatusTimeline = lazy(() => import("./TaskStatusTimeline").then(m => ({ default: m.TaskStatusTimeline })));
 const TaskActionBar = lazy(() => import("./TaskActionBar").then(m => ({ default: m.TaskActionBar })));
@@ -533,6 +541,9 @@ export function ThreadsView({
   const [taskFocusRequestKey, setTaskFocusRequestKey] = useState(0);
   const quickTaskRef = useRef<QuickTaskComposerHandle | null>(null);
   const effectiveLandingMode: LandingMode = showLandingTabs ? landingMode : "chat";
+  const prefetchQuickTaskComposer = useCallback(() => {
+    void loadQuickTaskComposer().catch(() => undefined);
+  }, []);
   const handleLandingModeChange = useCallback((next: LandingMode) => {
     setLandingMode(next);
     if (next === "task") setTaskTabOpened(true);
@@ -1349,7 +1360,10 @@ export function ThreadsView({
             >
               {showLandingTabs ? (
                 <Suspense fallback={null}>
-                  <LandingModeTabs onPointerActivate={handleLandingModePointerActivate} />
+                  <LandingModeTabs
+                    onPointerActivate={handleLandingModePointerActivate}
+                    onTaskTabIntent={prefetchQuickTaskComposer}
+                  />
                 </Suspense>
               ) : null}
               <TabsContent
@@ -1363,7 +1377,7 @@ export function ThreadsView({
               </TabsContent>
               <TabsContent value="task" keepMounted={showLandingTabs && taskTabOpened} className="min-w-0">
                 {showLandingTabs && taskTabOpened ? (
-                  <Suspense fallback={null}>
+                  <Suspense fallback={<DetailSkeleton variant="section" label={t("quick_task.loading_form")} />}>
                     <QuickTaskComposer
                       ref={quickTaskRef}
                       currentUser={currentUser}

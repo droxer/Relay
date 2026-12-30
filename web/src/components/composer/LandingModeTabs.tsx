@@ -7,8 +7,10 @@ export type LandingMode = "chat" | "task";
 
 export function LandingModeTabs({
   onPointerActivate,
+  onTaskTabIntent,
 }: {
   onPointerActivate?: (mode: LandingMode) => void;
+  onTaskTabIntent?: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -32,6 +34,9 @@ export function LandingModeTabs({
         <TabsTrigger
           value="task"
           className="landing-mode-tab"
+          onPointerEnter={onTaskTabIntent}
+          onPointerDown={onTaskTabIntent}
+          onFocus={onTaskTabIntent}
           onClick={(event) => {
             if (event.detail > 0) onPointerActivate?.("task");
           }}
