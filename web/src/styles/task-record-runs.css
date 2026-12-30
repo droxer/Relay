@@ -9,7 +9,8 @@
   max-width: var(--measure-wide);
 }
 
-.record-definition-attachments {
+.record-definition-attachments,
+.record-definition-facts {
   max-width: var(--measure-wide);
   margin-block-start: var(--sp-6);
   padding-block-start: var(--sp-5);
@@ -119,8 +120,10 @@
   overflow-wrap: anywhere;
 }
 
-/* An empty value is a value, not a paragraph: no block padding in the list. */
+/* An empty value is a value, not a paragraph: no block padding in the list.
+   Keep it block-level so Add prerequisite always stacks below it on var(--sp-3). */
 .record-facts .record-empty {
+  display: block;
   padding: 0;
 }
 
