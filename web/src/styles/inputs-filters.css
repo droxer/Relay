@@ -119,105 +119,58 @@
   color: var(--ink-4);
 }
 
-/* A quick-filter select sharing the band with the search (the thread rail's
-   project filter). The search keeps a usable floor and the select its natural
-   width; when the resizable rail is too narrow for both, the select drops to
-   a line of its own instead of crushing the search to nothing. A long project
-   name truncates rather than taking the row. */
-.list-filter-bar:has(.list-filter-select) {
-  flex-wrap: wrap;
+.thread-filter-panel,
+.backlog-display-panel {
+  width: min(18rem, calc(100vw - 2 * var(--sp-4)));
+  padding: var(--sp-2);
+  gap: var(--sp-2);
+  background: var(--surface-3);
+  border: var(--hairline);
+  box-shadow: var(--shadow-2);
 }
 
-.list-filter-bar:has(.list-filter-select) .list-filter-search {
-  flex: 1 1 9rem;
+.compact-filter {
+  position: relative;
+  flex: none;
 }
 
-.list-filter-select {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: min(100%, 14rem);
-  height: var(--control-h-xs);
-  gap: var(--sp-1);
-  padding-inline: var(--sp-2);
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink-3);
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-
-/* A toolbar choice, not a framed field. The chevron carries the affordance;
-   an applied project uses stronger ink without adding another filled chip. */
-.list-filter-select--active {
-  color: var(--ink-1);
-}
-
-.list-filter-select:not(:disabled):hover,
-.list-filter-select[data-popup-open] {
-  border-color: transparent;
-  background: var(--control-fill);
-  color: var(--ink-1);
-}
-
-/* The primitive lays its value out as flex, which defeats line-clamp: a long
-   project name was cut mid-letter instead of ending in an ellipsis. */
-.list-filter-select [data-slot="select-value"] {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The thread rail's All / Tasks / Chats switch: a segmented view control on a
-   line of its own, so the search keeps its width at any rail size. Segments
-   share the row equally; the active one takes the same wash as a selected rail
-   row. Colour comes only from tokens, so both themes follow. */
-.list-filter-bar:has(.thread-kind-filter) {
-  flex-wrap: wrap;
-  row-gap: var(--sp-1);
-  padding-block: var(--sp-1);
-}
-
-.thread-kind-filter {
-  display: flex;
-  flex: 1 1 100%;
-  gap: var(--sp-0-5);
-}
-
-.thread-kind-filter-item {
-  flex: 1 1 auto;
-  white-space: normal;
-  min-width: 0;
-  min-height: var(--control-h-2xs);
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: var(--r-1);
-  background: transparent;
-  color: var(--ink-3);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
-  line-height: var(--leading-tight);
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-
-.thread-kind-filter-item:hover {
-  color: var(--ink-1);
-}
-
-.thread-kind-filter-item[data-pressed] {
+.compact-filter[data-active="true"],
+.thread-kind-filter-item[data-pressed],
+.thread-filter-chips button {
   background: var(--action-soft);
   color: var(--ink-1);
 }
 
-@media (forced-colors: active) {
-  .thread-kind-filter-item[data-pressed] {
+.compact-filter[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--sp-1);
+  width: var(--sp-1-5);
+  height: var(--sp-1-5);
+  background: var(--signature);
+  border-radius: var(--r-full);
+}
+
+.thread-filter-chips button {
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control-h-2xs);
+  padding-inline: var(--sp-2);
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .compact-filter[data-active="true"], .thread-kind-filter-item[data-pressed], .thread-filter-chips button {
     outline: var(--stroke-w) solid Highlight;
+  }
+  .compact-filter[data-active="true"]::after {
+    outline: var(--stroke-w) solid ButtonText;
   }
 }
 
 @media (pointer: coarse), (max-width: 820px) {
-  .thread-kind-filter-item {
+  #thread-panel .list-filter-search, .compact-filter, .thread-filter-chips button, .thread-filter-panel button, .backlog-display-panel button {
+    min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
 }

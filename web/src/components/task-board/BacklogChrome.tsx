@@ -23,6 +23,7 @@ import { TASK_PRIORITIES, TASK_STATUSES, type BacklogFilters } from "../../lib/b
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { PHONE_QUERY } from "../MobileTopbarSlot";
+import type { DisplaySettings } from "../FilterDisplayMenu";
 import { FiltersBar, type FilterBarField } from "../FiltersBar";
 import { RosterAgentMark, RosterTeamMark } from "../roster/RosterOption";
 import { tagFilterField } from "./tagFilterField";
@@ -51,6 +52,8 @@ interface ExtraBacklogFilter {
 const BACKLOG_BAR_KEYS = ["priority", "tag", "due", "agent", "team", "assignment", "assignee", "source"] as const;
 
 export function BacklogFiltersBar({
+  leading,
+  display,
   sortMenu,
   extraField,
   filters,
@@ -71,7 +74,8 @@ export function BacklogFiltersBar({
   showSource?: boolean;
   includeStatus?: boolean;
   onChange: (next: BacklogFilters) => void;
-  /** The narrow-width sort control; see SortMenu. */
+  leading?: ReactNode;
+  display?: DisplaySettings;
   sortMenu?: ReactNode;
   /** The page's own controls riding the toolbar (the board's view toggle and
    *  create). Unlike `sortMenu`, never folded behind the phone's Display menu:
@@ -121,6 +125,9 @@ export function BacklogFiltersBar({
 
   return (
     <FiltersBar
+      variant="tasks"
+      leading={leading}
+      display={display}
       ariaLabel={t("backlog.filters")}
       searchName="backlog-query"
       searchLabel={t("backlog.search")}

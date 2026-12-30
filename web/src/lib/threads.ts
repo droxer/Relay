@@ -137,9 +137,10 @@ export function projectThreadBuckets(
   };
 }
 
-/** Active work uses the confirmed Stop and delete flow; pending deletion is idempotent. */
+/** List actions never stop a run. The open Thread owns Stop and delete. */
 export function canDeleteThread(item: ThreadItem): boolean {
-  return !item.session.deletionRequestedAt;
+  return !item.session.deletionRequestedAt && !item.runningAgent
+    && item.session.status !== "running" && item.session.execution?.phase !== "running";
 }
 
 type Labelled = { title?: string; taskGoal: string };

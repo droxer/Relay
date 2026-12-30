@@ -57,12 +57,15 @@ it('keeps project conversation creation in the Threads list', () => {
 
 it('offers the task/chat switch on the Threads rail only', () => {
   const view = render(panel('/projects/p/threads/s1'));
+  const trigger = screen.getByRole('button', { name: 'thread.filter_count' });
+  fireEvent.click(trigger);
   const group = screen.getByRole('group', { name: 'thread.kind_filter_label' });
   expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
     'thread.kind_filter_all', 'thread.kind_filter_tasks', 'thread.kind_filter_chats',
   ]);
   expect(within(group).getByRole('button', { name: 'thread.kind_filter_all' }).getAttribute('aria-pressed')).toBe('true');
   view.rerender(panel('/projects', undefined));
+  expect(screen.queryByRole('button', { name: 'thread.filter_count' })).toBeNull();
   expect(screen.queryByRole('group', { name: 'thread.kind_filter_label' })).toBeNull();
 });
 

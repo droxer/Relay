@@ -79,16 +79,6 @@
     box-shadow: inset 0 -2px 0 var(--signature);
   }
 
-  .computer-tasks .backlog-page[data-view="list"] .backlog-filter-bar {
-    padding-block: 0 var(--sp-5);
-    border-bottom: 0;
-  }
-
-  .computer-tasks .backlog-page[data-view="list"] .backlog-filter-primary {
-    order: -1;
-    margin-left: 0;
-  }
-
   .computer-tasks .backlog-rows-head > th { background: var(--surface-0); }
   .computer-tasks .task-table tbody tr { height: var(--sp-8); }
 }

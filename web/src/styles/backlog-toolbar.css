@@ -133,3 +133,54 @@
   gap: var(--sp-2);
   min-width: 0;
 }
+
+.backlog-filter-bar[data-tasks] {
+  gap: var(--sp-2);
+  padding-block: var(--sp-2);
+  border-bottom: var(--hairline-soft);
+}
+
+.backlog-filter-bar[data-tasks] :is(.backlog-filter-primary, .backlog-filter-chips, [data-slot="filters"]) {
+  display: contents;
+}
+
+.backlog-filter-bar[data-tasks] .backlog-filter-search-wrap {
+  order: -2;
+  margin-inline-start: auto;
+}
+
+.backlog-filter-bar[data-tasks] .backlog-project-status {
+  order: -3;
+}
+
+.backlog-filter-bar[data-tasks] .compact-filter { order: -1; }
+.backlog-filter-bar[data-tasks] .backlog-project-actions { margin: 0; }
+.backlog-filter-bar[data-tasks] .backlog-project-actions:empty { display: none; }
+
+.backlog-filter-bar[data-tasks] .backlog-filter-chips [role="toolbar"] {
+  order: 1;
+  flex: 1 1 calc(100% - 6rem);
+  min-width: 0;
+}
+
+.backlog-filter-bar[data-tasks] [role="toolbar"]:empty { display: none; }
+.backlog-filter-bar[data-tasks] .backlog-filter-clear { order: 2; }
+
+@media (width > 820px) {
+  .issues-page .backlog-filter-search-wrap { width: clamp(160px, 18vw, 220px); }
+  .backlog-page--project .backlog-filter-search-wrap { width: 160px; }
+  .backlog-page--project .backlog-filter-search-wrap:focus-within { width: 220px; }
+  .issues-queue-actions { flex: none; margin-inline-end: var(--page-gutter); }
+}
+
+@media (max-width: 820px), (pointer: coarse) {
+  .backlog-filter-bar[data-tasks] .backlog-filter-search-wrap {
+    height: var(--touch-target);
+  }
+  .backlog-project-status .sec-nav-btn,
+  .backlog-filter-bar[data-tasks] button,
+  .issues-queue-actions button {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+  }
+}

@@ -25,7 +25,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("rename prompt accepts a full replacement with the real input primitive", async ({ page }) => {
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.locator(".conversation-row").hover();
+  await page.getByRole("button", { name: "More actions for Review thread" }).click();
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Rename thread", exact: true });
   await expect(input).toBeFocused();
   await page.keyboard.type("Complete new name");

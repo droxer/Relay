@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActionAdd,
+  ActionRemove,
+  REUI_GLYPHS,
   WorkspaceFolder,
   ICON,
 } from "./icons";
@@ -34,6 +36,7 @@ import { useKeyChange } from "../hooks/useKeyChange";
 import { useQueueClock } from "@/hooks/useQueueClock";
 import { ListSkeleton } from "./ListSkeleton";
 import { PullToRefresh } from "./PullToRefresh";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { FilterSelect } from "./FiltersBar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { THREAD_KIND_FILTER_ALL, THREAD_KIND_FILTERS, type ThreadKindFilter } from "../lib/threadKindFilter";
@@ -166,6 +169,12 @@ export function ThreadListPanel({
   });
 
   const projectFiltered = directoryMode === "threads" && projectFilter !== THREAD_PROJECT_FILTER_ALL;
+  const kindFiltered = kindFilter !== THREAD_KIND_FILTER_ALL;
+  const filterCount = Number(projectFiltered) + Number(kindFiltered);
+  function resetFilters() {
+    if (projectFiltered) onProjectFilterChange(THREAD_PROJECT_FILTER_ALL);
+    if (kindFiltered) onKindFilterChange(THREAD_KIND_FILTER_ALL);
+  }
   const railWindow = useRailWindow(threads, tasks, now, selectedSessionId, `${projectFilter}\n${kindFilter}\n${query}`);
   const activityGroups = useMemo(
     () => groupThreadsByActivity(railWindow.groups.idle.items, now),
@@ -179,6 +188,9 @@ export function ThreadListPanel({
     })),
   ], [projectFilterOptions, t]);
 
+  const projectFilterLabel = projectFiltered
+    ? projectFilterChoices.find(option => option.value === projectFilter)?.label ?? t("thread.project_filter_label")
+    : "";
   const renderThreads = () => {
     const { groups: limited, sentinelRef, limit } = railWindow;
     const sections = [
@@ -265,7 +277,7 @@ export function ThreadListPanel({
           );
         })()}
       />
-      <div className="list-filter-bar">
+      <div className="list-filter-bar" data-chips={directoryMode === "threads" && filterCount > 0}>
         <SearchInput
           className="list-filter-search"
           iconSize={ICON.sm}
@@ -275,38 +287,66 @@ export function ThreadListPanel({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        {/* Only once there is a project to choose — with none, "All projects"
-            and "No project" would be the same list twice. */}
-        {directoryMode === "threads" && !selectedProjectId && (projectFilterOptions.length > 0 || projectFiltered) ? (
-          <FilterSelect
-            name="thread-project-filter"
-            label={t("thread.project_filter_label")}
-            value={projectFilter}
-            onValueChange={onProjectFilterChange}
-            options={projectFilterChoices}
-            size="sm"
-            className={`list-filter-select${projectFiltered ? " list-filter-select--active" : ""}`}
-          />
-        ) : null}
-        {directoryMode === "threads" ? (
-          /* A view switch over the one list, not tabs: nothing navigates. It
-             takes its own line so the search keeps its width at any rail size. */
-          <ToggleGroup
-            className="thread-kind-filter"
-            aria-label={t("thread.kind_filter_label")}
-            value={[kindFilter]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked) onKindFilterChange(picked as ThreadKindFilter);
-            }}
-          >
-            {THREAD_KIND_FILTERS.map((kind) => (
-              <ToggleGroupItem key={kind} value={kind} className="thread-kind-filter-item">
-                {t(`thread.kind_filter_${kind}`)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        ) : null}
+        {directoryMode === "threads" && (
+          <>
+            <Popover>
+              <PopoverTrigger render={
+                <Button type="button" variant="icon" size="icon-sm" className="thread-filter-trigger compact-filter"
+                  data-active={filterCount > 0}
+                  aria-label={t("thread.filter_count", { count: filterCount })}>
+                  <REUI_GLYPHS.ListFilterIcon size={ICON.sm} aria-hidden="true" />
+                </Button>
+              } />
+              <PopoverContent align="end" className="thread-filter-panel" aria-label={t("filters.filters_label")}>
+                <ToggleGroup
+                  className="thread-kind-filter"
+                  aria-label={t("thread.kind_filter_label")}
+                  value={[kindFilter]}
+                  onValueChange={(next) => {
+                    const picked = next[0];
+                    if (picked) onKindFilterChange(picked as ThreadKindFilter);
+                  }}
+                >
+                  {THREAD_KIND_FILTERS.map((kind) => (
+                    <ToggleGroupItem key={kind} value={kind} className="thread-kind-filter-item">
+                      {t(`thread.kind_filter_${kind}`)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+                {!selectedProjectId && (projectFilterOptions.length > 0 || projectFiltered) && (
+                  <FilterSelect
+                    name="thread-project-filter"
+                    label={t("thread.project_filter_label")}
+                    value={projectFilter}
+                    onValueChange={onProjectFilterChange}
+                    options={projectFilterChoices}
+                    size="sm"
+                  />
+                )}
+                <Button type="button" variant="ghost" disabled={!filterCount} onClick={resetFilters}>
+                  {t("filters.clear_all")}
+                </Button>
+              </PopoverContent>
+            </Popover>
+            {filterCount > 0 && (
+              <div className="list-filter-chips thread-filter-chips">
+                {kindFiltered && (
+                  <Button type="button" variant="ghost" aria-label={t("thread.remove_filter", { name: t(`thread.kind_filter_${kindFilter}`) })}
+                    onClick={() => onKindFilterChange(THREAD_KIND_FILTER_ALL)}>
+                    {t(`thread.kind_filter_${kindFilter}`)} <ActionRemove size={ICON.xs} aria-hidden="true" />
+                  </Button>
+                )}
+                {projectFiltered && (
+                  <Button type="button" variant="ghost" aria-label={t("thread.remove_filter", { name: projectFilterLabel })}
+                    onClick={() => onProjectFilterChange(THREAD_PROJECT_FILTER_ALL)}>
+                    <span className="truncate">{projectFilterLabel}</span>
+                    <ActionRemove size={ICON.xs} aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
       {/* A plain scroller, not a second landmark: the enclosing <aside> already
           carries this exact name, and two landmarks with one name are ones a
@@ -411,8 +451,7 @@ export function ThreadListPanel({
             actions={(
               <Button type="button" variant="outline" onClick={() => {
                 setQuery("");
-                if (projectFiltered) onProjectFilterChange(THREAD_PROJECT_FILTER_ALL);
-                if (kindFilter !== THREAD_KIND_FILTER_ALL) onKindFilterChange(THREAD_KIND_FILTER_ALL);
+                resetFilters();
               }}>
                 {t("thread.kind_filter_clear")}
               </Button>

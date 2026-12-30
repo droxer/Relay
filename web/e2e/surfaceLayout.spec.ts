@@ -654,15 +654,14 @@ for (const { name, width, height, touch, menu, theme } of activityPresentations)
       await expect(list.getByRole("listitem").filter({ hasText: taskThread.title }).locator(".conversation-ref")).toHaveText("#12");
       const row = list.getByRole("listitem").filter({ hasText: chat.title });
       const timestamp = row.locator(".conversation-stamp");
-      const action = menu
-        ? row.getByRole("button", { name: `More actions for ${chat.title}`, exact: true })
-        : row.locator(".conversation-rename-btn");
-      if (menu) await action.focus();
-      else {
+      const action = row.getByRole("button", { name: `More actions for ${chat.title}`, exact: true });
+      if (!menu) {
         await row.hover();
-        await expect(action).toHaveCSS("opacity", "1");
+        await expect(timestamp).toHaveCSS("visibility", "hidden");
+        await page.mouse.move(0, 0);
       }
-      await expect(timestamp).toHaveCSS("opacity", menu ? "1" : "0");
+      await action.focus();
+      await expect(timestamp).toHaveCSS("visibility", menu ? "visible" : "hidden");
       const titleBox = (await row.locator(".conversation-name strong").boundingBox())!;
       const actionBox = (await action.boundingBox())!;
       expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(actionBox.x + 1);
@@ -673,13 +672,13 @@ for (const { name, width, height, touch, menu, theme } of activityPresentations)
           expect(actionBox.width).toBeGreaterThanOrEqual(44);
           expect(actionBox.height).toBeGreaterThanOrEqual(44);
         }
-        if (touch) await action.tap();
-        else await action.press("Enter");
-        await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(action).toBeFocused();
-        await expect(timestamp).toHaveCSS("opacity", "1");
       }
+      if (touch) await action.tap();
+      else await action.press("Enter");
+      await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(action).toBeFocused();
+      await expect(timestamp).toHaveCSS("visibility", menu ? "visible" : "hidden");
       await page.locator("#thread-panel").screenshot({ path: testInfo.outputPath("activity-titles.png") });
     } finally {
       await page.context().close();
@@ -1177,10 +1176,6 @@ test(`project directory shows aligned names and Agent counts without Computer id
 }
 }
 
-/* The thread rail's project quick filter shares the filter band with the
-   search. At the rail's 240px floor the two cannot sit side by side, so the
-   select must wrap under the search rather than crush it or bleed past the
-   rail; on a phone it is a thumb-height control like the search beside it. */
 test("the shared thread rail keeps its Project filter and search inside a 240px rail", async ({ browser }, testInfo) => {
   const project = { id: "p-launch", name: "Autumn launch", ownerUserId: USER.id, computerId: "node:layout", enabled: true, members: [], version: 1 };
   const room = { ...waiting, id: "room-thread", title: "Launch room", projectId: project.id };
@@ -1189,24 +1184,24 @@ test("the shared thread rail keeps its Project filter and search inside a 240px 
       { "relay-web.threadListWidth": "240" }, undefined, { projects: [project], sessions: [session, waiting, room] });
     const rail = page.locator("#thread-panel");
     const search = rail.getByRole("searchbox", { name: "Search activity" });
-    const filter = rail.getByRole("combobox", { name: "Filter activity by project" });
+    const filter = rail.locator(".thread-filter-trigger");
     await expect(search).toBeVisible();
     // One global list on every conversation route: project rooms included,
     // and the filter is how a person narrows it.
     await expect(filter).toBeVisible();
     await expect(rail.getByRole("button", { name: /^Launch room · Project: Autumn launch/ })).toHaveCount(1);
     await expect(rail.getByText("Approve the pricing copy", { exact: true })).toBeVisible();
-    const kinds = rail.getByRole("group", { name: "Activity type" });
+    await filter.click();
+    await expect(page.getByRole("combobox", { name: "Filter activity by project" })).toBeVisible();
+    const kinds = page.getByRole("group", { name: "Activity type" });
     await expect(kinds).toBeVisible();
     for (const button of await kinds.getByRole("button").all()) {
       expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     }
     const [searchBox, filterBox, railBox] = await Promise.all([search.boundingBox(), filter.boundingBox(), rail.boundingBox()]);
-    // Neither control crushes the other: they share no pixels, and both end
-    // inside the rail.
-    const apart = filterBox!.y >= searchBox!.y + searchBox!.height - 1 || searchBox!.y >= filterBox!.y + filterBox!.height - 1
-      || filterBox!.x >= searchBox!.x + searchBox!.width - 1 || searchBox!.x >= filterBox!.x + filterBox!.width - 1;
-    expect(apart).toBe(true);
+    expect(filterBox!.x).toBeGreaterThanOrEqual(searchBox!.x + searchBox!.width - 1);
+    expect(Math.abs(filterBox!.y + filterBox!.height / 2 - searchBox!.y - searchBox!.height / 2)).toBeLessThan(2);
+    if (touch) expect(filterBox!.height).toBeGreaterThanOrEqual(44);
     for (const box of [searchBox!, filterBox!]) expect(box.x + box.width).toBeLessThanOrEqual(railBox!.x + railBox!.width + 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`computer-thread-scope-${touch ? "phone" : "desktop"}.png`) });

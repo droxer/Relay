@@ -333,7 +333,7 @@ for (const mobile of [false, true]) {
         }
         if (surface.selected === "threads") {
           await expect(rail.locator(".computer-workspace-nav")).toHaveCount(0);
-          await expect(rail.locator('[name="thread-project-filter"]')).toHaveCount(1);
+          await expect(rail.locator(".thread-filter-trigger")).toHaveAttribute("aria-expanded", "false");
           await expect(page.locator('.messenger-shell')).toHaveAttribute("data-route", "main");
         }
       }
@@ -416,13 +416,18 @@ test("all thread routes share list controls, geometry, search and creation", asy
     if (baseline) expect(layout).toEqual(baseline);
     else baseline = layout;
     await rail.screenshot({ path: testInfo.outputPath(`${path.includes("projects") ? "project" : path.includes("computers") ? "task" : "global"}-thread-list.png`) });
-    const projectFilter = rail.locator('[name="thread-project-filter"]');
+    const trigger = rail.locator(".thread-filter-trigger");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const projectFilter = page.locator('[name="thread-project-filter"]');
     await projectFilter.click();
     await expect(page.getByRole("option")).toHaveText(["All", "Other project", "Route launch"]);
     await page.getByRole("option", { name: "Route launch", exact: true }).click();
     await expect(rail.locator(".conversation-row")).toHaveCount(3);
-    await projectFilter.click();
-    await page.getByRole("option", { name: "All", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAccessibleName("Filters (1 active)");
+    await rail.getByRole("button", { name: "Remove Route launch filter" }).click();
+    await expect(rail.locator(".thread-filter-chips")).toHaveCount(0);
     await expect(rail.locator(".conversation-row")).toHaveCount(7);
     const search = rail.locator('input[name="thread-search"]');
     await search.fill("Route automation");
@@ -504,4 +509,47 @@ test("Channel switch confirms both bindings and reconciles a conflict", async ({
   await dialog.getByRole("button", { name: "Switch Project" }).click();
   await expect(banner).toContainText("Sales");
   expect(submitted).toEqual({ projectId: "b", expectedSourceProjectId: "a", expectedDestinationChannelId: "other" });
+});
+
+test("discussion selection uses the row and keeps the toolbar compact", async ({ page, isMobile }, testInfo) => {
+  await serveRouteWork(page);
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/projects/launch?tab=discussions");
+  const toolbar = page.locator(".project-discussions-toolbar");
+  await expect(toolbar.getByRole("searchbox")).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Select multiple" })).toHaveCount(0);
+  const row = page.locator(".discussion-row").first();
+  const checkbox = row.getByRole("checkbox");
+  if (isMobile) {
+    await expect(checkbox).toHaveCount(0);
+    await row.getByRole("button", { name: /More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Select multiple" }).click();
+  } else {
+    await checkbox.focus();
+    await expect(row.locator(".discussion-row-lead")).toHaveCSS("visibility", "hidden");
+    await checkbox.press("Space");
+  }
+  await expect(checkbox).toBeChecked();
+  const bar = page.locator(".task-selection-bar");
+  await expect(bar).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("discussion-selection.png") });
+  await bar.getByRole("button", { name: "Clear selection" }).click();
+  await expect(bar).toHaveCount(0);
+});
+
+test("thread filters reset together in forced colors", async ({ page }) => {
+  await serveRouteWork(page);
+  await page.emulateMedia({ forcedColors: "active", contrast: "more" });
+  await page.goto("/threads");
+  const trigger = page.locator(".thread-filter-trigger");
+  await trigger.click();
+  await page.locator(".thread-kind-filter").getByRole("button", { name: "Tasks" }).click();
+  await page.locator('[name="thread-project-filter"]').click();
+  await page.getByRole("option", { name: "Other project" }).click();
+  await expect(trigger).toHaveAccessibleName("Filters (2 active)");
+  await expect(trigger).toHaveCSS("outline-style", "solid");
+  await expect(page.locator(".thread-filter-chips button")).toHaveCount(2);
+  await page.locator(".thread-filter-panel > button").last().click();
+  await expect(page.locator(".thread-filter-chips")).toHaveCount(0);
+  await expect(page.locator(".conversation-row")).toHaveCount(7);
 });

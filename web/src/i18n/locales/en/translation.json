@@ -413,7 +413,7 @@
     "discussions_unpin": "Unpin discussion",
     "discussions_pin_failed": "Could not pin the discussion. Try again.",
     "discussions_unpin_failed": "Could not unpin the discussion. Try again.",
-    "discussions_select": "Select",
+    "discussions_select": "Select multiple",
     "discussions_select_all": "Select all visible discussions",
     "discussions_select_row": "Select {{name}}",
     "discussions_selected_one": "{{count}} discussion selected",
@@ -639,6 +639,8 @@
     "kind_filter_chats": "Chats",
     "kind_filter_empty_tasks": "No task or automation runs yet.",
     "kind_filter_empty_chats": "No chats yet.",
+    "filter_count": "Filters ({{count}} active)",
+    "remove_filter": "Remove {{name}} filter",
     "kind_filter_clear": "Show all activity",
     "project_kind_filter_empty_tasks": "No task or automation runs in this project yet.",
     "project_kind_filter_empty_chats": "No chats in this project yet.",
@@ -3877,6 +3879,7 @@
     "loading": "Loading…"
   },
   "filters": {
+    "display_count": "Display ({{count}} active)",
     "clear_search": "Clear search",
     "add_filter": "Add filter",
     "filter": "Filter",

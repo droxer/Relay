@@ -407,7 +407,7 @@
     "discussions_unpin": "取消置顶",
     "discussions_pin_failed": "无法置顶讨论，请重试。",
     "discussions_unpin_failed": "无法取消置顶，请重试。",
-    "discussions_select": "选择",
+    "discussions_select": "批量选择",
     "discussions_select_all": "选择所有可见的讨论",
     "discussions_select_row": "选择「{{name}}」",
     "discussions_selected_other": "已选择 {{count}} 条讨论",
@@ -624,6 +624,8 @@
     "kind_filter_chats": "会话",
     "kind_filter_empty_tasks": "还没有任务或自动化运行。",
     "kind_filter_empty_chats": "还没有会话。",
+    "filter_count": "筛选（已启用 {{count}} 项）",
+    "remove_filter": "移除“{{name}}”筛选",
     "kind_filter_clear": "显示所有活动",
     "project_kind_filter_empty_tasks": "该项目还没有任务或自动化运行。",
     "project_kind_filter_empty_chats": "该项目还没有会话。",
@@ -3787,6 +3789,7 @@
     "loading": "正在加载…"
   },
   "filters": {
+    "display_count": "显示（已启用 {{count}} 项）",
     "clear_search": "清空搜索",
     "add_filter": "添加筛选",
     "filter": "筛选",

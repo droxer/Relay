@@ -23,8 +23,8 @@ import {
   type SelectionKind,
   type SelectionQuery,
 } from "@/lib/filterSelections";
-import { FilterDisplayMenu } from "./FilterDisplayMenu";
-import { ICON } from "./icons";
+import { FilterDisplayMenu, type DisplaySettings } from "./FilterDisplayMenu";
+import { ICON, REUI_GLYPHS } from "./icons";
 import { PHONE_QUERY } from "./MobileTopbarSlot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 
@@ -42,7 +42,9 @@ export interface FilterBarField {
 interface FiltersBarProps {
   /** `band` spans a page above its list; `rail` is a list rail's header band
    *  (.list-filter-bar), which the roster rails share. */
-  variant?: "band" | "rail";
+  variant?: "band" | "rail" | "tasks";
+  leading?: ReactNode;
+  display?: DisplaySettings;
   ariaLabel: string;
   searchName: string;
   searchLabel: string;
@@ -131,6 +133,8 @@ function useFilterLabels(): Partial<FilterLabels> {
  */
 export function FiltersBar({
   variant = "band",
+  leading,
+  display,
   ariaLabel,
   searchName,
   searchLabel,
@@ -182,6 +186,7 @@ export function FiltersBar({
     if (changed) onSelectionsChange(nextSelections);
   }
 
+  const tasks = variant === "tasks";
   const rail = variant === "rail";
   const search = (
     <SearchInput
@@ -205,7 +210,13 @@ export function FiltersBar({
           labels={labels}
           size="sm"
           compactTrigger={phone && rail}
-          trigger={phone && !rail ? (
+          trigger={tasks ? (
+            <Button type="button" variant="icon" size="icon-sm" className="compact-filter"
+              data-active={activeCount > 0}
+              aria-label={`${labels.addFilter} · ${t("filters.applied", { count: activeCount })}`}>
+              <REUI_GLYPHS.ListFilterIcon size={ICON.sm} aria-hidden="true" />
+            </Button>
+          ) : phone && !rail ? (
             <Button type="button" variant="outline" size="sm" className="px-2" aria-label={labels.addFilter}>
               {t("filters.filter")}
             </Button>
@@ -229,16 +240,16 @@ export function FiltersBar({
       </div>
     );
   }
-  /* One toolbar row under the page header: what narrows the list on the
-     left (Add filter, the chips, Clear), and how it is found and arranged on
-     the right (search, group, sort). Search, a lone "Add filter" and the list
-     used to take three bands between them. */
   return (
-    <div className="backlog-filter-bar" role="group" aria-label={ariaLabel}>
+    <div className="backlog-filter-bar" data-tasks={tasks || undefined} role="group" aria-label={ariaLabel}>
+      {leading}
+      {tasks && search}
       {chips}
       <div className="backlog-filter-primary">
-        {search}
-        {trailing && phone ? <FilterDisplayMenu>{trailing}</FilterDisplayMenu> : trailing}
+        {!tasks && search}
+        {trailing && (display || phone)
+          ? <FilterDisplayMenu settings={display}>{trailing}</FilterDisplayMenu>
+          : trailing}
         {actions}
       </div>
     </div>
