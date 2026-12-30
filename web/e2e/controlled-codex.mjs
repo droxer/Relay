@@ -41,8 +41,10 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (method === "turn/start") {
     const prompt = params.input[0].text;
     firstRun = prompt.includes("First run check");
-    reportPath = prompt.match(/\[Finishing\]\s+[^\n]*?write `([^`]+)` as JSON/)?.[1];
-    runId = prompt.match(/Include "runId": "([^"]+)"/)?.[1];
+    const finishing = prompt.split("[Finishing]")[1]?.split("\n[")[0] ?? "";
+    reportPath = finishing.match(/write `([^`]+)` as JSON/)?.[1];
+    runId = finishing.match(/Include "runId": "([^"]+)"/)?.[1];
+    if (!reportPath || !runId) throw new Error("Missing run-bound result instructions");
     send({ id, result: { turn: { id: turnId } } });
     next();
   }
