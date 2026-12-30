@@ -91,7 +91,6 @@ import {
 } from "../icons";
 import { PriorityGlyph } from "../PriorityBadge";
 import { RosterTriggerValue } from "../roster/RosterOption";
-import { TaskTagsField } from "../task-board/TaskTagsField";
 import { workflowComputerCompatibility, WorkflowComputerCompatibility } from "../workflow/WorkflowComputerCompatibility";
 import { connectionRuntimeSupported } from "./ComposerAddMenu";
 import { ComposerContextLine } from "./ComposerContext";
@@ -133,6 +132,7 @@ export type QuickTaskComposerProps = {
 
 const DatePicker = lazy(() => import("@/components/ui/date-picker").then((m) => ({ default: m.DatePicker })));
 const ConnectionGrantField = lazy(() => import("../connections/ConnectionGrantField").then((m) => ({ default: m.ConnectionGrantField })));
+const TaskTagsField = lazy(() => import("../task-board/TaskTagsField").then((m) => ({ default: m.TaskTagsField })));
 
 function createSaveErrorKey(error: unknown): string {
   if (error instanceof RelayApiError) {
@@ -1214,12 +1214,14 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                         />
                       </Field>
 
-                      <TaskTagsField
-                        name="quick-task-tags"
-                        tags={draft.tags}
-                        disabled={busy}
-                        onChange={(tags) => updateDraft({ tags })}
-                      />
+                      <Suspense fallback={null}>
+                        <TaskTagsField
+                          name="quick-task-tags"
+                          tags={draft.tags}
+                          disabled={busy}
+                          onChange={(tags) => updateDraft({ tags })}
+                        />
+                      </Suspense>
                     </div>
                   </PopoverContent>
                 </Popover>

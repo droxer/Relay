@@ -576,19 +576,6 @@ export function ThreadsView({
   const prefetchQuickTaskComposer = useCallback(() => {
     void loadQuickTaskComposer().catch(() => undefined);
   }, []);
-  useEffect(() => {
-    if (!showLandingTabs || taskTabOpened) return;
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      const id = idleWindow.requestIdleCallback(prefetchQuickTaskComposer, { timeout: 1200 });
-      return () => idleWindow.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(prefetchQuickTaskComposer, 250);
-    return () => window.clearTimeout(timer);
-  }, [showLandingTabs, taskTabOpened, prefetchQuickTaskComposer]);
   const handleLandingModeChange = useCallback((next: LandingMode) => {
     setLandingMode(next);
     if (next === "task") setTaskTabOpened(true);

@@ -35,6 +35,7 @@ export function LandingModeTabs({
           value="task"
           className="landing-mode-tab"
           onPointerEnter={onTaskTabIntent}
+          onPointerDown={onTaskTabIntent}
           onFocus={onTaskTabIntent}
           onClick={(event) => {
             if (event.detail > 0) onPointerActivate?.("task");
