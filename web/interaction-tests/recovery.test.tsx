@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { it, expect, vi } from "vitest";
 import type { ReactNode } from "react";
-import { useDeleteSessionMutation, useSubmitThreadMessageMutation } from "../src/hooks/mutations/useThreadMutations";
+import { useDeleteDiscussionsMutation, useDeleteSessionMutation, useSubmitThreadMessageMutation } from "../src/hooks/mutations/useThreadMutations";
 import { useSessionEvents } from "../src/hooks/useSessionEvents";
 import { useSessionDetail } from "../src/hooks/useSessionDetail";
 import { deleteSession, getSession, RelayApiError, submitThreadMessage } from "../src/api";
@@ -17,7 +17,8 @@ vi.mock("../src/api", async () => ({
   RelayApiError: (await import("../src/api-client/client")).RelayApiError,
 }));
 vi.mock("../src/components/ui/DialogProvider", () => ({ useDialogs: () => ({ announce: vi.fn() }) }));
-vi.mock("../src/hooks/useMutationError", () => ({ useMutationError: () => ({ reportMutationError: vi.fn() }) }));
+const reportMutationError = vi.hoisted(() => vi.fn());
+vi.mock("../src/hooks/useMutationError", () => ({ useMutationError: () => ({ reportMutationError }) }));
 const key = ["relay", "sessions"];
 const session = (id: string, events: any[] = []) => ({ id, status: "running", events, agentRuns: [], artifacts: [] });
 function setup() {
@@ -68,6 +69,68 @@ it("refreshes cached task details after deleting a linked thread", async () => {
   view.unmount();
   client.clear();
 });
+
+it("clears deleted links from run pages and reviews without discarding a task or an unrelated review", async () => {
+  const { client, wrapper } = setup();
+  const ledger = ["task-runs", "automation", 25];
+  const earlier = ["task-runs", "automation", "earlier"];
+  const review = ["task-review", "task", "drawer"];
+  const other = ["task-review", "other", "drawer"];
+  const record = [TASK_RECORD_QUERY_KEY, "task"];
+  const row = { taskId: "task", status: "done", sessionIds: ["deleted"] };
+  client.setQueryData(ledger, { runs: [row] });
+  client.setQueryData(earlier, { pages: [{ runs: [row] }] });
+  client.setQueryData(review, { sessionId: "deleted" });
+  client.setQueryData(other, { sessionId: "live" });
+  client.setQueryData(record, { id: "task", status: "done" });
+  const detailKeys = [["task-workflow-session", "deleted"], ["thread-queue", "deleted"],
+    ["relay", "tasks", "thread", "deleted"], ["transcript-history", "deleted", 100]];
+  for (const queryKey of detailKeys) client.setQueryData(queryKey, {});
+  vi.mocked(deleteSession).mockResolvedValueOnce(undefined);
+  const view = renderHook(useDeleteSessionMutation, { wrapper });
+  await act(() => view.result.current.mutateAsync({ sessionId: "deleted" }));
+  for (const queryKey of [ledger, earlier, review, ...detailKeys]) expect(client.getQueryData(queryKey)).toBeUndefined();
+  expect(client.getQueryData(other)).toEqual({ sessionId: "live" });
+  expect(client.getQueryData(record)).toMatchObject({ status: "done" });
+  expect(client.getQueryState(record)?.isInvalidated).toBe(true);
+  view.unmount();
+  client.clear();
+});
+
+it("reloads a mounted run ledger after its thread is deleted", async () => {
+  const { client, wrapper } = setup();
+  const ledger = ["task-runs", "task", 1];
+  client.setQueryData(ledger, { runs: [{ taskId: "task", status: "done", sessionIds: ["old"] }] });
+  const saved = { runs: [{ taskId: "task", status: "done", sessionIds: [] }] };
+  const fetchRuns = vi.fn().mockResolvedValue(saved);
+  vi.mocked(deleteSession).mockResolvedValueOnce(undefined);
+  const view = renderHook(() => ({
+    runs: useQuery({ queryKey: ledger, queryFn: fetchRuns, staleTime: Infinity }),
+    remove: useDeleteSessionMutation(),
+  }), { wrapper });
+  await act(() => view.result.current.remove.mutateAsync({ sessionId: "old" }));
+  await waitFor(() => expect(view.result.current.runs.data).toEqual(saved));
+  view.unmount();
+  client.clear();
+});
+
+it("keeps a required thread and its task intact when only part of a batch can be deleted", async () => {
+  const { client, wrapper } = setup();
+  const conflict = new RelayApiError("Required", 409, "thread_required_by_task");
+  client.setQueryData(key, [session("history"), session("active")]);
+  const ledger = ["task-runs", "task", 1];
+  const progress = { runs: [{ status: "running", sessionIds: ["active"] }] };
+  client.setQueryData(ledger, progress);
+  vi.mocked(deleteSession).mockResolvedValueOnce(undefined).mockRejectedValueOnce(conflict);
+  const view = renderHook(useDeleteDiscussionsMutation, { wrapper });
+  await act(async () => { await view.result.current.mutateAsync({ ids: ["history", "active"] }); });
+  expect(client.getQueryData(key)).toEqual([session("active")]);
+  expect(client.getQueryData(ledger)).toEqual(progress);
+  expect(reportMutationError).toHaveBeenCalledWith(expect.anything(), conflict, "errors.thread_required_by_task");
+  view.unmount();
+  client.clear();
+});
+
 it("keeps a thread visible while deletion is pending and preserves streamed output on failure", async () => {
   const { client, wrapper } = setup();
   let reject!: (error: Error) => void;
@@ -116,6 +179,20 @@ it("reconciles a selected thread after a summary reports completion", async () =
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   expect(readThreadDetail(client, "live")?.events).toEqual(completed.events);
   view.unmount(); client.clear(); vi.useRealTimers();
+});
+
+it("reconciles a deferred deletion when the thread detail returns 404", async () => {
+  const { client, wrapper } = setup();
+  const record = [TASK_RECORD_QUERY_KEY, "linked-task"];
+  client.setQueryData(record, { status: "done", linkedSessionIds: ["gone"] });
+  client.setQueryData(key, [{ ...session("gone"), deletionRequestedAt: "now" }, session("live")]);
+  vi.mocked(getSession).mockRejectedValueOnce(new RelayApiError("Deleted", 404));
+  const view = renderHook(() => useSessionDetail("gone", true), { wrapper });
+  await waitFor(() => expect(view.result.current.error).toBe("Deleted"));
+  expect(client.getQueryData(key)).toEqual([session("live")]);
+  expect(client.getQueryState(record)?.isInvalidated).toBe(true);
+  view.unmount();
+  client.clear();
 });
 
 it("shows pending deletion until the backend confirms completion", async () => {

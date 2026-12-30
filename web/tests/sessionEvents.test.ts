@@ -28,6 +28,20 @@ function session(partial: Partial<RelaySession> = {}): RelaySession {
 }
 
 describe("applySessionEvent", () => {
+  it("releases rejected deletion intent in the live stream and replay", () => {
+    const created = relayEvent("session.created", "work", { workspacePath: "/workspace", taskGoal: "Resolve", participants: ["human"] });
+    const requested = relayEvent("session.deletion_requested", "work", { requestedBy: "owner" });
+    const rejected = relayEvent("session.deletion_rejected", "work", { reason: "thread_required_by_task" });
+    const pending = materializeEvents([created, requested]);
+    const live = applySessionEvent(pending, rejected);
+    assert.equal(pending.deletionRequestedBy, "owner");
+    for (const restored of [live, materializeEvents([created, requested, rejected])]) {
+      assert.equal(restored.deletionRequestedAt, undefined);
+      assert.equal(restored.deletionRequestedBy, undefined);
+      assert.equal(restored.status, pending.status);
+    }
+  });
+
   it("replays Thread permission changes and keeps a newer mode over a stale response", () => {
     const created = relayEvent("session.created", "work", { workspacePath: "/workspace", taskGoal: "Resolve", participants: ["human", "codex"] });
     const yolo = relayEvent("session.permission_mode", "work", { mode: "yolo", actorUserId: "owner" });

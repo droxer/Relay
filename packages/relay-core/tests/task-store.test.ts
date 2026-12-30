@@ -75,6 +75,11 @@ describe("blocked execution explanations", () => {
     assert.equal(task.attention?.sessionId, "actual");
     assert.equal(task.attention?.summary, "Executor exited");
     assert.equal(task.attention?.evidence, "recorded");
+    const detached = materializeTaskEvents([...task.events, relayTaskEvent("task.session_unlinked", "task", { sessionId: "actual" })]);
+    assert.equal(detached.status, "blocked");
+    assert.equal(detached.attention?.summary, "Executor exited");
+    assert.equal(detached.attention?.sessionId, undefined);
+    assert.equal(task.attention?.sessionId, "actual");
     const unknown = materializeTaskEvents([...task.events, relayTaskEvent("task.status", "task", { status: "blocked" })]);
     assert.equal(unknown.attention?.code, "unknown");
     assert.equal(unknown.attention?.evidence, "unknown");

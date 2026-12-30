@@ -1881,18 +1881,26 @@ For a daemon that reports native startup, `starting` carries `startingRunId`.
 The matching runtime's first ready batch carries `runtimeStarted: true` in
 `agent.output.batch` and advances the phase to `running`.
 
+Both forms of `DELETE /api/v1/threads/{id}` return
+`409 thread_required_by_task` if a Task owns an active execution in that
+Thread, awaits a reply there or needs it for an automatic continuation.
+The check precedes any stop or deletion request. Other historical Threads
+of the same Task can still be deleted. Recovery rejects an older pending
+request that would strand a Task and records `session.deletion_rejected`
+to clear the pending marker.
+
 `DELETE /api/v1/threads/{id}?stop=true` records an event-backed deletion request
-and stops outstanding work. It returns `204` when deleted or `202` with the
+and stops outstanding chat work. It returns `204` when deleted or `202` with the
 execution object while cleanup is pending. Repeating a pending request does not
 create another deletion event. Pending deletion prevents new admission and
 remains visible in thread responses as `deletionRequestedAt`. The backend resumes
 cleanup after restart, without requiring browser polling. It clears conversation
 bindings and unlinks tasks before deleting thread history. Tasks, Automation
 runs, and Automations are preserved even when their last linked thread is
-deleted; their lifecycle and configuration are unchanged. Conversely, deleting
-a Task deletes all its linked threads, including shared threads; other Tasks
-keep their records and lose those links. Deleting an Automation also deletes
-its occurrences and all threads linked to the Automation or its occurrences.
+deleted. Their lifecycle and configuration are unchanged. Blocker details
+remain on the Task, with the deleted Thread link removed. Deleting a Task
+deletes a linked Thread only after its last live Task link is gone. Deleting
+an Automation also deletes its occurrences under the same rule.
 Active execution or dispatch claims reject the deletion with
 `409 task_execution_active`; the cascade is atomic. Workspace files are
 not removed by this operation. When the execution already requires recovery
@@ -2889,7 +2897,8 @@ so clients can show an admitted retry or answer immediately.
 When a Workflow awaits approval, awaits input, or is blocked, its prepared
 request has no live attempt. Thread reads report `execution.phase: "terminal"`
 with `workflow_waiting_for_human` or `workflow_blocked` as the blocking reason.
-Stop and delete cancels the prepared request before removing the Thread.
+A Task Workflow keeps its Thread until the owner resolves the gate or stops
+the Workflow. Stop and delete can cancel a standalone chat's prepared request.
 
 A step that stops with a blocked round result carrying a question (`note`,
 optionally `options`) records an attempt result with status `question` and parks

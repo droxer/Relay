@@ -614,6 +614,10 @@ export function materializeTaskEvents(events: RelayTaskEvent[]): RelayTask {
       if (!task.linkedSessionIds.includes(event.sessionId)) task.linkedSessionIds.push(event.sessionId);
     } else if (event.type === "task.session_unlinked") {
       task.linkedSessionIds = task.linkedSessionIds.filter((sessionId) => sessionId !== event.sessionId);
+      if (task.attention?.sessionId === event.sessionId) {
+        task.attention = { ...task.attention };
+        delete task.attention.sessionId;
+      }
     } else if (event.type === "task.activity") {
       task.activity.push(event.activity);
     }

@@ -49,7 +49,7 @@ export function useThreadEditing({ threads, ownerId, activeSessionId, token, onA
       const ok = await confirm({
         title: t("thread.delete_confirm", { name: label }),
         message: t("thread.delete_message"),
-        confirmLabel: t("thread.stop_and_delete"),
+        confirmLabel: t("thread.delete"),
         tone: "danger",
       });
       if (!ok) return;

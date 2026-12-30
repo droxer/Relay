@@ -182,12 +182,21 @@ def test_a_task_started_again_continues_in_its_own_workflow_thread(monkeypatch):
         ]
 
 
-def test_a_deleted_workflow_thread_is_not_continued(monkeypatch):
+@pytest.mark.parametrize("options, expected", [({}, "done"), ({"acceptancePolicy": "human"}, "review")])
+def test_a_deleted_workflow_thread_is_not_continued(monkeypatch, options, expected):
     with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
-        task, _ = task_workflow(client, project, payload)
+        task, _ = task_workflow(client, project, payload, **options)
         sid = start_task(client, task)["id"]
+        executing = app.state.task_store.get_task(task["id"])
+        refused = client.delete(f"/api/v1/threads/{sid}?stop=true")
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == "thread_required_by_task"
+        assert app.state.task_store.get_task(task["id"]) == executing
+
         _run_to_review(app, client, node, sid)
-        assert client.delete(f"/api/v1/threads/{sid}").status_code in (200, 202, 204)
+        assert app.state.task_store.get_task(task["id"])["status"] == expected
+        assert client.delete(f"/api/v1/threads/{sid}?stop=true").status_code == 204
+        assert app.state.task_store.get_task(task["id"])["status"] == expected
 
         assert client.patch(f"/api/v1/tasks/{task['id']}", json={"status": "assigned"}).status_code == 200
         again = start_task(client, task)

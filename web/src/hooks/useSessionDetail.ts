@@ -11,6 +11,7 @@ import { readSessionDetails, removeSessionDetail, scheduleSessionDetail, flushSe
 import { workflowSnapshotDue } from "../lib/workflowRuns";
 import { fetchSessionSnapshot, reconcileSessionSnapshot } from "../lib/sessionSnapshotQuery";
 import { cacheThreadQueue, EMPTY_THREAD_QUEUE } from "../lib/threadQueue";
+import { cacheSessionDeletions } from "./mutations/threadCache";
 
 /**
  * Hydrate only the selected thread. Reuse account-scoped browser and memory
@@ -125,7 +126,13 @@ export function useSessionDetail(sessionId: string | undefined, enabled: boolean
         if (controller.signal.aborted) return;
         denied = error instanceof Error && "status" in error && [401, 403, 404].includes(Number(error.status));
         if (denied) {
-          removeThreadDetail(queryClient, sessionId);
+          // A deferred deletion can finish after the mutation returned 202.
+          // Reconcile the same projections when this tab observes the 404.
+          if (cached && error instanceof Error && "status" in error && error.status === 404) {
+            cacheSessionDeletions(queryClient, new Map([[sessionId, undefined]]));
+          } else {
+            removeThreadDetail(queryClient, sessionId);
+          }
           if (ownerId) removeSessionDetail(ownerId, sessionId);
           setReadySessionId(undefined);
         }

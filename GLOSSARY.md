@@ -286,7 +286,9 @@ The activity and conversation record for work, including Task and Automation
 runs. The UI collection is **Activity** (活动); its types are **Chat** (会话),
 **Task run** (任务运行), and **Automation run** (自动化运行). Deleting a Thread
 removes its history and links; its Tasks, Automation runs, and Automations keep
-their own lifecycle and are preserved. A Task-started Thread records its
+their own lifecycle and are preserved. A Thread needed for Task execution,
+a reply or an automatic continuation must stay until that work is resolved.
+A Task-started Thread records its
 originating Task. Activity displays other live Tasks linked to the same Thread.
 Deleting a Task or Automation deletes the Threads for which it removes the last
 live Task link. An Automation deletion also removes its run records.

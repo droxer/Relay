@@ -33,6 +33,7 @@ from ..persistence.events import relay_event
 from ..sessions.controller import SessionController
 from ..sessions.task_scope import thread_task_scope
 from ..workers.periodic import ThreadedWorker
+from .session_deletion import ThreadRequiredByTask, thread_required_by_task
 
 TERMINAL = {"completed", "failed", "cancelled"}
 # How long a requested stop may go unconfirmed before Relay gives up on it.
@@ -517,25 +518,34 @@ class ExecutionLifecycleService(ThreadedWorker):
         return self.status(session)
 
     def request_delete(self, session_id: str, user_id: str) -> dict[str, Any] | None:
-        with self.registry.dispatch_lock, self.admission_scope():
-            session = self.registry.store.get_session_header(session_id)
-            if not session.get("deletionRequestedAt"):
-                self.registry.store.append_event(session_id, relay_event(
-                    "session.deletion_requested", session_id, {"requestedBy": user_id},
-                ), hydrate_events=False)
-            return self.finish_delete(session_id)
+        return self.finish_delete(session_id, requested_by=user_id)
 
-    def finish_delete(self, session_id: str) -> dict[str, Any] | None:
+    def finish_delete(
+        self, session_id: str, *, requested_by: str | None = None,
+    ) -> dict[str, Any] | None:
         with self.registry.dispatch_lock, self.admission_scope():
-            session = self.registry.store.get_session_header(session_id)
-            if not session.get("deletionRequestedAt"):
-                return self.status(session)
-            request = self.registry.daemon_store.active_run_request_for_session_any_node(session_id)
-            task_id, task_owner = thread_task_scope(
-                session, request, self.registry.task_store, self.registry.daemon_store
-            )
-            controller = SessionController(self.registry.store, task_store=self.registry.task_store,
-                                           task_id=task_id, task_execution_owner=task_owner)
+            # Admission takes this same row lock. Check before recording intent:
+            # the marker itself prevents a Task from starting its next round.
+            with self.registry.store.mutation_scope(session_id):
+                session = self.registry.store.get_session_header(session_id)
+                pending = session.get("deletionRequestedAt")
+                if not pending and requested_by is None:
+                    return self.status(session)
+                request = self.registry.daemon_store.active_run_request_for_session_any_node(session_id)
+                required = thread_required_by_task(self.registry, session, request)
+                if required and pending:
+                    # An older server may have persisted intent before checking
+                    # the Task. Release the marker so answers and retries work.
+                    self.registry.store.append_event(session_id, relay_event(
+                        "session.deletion_rejected", session_id, {"reason": "thread_required_by_task"},
+                    ), hydrate_events=False)
+                elif not required and not pending:
+                    session = self.registry.store.append_event(session_id, relay_event(
+                        "session.deletion_requested", session_id, {"requestedBy": requested_by},
+                    ), hydrate_events=False)
+            if required:
+                raise ThreadRequiredByTask(session_id)
+            controller = SessionController(self.registry.store, task_store=self.registry.task_store)
             if request and request["state"].get("_relay_parallel_workflow"):
                 session = self.registry.cancel_parallel_workflow(
                     request, session, session.get("deletionRequestedBy") or session["ownerUserId"],
@@ -615,6 +625,8 @@ class ExecutionLifecycleService(ThreadedWorker):
         for _, session_id in pending:
             try:
                 self.finish_delete(session_id)
+            except ThreadRequiredByTask:
+                pass  # The persisted request has been withdrawn.
             except KeyError:
                 pass  # Another replica completed deletion.
             except Exception:  # noqa: BLE001 - recovery loop supervisor: logs and retries next tick

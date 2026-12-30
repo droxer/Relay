@@ -10,6 +10,8 @@ import pytest
 
 from fastapi.testclient import TestClient
 from relay.app import create_app
+from relay.persistence.events import relay_event, relay_task_event
+from relay.persistence.listeners import thread_activity_key
 from relay.sessions.controller import SessionController
 
 
@@ -93,7 +95,6 @@ def test_stop_and_delete_persists_intent_until_execution_exits(monkeypatch, alre
             "runId": command["runId"], "agent": "claude",
         })
         if already_completed:
-            from relay.persistence.events import relay_event
             app.state.session_store.append_event(session_id, relay_event("session.completed", session_id, {"outcome": "done"}))
 
         response = client.delete(f"/api/v1/threads/{session_id}?stop=true")
@@ -250,10 +251,8 @@ def test_delete_clears_chat_conversation_binding(monkeypatch) -> None:
         assert app.state.chat_store.get_conversation_session(conversation) is None
 
 
-@pytest.mark.parametrize("deferred", [False, True])
-def test_delete_thread_preserves_tasks_and_automation_runs(monkeypatch, deferred) -> None:
-    from relay.persistence.events import relay_event
-
+@pytest.mark.parametrize("mode", ["immediate", "stop", "deferred"])
+def test_delete_thread_preserves_tasks_and_automation_runs(monkeypatch, mode) -> None:
     monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
     with TemporaryDirectory() as root:
         client = TestClient(create_app(root))
@@ -287,8 +286,13 @@ def test_delete_thread_preserves_tasks_and_automation_runs(monkeypatch, deferred
         tasks.link_session(occurrence["id"], thread)
         tasks.link_session(routine["id"], thread)
 
+        tasks.append_event(solo["id"], relay_task_event("task.status", solo["id"], {"status": "done"}))
+        tasks.append_event(shared["id"], relay_task_event("task.status", shared["id"], {
+            "status": "blocked", "reason": "Build failed",
+            "attention": {"sessionId": thread, "source": "execution", "code": "agent_exit_failed"},
+        }))
         before = {task["id"]: tasks.get_task(task["id"]) for task in (solo, shared, routine, occurrence)}
-        if deferred:
+        if mode == "deferred":
             # Resume a durable deletion request through the background lifecycle.
             sessions.append_event(thread, relay_event(
                 "session.deletion_requested", thread,
@@ -296,9 +300,11 @@ def test_delete_thread_preserves_tasks_and_automation_runs(monkeypatch, deferred
             ))
             client.app.state.execution_lifecycle.tick()
         else:
-            assert client.delete(f"/api/v1/threads/{thread}").status_code == 204
+            response = client.delete(f"/api/v1/threads/{thread}", params={"stop": str(mode == "stop").lower()})
+            assert response.status_code == 204
 
         assert client.get(f"/api/v1/threads/{thread}").status_code == 404
+        summaries = {item["id"]: item for item in client.get("/api/v1/tasks?view=summary").json()["tasks"]}
         # Even a task or automation run with no remaining threads survives.
         for task_id, previous in before.items():
             response = client.get(f"/api/v1/tasks/{task_id}")
@@ -309,11 +315,110 @@ def test_delete_thread_preserves_tasks_and_automation_runs(monkeypatch, deferred
             ]
             for field in ("status", "routineState", "routineId", "assignedAgentId", "deletedAt"):
                 assert preserved.get(field) == previous.get(field)
-            assert not any(event["type"] == "task.deleted" for event in preserved["events"])
+            assert [e["type"] for e in preserved["events"][len(previous["events"]):]] == [
+                "task.session_unlinked", "task.activity",
+            ]
+            record = client.get(f"/api/v1/tasks/{task_id}?view=record").json()
+            for projection in (record, summaries[task_id]):
+                for field in ("status", "workflowStage", "linkedSessionIds", "attention", "finishedAt"):
+                    assert projection.get(field) == preserved.get(field)
+            if not previous.get("isRoutine"):
+                run = client.get(f"/api/v1/tasks/{task_id}/runs").json()["runs"][0]
+                assert run["status"] == previous["status"]
+                assert run["sessionIds"] == preserved["linkedSessionIds"]
         # A task with another round only loses the link.
         remaining = client.get(f"/api/v1/tasks/{shared['id']}").json()
         assert remaining["linkedSessionIds"] == [other_round]
+        assert remaining["attention"]["summary"] == "Build failed"
+        assert "sessionId" not in remaining["attention"]
+        assert next(e for e in remaining["events"] if e["type"] == "task.status")["attention"]["sessionId"] == thread
         # The automation outlives any one of its runs.
         automation = client.get(f"/api/v1/tasks/{routine['id']}").json()
         assert thread not in automation["linkedSessionIds"]
         assert client.get(f"/api/v1/threads/{other_round}").status_code == 200
+
+
+@pytest.mark.parametrize("stop", [False, True])
+@pytest.mark.parametrize("dependency", ["run", "continuation", "wait"])
+def test_delete_refuses_thread_still_needed_by_task(monkeypatch, tmp_path, stop, dependency):
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    app = create_app(str(tmp_path))
+    client = TestClient(app)
+    _bootstrap(client)
+    tasks = app.state.task_store
+    task_id = client.post("/api/v1/tasks", json={"title": "Work in progress"}).json()["id"]
+    thread = _create_session(client)
+    history = _create_session(client)
+    tasks.link_session(task_id, thread)
+    tasks.link_session(task_id, history)
+    daemon = app.state.registry.daemon_store
+    if dependency == "run":
+        tasks.append_event(task_id, relay_task_event("task.status", task_id, {"status": "running"}))
+        app.state.registry.register({
+            "sandboxId": "sbx_alice", "userId": "alice", "token": "node_token",
+            "protocolVersion": 1, "supportedAgents": ["claude"], "status": "ready",
+        })
+        request = daemon.create_run_request({
+            "nodeId": "sbx_alice", "sessionId": thread, "taskId": task_id,
+            "taskGoal": "work", "assignments": [{"executorKind": "claude"}], "state": {},
+        })
+    elif dependency == "continuation":
+        tasks.append_event(task_id, relay_task_event("task.status", task_id, {"status": "assigned"}))
+        tasks.append_event(task_id, relay_task_event("task.round", task_id, {
+            "roundResult": {"status": "continue"}, "continuationSessionId": thread,
+        }))
+    else:
+        tasks.append_event(task_id, relay_task_event("task.status", task_id, {
+            "status": "waiting_for_human", "sessionId": thread, "reason": "Choose a port",
+        }))
+
+    # A historical link is deletable even when the same Task is active elsewhere.
+    params = {"stop": str(stop).lower()}
+    before = tasks.get_task(task_id)
+    notifier = app.state.context.control_plane_notifier
+    key = thread_activity_key(before["ownerUserId"])
+    with notifier.observe(key) as version:
+        assert client.delete(f"/api/v1/threads/{history}", params=params).status_code == 204
+        assert notifier.version(key) > version
+    retained = tasks.get_task(task_id)
+    assert retained["status"] == before["status"]
+    assert retained["linkedSessionIds"] == [thread]
+    original = app.state.session_store.get_session(thread)
+    response = client.delete(f"/api/v1/threads/{thread}", params=params)
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == "thread_required_by_task"
+    assert app.state.session_store.get_session(thread) == original
+    assert tasks.get_task(task_id) == retained
+    if dependency == "run":
+        assert daemon.active_run_request_for_session_any_node(thread)["id"] == request["id"]
+
+
+def test_deletion_recovery_releases_an_older_request_that_would_strand_a_task(monkeypatch, tmp_path):
+    monkeypatch.setenv("RELAY_ADMIN_TOKEN", "admin_token")
+    app = create_app(str(tmp_path))
+    client = TestClient(app)
+    _bootstrap(client)
+    thread = _create_session(client)
+    sessions = app.state.session_store
+    tasks = app.state.task_store
+    task = client.post("/api/v1/tasks", json={"title": "Needs approval"}).json()
+    tasks.link_session(task["id"], thread)
+    before = tasks.append_event(task["id"], relay_task_event("task.status", task["id"], {
+        "status": "waiting_for_human", "sessionId": thread, "reason": "Approve?",
+    }))
+    sessions.append_event(thread, relay_event("session.deletion_requested", thread, {
+        "requestedBy": before["ownerUserId"],
+    }))
+
+    app.state.execution_lifecycle.tick()
+    app.state.execution_lifecycle.tick()
+
+    restored = sessions.get_session(thread)
+    assert not restored.get("deletionRequestedAt")
+    assert not restored.get("deletionRequestedBy")
+    assert restored["events"][-1]["type"] == "session.deletion_rejected"
+    assert sessions.list_pending_deletion_ids() == []
+    assert tasks.get_task(task["id"]) == before
+    tasks.update_task(task["id"], {"status": "done"})
+    assert client.delete(f"/api/v1/threads/{thread}?stop=true").status_code == 204
+    assert tasks.get_task(task["id"])["status"] == "done"

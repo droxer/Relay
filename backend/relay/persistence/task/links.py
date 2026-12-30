@@ -8,13 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 from loguru import logger
-from sqlalchemy import (
-    delete,
-    insert,
-    select,
-    text,
-    update,
-)
+from sqlalchemy import delete, insert, select, text, update
 from ...core.models import AgentName
 from ..db_time import parse_db_time
 from ...core.ids import new_database_id
@@ -154,6 +148,8 @@ class TaskLinkRows(TaskStoreState):
             .where(self.task_sessions.c.task_id == row["id"])
             .where(self.task_sessions.c.session_id == session_id)
         )
+        if owner := task.get("ownerUserId"):
+            self._notify_thread_activity(conn, owner)
         return self._hydrate_task(task) if _HYDRATE_TASK_WRITES.get() else task
 
     def _ensure_task_session(

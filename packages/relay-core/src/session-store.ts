@@ -856,6 +856,13 @@ export type RelayEvent =
     }
   | {
       id: string;
+      type: "session.deletion_rejected";
+      sessionId: string;
+      timestamp: string;
+      reason: "thread_required_by_task";
+    }
+  | {
+      id: string;
       type: "session.deletion_requested";
       sessionId: string;
       timestamp: string;
@@ -1170,6 +1177,9 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
     } else if (event.type === "session.deletion_requested") {
       session.deletionRequestedAt ??= event.timestamp;
       session.deletionRequestedBy ??= event.requestedBy;
+    } else if (event.type === "session.deletion_rejected") {
+      delete session.deletionRequestedAt;
+      delete session.deletionRequestedBy;
     } else if (event.type === "session.renamed") {
       session.title = event.title;
     }

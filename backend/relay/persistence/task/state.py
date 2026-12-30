@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from typing import Any
-from typing import TYPE_CHECKING
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 from ..blob.store import BlobStore
-from ..listeners import ChangeListener
+from ..engine import after_store_commit, publish_database_notification
+from ..listeners import ChangeListener, thread_activity_key
 
 
 class TaskStoreState:
@@ -22,6 +23,12 @@ class TaskStoreState:
     blob_store: BlobStore | None
     emit_automation_events: Any
     _thread_activity_changes: ChangeListener
+
+    def _notify_thread_activity(self, conn: Any, owner: str) -> None:
+        key = thread_activity_key(owner)
+        changes = self._thread_activity_changes
+        publish_database_notification(conn, conn.engine, changes.database_channel, key)
+        after_store_commit(conn.engine, partial(changes.fire, key))
 
     if TYPE_CHECKING:
         # Methods one mixin calls on another, declared so each type-checks alone.

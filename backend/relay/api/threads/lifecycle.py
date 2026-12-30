@@ -12,7 +12,7 @@ from ...collaboration.live_queue import send_live_message
 from ...collaboration.queue import change_queue, stop_and_send
 from ...core.computer_identity import computer_id as resolve_computer_id
 from ...core.thread_queue import workflow_holds_queue
-from ...execution.session_deletion import delete_thread
+from ...execution.session_deletion import ThreadRequiredByTask, delete_thread
 from ...persistence.events import relay_event
 from ...persistence.session.transfers import task_transfers
 from ...core.daemon_records import (
@@ -530,11 +530,11 @@ def delete_session(
     stop = request.query_params.get("stop", "false")
     if stop not in ("true", "false"):
         raise HTTPException(400, "stop must be true or false.")
-    if stop == "true":
-        from fastapi.responses import JSONResponse
-        status = ctx.execution_lifecycle.request_delete(session_id, actor["userId"])
-        return JSONResponse(status, status_code=202) if status else Response(status_code=204)
     try:
+        if stop == "true":
+            from fastapi.responses import JSONResponse
+            status = ctx.execution_lifecycle.request_delete(session_id, actor["userId"])
+            return JSONResponse(status, status_code=202) if status else Response(status_code=204)
         delete_thread(
             ctx,
             session_id,
@@ -542,6 +542,8 @@ def delete_session(
             deleted_by=actor["userId"],
             reload=lambda: get_session_header_for_actor(ctx.session_store, session_id, actor),
         )
+    except ThreadRequiredByTask:
+        raise HTTPException(409, "thread_required_by_task") from None
     except SessionRunInFlightError:
         raise HTTPException(409, "Session has a run in flight.") from None
     return Response(status_code=204)

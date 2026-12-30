@@ -238,8 +238,8 @@ export function TaskRecordPage({
       ))}
     </TabsList>
   );
-  const liveThreadId = executionThreadId ?? (task.status === "running" || task.attention?.code === "workflow_blocked"
-    ? task.attention?.sessionId ?? task.linkedSessionIds.at(-1) : undefined);
+  const liveThreadId = executionThreadId ?? (task.attention?.code === "workflow_blocked"
+    ? task.attention.sessionId : task.status === "running" ? task.linkedSessionIds.at(-1) : undefined);
   const actions = (
     <TaskRecordActions
       readingFile={tab === "artifacts"}
