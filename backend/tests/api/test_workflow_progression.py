@@ -155,12 +155,35 @@ def test_final_required_check_blocks_until_the_pinned_candidate_passes(monkeypat
         assert completed["workflowRuns"][-1]["attemptResults"][-1]["verificationResult"] == result
 
 
+@pytest.mark.parametrize("claim", ["absent", "done", "outputs"])
+def test_optional_report_keeps_gates_and_historical_replay(monkeypatch, claim):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        if claim != "outputs":
+            payload["workflowSteps"][0].pop("expectedOutputs")
+        session = start(client, payload)
+        registry = app.state.registry
+        command, = take(registry, node)
+        assert command["state"]["optional_completion_report"]
+        report = {"status": "done", "runId": command["runId"]}
+        if claim == "outputs":
+            report["work"] = {"status": "done", "outputs": {"Design": "Ready"}}
+        finish(registry, node, command, {}, roundResult=None if claim == "absent" else report)
+        current = app.state.session_store.get_session(session["id"])
+        run = current["workflowRuns"][0]
+        assert run["status"] == "awaiting_approval"
+        assert run["attemptResults"][0]["evidence"] == []
+        assert take(registry, node) == []
+        assert materialize_events(current["events"])["workflowRuns"] == [run]
+        old = [{k: v for k, v in event.items() if k != "optionalReport"} for event in current["events"]]
+        assert materialize_events(old)["workflowRuns"][0]["status"] == "blocked"
+
+
 @pytest.mark.parametrize(("failure", "reason"), [
-    ("missing", "workflow_result_missing"),
-    ("outer_done_only", "workflow_result_invalid"),
+    ("missing", "workflow_outputs_required"),
+    ("outer_done_only", "workflow_outputs_required"),
     ("malformed", "workflow_result_invalid"),
     ("unfinished", "workflow_result_not_done"),
-    ("no_evidence", "workflow_evidence_required"),
+    ("no_evidence", "workflow_outputs_required"),
     ("wrong_run", "workflow_result_wrong_run"),
     ("wrong_run_rejected", "workflow_result_wrong_run"),
     ("truncated", "workflow_result_incomplete"),
@@ -225,8 +248,8 @@ def test_owner_retry_allocates_attempt_and_stale_decision_cannot_duplicate(monke
         retried, = take(app.state.registry, node)
         assert retried["assignmentId"] != command["assignmentId"]
         assert retried["runId"] != command["runId"]
-        assert "Previous attempt: Relay did not receive a completion report." in retried["state"]["assignment_brief"]
-        without_diagnostics = [{key: value for key, value in event.items() if key != "reportDiagnostics"}
+        assert "Previous attempt: The report was missing a required named output or its content." in retried["state"]["assignment_brief"]
+        without_diagnostics = [{key: value for key, value in event.items() if key not in ("reportDiagnostics", "optionalReport")}
                                for event in session["events"]]
         previous_format = materialize_events(without_diagnostics)["workflowRuns"][0]["attemptResults"][-1]
         assert previous_format["reason"] == "workflow_result_required"
@@ -632,3 +655,26 @@ def test_workflow_question_projects_task_wait_and_clears_it(monkeypatch, exit_ki
             assert next_wait["questionId"] != wait["questionId"]
             assert next_wait["inputQuestion"] == "Which region?"
             assert "inputOptions" not in next_wait
+
+
+def test_only_explicit_report_output_is_required_and_silent_finish_replays(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        first, last = payload["workflowSteps"]
+        first.update(expectedOutputs=["Acceptance report"], maxRetries=0)
+        last.pop("expectedOutputs")
+        last["requiresApproval"] = False
+        registry = app.state.registry
+        sid = start(client, payload)["id"]
+        command, = take(registry, node)
+        finish(registry, node, command, {}, roundResult=None)
+        stopped = app.state.session_store.get_session(sid)
+        assert stopped["workflowRuns"][0]["attemptResults"][0]["reason"] == "workflow_outputs_required"
+        response = client.post(f"/api/v1/threads/{sid}/workflow-decisions", json=decision(stopped, "retry"))
+        assert response.status_code == 200, response.text
+        command, = take(registry, node)
+        finish(registry, node, command, {"Acceptance report": "All totals match"})
+        command, = take(registry, node)
+        finish(registry, node, command, {}, roundResult=None)
+        completed = app.state.session_store.get_session(sid)
+        assert completed["status"] == "completed"
+        assert completed["workOutcome"] == materialize_events(completed["events"])["workOutcome"] == "unverified"

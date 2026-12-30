@@ -79,20 +79,27 @@ def test_parallel_branches_and_synthesis_leave_suggestions_to_final_review(monke
         assert materialize_events(current["events"])["workflowRuns"] == current["workflowRuns"]
 
 
-def test_parallel_final_steps_can_each_suggest_follow_ups(monkeypatch):
+@pytest.mark.parametrize("silent", [True, False])
+def test_parallel_final_steps_can_each_suggest_follow_ups(monkeypatch, silent):
     with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
         node = configure(app, node, payload)
         first, second = payload["workflowSteps"][:2]
         del second["parallelWithPrevious"]
         second["executionMode"] = "parallel"
+        if silent:
+            for step in (first, second):
+                step.pop("expectedOutputs", None)
         payload["workflowSteps"] = [first, second]
         session = start(client, payload)
         registry = app.state.registry
         left, right = take(registry, node)
         for command, suggestion in ((right, "Inspect right"), (left, "Inspect left")):
             assert command["state"]["next_steps_file"] == ".relay/next-steps.json"
-            finish(registry, node, command, {"Design": "design.md"}, nextSteps=[suggestion])
+            finish(registry, node, command, {"Design": "design.md"}, nextSteps=[suggestion],
+                   **({"roundResult": None} if silent else {}))
         current = app.state.session_store.get_session(session["id"])
         assert [item["nextSteps"] for item in current["workflowRuns"][0]["attemptResults"]] == [
             ["Inspect right"], ["Inspect left"],
         ]
+        expected = "unverified" if silent else "reported_done"
+        assert current["workOutcome"] == materialize_events(current["events"])["workOutcome"] == expected

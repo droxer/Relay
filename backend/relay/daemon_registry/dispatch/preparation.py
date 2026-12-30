@@ -135,6 +135,8 @@ class RunPreparationMixin(RegistryState):
             and has_capability(sandbox, DAEMON_CAPABILITY_ROUND_RESULT)
         ):
             state = {**state, "round_result_file": ROUND_RESULT_RELATIVE_PATH}
+        if state.get("round_result_file"):
+            state = {**state, "optional_completion_report": True}
         # The member that speaks for the round may suggest what its person asks
         # next, in a thread as in a task. An older daemon never reads the file
         # and its prompt never asks for it, so this needs no capability.

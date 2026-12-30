@@ -207,6 +207,8 @@ def _apply_task_round(task: dict[str, Any], event: dict[str, Any]) -> None:
         task["lastRoundExecutionOwner"] = event["executionOwner"]
     if event.get("roundResult") is not None:
         task["lastRoundResult"] = event["roundResult"]
+    elif event.get("clearRoundResult"):
+        task.pop("lastRoundResult", None)
     if event.get("roundCount") is not None:
         task["roundCount"] = event["roundCount"]
     if event.get("continuationSessionId") is not None:

@@ -17,14 +17,14 @@ from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
 )
 from ...collaboration.work import (
-    MISSING_REPORT_REASON, WORK_PROTOCOL, WORK_RESULTS, WORK_NEEDS_ATTENTION,
-    unaccepted_work_reason, completion_blockers,
+    WORK_RESULTS, WORK_NEEDS_ATTENTION,
+    unaccepted_work_reason, completion_blockers, required_work_has_evidence,
 )
 from ...collaboration.policy import (
     BLOCKED_ROUND_PREAMBLE,
     PARTICIPANT_FAILURES_STATE_KEY,
     ROUND_RESULT_REJECTED_STATE_KEY,
-    ROUND_RESULT_REJECTIONS,
+    RESULT_ISSUES,
     ROUND_RESULT_STATE_KEY,
     assignment_reports_round_result,
     is_question,
@@ -39,7 +39,6 @@ from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_TASK_WORKSPACES,
     DAEMON_CAPABILITY_PRODUCED_FILES,
     DAEMON_CAPABILITY_PROJECT_WORKSPACES,
-    DAEMON_CAPABILITY_ROUND_RESULT,
     DAEMON_CAPABILITY_THREAD_WORKSPACES,
     has_capability,
 )
@@ -231,24 +230,21 @@ class RunCompletionMixin(RegistryState):
     def _complete_run_request(self, run_request: dict[str, Any], outcome: str) -> None:
         controller = self._closing_controller(run_request)
         task_status = "done"
-        round_result = (run_request.get("state") or {}).get(ROUND_RESULT_STATE_KEY)
+        state = run_request.get("state") or {}
+        round_result = state.get(ROUND_RESULT_STATE_KEY)
         if isinstance(round_result, dict):
             if HISTORY in run_request["state"]:
                 outcome = round_result["note"]
             task_status, outcome = self._round_outcome(
                 round_result, task_status, outcome
             )
-        else:
-            self._note_missing_round_result(run_request, task_status)
-            if self._round_result_was_required(run_request):
-                task_status = "waiting_for_human"
-                outcome = (
-                    "The round ended without its required aggregate verdict. "
-                    "Review the work before continuing or accepting it."
-                )
+        rejected = state.get(ROUND_RESULT_REJECTED_STATE_KEY)
+        if rejected in RESULT_ISSUES:
+            self._note_rejected_result(run_request)
+            task_status = "waiting_for_human"
+            outcome = f"Relay could not accept the result because {RESULT_ISSUES[rejected]}."
         blockers = completion_blockers(
-            run_request["assignments"], run_request.get("state") or {},
-            require_evidence=bool((run_request.get("state") or {}).get(WORK_PROTOCOL)),
+            run_request["assignments"], state,
             allow_unfinished=isinstance(round_result, dict) and round_result.get("status") == "continue",
         )
         # An agent that stopped to ask is the one thing its human must answer.
@@ -258,14 +254,20 @@ class RunCompletionMixin(RegistryState):
         asked = is_question(round_result)
         if blockers:
             task_status = "waiting_for_human"
-            if not asked:
+            if not asked and not rejected:
                 outcome = WORK_NEEDS_ATTENTION + " " + " ".join(blockers)
         if isinstance(round_result, dict):
             self._record_round_result(run_request, {"status": "blocked", "note": outcome} if blockers and not asked else round_result, task_status)
         if task_status == "done" and self.task_store and run_request.get("taskId"):
-            task_status = acceptance_status(
-                self.task_store.get_task_record(run_request["taskId"]), task_status
-            )
+            task = self.task_store.get_task_record(run_request["taskId"])
+            # A silent final turn must retire any earlier continuation without
+            # attributing a fabricated done verdict to the Agent.
+            if not round_result and (task.get("lastRoundResult") or task.get("continuationSessionId")):
+                self.task_store.record_round(
+                    run_request["taskId"], clear_continuation=True,
+                    execution_owner=request_execution_owner(run_request),
+                )
+            task_status = acceptance_status(task, task_status)
         work_outcome = {
             "waiting_for_human": "blocked",
             "assigned": "unfinished",
@@ -273,7 +275,7 @@ class RunCompletionMixin(RegistryState):
         }.get(task_status, "reported_done" if (
             isinstance(round_result, dict)
             and round_result.get("status") == "done"
-            and (run_request.get("state") or {}).get(WORK_PROTOCOL)
+            and required_work_has_evidence(run_request["assignments"], state)
         ) else "unverified")
         participant_failures = (run_request.get("state") or {}).get(
             PARTICIPANT_FAILURES_STATE_KEY
@@ -298,9 +300,6 @@ class RunCompletionMixin(RegistryState):
             else wait_record(
                 "question" if outcome.startswith(BLOCKED_ROUND_PREAMBLE) else "check",
                 question_id_for_run(run_request["id"]),
-                unreported=self._round_unreported(
-                    run_request, round_result, blockers, participant_failures
-                ),
             )
         ) if task_status == "waiting_for_human" else None
         if (
@@ -327,30 +326,6 @@ class RunCompletionMixin(RegistryState):
         self.update_status(
             run_request["nodeId"], {"status": "ready", "lastError": None}
         )
-
-    def _round_unreported(
-        self,
-        run_request: dict[str, Any],
-        round_result: Any,
-        blockers: list[str],
-        participant_failures: Any,
-    ) -> bool:
-        """Whether the only thing wrong with this round is that no report
-        reached Relay — so whatever the agent needs is in its last message.
-
-        A verdict Relay refused was still filed, and a step that failed to run
-        or a plan error left a reason worth quoting; neither is this case.
-        """
-        if isinstance(round_result, dict):
-            return False
-        state = run_request.get("state") or {}
-        if state.get(ROUND_RESULT_REJECTED_STATE_KEY) in ROUND_RESULT_REJECTIONS:
-            return False
-        if isinstance(participant_failures, list) and participant_failures:
-            return False
-        if any(blocker != MISSING_REPORT_REASON for blocker in blockers):
-            return False
-        return self._round_result_was_required(run_request)
 
     @staticmethod
     def _input_request(
@@ -405,48 +380,20 @@ class RunCompletionMixin(RegistryState):
         # of org settings and should not grow one.
         return "assigned", f"{reason} {note}" if note else reason
 
-    def _note_missing_round_result(
-        self, run_request: dict[str, Any], task_status: str
-    ) -> None:
-        """Say so when a task round was asked for a verdict and gave none.
-
-        Silently treating "the CLI exited 0" as "the work is finished" is the
-        guess this contract removes. The caller parks capable task rounds for a
-        person after recording this diagnostic activity.
-        """
+    def _note_rejected_result(self, run_request: dict[str, Any]) -> None:
         task_id = run_request.get("taskId")
-        node = self.sandboxes.get(run_request["nodeId"]) or {}
-        if (
-            not task_id
-            or not self.task_store
-            or task_status != "done"
-            or not has_capability(node, DAEMON_CAPABILITY_ROUND_RESULT)
-        ):
+        if not task_id or not self.task_store:
             return
-        rejected = (run_request.get("state") or {}).get(ROUND_RESULT_REJECTED_STATE_KEY)
+        rejected = run_request["state"][ROUND_RESULT_REJECTED_STATE_KEY]
         message = (
+            "Execution output was incomplete when the turn ended."
+            if rejected == "truncated" else
             f"Closed out without a round verdict: the agent's {ROUND_RESULT_RELATIVE_PATH} "
-            f"was rejected because {ROUND_RESULT_REJECTIONS[rejected]}."
-            if rejected in ROUND_RESULT_REJECTIONS
-            else "Closed out without a round verdict: the agent did not write "
-            f"{ROUND_RESULT_RELATIVE_PATH}."
+            f"was rejected because {RESULT_ISSUES[rejected]}."
         )
         self.task_store.record_activity(
             task_id, message, execution_owner=request_execution_owner(run_request),
         )
-
-    def _round_result_was_required(self, run_request: dict[str, Any]) -> bool:
-        if (run_request.get("state") or {}).get(WORK_PROTOCOL):
-            return any(
-                self._assignment_reports_round_result(run_request["assignments"], index)
-                for index in range(len(run_request["assignments"]))
-            )
-        if not run_request.get("taskId") or not self.task_store:
-            return False
-        node = self.sandboxes.get(run_request["nodeId"]) or {}
-        if not has_capability(node, DAEMON_CAPABILITY_ROUND_RESULT):
-            return False
-        return bool(run_request.get("assignments"))
 
     def _record_round_result(
         self,

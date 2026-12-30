@@ -252,35 +252,12 @@ def test_a_blocked_answer_does_not_resume_the_requester():
     assert transition.state[WORK_PLAN_ERROR]
 
 
-def test_missing_required_report_asks_the_same_agent_to_file_it_once():
-    transition = next_work_transition(
-        request(1), assignments()[1], None, {}, max_repairs=2, has_reply=True
-    )
-
-    assert transition.next_index == 1
-    assert transition.state[REPORT_REMINDER_TARGET_STATE_KEY] == "build"
-    assert transition.state[REPORT_REMINDED_STATE_KEY] == ["build"]
-
-
-def test_task_reply_still_needs_a_report():
-    assignment = assignments()[1]
-    task = _request(assignments=[assignment], currentIndex=0)
-    transition = next_work_transition(task, assignment, None, {}, has_reply=True)
-    assert transition.next_index == 0
-    assert transition.state[REPORT_REMINDED_STATE_KEY] == ["build"]
-
-
-def test_overall_verdict_does_not_skip_automatic_follow_up_for_missing_work_report():
+def test_success_without_report_advances_without_repeating_the_step():
     state = {ROUND_RESULT_STATE_KEY: {"status": "done"}}
-
-    transition = next_work_transition(
-        request(1), assignments()[1], None, state, max_repairs=2
-    )
-
-    assert transition.next_index == 1
-    assert transition.state[REPORT_REMINDER_TARGET_STATE_KEY] == "build"
-    assert ROUND_RESULT_STATE_KEY not in transition.state
-    assert state[ROUND_RESULT_STATE_KEY] == {"status": "done"}
+    transition = next_work_transition(request(1), assignments()[1], None, state)
+    assert transition.next_index == 2
+    assert transition.state[ROUND_RESULT_STATE_KEY] == {"status": "done"}
+    assert REPORT_REMINDER_TARGET_STATE_KEY not in transition.state
 
 
 def test_a_human_blocker_is_not_automatically_followed_up():
@@ -296,28 +273,10 @@ def test_a_human_blocker_is_not_automatically_followed_up():
     assert REPORT_REMINDER_TARGET_STATE_KEY not in transition.state
 
 
-def test_report_reminder_spends_no_repair_budget():
-    spent = {WORK_REPAIRS: 2}
-
-    transition = next_work_transition(
-        request(1, spent), assignments()[1], None, dict(spent), max_repairs=2
-    )
-
-    assert transition.next_index == 1
-    assert transition.state[WORK_REPAIRS] == 2
-
-
-def test_missing_report_after_its_reminder_ends_the_round():
-    reminded = {
-        REPORT_REMINDED_STATE_KEY: ["build"],
-        REPORT_REMINDER_TARGET_STATE_KEY: "build",
-    }
-
-    transition = next_work_transition(
-        request(1, reminded), assignments()[1], None, dict(reminded), max_repairs=2
-    )
-
-    assert transition.next_index is None
+def test_old_reminder_finishes_without_replaying_again():
+    reminded = {REPORT_REMINDER_TARGET_STATE_KEY: "build"}
+    transition = next_work_transition(request(1, reminded), assignments()[1], None, reminded)
+    assert transition.next_index == 2
     assert REPORT_REMINDER_TARGET_STATE_KEY not in transition.state
 
 
@@ -520,3 +479,31 @@ def test_repair_notes_reach_only_the_repaired_item_and_the_work_after_it():
     assert work_repair_notes(items, 1, state) == {"repair_note": "Repair: handle empty input"}
     assert "revalidate" in work_repair_notes(items, 2, state)["work_revalidation_note"]
     assert work_repair_notes(items, 1, {}) == {}
+
+
+def test_member_stop_survives_missing_work_and_invalid_optional_evidence():
+    from relay.collaboration.work import WORK_PROTOCOL
+    from relay.daemon_registry.runs.finalization import decide_completed_turn
+
+    request = _request(currentIndex=0, state={WORK_PROTOCOL: True})
+    for status, extra in [("blocked", {}), ("blocked", {"work": {"status": "blocked", "evidence": None}}),
+                          ("continue", {})]:
+        event = {"exitCode": 0, "roundResult": {"status": status, "note": "Which account?", **extra}}
+        verdict = validate_round_result(event)
+        for owner in (False, True):
+            decision = decide_completed_turn(
+                request, event, reports_round_result=owner, reported_round_result=verdict,
+            )
+            assert decision.round_result == verdict
+            assert decision.rejected_reason is None
+            transition = next_work_transition(
+                request, request["assignments"][0], decision.work_result, {ROUND_RESULT_STATE_KEY: verdict},
+            )
+            assert transition.next_index is None
+            if status == "blocked":
+                delegate = {**request["assignments"][0], "delegatedByAgentId": "lead"}
+                stopped = next_work_transition(
+                    request, delegate, {"status": "blocked"}, {ROUND_RESULT_STATE_KEY: verdict},
+                )
+                assert stopped.next_index is None
+                assert stopped.state[ROUND_RESULT_STATE_KEY] == verdict

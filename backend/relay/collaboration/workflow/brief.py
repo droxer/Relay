@@ -131,9 +131,9 @@ def workflow_step_brief(run: dict[str, Any], index: int) -> str:
         first["brief"],
         "",
         (
-            "Workflow step: return outer status done and work.status done with nonempty work.evidence only on success. "
-            "Check every acceptance criterion and record concrete evidence for each. "
-            "Do not start successors or delegate. Relay advances only after accepting the report.\n"
+            "Workflow step: check every acceptance criterion. On success, evidence is optional. "
+            "Always record required outputs and review decisions using status done and work.status done. "
+            "Do not start successors or delegate.\n"
             "If you cannot finish without the owner's decision or information, stop and write outer status "
             "blocked with one question in note (and options when it is a choice); this step reruns with the answer.\n"
             + _owner_answers(run, first)

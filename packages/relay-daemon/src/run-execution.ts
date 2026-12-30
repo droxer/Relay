@@ -690,7 +690,7 @@ async function executeInWorkspace(
         ...commandLogFields(sandboxId, command),
         reason: roundOutcome.reason,
       });
-    } else if (roundOutcome.kind === "absent" && state.round_result_file) {
+    } else if (roundOutcome.kind === "absent" && state.round_result_file && !state.optional_completion_report) {
       logger.warn("round result missing", {
         ...commandLogFields(sandboxId, command),
         path: resolve(threadWorkspace.hostPath, roundResultPath),

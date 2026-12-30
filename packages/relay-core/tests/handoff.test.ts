@@ -498,6 +498,16 @@ describe("prompts", () => {
     assert.match(prompt, /Skip the file for self-contained questions/);
     assert.doesNotMatch(prompt, /Read it before you start/);
   });
+  it("allows success without paperwork while preserving required handoffs on capable servers", () => {
+    const prompt = claudeTaskPrompt(state({
+      task_goal: "Ship", optional_completion_report: true, work_result_required: true,
+      round_result_file: ".relay/result.json", round_result_run_id: "current",
+    }));
+    assert.match(prompt, /Only produce a report when the task explicitly requests one/);
+    assert.match(prompt, /Always record unfinished work, blockers, questions/);
+    assert.match(prompt, /Copy "runId" exactly/);
+    assert.doesNotMatch(prompt, /Missing required reports|done requires evidence|When you stop, write/);
+  });
   it("asks a run to state whether the task is finished", () => {
     const roundState = state({
       task_goal: "Migrate the billing tables",

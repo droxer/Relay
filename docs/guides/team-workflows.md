@@ -77,8 +77,10 @@ step in the editor starts at 1. Existing steps without a setting stay at 0.
 Choose 0 for actions that could send a message, publish twice or overwrite
 work if repeated. A failed process may already have changed files.
 
-Relay retries only the failed step after a confirmed execution failure or
-a missing or invalid report. The Agent sees the previous failure reason.
+A successful step can finish without a completion report or evidence.
+Relay still checks named outputs, review decisions and configured checks.
+A failed execution, invalid result or missing required output can trigger a
+retry of that step. The Agent sees the previous failure reason.
 Successful parallel steps keep their results. Each retry requires a fresh
 approval if the step has a gate. Questions, uncertain delivery, cancellation
 and failed verification checks never trigger automatic retries.

@@ -119,14 +119,27 @@ def test_review_surfaces_expected_outputs_unresolved_items_and_attributed_decisi
     ]
 
 
-def test_review_flags_missing_evidence_and_expected_artifacts():
+def test_review_only_requests_required_artifacts_after_clean_execution():
     task, session = records()
     session["collaborationRounds"][0]["workGraph"]["items"][0]["expectedOutputs"] = ["export.csv"]
     session["agentRuns"][0]["workResult"]["evidence"] = []
     session["artifacts"] = []
     brief = build_review_brief(task, session)
     assert "evidence" in brief["missing"]
-    assert {gap["kind"] for gap in brief["missingEvidence"]} == {"report_evidence", "expected_artifacts"}
+    assert brief["missingEvidence"] == [{"kind": "expected_artifacts"}]
+
+
+def test_unverified_execution_does_not_require_a_second_confirmation():
+    task, session = records()
+    run = session["agentRuns"][0]
+    del run["workResult"]
+    brief = build_review_brief(task, session)
+    assert brief["agentReportStatus"] == "unreported"
+    assert brief["verification"] == "not_recorded"
+    assert brief["canAccept"]
+    assert brief["missingEvidence"] == []
+    run["outputTruncated"] = True
+    assert build_review_brief(task, session)["missingEvidence"][0]["kind"] == "report_evidence"
 
 
 def test_review_distinguishes_retried_attempts_and_previous_rounds():

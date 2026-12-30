@@ -20,6 +20,7 @@ MAX_QUESTION_LOG = 20
 
 WORK_PROTOCOL = "_relay_work_protocol"
 WORK_RESULTS = "_relay_work_results"
+PENDING_REVIEWS = "_relay_pending_reviews"
 WORK_REPAIRS = "_relay_work_repairs"
 RUNTIME_REPAIRS = "_relay_repair_count"
 WORK_REPAIR_NOTE = "_relay_work_repair_note"
@@ -39,6 +40,7 @@ WORK_STATE_KEYS = frozenset(
         DELEGATION_REFUSAL,
         WORK_RESULTS,
         WORK_REPAIRS,
+        PENDING_REVIEWS,
         WORK_REPAIR_NOTE,
         WORK_REPAIR_TARGET,
         WORK_PLAN_ERROR,
@@ -130,8 +132,6 @@ def validate_work_result(value: Any) -> dict[str, Any] | None:
         return None
     try:
         evidence = text_list(value.get("evidence", []), "evidence")
-        if value["status"] == "done" and not evidence:
-            return None
         note = value.get("note", "")
         if not isinstance(note, str) or len(note) > 2000:
             return None
@@ -253,6 +253,7 @@ def record_work_result(
     assignment: dict[str, Any],
     result: dict[str, Any] | None,
     *,
+    completed: bool = False,
     answering: bool = False,
     requester: str | None = None,
     question_id: str | None = None,
@@ -281,7 +282,9 @@ def record_work_result(
         ]
         results[key] = {**result, "messages": correlated} if correlated else result
     else:
-        results[key] = result or {"status": "missing", "evidence": []}
+        # Distinguish successful execution without a claim from a step that
+        # never ran. Keep this internal marker out of agent.completed.
+        results[key] = result or {"status": "unverified" if completed else "missing", "evidence": []}
     return {**state, WORK_RESULTS: results}
 
 
@@ -341,8 +344,16 @@ def predecessor_context(
     return context
 
 
+def required_work_has_evidence(assignments: list[dict[str, Any]], state: dict[str, Any]) -> bool:
+    results = state.get(WORK_RESULTS) or {}
+    return bool(state.get(WORK_PROTOCOL)) and all(
+        results.get(item["assignmentId"], {}).get("evidence")
+        for item in assignments if item.get("required", True)
+    )
+
+
 def completion_blockers(
-    assignments: list[dict[str, Any]], state: dict[str, Any], *, require_evidence: bool,
+    assignments: list[dict[str, Any]], state: dict[str, Any], *,
     allow_unfinished: bool = False,
 ) -> list[str]:
     required = {
@@ -352,7 +363,7 @@ def completion_blockers(
     for failure in state.get("_relay_participant_failures") or []:
         if failure.get("assignmentId") in required:
             blockers.append("A required step failed to run.")
-    if require_evidence:
+    if state.get(WORK_PROTOCOL):
         required_work = {
             item.get("workItemId") or key for key, item in required.items()
         }
@@ -361,21 +372,25 @@ def completion_blockers(
                 if finding["workItemId"] in required_work:
                     blockers.append(f"A review found a problem that is still open: {finding['note']}")
         results = state.get(WORK_RESULTS) or {}
+        # Invalidating stale results during repair must not erase an open defect.
+        for reviewer, notes in state.get(PENDING_REVIEWS, {}).items():
+            if results.get(reviewer, {}).get("status") != "done":
+                blockers.extend(f"A review found a problem that is still open: {note}" for note in notes)
         for assignment_id in required:
             # A refused plan never dispatched the remaining steps. A turn
-            # that ran without a report has an explicit "missing" result.
+            # that succeeded without a claim has an explicit "unverified" result.
             if state.get(WORK_PLAN_ERROR) and assignment_id not in results:
                 continue
             result = results.get(assignment_id) or {}
             # A valid unfinished report may request another bounded task round.
-            # Findings, missing reports and blocked work still fail closed.
+            # Findings, unexecuted steps and blocked work still fail closed.
             if (
                 allow_unfinished
                 and result.get("status") == "continue"
                 and not result.get("findings")
             ):
                 continue
-            if result.get("status") != "done" or not result.get("evidence"):
+            if result.get("status") not in ("done", "unverified"):
                 blockers.append(unaccepted_work_reason(result))
     # The reasons name no step, so two steps stopping the same way read as one
     # sentence said twice; say it once.
@@ -385,9 +400,6 @@ def completion_blockers(
 # The preamble a gate stop puts before its reasons. The web strips it (the
 # prompt's title already says the work stopped) — keep the two in step.
 WORK_NEEDS_ATTENTION = "The work can't be accepted yet."
-# The reason a required step that filed no report blocks on. Named so a
-# closeout can recognise the case without matching the sentence.
-MISSING_REPORT_REASON = "A required step ended without reporting what it did."
 
 
 def unaccepted_work_reason(result: dict[str, Any]) -> str:
@@ -398,9 +410,7 @@ def unaccepted_work_reason(result: dict[str, Any]) -> str:
     status = result.get("status")
     note = result.get("note")
     if status in (None, "missing"):
-        return MISSING_REPORT_REASON
-    if status == "done":
-        return "A required step says it is done but showed no checks to back that up."
+        return "A required step ended without reporting what it did."
     if status == "blocked":
         return f"A required step is blocked: {note}" if note else "A required step is blocked."
     return f"A required step is not finished: {note}" if note else "A required step is not finished."
@@ -438,8 +448,14 @@ def repair_transition(
     start = min(targets)
     # Sequential revalidation is conservative: every downstream result is stale.
     invalidated = {item["assignmentId"] for item in assignments[start:]}
+    # A failed configured check is resolved by its next recorded pass.
+    pending = dict(state.get(PENDING_REVIEWS, {}))
+    notes = [finding["note"] for finding in result["findings"] if not finding.get("verificationFailure")]
+    if notes:
+        pending[current["assignmentId"]] = notes
     updated = {
         **state,
+        PENDING_REVIEWS: pending,
         WORK_REPAIRS: int(state.get(WORK_REPAIRS) or 0) + 1,
         WORK_RESULTS: {
             key: value
@@ -478,6 +494,8 @@ def work_repair_notes(
     )
     if repaired is None or index < repaired:
         return {}
+    if assignments[index]["assignmentId"] in state.get(PENDING_REVIEWS, {}):
+        note += "\nRecheck your findings. Set work.status to done if resolved, or return the remaining findings."
     if index == repaired:
         return {"repair_note": note}
     return {

@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from .conversation.bot_routing import BOT_TASK_GUIDANCE, is_bot_turn, task_advice
 from .models import COLLABORATION_MANIFEST_STATE_KEY, RUNTIME_FAILURE_HANDOFF
-from .styles import BUILDER_ROLES, collaboration_snapshot
+from .styles import BUILDER_ROLES
 from .work import (
     IncompleteTeamPlan,
     MAX_REPAIRS,
@@ -20,7 +20,6 @@ from .work import (
     WORK_REPAIR_TARGET,
     WORK_RESULTS,
     consultation_answer_matches,
-    is_answer_turn,
     question_transition,
     repair_transition,
     repairs_used,
@@ -54,22 +53,18 @@ ROUND_RESULT_OPTION_EFFECT_MAX_CHARS = 200
 ROUND_RESULT_REJECTED_STATE_KEY = "_relay_round_result_rejected"
 ROUND_RESULT_REJECTIONS = {
     "oversize": "it was larger than 64KB",
-    "malformed": "it was not valid JSON",
+    "malformed": "its structure or JSON was invalid",
     "not_object": "it was not a JSON object",
     "invalid_status": "its status was not done, continue, or blocked",
     "run_id_mismatch": "its runId did not match this run",
 }
 
 
-# Styles whose next member can still inspect the workspace when a member
-# finished without a report; the completion gate still rejects the gap.
-INSPECTING_STYLES = frozenset({"build_review", "pipeline", "lead_led"})
+# Internal closeout diagnostics never extend the daemon's wire vocabulary.
+RESULT_ISSUES = {**ROUND_RESULT_REJECTIONS, "truncated": "execution output was truncated"}
 MISSING_ANSWER_ERROR = "The requested teammate answer was not provided."
 MISSING_PLAN_ERROR = "The coordinator did not provide a bounded work plan."
-# A required step that ended without filing any report is asked once, in the
-# same round, to file it before the round parks on its human: the agent knows
-# whether its work is done, so it decides. Separate from the repair budget,
-# which pays for reruns of work, not for a missing verdict.
+# Old in-flight requests may still carry these fields.
 REPORT_REMINDED_STATE_KEY = "_relay_report_reminded"
 REPORT_REMINDER_TARGET_STATE_KEY = "_relay_report_reminder_target"
 REPORT_REMINDER_NOTE = (
@@ -84,7 +79,7 @@ REPORT_REMINDER_NOTE = (
 
 @dataclass(frozen=True)
 class WorkTransition:
-    """Where an evidence-gated round goes after a successful turn.
+    """Where a work protocol round goes after a successful turn.
 
     ``next_index`` None ends the round. ``plan`` is a coordinator plan the
     caller must compile into the round before dispatching ``next_index``.
@@ -247,9 +242,8 @@ def next_work_transition(
     next_state: dict[str, Any],
     *,
     max_repairs: int = MAX_REPAIRS,
-    has_reply: bool = False,
 ) -> WorkTransition:
-    """Choose the next turn of an evidence-gated round after a successful run.
+    """Choose the next turn of a work protocol round after a successful run.
 
     ``next_state`` already records this turn's report. Precedence: a pending
     consultation, then a findings repair, then the coordinator's plan; a
@@ -262,6 +256,8 @@ def next_work_transition(
     next_index, state = advance_after_success(run_request, next_state)
     state = without_report_reminder(state)
     if assignment.get("delegatedByAgentId"):
+        if is_question(state.get(ROUND_RESULT_STATE_KEY)) or ROUND_RESULT_REJECTED_STATE_KEY in state:
+            return WorkTransition(None, state)
         state.pop(ROUND_RESULT_STATE_KEY, None)
         if assignment.get("consultation"):
             qid = assignment.get("consultationQuestionId") or state.get(QUESTION_ID)
@@ -314,41 +310,27 @@ def next_work_transition(
     repair = repair_transition(assignments, index, state, max_repairs=max_repairs)
     if repair:
         return WorkTransition(*repair)
-    # A standalone reply skips the replay but still lacks evidence at closeout.
-    manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+    # A clean exit may omit the optional report. Explicit control decisions
+    # and rejected input still stop progression before a successor can run.
     if (
-        has_reply and work_result is None and ROUND_RESULT_STATE_KEY not in state
-        and not run_request.get("taskId") and len(assignments) == 1
-        and not (assignment.get("teamSnapshot") or manifest.get("teamSnapshot"))
-        and (manifest.get("workScope") or {}).get("kind", "thread") == "thread"
+        (state.get(ROUND_RESULT_STATE_KEY) or {}).get("status") in ("blocked", "continue")
+        or ROUND_RESULT_REJECTED_STATE_KEY in state
     ):
         return WorkTransition(None, state)
-    reminder = report_reminder_transition(
-        run_request, assignment, state, unreported=work_result is None
-    )
-    if reminder:
-        return WorkTransition(*reminder)
+    manifest = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
     is_planning_turn = (
         index == 0
         and assignment.get("coordinator") is True
         and not prior.get(REPAIR_NOTE_STATE_KEY)
     )
-    if work_result is None or work_result.get("status") != "done":
-        snapshot = collaboration_snapshot(assignment.get("teamSnapshot"), assignment.get("projectSnapshot"))
-        style = snapshot.get("collaborationStyle")
-        may_inspect = (
-            work_result is None
-            and next_index < len(assignments)
-            and style in INSPECTING_STYLES
-            and not assignment.get("coordinator")
-        )
-        if assignment.get("required", True) and not may_inspect:
+    if work_result is not None and work_result.get("status") != "done":
+        if assignment.get("required", True):
             next_index = None
     elif (
         is_planning_turn
         and len(assignments) > 1
         and state.get(COLLABORATION_MANIFEST_STATE_KEY)
-        and "plan" not in work_result
+        and "plan" not in (work_result or {})
         and QUESTION_RESUME not in prior
     ):
         return WorkTransition(None, {**state, WORK_PLAN_ERROR: MISSING_PLAN_ERROR})
@@ -385,41 +367,6 @@ def without_report_reminder(state: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in state.items() if key != REPORT_REMINDER_TARGET_STATE_KEY}
 
 
-def report_reminder_transition(
-    run_request: dict[str, Any],
-    assignment: dict[str, Any],
-    state: dict[str, Any],
-    *,
-    unreported: bool,
-) -> tuple[int, dict[str, Any]] | None:
-    """Rerun a required step that owed a report and filed none, once per round.
-
-    The caller checks for a missing work report or aggregate verdict. An
-    overall done/continue verdict cannot replace required work evidence.
-    Refused verdicts, blocked turns and consultation answers never retry.
-    """
-    index = run_request.get("currentIndex", 0)
-    reminded = list(state.get(REPORT_REMINDED_STATE_KEY) or [])
-    if (
-        not unreported
-        or not assignment.get("required", True)
-        or assignment["assignmentId"] in reminded
-        or (state.get(ROUND_RESULT_STATE_KEY) or {}).get("status") == "blocked"
-        or ROUND_RESULT_REJECTED_STATE_KEY in state
-        or is_answer_turn(run_request.get("state") or {}, index)
-    ):
-        return None
-    # The follow-up must file a fresh verdict; the incomplete turn's overall
-    # verdict cannot certify work the follow-up may still change.
-    reminded_state = without_report_reminder(state)
-    reminded_state.pop(ROUND_RESULT_STATE_KEY, None)
-    return index, {
-        **reminded_state,
-        REPORT_REMINDED_STATE_KEY: [*reminded, assignment["assignmentId"]],
-        REPORT_REMINDER_TARGET_STATE_KEY: assignment["assignmentId"],
-    }
-
-
 def assignment_reports_round_result(
     assignments: list[dict[str, Any]], index: int
 ) -> bool:
@@ -447,7 +394,7 @@ def validate_round_result(event: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(reported, dict):
         return None
     status = reported.get("status")
-    if status not in ROUND_RESULT_STATUSES:
+    if not isinstance(status, str) or status not in ROUND_RESULT_STATUSES:
         return None
     note = reported.get("note")
     offered, offered_effects = (

@@ -701,6 +701,7 @@ EXPECTED: dict[str, tuple[str, Any]] = {
             "agent": "claude",
             "exitCode": 2,
             "agentLog": "",
+            "roundResultRejected": {"reason": "not_object"},
         },
     ),
     "completed_bad_usage": (
@@ -844,4 +845,7 @@ def test_invalid_replay_watermarks_do_not_reject_exit_evidence(sequence):
 def test_invalid_rejected_verdict_metadata_does_not_reject_exit_evidence(rejected):
     parsed = daemon_node_event(run("run.completed", exitCode=0, roundResultRejected=rejected))
     assert parsed["exitCode"] == 0
-    assert "roundResultRejected" not in parsed
+    if rejected is None:
+        assert "roundResultRejected" not in parsed
+    else:
+        assert parsed["roundResultRejected"] == {"reason": "malformed"}

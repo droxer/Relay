@@ -541,6 +541,12 @@ linked in the same Project scope and owned by the Thread owner. Other runs
 use `ask`. Switching to `yolo` also allows open tool approvals. Runtime
 questions still require a person's answer.
 
+**Completion report**:
+An optional Agent account of completed work and supporting evidence. Successful
+execution can finish a Task without this account. A question, required handoff,
+Workflow output, verification check or approval still follows its own rules.
+An Automation report is a separate delivery to a person.
+
 **Task Review**:
 A view of the recorded execution sent to Review for one Task: the requested
 outcome, available acceptance criteria, attributed Agent reports, and exact

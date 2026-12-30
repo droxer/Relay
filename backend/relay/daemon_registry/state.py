@@ -188,9 +188,6 @@ class RegistryState:
         def _note_run_progress(self, request_id: str | None, command_id: str, *, runtime_started: bool = False) -> None:
             ...
 
-        def _owes_round_result(self, run_request: dict[str, Any]) -> bool:
-            ...
-
         def _record_context_suggestions(self, run_request: dict[str, Any], event: dict[str, Any], assignment: dict[str, Any]) -> None:
             ...
 
@@ -229,9 +226,6 @@ class RegistryState:
 
         @staticmethod
         def _round_result(event: dict[str, Any]) -> dict[str, Any] | None:
-            ...
-
-        def _round_result_was_required(self, run_request: dict[str, Any]) -> bool:
             ...
 
         def _run_request_command_link(self, command: dict[str, Any]) -> dict[str, Any]:

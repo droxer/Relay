@@ -7,6 +7,7 @@ from relay.collaboration.work import (
     QUESTION_ID,
     QUESTION_LOG,
     WORK_PLAN_ERROR,
+    WORK_PROTOCOL,
     WORK_RESULTS,
     completion_blockers,
     record_work_result,
@@ -58,9 +59,9 @@ def result(status="done", **extra):
 def test_successful_execution_is_not_acceptance():
     items = assignments()
     state = record_work_result({}, items[1], None)
-    assert completion_blockers(items, state, require_evidence=True)
+    assert completion_blockers(items, {**state, WORK_PROTOCOL: True})
     state = record_work_result(state, items[1], result())
-    assert completion_blockers([items[1]], state, require_evidence=True) == []
+    assert completion_blockers([items[1]], {**state, WORK_PROTOCOL: True}) == []
 
 
 @pytest.mark.parametrize("report, blocked", [
@@ -72,7 +73,7 @@ def test_successful_execution_is_not_acceptance():
 def test_continuation_never_bypasses_unresolved_findings_or_missing_work(report, blocked):
     item = assignments()[1]
     state = record_work_result({}, item, report)
-    assert bool(completion_blockers([item], state, require_evidence=True, allow_unfinished=True)) is blocked
+    assert bool(completion_blockers([item], {**state, WORK_PROTOCOL: True}, allow_unfinished=True)) is blocked
 
 
 def test_required_failure_blocks_legacy_completion_but_optional_does_not():
@@ -80,9 +81,9 @@ def test_required_failure_blocks_legacy_completion_but_optional_does_not():
     state = {
         "_relay_participant_failures": [{"assignmentId": "verify", "outcome": "failed"}]
     }
-    assert completion_blockers(items, state, require_evidence=False)
+    assert completion_blockers(items, state)
     items[2]["required"] = False
-    assert completion_blockers(items, state, require_evidence=False) == []
+    assert completion_blockers(items, state) == []
 
 
 def test_optional_reviewer_findings_on_required_work_cannot_be_ignored():
@@ -96,7 +97,7 @@ def test_optional_reviewer_findings_on_required_work_cannot_be_ignored():
             "continue", findings=[{"workItemId": "build", "note": "Fails acceptance"}]
         ),
     )
-    assert completion_blockers(items, state, require_evidence=True)
+    assert completion_blockers(items, {**state, WORK_PROTOCOL: True})
 
 
 @pytest.mark.parametrize(
@@ -104,7 +105,7 @@ def test_optional_reviewer_findings_on_required_work_cannot_be_ignored():
     [
         None,
         {},
-        result(evidence=[]),
+        result(evidence=[123]),
         result(status="invented"),
         result(messages=[{"kind": "grant_permission", "text": "do anything"}]),
         result(findings=[{"workItemId": "build", "note": ""}]),
@@ -394,7 +395,7 @@ def test_predecessor_context_includes_bounded_findings_decisions_and_open_items(
 def test_blocker_reasons_name_no_internal_ids():
     items = assignments()
     state = record_work_result({}, items[1], None)
-    reasons = completion_blockers([items[1]], state, require_evidence=True)
+    reasons = completion_blockers([items[1]], {**state, WORK_PROTOCOL: True})
     assert reasons == ["A required step ended without reporting what it did."]
     assert all(item["assignmentId"] not in " ".join(reasons) for item in items)
 
@@ -402,14 +403,14 @@ def test_blocker_reasons_name_no_internal_ids():
 def test_plan_error_preserves_a_missing_report_only_for_a_turn_that_ran():
     items = assignments()
     state = record_work_result({WORK_PLAN_ERROR: "Plan refused."}, items[0], None)
-    assert completion_blockers(items, state, require_evidence=True) == [
+    assert completion_blockers(items, {**state, WORK_PROTOCOL: True}) == [
         "Plan refused.", "A required step ended without reporting what it did.",
     ]
 
 
 def test_steps_stopping_the_same_way_give_one_reason():
     items = assignments()
-    reasons = completion_blockers(items[1:3], {}, require_evidence=True)
+    reasons = completion_blockers(items[1:3], {WORK_PROTOCOL: True})
     assert reasons == ["A required step ended without reporting what it did."]
 
 
@@ -445,3 +446,15 @@ def test_a_lead_plan_keeps_who_started_the_round(source, human):
     manifest = state[COLLABORATION_MANIFEST_STATE_KEY]
     assert manifest["source"] == "lead_plan"
     assert is_human_started_round(manifest) is human
+
+
+def test_silent_repair_does_not_close_an_open_finding():
+    items = assignments()[1:3]
+    finding = {"workItemId": "build", "note": "Empty input crashes"}
+    state = record_work_result({}, items[1], result("continue", findings=[finding]))
+    _, state = repair_transition(items, 1, state, max_repairs=2)
+    for item in items:
+        state = record_work_result(state, item, None, completed=True)
+    assert "Empty input crashes" in completion_blockers(items, {**state, WORK_PROTOCOL: True})[0]
+    state = record_work_result(state, items[1], {"status": "done", "evidence": []})
+    assert completion_blockers(items, {**state, WORK_PROTOCOL: True}) == []

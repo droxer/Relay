@@ -180,29 +180,39 @@ def decide_completed_turn(
     reported_round_result: dict[str, Any] | None,
 ) -> CompletedTurn:
     uses_work_protocol = bool((run_request.get("state") or {}).get(WORK_PROTOCOL))
-    # An agent that asked its human and then exited badly still asked: the
-    # question is the turn's result, and the exit code after it is noise
-    # (a timeout, a runtime quirk). Failing the run would drop the question
-    # the daemon already consumed and strand the task.
-    succeeded = event["exitCode"] == 0 or (
-        reports_round_result and is_question(reported_round_result)
-    )
+    envelope = event.get("roundResult")
     work_result = None
-    if uses_work_protocol and succeeded:
-        envelope = event.get("roundResult")
-        work_result = validate_work_result(envelope.get("work") if isinstance(envelope, dict) else None)
-    # Exactly one assignment speaks for the whole round: the last writable
-    # member. Earlier per-member verdicts are deliberately ignored.
-    round_result = reported_round_result if succeeded and reports_round_result else None
-    rejected = event.get("roundResultRejected")
-    rejected_reason = (
-        rejected["reason"]
-        if reports_round_result
-        and not round_result
-        and isinstance(rejected, dict)
-        and rejected.get("reason") in ROUND_RESULT_REJECTIONS
-        else None
+    if uses_work_protocol and isinstance(envelope, dict):
+        work_result = validate_work_result(envelope.get("work"))
+
+    # A member can stop its own work without claiming success for the Team.
+    # Structured consultations and repairs use their own work transition.
+    work = work_result or {}
+    handoff = (
+        "plan" in work or work.get("delegation") or work.get("findings")
+        or any(message["kind"] == "question" for message in work.get("messages", []))
     )
+    # A finished contribution can ask the next member to continue the round.
+    status = (reported_round_result or {}).get("status")
+    member_stop = uses_work_protocol and not handoff and (
+        status == "blocked" or (status == "continue" and work_result is None)
+    )
+    round_result = reported_round_result if reports_round_result or member_stop else None
+    rejected_reason = None
+    if uses_work_protocol or reports_round_result:
+        rejected_reason = _result_rejection(
+            event, invalid_verdict=reported_round_result is None,
+            invalid_work=uses_work_protocol and work_result is None and not is_question(round_result),
+        )
+    if rejected_reason:
+        work_result = None
+        round_result = None
+    # Only a valid question may survive a nonzero process exit.
+    succeeded = event["exitCode"] == 0 or is_question(round_result)
+    if not succeeded:
+        work_result = None
+        round_result = None
+        rejected_reason = None
     return CompletedTurn(
         succeeded=succeeded,
         uses_work_protocol=uses_work_protocol,
@@ -210,3 +220,23 @@ def decide_completed_turn(
         round_result=round_result,
         rejected_reason=rejected_reason,
     )
+
+
+def _result_rejection(
+    event: dict[str, Any], *, invalid_verdict: bool, invalid_work: bool,
+) -> str | None:
+    """Silence on success is allowed. A refused or malformed result is not silence."""
+    rejected = event.get("roundResultRejected")
+    if rejected is not None:
+        reason = rejected.get("reason") if isinstance(rejected, dict) else None
+        return reason if isinstance(reason, str) and reason in ROUND_RESULT_REJECTIONS else "malformed"
+    envelope = event.get("roundResult")
+    if envelope is None:
+        return "truncated" if event.get("outputTruncated") else None
+    if not isinstance(envelope, dict):
+        return "not_object"
+    if "runId" in envelope and envelope["runId"] != event.get("runId"):
+        return "run_id_mismatch"
+    if invalid_verdict or ("work" in envelope and invalid_work):
+        return "malformed"
+    return None

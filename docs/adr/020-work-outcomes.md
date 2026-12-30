@@ -2,6 +2,9 @@
 
 ## Status
 
+[ADR-034](034-optional-completion-reports.md) supersedes the requirement
+to submit a completion report or evidence on every successful turn.
+
 Accepted. Extends ADR-019 to single-agent action runs and makes the result of
 work visible independently of the execution lifecycle.
 

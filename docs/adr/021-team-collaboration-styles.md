@@ -2,6 +2,9 @@
 
 ## Status
 
+[ADR-034](034-optional-completion-reports.md) supersedes the requirement
+to submit a completion report or evidence on every successful turn.
+
 Accepted. Extends ADR-016 and ADR-019.
 
 ## Decision

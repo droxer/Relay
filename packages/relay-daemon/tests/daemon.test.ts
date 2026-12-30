@@ -5671,11 +5671,13 @@ test("reports why a present round result was rejected", () => {
     assert.deepEqual(readRoundResult(workspace, "run_1"), { kind: "rejected", reason: "oversize" });
     assert.equal(existsSync(controlPath), false);
 
+    writeFileSync(controlPath, JSON.stringify({ status: "done", runId: "run_1", work: [] }));
+    assert.deepEqual(readRoundResult(workspace, "run_1"), { kind: "rejected", reason: "malformed" });
     writeFileSync(controlPath, "{not json");
     assert.deepEqual(readRoundResult(workspace, "run_1"), { kind: "rejected", reason: "malformed" });
     assert.equal(existsSync(controlPath), false);
 
-    writeFileSync(controlPath, JSON.stringify({ status: "blocked", note: "Which env?", runId: "run_1" }));
+    writeFileSync(controlPath, JSON.stringify({ status: "blocked", note: "Which env?", runId: "run_1", work: [] }));
     assert.deepEqual(readRoundResult(workspace, "run_1"), {
       kind: "accepted",
       result: { status: "blocked", note: "Which env?" },
@@ -8292,7 +8294,7 @@ test("parallel project runs retain their own verdicts and next steps", async () 
 });
 
 for (const mode of ["linked", "node-root", "boxlite"] as const) {
-  for (const report of ["present", "failed", "missing", "unrequested"] as const) {
+  for (const report of ["present", "failed", "missing", "optional", "unrequested"] as const) {
     test(`control report uses execution path and warns only when expected (${mode}, ${report})`, async () => {
       const root = realpathSync(mkdtempSync(join(tmpdir(), "relay-control-path-")));
       const node = join(root, "node");
@@ -8309,14 +8311,14 @@ for (const mode of ["linked", "node-root", "boxlite"] as const) {
         ...runCommand(), workspacePath: node, agent: "opencode",
         workspaceLayout: mode === "linked" ? "project" : "node-root",
         ...(mode === "linked" ? { workspaceSubpath: "links/project" } : {}),
-        state: { ...initialAgentState("report"), ...(report !== "unrequested" ? { round_result_file: ".relay/round-result.json", next_steps_file: ".relay/next-steps.json" } : {}) },
+        state: { ...initialAgentState("report"), optional_completion_report: report === "optional", ...(report !== "unrequested" ? { round_result_file: ".relay/round-result.json", next_steps_file: ".relay/next-steps.json" } : {}) },
       };
       const warnings: Array<{ message: string; fields?: Record<string, unknown> }> = [];
       const environment = fakeEnvironment({ exec: async (_cmd, args) => {
         if (isInventoryProbe(args)) return { exit_code: 0, stdout: "", stderr: "" };
         const prompt = args?.join(" ") ?? "";
         if (report !== "unrequested") {
-          const file = /When you stop, write `([^`]+)`/.exec(prompt)?.[1];
+          const file = /(?:When you stop|For a control decision or required handoff), write `([^`]+)`/.exec(prompt)?.[1];
           const steps = /At the end of this turn, write `([^`]+)`/.exec(prompt)?.[1];
           assert.ok(file && steps, prompt);
           const paths = mode === "boxlite" ? posix : { dirname, join };
