@@ -22,7 +22,7 @@ export function FilterDisplayMenu({ children, settings }: { children: ReactNode;
         render={
           <Button type="button" variant="icon" size="icon-sm" className="backlog-display-trigger compact-filter"
             data-active={Boolean(settings?.active)} aria-label={label}
-            tooltip={[t("filters.display"), settings?.group, settings?.sort].filter(Boolean).join(" · ")}>
+            title={[t("filters.display"), settings?.group, settings?.sort].filter(Boolean).join(" · ")}>
             <REUI_GLYPHS.SlidersHorizontalIcon size={ICON.sm} aria-hidden="true" />
           </Button>
         }
