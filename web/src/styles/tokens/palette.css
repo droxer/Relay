@@ -55,6 +55,16 @@
      The shared roles stylesheet lends it to --signature: focus rings, active
      selection markers, workflow selection and inline mentions. */
   --brand-lead: #57e0cc;
+  /* Home actions and selected navigation on the sheet and rail. */
+  --mineral: #55d9c3;
+  --mineral-hover: #83edda;
+  --on-mineral: #081e24;
+  --mineral-selected: #163533;
+  --mineral-soft: #162b2a;
+  --queue-attention: #ffbf62;
+  --queue-blocked: #ff8b94;
+  --queue-meta: #a9b6bf;
+
   /* Deep mineral teal for an inverted --action plate (chalk in dark, charcoal
      in light): mirrors the opposite register's --brand-lead. */
   --brand-lead-on-action: #005d58;
@@ -206,6 +216,15 @@ html[data-theme="light"] {
   --action-soft: color-mix(in srgb, #121a1c 8%, transparent);
   --on-action: #ffffff;
   --brand-lead: #005d58; /* mineral teal on paper — clears AA even on hovered --surface-2 */
+  /* Home actions and selected navigation on the sheet and rail. */
+  --mineral: #006c62;
+  --mineral-hover: #00554d;
+  --on-mineral: #ffffff;
+  --mineral-selected: #d9eee9;
+  --mineral-soft: #edf8f5;
+  --queue-attention: #995000;
+  --queue-blocked: #b5253d;
+  --queue-meta: #566471;
   --brand-lead-on-action: #57e0cc; /* bright mineral teal for the charcoal --action plate */
 
   /* Light status — crisp semantic hues, each clearing 4.5:1 as small text on selected --surface-2. */

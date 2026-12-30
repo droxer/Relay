@@ -123,9 +123,6 @@ import {
 } from "lucide-react";
 import { createElement, forwardRef, type ComponentProps } from "react";
 
-// Standard refined stroke for every icon in the product. Lucide defaults to
-// 2 which feels chunky next to the rest of the type; 1.5 matches modern
-// engineering-tool chrome (14–18 px) and aligns optically with TaskStatusIcon.
 /**
  * The prop surface a glyph accepts. Re-exported here so a caller that needs to
  * type an icon slot does not have to import from lucide-react to do it — the
@@ -199,23 +196,30 @@ export const AVATAR = {
   xl: 56,
 } as const;
 
+// Strokes scale with the 24-unit viewBox. Compensate at small sizes so
+// fine details remain at least one physical pixel wide at 1×.
+const smallIconStroke: Partial<Record<number, number>> = {
+  [ICON.xs]: 2.25,
+  [ICON.sm]: 2,
+  [ICON.md]: 1.875,
+  [ICON.lg]: 1.75,
+  [ICON.nav]: 1.75,
+};
+
 function withStandardStroke(Icon: LucideIcon, displayName: string) {
-  const Wrapped = forwardRef<SVGSVGElement, LucideProps>((props, ref) => (
-    <Icon ref={ref} strokeWidth={ICON_STROKE} aria-hidden="true" {...props} />
-  ));
+  const Wrapped = forwardRef<SVGSVGElement, LucideProps>((props, ref) => {
+    // Select and calendar controls size their glyphs through CSS.
+    const stroke = smallIconStroke[Number(props.size ?? ICON.md)] ?? ICON_STROKE;
+    return <Icon ref={ref} strokeWidth={stroke} aria-hidden="true" {...props} />;
+  });
   Wrapped.displayName = displayName;
   return Wrapped;
 }
 
 // Semantic exports. Anywhere we want to swap the underlying glyph, do it
 // here — no caller in the app has to know which lucide picture we chose.
-// This module is the only place allowed to import lucide-react: a glyph
-// reached for directly ships lucide's default stroke (2) next to our 1.5
-// chrome, and a second component can then pick a different picture for a
-// meaning that already has one.
-// Menu destinations use one outline family on Lucide's 24px grid, with
-// the same 1.5 stroke, rounded terminals and inherited state colour.
-// Keep navigation distinct from the identity marks used in roster avatars.
+// Keep menu destinations on the same stroke scale. Identity marks in
+// roster avatars keep their own artwork.
 export const NavHome = withStandardStroke(House, "NavHome");
 export const NavThreads = withStandardStroke(MessageSquare, "NavThreads");
 export const NavAdmin = withStandardStroke(Shield, "NavAdmin");
@@ -374,7 +378,7 @@ export const ArtifactOutput = withStandardStroke(Cpu, "ArtifactOutput");
 export const ArtifactFile = withStandardStroke(File, "ArtifactFile");
 
 // shadcn primitives (sheet, select) reach for these by their original
-// names; wrap them so they share ICON_STROKE with the rest of the app.
+// names; wrap them so they share the stroke scale with the rest of the app.
 export const CheckIcon = withStandardStroke(LucideCheck, "CheckIcon");
 export const ChevronDownIcon = withStandardStroke(LucideChevronDown, "ChevronDownIcon");
 export const ChevronUpIcon = withStandardStroke(LucideChevronUp, "ChevronUpIcon");

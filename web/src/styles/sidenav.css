@@ -46,7 +46,10 @@
 .sidenav-panel[data-expanded="true"] .sidenav-btn {
   display: flex;
   width: 100%;
-  height: var(--control-h);
+  min-width: 0;
+  gap: var(--nav-item-gap, var(--sp-2));
+  padding: 0 var(--sp-3);
+  color: var(--ink-2);
   justify-content: flex-start;
   text-align: left;
   white-space: nowrap;
@@ -113,13 +116,6 @@
   }
 }
 
-.sidenav-panel[data-expanded="true"] .sidenav-btn {
-  gap: var(--nav-item-gap, var(--sp-2));
-  min-width: 0;
-  padding: 0 var(--sp-3);
-  color: var(--ink-2);
-}
-
 .sidenav-panel[data-expanded="true"] .sidenav-btn > svg {
   color: var(--ink-3);
   transition: color var(--t-fast) var(--ease);
@@ -132,26 +128,13 @@
   color: var(--ink-1);
 }
 
-.sidenav-panel .sidenav-btn.active,
-.sidenav-panel .sidenav-btn.active:hover {
+.sidenav-panel .sidenav-btn.active {
   --nav-label-weight: 600;
-  background: var(--action-soft);
-  color: var(--ink-1);
+  background: var(--mineral-selected);
+  color: var(--mineral);
 }
 
 @media (width > 820px) {
-  .sidenav-panel .sidenav-btn.active {
-    background: transparent;
-  }
-
-  .sidenav-panel .sidenav-btn.active:hover {
-    background: var(--row-hover);
-  }
-
-  .sidenav-panel:not([data-expanded="true"]) .sidenav-btn.active {
-    background: var(--action-soft);
-  }
-
   .sidenav-btn.active::before {
     content: "";
     position: absolute;
