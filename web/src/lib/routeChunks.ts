@@ -42,7 +42,6 @@ export function preloadRouteChunks(location: AppLocationState): void {
     if (route === "main" || sessionId || composingNew) {
       // Existing Threads can fetch the transcript renderer alongside the editor.
       if (sessionId) void loadMessageBlock().catch(() => undefined);
-      else void loadLandingModeTabs().catch(() => undefined);
       void loadConversationPanel().catch(() => undefined);
       void loadComposer().catch(() => undefined);
     }
