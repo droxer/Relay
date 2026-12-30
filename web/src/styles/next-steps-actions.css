@@ -124,26 +124,28 @@
   }
 
   /* ---------------- Narrow container & touch adaptation ------------------- */
-  /* Inside a phone transcript or narrow workflow ledger, stack the secondary
-     Create task action cleanly INSIDE its own row frame so Gestalt proximity
-     stays unmistakable. Uses the registered 480px container tier. */
-  @container (max-width: 480px) {
-    .next-steps-line {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .next-steps-compact { display: none; }
 
-    .next-steps-line:has(.next-steps-aside) > .next-steps-item {
-      padding-bottom: var(--sp-1);
-    }
+  /* A narrow desktop pane still has room for the full task label below. */
+  @media (width > 640px) {
+    @container (max-width: 480px) {
+      .next-steps-line {
+        grid-template-columns: minmax(0, 1fr);
+      }
 
-    .next-steps-aside {
-      padding: 0 var(--sp-3) var(--sp-1-5) calc(var(--sp-3) + var(--icon-sm) + var(--sp-2));
-    }
+      .next-steps-line:has(.next-steps-aside) > .next-steps-item {
+        padding-bottom: var(--sp-1);
+      }
 
-    .next-steps-adopt,
-    .next-steps-adopted {
-      padding-inline: var(--sp-2);
-      margin-inline-start: calc(-1 * var(--sp-2));
+      .next-steps-aside {
+        padding: 0 var(--sp-3) var(--sp-1-5) calc(var(--sp-3) + var(--icon-sm) + var(--sp-2));
+      }
+
+      .next-steps-adopt,
+      .next-steps-adopted {
+        padding-inline: var(--sp-2);
+        margin-inline-start: calc(-1 * var(--sp-2));
+      }
     }
   }
 
@@ -171,6 +173,58 @@
     .next-steps-item-readonly {
       min-height: 0;
       padding: var(--sp-0-5) 0;
+    }
+  }
+
+  /* On phones the suggestion and its separate task action share one line.
+     The text can grow vertically, including inside a workflow attempt. */
+  @media (max-width: 640px) {
+    .next-steps:not([data-readonly]) {
+      gap: var(--sp-1);
+    }
+
+    .next-steps:not([data-readonly]) .next-steps-list {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    .next-steps-wide,
+    .next-steps-cue {
+      display: none;
+    }
+
+    .next-steps-compact { display: inline; }
+
+    .next-steps-line > button.next-steps-item {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      min-height: var(--touch-target);
+      padding: var(--sp-1) var(--sp-1) var(--sp-1) 0;
+      font: var(--type-body-sm);
+      letter-spacing: var(--type-body-sm-track);
+    }
+
+    .next-steps-aside { padding: 0; }
+
+    .next-steps-adopt,
+    .next-steps-adopted {
+      justify-content: center;
+      min-width: var(--touch-target);
+      min-height: var(--touch-target);
+      padding-inline: var(--sp-1);
+    }
+
+    .next-steps-confirm {
+      border: 0;
+      border-radius: var(--r-2);
+      gap: var(--sp-1);
+    }
+
+    .next-steps-confirm-actions {
+      flex: 1 1 100%;
+      flex-direction: row-reverse;
+      justify-content: space-between;
     }
   }
 

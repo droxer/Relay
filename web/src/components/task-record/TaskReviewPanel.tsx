@@ -14,6 +14,7 @@ import { useUpdateTaskMutation } from "../../hooks/mutations/useTaskMutations";
 import { artifactRawHref, formatArtifactDate } from "../../lib/artifactPreview";
 import { pathForAppState } from "../../lib/appRoute";
 import type { TaskReview } from "../../types";
+import { RequestChanges } from "../composer/AnswerChoices";
 import { Button } from "../ui/button";
 
 function verificationTone(verification: TaskReview["verification"]): string {
@@ -67,6 +68,7 @@ function deriveAcceptanceState(brief: TaskReview): NonNullable<TaskReview["accep
 export function TaskReviewPanel({
   taskId,
   onRequestChanges,
+  onPrefill,
   onRunAgain,
   onAccepted,
   onOpenThread,
@@ -79,6 +81,7 @@ export function TaskReviewPanel({
 }: {
   taskId: string;
   onRequestChanges?: () => void;
+  onPrefill?: (text: string) => void;
   onRunAgain?: () => void;
   onAccepted?: () => void;
   onOpenThread?: (sessionId: string) => void;
@@ -241,7 +244,7 @@ export function TaskReviewPanel({
             ))}
           </ul>
           {!readOnly && requestChanges ? (
-            <Button type="button" size="dense" variant="outline" onClick={requestChanges}>
+            <Button type="button" size="dense" variant="outline" onClick={() => onPrefill ? onPrefill(t("awaiting.evidence")) : requestChanges()}>
               {t("task_review.request_evidence")}
             </Button>
           ) : null}
@@ -510,7 +513,11 @@ export function TaskReviewPanel({
           {t("dialog.cancel")}
         </Button>
         {requestChanges ? (
-          <Button type="button" size="dense" variant="outline" disabled={busy || !brief.sessionId} onClick={requestChanges}>
+          <Button type="button" size="dense" variant="outline" disabled={busy || !brief.sessionId} onClick={() => {
+            setConfirmingRevision(null);
+            if (onPrefill) onPrefill(t("awaiting.evidence"));
+            else requestChanges();
+          }}>
             {t("task_review.request_evidence")}
           </Button>
         ) : null}
@@ -589,7 +596,7 @@ export function TaskReviewPanel({
         {onRunAgain && !reviewThreadId ? (
           <Button type="button" size={actionSize} variant="outline" disabled={busy || query.isFetching} onClick={onRunAgain}>{t("record.run_now")}</Button>
         ) : null}
-        {requestChanges ? <Button type="button" size={actionSize} variant="ghost" disabled={busy || !brief.sessionId} onClick={requestChanges}>{t("thread.lifecycle.request_changes")}</Button> : null}
+        {requestChanges ? <RequestChanges label={t("thread.lifecycle.request_changes")} busy={busy || !brief.sessionId} onReply={requestChanges} onPrefill={onPrefill} /> : null}
         <Button
           type="button"
           size={actionSize}

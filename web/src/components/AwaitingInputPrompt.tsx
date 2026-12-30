@@ -6,12 +6,14 @@ import type { AwaitingInput } from "../lib/awaitingInput";
 import { navigateToAppPath, pathForAppState } from "../lib/appRoute";
 import { taskRef } from "../lib/taskRef";
 import { Button } from "@/components/ui/button";
+import { RequestChanges, choiceLayout } from "./composer/AnswerChoices";
 import { ActionEdit, ActionRemove, ActionSend, ICON } from "./icons";
 
 type Choice = {
   label: string;
   /** Sent as the reply. A choice with `act` sends nothing to the agent. */
   reply: string;
+  discuss?: true;
   /** Approves the step an approval wait holds back (ADR-023). */
   approve?: true;
   /** Acts on the task instead of replying; resolves false when it did not. */
@@ -44,10 +46,8 @@ const ANNOUNCE_DELAY_MS = 150;
  * transcript where a scrolled-up reader would lose it. The agent's own words
  * are the loud thing; everything around them stays quiet.
  *
- * Answering should be a pick, not a chore: the agent's offered answers (or
- * an approval's approve) are one click each and send as the reply — by click or by its number key while nothing
- * else has focus (or focus is on the prompt itself). Typing stays available
- * for anything else.
+ * A click sends an answer immediately unless the person chose to edit it.
+ * Shortcuts belong only to answers, never to approving or closing a task.
  */
 export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, supersededNotice = false, onDismissSuperseded, onChoose, onPrefill, onReply, onMarkDone }: {
   waiting: AwaitingInput;
@@ -72,6 +72,8 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
   const sectionRef = useRef<HTMLElement | null>(null);
   const quoteRef = useRef<HTMLQuoteElement | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [more, setMore] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [quoteOverflows, setQuoteOverflows] = useState(false);
   // Set once a pick went through: the prompt then says what happens next
@@ -88,8 +90,7 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
   const { task } = waiting;
   const ref = task ? taskRef(task) : null;
   const taskHref = task ? pathForAppState({ route: "backlog", mobileView: "chat", sessionId: null, taskId: task.id }) : null;
-  // A gate stop and a spent budget both leave the next step to the person;
-  // only an agent's question brings its own answers.
+  // Only the original question can supply literal answers.
   const asked = waiting.kind === "question";
   useEffect(() => {
     if (!asked || !waiting.text) return;
@@ -125,21 +126,26 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
       sent: t("awaiting.sent_done", { ref }),
     }
     : null;
-  const choices: Choice[] = approval
-    ? [
-      {
-        label: t("awaiting.choice_approve"),
-        reply: t("awaiting.choice_approve_reply"),
-        approve: true,
-        sent: nextAgentName
-          ? t("awaiting.sent_resume", { agent: nextAgentName })
-          : t("awaiting.sent_approval"),
-      },
-      ...(markDone ? [markDone] : []),
-    ]
+  // Agent-written next steps take precedence in ThreadsView. Only offer
+  // these fallbacks when the run supplied no actionable suggestions.
+  const choices: Choice[] = more && markDone ? [markDone] : approval
+    ? [{
+      label: t("awaiting.choice_approve"),
+      reply: t("awaiting.choice_approve_reply"),
+      approve: true,
+      sent: nextAgentName ? t("awaiting.sent_resume", { agent: nextAgentName }) : t("awaiting.sent_approval"),
+    }]
     : !asked
-    // At a gate stop or round limit, the person can write a reply or close the task.
-    ? (markDone ? [markDone] : [])
+    ? [
+      waiting.kind === "budget"
+        ? { label: t("awaiting.continue_work"), reply: t("awaiting.continue_reply"), sent: resumed }
+        : waiting.unreported
+        ? { label: t("awaiting.report"), reply: t("awaiting.report_reply"), sent: resumed }
+        : { label: t("awaiting.retry"), reply: t("awaiting.retry_reply"), sent: resumed },
+      { label: t("awaiting.status"), reply: t("awaiting.status_reply"), discuss: true, sent: t("awaiting.status_sent") },
+    ]
+    : !waiting.options.length
+    ? [{ label: t("awaiting.suggest"), reply: t("awaiting.suggest_reply"), sent: resumed }]
     : waiting.options.map((option, index) => ({
       label: option,
       reply: option,
@@ -148,14 +154,19 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
     }));
   const choose = async (index: number) => {
     const choice = choices[index];
-    if (!choice || chosen !== null) return;
+    if (!choice || chosen !== null || sent) return;
+    if (editing && onPrefill) {
+      onPrefill(choice.reply);
+      setEditing(false);
+      return;
+    }
     setChosen(index);
     try {
       const done = choice.act
         ? await choice.act()
         : await onChoose(
           choice.reply,
-          choice.approve ? { approve: true } : undefined,
+          choice.approve ? { approve: true } : choice.discuss ? { intent: "discuss" } : undefined,
         );
       if (done) setSent(choice.sent);
       else setChosen(null);
@@ -167,7 +178,7 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
   // is installed once yet always picks from this render's answers.
   const chooseRef = useRef(choose);
   useEffect(() => { chooseRef.current = choose; });
-  const choiceCount = choices.length;
+  const choiceCount = more || sent || approval ? 0 : choices.length;
   useEffect(() => {
     if (!choiceCount) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -186,16 +197,8 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [choiceCount]);
-  // The hint says only what the controls cannot: which task a reply resumes,
-  // or that a bare reply box continues the work. A gate stop's rows each say
-  // their own effect; an approval names the task its next step resumes.
-  const hint = approval
-    ? (ref ? t("awaiting.hint_approval_task", { ref }) : null)
-    : !asked
-    ? null
-    : choices.length
-      ? (ref ? t("awaiting.hint_choices_task", { ref }) : null)
-      : (ref ? t("awaiting.hint_task", { ref }) : t("awaiting.hint_thread"));
+  const offered = asked && waiting.options.length > 0;
+  const hint = asked && !offered ? (ref ? t("awaiting.hint_task", { ref }) : t("awaiting.hint_thread")) : null;
   // An agent that never filed its report usually said why in its last
   // message — a question, a blocker. Quoting the gate instead would put
   // bookkeeping in front of what the agent actually asked.
@@ -272,47 +275,52 @@ export function AwaitingInputPrompt({ waiting, agentName, nextAgentName, superse
           <ActionSend size={ICON.sm} aria-hidden="true" />
           <span>{sent}</span>
         </p>
-      ) : choices.length ? (
-        <ul className="awaiting-input-choices" aria-label={t("awaiting.choices")}>
-          {choices.map((choice, index) => (
-            <li key={choice.reply} className="awaiting-input-choice-row">
-              <button
-                type="button"
-                className="awaiting-input-choice"
-                data-chosen={chosen === index || undefined}
-                disabled={chosen !== null}
-                aria-busy={chosen === index || undefined}
-                aria-keyshortcuts={String(index + 1)}
-                aria-describedby={choice.effect ? `${headingId}-effect-${index}` : undefined}
-                onClick={() => void choose(index)}
-              >
-                <kbd className="awaiting-input-choice-key" aria-hidden="true">{index + 1}</kbd>
-                <span className="awaiting-input-choice-label">{choice.label}</span>
-                {choice.effect ? <span id={`${headingId}-effect-${index}`} className="awaiting-input-choice-effect meta-text whitespace-nowrap" aria-hidden="true">{choice.effect}</span> : null}
-                <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
-              </button>
-              {asked && onPrefill ? (
+      ) : (
+        <div className="answer-actions">
+          <ul className="awaiting-input-choices" data-layout={choiceLayout(choices)} aria-label={t("awaiting.choices")}>
+            {choices.map((choice, index) => (
+              <li key={choice.reply}>
                 <button
                   type="button"
-                  className="awaiting-input-choice-prefill"
+                  className="awaiting-input-choice"
+                  data-chosen={chosen === index || undefined}
                   disabled={chosen !== null}
-                  aria-label={t("awaiting.prefill_option", { option: choice.label })}
-                  title={t("awaiting.prefill_hint")}
-                  onClick={() => onPrefill(choice.reply)}
+                  aria-busy={chosen === index || undefined}
+                  aria-label={editing ? t("awaiting.prefill_option", { option: choice.label }) : undefined}
+                  aria-keyshortcuts={choiceCount ? String(index + 1) : undefined}
+                  aria-describedby={choice.effect ? `${headingId}-effect-${index}` : undefined}
+                  onClick={() => void choose(index)}
                 >
-                  <ActionEdit size={ICON.sm} aria-hidden="true" />
+                  {choiceCount ? <kbd className="awaiting-input-choice-key" aria-hidden="true">{index + 1}</kbd> : null}
+                  <span className="awaiting-input-choice-label">{choice.label}</span>
+                  {choice.effect ? <span id={`${headingId}-effect-${index}`} className="awaiting-input-choice-effect meta-text" aria-hidden="true">{choice.effect}</span> : null}
+                  {editing ? <ActionEdit size={ICON.sm} aria-hidden="true" /> :
+                    <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />}
                 </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {sent ? null : <div className="composer-slip-foot">
-        {hint ? <p className="composer-slip-hint">{hint}</p> : null}
-        <Button type="button" variant="ghost" size="dense" disabled={chosen !== null} onClick={onReply}>
-          {t(approval ? "awaiting.request_changes" : choices.length ? "awaiting.write_own" : "awaiting.reply")}
-        </Button>
-      </div>}
+              </li>
+            ))}
+          </ul>
+          {offered && onPrefill ? (
+            <Button type="button" variant="ghost" size="dense" disabled={chosen !== null}
+              aria-pressed={editing} onClick={() => setEditing(!editing)}>
+              {t(editing ? "dialog.cancel" : "awaiting.edit")}
+            </Button>
+          ) : approval && !more ? (
+            <RequestChanges label={t("awaiting.request_changes")} busy={chosen !== null} onReply={onReply} onPrefill={onPrefill} />
+          ) : !more ? (
+            <Button type="button" variant="ghost" size="dense" disabled={chosen !== null} onClick={onReply}>
+              {t(offered ? "awaiting.write_own" : "awaiting.reply")}
+            </Button>
+          ) : null}
+          {markDone ? (
+            <Button type="button" variant="ghost" size="dense" disabled={chosen !== null}
+              aria-expanded={more} onClick={() => setMore(!more)}>
+              {t(more ? "dialog.cancel" : "awaiting.more")}
+            </Button>
+          ) : null}
+          {hint ? <span className="sr-only">{hint}</span> : null}
+        </div>
+      )}
     </section>
   );
 }

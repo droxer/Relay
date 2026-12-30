@@ -61,7 +61,7 @@ function projectedWait(waitingTask: Record<string, unknown>, thread: Record<stri
   };
 }
 
-async function serve(page: Page, theme: "light" | "dark", taskScoped = true, overrides: Partial<typeof session> & Record<string, unknown> = {}, taskOverrides: Record<string, unknown> = {}): Promise<string[]> {
+async function serve(page: Page, theme: "light" | "dark", taskScoped = true, overrides: Partial<typeof session> & Record<string, unknown> = {}, taskOverrides: Record<string, unknown> = {}, language = "en"): Promise<string[]> {
   const sent: string[] = [];
   const thread = { ...(taskScoped ? session : { ...session, activeRoundId: undefined, collaborationRounds: [] }), ...overrides };
   const merged = { ...task, ...taskOverrides };
@@ -71,7 +71,7 @@ async function serve(page: Page, theme: "light" | "dark", taskScoped = true, ove
     const path = new URL(request.url()).pathname;
     let body: unknown = { sessions: [thread], agents: [reviewer], teams: [], tasks: [waitingTask], nodes: [node], projects: [], sandboxes: [], skills: [], files: [], entries: [] };
     if (path.endsWith("/queue")) body = { messages: [], paused: false };
-    if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "u", userId: "u", username: "Designer", role: "user", theme, language: "en" } };
+    if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "u", userId: "u", username: "Designer", role: "user", theme, language } };
     if (path.endsWith(`/threads/${session.id}`)) body = thread;
     if (path.endsWith(`/threads/${session.id}/events`)) {
       await route.fulfill({ status: 200, contentType: "text/event-stream", body: "" });
@@ -124,7 +124,7 @@ test("another owner's task thread never borrows the viewer's avatar or role", as
 test("a legacy linked thread does not promise to resume a task", async ({ page }) => {
   await serve(page, "light", false);
   await page.goto(`/threads/${session.id}`);
-  const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
+  const prompt = page.getByRole("region", { name: "Reviewer asks" });
   await expect(prompt).toBeVisible();
   await expect(prompt).toContainText(QUESTION);
   await expect(prompt).toContainText("Your reply continues the work.");
@@ -136,10 +136,12 @@ test("an offered answer is one click, and sends as the reply", async ({ page }, 
   await page.setViewportSize({ width: 1440, height: 900 });
   const sent = await serve(page, "light", true, { inputOptions: ["Ops vault", "Platform vault"] });
   await page.goto(`/threads/${session.id}`);
-  const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
+  const prompt = page.getByRole("region", { name: "Reviewer asks" });
   const answers = prompt.getByRole("list", { name: "Answers" });
   await expect(answers.getByRole("button", { name: /^(Ops|Platform) vault$/ })).toHaveText(["1Ops vault", "2Platform vault"]);
-  await expect(prompt).toContainText("Pick one to resume #12, or write your own answer.");
+  await expect(answers).toHaveCSS("display", "flex");
+  await expect(prompt.getByRole("button", { name: "Edit choice" })).toBeVisible();
+  await expect(prompt.getByRole("link", { name: "Open task #12" })).toBeVisible();
   await prompt.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   await answers.getByRole("button", { name: "Platform vault", exact: true }).hover();
   await prompt.screenshot({ path: testInfo.outputPath("awaiting-choices.png") });
@@ -198,6 +200,8 @@ test("a gate stop with no suggestions lets the person mark the task done", async
   await expect(prompt).toContainText("A required step failed to run.", { timeout: 3000 });
   await expect(page.getByRole("region", { name: "Suggested next steps" })).toHaveCount(0);
   const decide = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith(`/threads/${session.id}/decisions`));
+  await expect(prompt.getByRole("button", { name: "Resolve and recheck" })).toBeVisible();
+  await prompt.getByRole("button", { name: "More…" }).click();
   await prompt.getByRole("button", { name: "Mark #12 as complete" }).click();
   expect((await decide).postDataJSON().kind).toBe("mark_done");
   await expect(prompt.getByText("#12 marked as complete.")).toBeVisible();
@@ -259,7 +263,7 @@ for (const kind of ["check", "budget"] as const) {
 test("an offered answer containing an unknown mention sends literally", async ({ page }) => {
   const sent = await serve(page, "light", true, { inputOptions: ["@Unknown deploy", "Staging"] });
   await page.goto(`/threads/${session.id}`);
-  const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
+  const prompt = page.getByRole("region", { name: "Reviewer asks" });
   await prompt.getByRole("button", { name: "@Unknown deploy", exact: true }).click();
   await expect.poll(() => sent).toEqual(["@Unknown deploy"]);
 });
@@ -269,9 +273,9 @@ test("an unstructured list stays in the question with every item visible", async
   const reason = `The round reported it is blocked. ${question}`;
   await serve(page, "light", true, { finalOutcome: reason }, { waitingReason: reason });
   await page.goto(`/threads/${session.id}`);
-  const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
+  const prompt = page.getByRole("region", { name: "Reviewer asks" });
   await expect(prompt.locator("blockquote")).toHaveText(question);
-  await expect(prompt.getByRole("list", { name: "Answers" })).toHaveCount(0);
+  await expect(prompt.getByRole("list", { name: "Answers" }).getByRole("button")).toHaveAccessibleName("Suggest options");
   await expect(prompt.getByRole("button", { name: "Answer", exact: true })).toBeEnabled();
 });
 
@@ -281,7 +285,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
       const sent = await serve(page, theme);
       await page.goto(`/threads/${session.id}`);
-      const prompt = page.getByRole("region", { name: "Reviewer needs your answer" });
+      const prompt = page.getByRole("region", { name: "Reviewer asks" });
       await expect(prompt).toBeVisible();
       await expect(page.locator(".run-receipt-outcome")).toHaveText("Waiting for your answer");
       await expect(prompt).toContainText(QUESTION);
@@ -332,7 +336,7 @@ test("a finished task turn sends its suggested next step directly", async ({ pag
     finalOutcome: "Rotated the staging key.", workOutcome: "reported_done", nextSteps: steps,
   }, { status: "done", waitingReason: undefined });
   await page.goto(`/threads/${session.id}`);
-  await expect(page.getByRole("region", { name: "Reviewer needs your answer" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Reviewer asks" })).toHaveCount(0);
   const offers = page.getByRole("region", { name: "Suggested next steps" });
   await expect(offers).toHaveCSS("display", "grid");
   await expect(offers.locator(".next-steps-item")).toHaveText(steps);
@@ -341,4 +345,136 @@ test("a finished task turn sends its suggested next step directly", async ({ pag
   await page.screenshot({ path: testInfo.outputPath("next-steps.png") });
   await offers.getByRole("button", { name: steps[0], exact: true }).click();
   await expect.poll(() => sent).toEqual([steps[0]]);
+});
+
+test("mobile follow-up suggestions keep creation separate on the same row", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const steps = ["补一份回归测试", "检查手机上的导出流程", "整理本次修改，生成一份可供团队评审的变更清单"];
+  const sent = await serve(page, "light", true, {
+    finalOutcome: "导出功能已更新。", workOutcome: "reported_done", nextSteps: steps,
+  }, { status: "done", waitingReason: undefined }, "zh-CN");
+  const created: unknown[] = [];
+  await page.route(url => url.pathname.endsWith("/tasks"), async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    created.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ...task, id: "new-task", number: 13, title: steps[0], status: "backlog", linkedSessionIds: [] } });
+  });
+  await page.goto(`/threads/${session.id}`);
+  const offers = page.locator(".next-steps:not([data-readonly])");
+  await expect(offers.getByText("后续建议", { exact: true })).toBeVisible();
+  await expect(offers.locator(".next-steps-item")).toHaveText(steps);
+  await expect(offers.getByRole("list")).toHaveCSS("border-top-width", "0px");
+  const action = offers.getByRole("button", { name: `创建待办任务：${steps[0]}` });
+  const suggestion = offers.getByRole("button", { name: steps[0], exact: true });
+  await expect(action.locator("svg")).toBeVisible();
+  await expect(action.getByText("创建任务")).toBeHidden();
+  const icon = (await action.boundingBox())!;
+  const row = (await suggestion.boundingBox())!;
+  expect(icon.width).toBeGreaterThanOrEqual(44);
+  expect(icon.height).toBeGreaterThanOrEqual(44);
+  expect(icon.x).toBeGreaterThanOrEqual(row.x + row.width - 1);
+  expect(Math.abs(icon.y - row.y)).toBeLessThan(1);
+  await offers.screenshot({ path: info.outputPath("follow-up-zh.png") });
+  await action.click();
+  const confirm = offers.getByRole("group", { name: "根据此建议新建任务" });
+  await expect(confirm).toContainText("无项目");
+  await offers.screenshot({ path: info.outputPath("follow-up-confirm-zh.png") });
+  await confirm.getByRole("button", { name: "取消" }).click();
+  await expect(confirm).toBeHidden();
+  expect(created).toEqual([]);
+  await action.click();
+  await confirm.getByRole("button", { name: "新建任务" }).click();
+  const saved = offers.getByRole("button", { name: "打开任务 #13" });
+  await expect(saved).toHaveText("#13", { useInnerText: true });
+  expect(created).toEqual([{ title: steps[0] }]);
+  expect(sent).toEqual([]);
+  await suggestion.click();
+  await expect.poll(() => sent).toEqual([steps[0]]);
+});
+
+test("editing a short choice preserves the draft and sends nothing", async ({ page }, info) => {
+  const sent = await serve(page, "light", true, { inputOptions: ["运维团队", "平台团队"] },
+    { awaiting: { text: "预发布环境使用哪个团队的密钥库？" } }, "zh-CN");
+  await page.goto(`/threads/${session.id}`);
+  const prompt = page.locator(".awaiting-input");
+  const draft = page.locator("textarea[name=message]");
+  await draft.fill("只更新预发布环境");
+  await expect(prompt.getByRole("button", { name: "编辑选项" })).toBeVisible();
+  await prompt.screenshot({ path: info.outputPath("quick-answers-zh.png") });
+  await prompt.getByRole("button", { name: "编辑选项" }).click();
+  await prompt.getByRole("button", { name: /平台团队/ }).click();
+  await expect(draft).toHaveValue("只更新预发布环境\n平台团队");
+  await expect(draft).toBeFocused();
+  expect(sent).toEqual([]);
+});
+
+test("a narrow runtime prompt submits all answers only on the final question", async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const permissionRequests = [{
+    id: "q1", runId: "run-1", agent: "claude", logicalAgentId: reviewer.id,
+    toolName: "AskUserQuestion", input: "{}", requestedAt: stamp,
+    questions: [
+      { id: "env", text: "要检查哪些环境？", multiSelect: true, options: [{ label: "开发" }, { label: "预发布" }] },
+      { id: "vault", text: "使用哪个密钥库？", options: [
+        { label: "运维团队", description: "仅检查运维团队维护的密钥库，不更新平台团队的配置。" },
+        { label: "平台团队" },
+      ] },
+    ],
+  }];
+  await serve(page, "dark", true, { status: "running", phase: "running", permissionRequests }, {}, "zh-CN");
+  const decisions: unknown[] = [];
+  await page.route(url => url.pathname.endsWith("/permission-requests/q1"), async route => {
+    decisions.push(route.request().postDataJSON());
+    await route.fulfill({ json: session });
+  });
+  await page.goto(`/threads/${session.id}`);
+  const prompt = page.locator(".permission-prompt");
+  await prompt.getByRole("checkbox", { name: "开发" }).click();
+  await prompt.getByRole("checkbox", { name: "预发布" }).click();
+  await prompt.screenshot({ path: info.outputPath("multi-select-zh.png") });
+  await prompt.getByRole("button", { name: "下一题" }).click();
+  await expect(prompt.getByRole("list")).toHaveAttribute("data-layout", "rows");
+  await prompt.getByRole("radio", { name: "平台团队", exact: true }).click();
+  await expect(prompt.getByRole("button", { name: "提交" })).toBeInViewport({ ratio: 0.99 });
+  await prompt.screenshot({ path: info.outputPath("descriptions-zh.png") });
+  expect(await prompt.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(decisions).toEqual([]);
+  await prompt.getByRole("button", { name: "提交" }).click();
+  await expect.poll(() => decisions).toEqual([{ decision: "allow", answers: { env: ["开发", "预发布"], vault: ["平台团队"] } }]);
+});
+
+test("a progress request discusses the pause without answering the task", async ({ page }) => {
+  await serve(page, "light", true, {}, { awaiting: { kind: "budget", text: "Round limit reached." } });
+  await page.goto(`/threads/${session.id}`);
+  const message = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname.endsWith("/messages"));
+  await page.getByRole("button", { name: "Summarize progress" }).click();
+  const payload = (await message).postDataJSON();
+  expect(payload.intent).toBe("discuss");
+  expect(payload.questionId).toBeUndefined();
+  expect(payload.approve).toBeUndefined();
+});
+
+test("a standing tool grant requires explicit confirmation of the agent and scope", async ({ page }, info) => {
+  const permissionRequests = [{
+    id: "tool-1", runId: "run-1", agent: "claude", logicalAgentId: reviewer.id,
+    toolName: "Bash", input: JSON.stringify({ command: "npm test" }), requestedAt: stamp,
+  }];
+  await serve(page, "light", true, { status: "running", phase: "running", permissionRequests }, {}, "zh-CN");
+  const decisions: unknown[] = [];
+  await page.route(url => url.pathname.endsWith("/permission-requests/tool-1"), async route => {
+    decisions.push(route.request().postDataJSON());
+    await route.fulfill({ json: session });
+  });
+  await page.goto(`/threads/${session.id}`);
+  const prompt = page.locator(".permission-prompt");
+  await expect(prompt.getByRole("button", { name: "允许一次" })).toBeVisible();
+  await expect(prompt.getByRole("button", { name: "始终允许" })).toHaveCount(0);
+  await expect(prompt.getByRole("textbox")).toHaveCount(0);
+  await prompt.screenshot({ path: info.outputPath("permission-zh.png") });
+  await prompt.getByRole("button", { name: "更多…" }).click();
+  await prompt.getByRole("button", { name: "始终允许" }).click();
+  await expect(prompt).toContainText("在本对话中始终放行 Reviewer 的 Bash");
+  expect(decisions).toEqual([]);
+  await prompt.getByRole("button", { name: "确认始终允许" }).click();
+  await expect.poll(() => decisions).toEqual([{ decision: "allow", always: true }]);
 });

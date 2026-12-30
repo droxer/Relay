@@ -9,6 +9,7 @@ import {
   workflowStepDetails,
   type WorkflowBlock,
 } from "../../lib/workflowRuns";
+import { choiceLayout } from "./AnswerChoices";
 import { ActionSend, ICON, NavMore } from "../icons";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -70,7 +71,7 @@ export function WorkflowSlip({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const [pending, setPending] = useState<WorkflowDecision | string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [writingFor, setWritingFor] = useState<string>();
   const [internalSelectedStep, setInternalSelectedStep] = useState<string>();
   const [reworkStep, setReworkStep] = useState<string>();
   const details = workflowStepDetails(liveRun);
@@ -154,11 +155,11 @@ export function WorkflowSlip({
     );
   }
 
-  const choices: ReadonlyArray<{ kind: WorkflowDecision; label: string; effect: string; answer?: string }> = asked
+  const choices: ReadonlyArray<{ kind: WorkflowDecision; label: string; effect?: string; answer?: string }> = asked
     ? asked.options.map((option, index) => ({
       kind: "answer",
       label: option,
-      effect: asked.optionEffects?.[index] || t("workflow.answer_effect"),
+      effect: asked.optionEffects?.[index],
       answer: option,
     }))
     : gate
@@ -197,7 +198,7 @@ export function WorkflowSlip({
             const next = value ?? undefined;
             setInternalSelectedStep(next);
             if (next) onSelectStep?.(next);
-            setDraft("");
+            setWritingFor(undefined);
           }}>
             <SelectTrigger aria-label={t("workflow.parallel_attention")} className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{actionable.map(item =>
@@ -256,58 +257,83 @@ export function WorkflowSlip({
           {t("workflow.gate_criteria", { criteria: assignment.acceptanceCriteria.join(t("workflow.list_separator")) })}
         </p>
       ) : null}
-      {choices.length ? <ul className="awaiting-input-choices" aria-label={t("awaiting.choices")}>
-        {choices.map((choice) => (
-          <li key={choice.answer ?? choice.kind}>
-            <button
-              type="button"
-              className="awaiting-input-choice"
-              data-chosen={pending === (choice.answer ?? choice.kind) || undefined}
-              disabled={pending !== null}
-              aria-busy={pending === (choice.answer ?? choice.kind) || undefined}
-              onClick={() => void act(choice.kind, choice.answer)}
-            >
-              <span className="awaiting-input-choice-label">{choice.label}</span>
-              <span className="awaiting-input-choice-effect meta-text whitespace-nowrap">{choice.effect}</span>
-              <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
-            </button>
-          </li>
-        ))}
-      </ul> : null}
-      {asked ? (
-        <div className="workflow-slip-answer inline-cluster">
-          <Textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              const answer = draft.trim();
-              if (answer && pending === null) {
-                void act("answer", answer).then((ok) => { if (ok) setDraft(""); });
-              }
-            }}
-            maxLength={ANSWER_MAX_CHARS}
-            rows={1}
-            disabled={pending !== null}
-            aria-label={t("workflow.answer_label")}
-            placeholder={t("workflow.answer_placeholder")}
-          />
-          <Button
-            type="button"
-            size="dense"
-            disabled={pending !== null || !draft.trim()}
-            aria-busy={(pending !== null && pending === draft.trim()) || undefined}
-            onClick={async () => {
-              const answer = draft.trim();
-              if (answer && await act("answer", answer)) setDraft("");
-            }}
-          >
-            {t("workflow.answer_send")}
-          </Button>
-        </div>
-      ) : null}
+      {asked ? <p className="composer-slip-hint">{t("workflow.answer_effect")}</p> : null}
+      <div className="answer-actions">
+        {choices.length ? <ul className="awaiting-input-choices" data-layout={choiceLayout(choices)} aria-label={t("awaiting.choices")}>
+          {choices.map((choice) => (
+            <li key={choice.answer ?? choice.kind}>
+              <button
+                type="button"
+                className="awaiting-input-choice"
+                data-chosen={pending === (choice.answer ?? choice.kind) || undefined}
+                disabled={pending !== null}
+                aria-busy={pending === (choice.answer ?? choice.kind) || undefined}
+                onClick={() => void act(choice.kind, choice.answer)}
+              >
+                <span className="awaiting-input-choice-label">{choice.label}</span>
+                {choice.effect ? <span className="awaiting-input-choice-effect meta-text">{choice.effect}</span> : null}
+                <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul> : null}
+        {asked && !choices.length ? (
+          <Button type="button" size="dense" variant="secondary" disabled={pending !== null}
+            onClick={() => void act("answer", t("awaiting.suggest_reply"))}>{t("awaiting.suggest")}</Button>
+        ) : null}
+        {asked ? !choices.length || writingFor === assignment.assignmentId ? (
+          <WorkflowAnswer key={assignment.assignmentId} opened={Boolean(choices.length)} busy={pending !== null} send={answer => act("answer", answer)} />
+        ) : (
+          <Button type="button" size="dense" variant="ghost" disabled={pending !== null}
+            onClick={() => setWritingFor(assignment.assignmentId)}>{t("awaiting.write_own")}</Button>
+        ) : null}
+      </div>
     </section>
+  );
+}
+
+// A draft belongs to the selected attempt, even when the timeline switches
+// the step from outside this slip.
+function WorkflowAnswer({ opened, busy, send }: {
+  opened: boolean;
+  busy: boolean;
+  send: (answer: string) => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState("");
+  return (
+    <div className="workflow-slip-answer inline-cluster">
+      <Textarea
+        autoFocus={opened}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          const answer = draft.trim();
+          if (answer && !busy) {
+            void send(answer).then((ok) => { if (ok) setDraft(""); });
+          }
+        }}
+        maxLength={ANSWER_MAX_CHARS}
+        rows={1}
+        disabled={busy}
+        aria-label={t("workflow.answer_label")}
+        placeholder={t("workflow.answer_placeholder")}
+      />
+      <Button
+        type="button"
+        size="dense"
+        disabled={busy || !draft.trim()}
+        aria-busy={busy || undefined}
+        onClick={async () => {
+          const answer = draft.trim();
+          if (answer && await send(answer)) setDraft("");
+        }}
+      >
+        {t("workflow.answer_send")}
+      </Button>
+    </div>
   );
 }
 

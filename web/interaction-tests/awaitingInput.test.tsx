@@ -172,8 +172,7 @@ it("points an unreported stop at the agent's last message instead of quoting the
   expect(screen.getByRole("heading", { name: "awaiting.unreported_title" })).toBeTruthy();
   expect(screen.getByText("awaiting.unreported_text")).toBeTruthy();
   expect(screen.queryByText("A required step ended without reporting what it did.")).toBeNull();
-  // A stop's follow-ups are the agent's own suggestions, under its response.
-  expect(screen.queryByRole("list", { name: "awaiting.choices" })).toBeNull();
+  expect(screen.getByRole("button", { name: "awaiting.report" })).toBeTruthy();
 });
 
 const task = { id: "task_2", number: 2 } as NonNullable<Waiting["task"]>;
@@ -185,16 +184,21 @@ it("lets the person close a stopped task as done without sending the agent anyth
   const onSend = vi.fn(async () => true);
   const onMarkDone = vi.fn(async () => true);
   setup(onSend, [], unreportedCheck, onMarkDone);
+  expect(screen.queryByRole("button", { name: "awaiting.choice_mark_done" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.more" }));
   fireEvent.click(screen.getByRole("button", { name: "awaiting.choice_mark_done" }));
   await waitFor(() => expect(onMarkDone).toHaveBeenCalledOnce());
   expect(onSend).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.getByText("awaiting.sent_done")).toBeTruthy());
 });
 
-it("marks the task done by its number key and unlocks the prompt if that fails", async () => {
+it("never closes the task by number key and unlocks the prompt if closing fails", async () => {
   const onMarkDone = vi.fn(async () => false);
   setup(vi.fn(async () => true), [], unreportedCheck, onMarkDone);
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.more" }));
   fireEvent.keyDown(document.body, { key: "1" });
+  expect(onMarkDone).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.choice_mark_done" }));
   await waitFor(() => expect(onMarkDone).toHaveBeenCalledOnce());
   await waitFor(() => expect((screen.getByRole("button", { name: "awaiting.choice_mark_done" }) as HTMLButtonElement).disabled).toBe(false));
 });
@@ -234,6 +238,7 @@ it("renders option effects beneath question choices while sending the option lab
     optionEffects: ["Verify both project and standalone tasks.", "Standalone tasks wait for a later release."],
     notes: [],
   });
+  expect(screen.getByRole("list").getAttribute("data-layout")).toBe("rows");
   const choiceA = screen.getByRole("button", { name: /A｜Both task types/ });
   expect(screen.getByText("Verify both project and standalone tasks.")).toBeTruthy();
   expect(screen.getByText("Standalone tasks wait for a later release.")).toBeTruthy();
@@ -271,6 +276,8 @@ it("offers an expand/collapse toggle when a question quote overflows", async () 
 it("prefills a choice into the reply box for editing without sending immediately", () => {
   const onSend = vi.fn(async () => true);
   const { ref } = setup(onSend, ["Staging", "Production"], undefined, undefined, { withPrefill: true });
+  expect(screen.getByRole("list").getAttribute("data-layout")).toBe("inline");
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.edit" }));
   const prefillButtons = screen.getAllByRole("button", { name: "awaiting.prefill_option" });
   expect(prefillButtons).toHaveLength(2);
   fireEvent.click(prefillButtons[0]);
@@ -287,4 +294,34 @@ it("renders an inline superseded notice that can be dismissed", () => {
   expect(screen.getByText("awaiting.superseded_inline")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "awaiting.dismiss_notice" }));
   expect(onDismissSuperseded).toHaveBeenCalledOnce();
+});
+
+it("offers a request for choices without inventing an answer to an open question", async () => {
+  const onSend = vi.fn(async () => true);
+  const { ref } = setup(onSend, []);
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.suggest" }));
+  await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+  expect(ref.current?.getText()).toBe("awaiting.suggest_reply");
+});
+
+it("uses discuss for a status request so it cannot approve or restart the task", async () => {
+  const onSend = vi.fn(async () => true);
+  setup(onSend, [], { ...unreportedCheck, kind: "budget", unreported: false });
+  expect(screen.getByRole("button", { name: "awaiting.continue_work" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.status" }));
+  await waitFor(() => expect(onSend).toHaveBeenCalledWith(undefined, "discuss", { literal: true }));
+});
+
+it("prepares feedback for editing without approving the work", () => {
+  const onSend = vi.fn(async () => true);
+  const { ref } = setup(onSend, [], { kind: "approval", text: null, options: [], notes: [] }, undefined, { withPrefill: true });
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.request_changes" }));
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.evidence" }));
+  expect(ref.current?.getText()).toBe("awaiting.evidence");
+  expect(onSend).not.toHaveBeenCalled();
+});
+
+it("keeps long labels on individual rows even without explanations", () => {
+  setup(vi.fn(async () => true), ["仅保留与当前工作流和上游项目兼容的配置选项", "全部"]);
+  expect(screen.getByRole("list").getAttribute("data-layout")).toBe("rows");
 });

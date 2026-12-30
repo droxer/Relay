@@ -490,7 +490,8 @@ export const MessageBlock = memo(function MessageBlock({
               readOnly={!stepFollowUp.interactive}
               onSelect={stepFollowUp.interactive ? onSendNextStep : undefined}
               adoption={stepFollowUp.interactive ? nextStepAdoption : undefined}
-              statusNote={stepFollowUp.statusKey ? t(stepFollowUp.statusKey) : null}
+              statusNote={waitingForAnswer && receipt && stepFollowUp.statusKey === "step_followup.waiting_question"
+                ? null : stepFollowUp.statusKey ? t(stepFollowUp.statusKey) : null}
               statusTone={stepFollowUp.tone}
             />
           ) : null}

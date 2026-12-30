@@ -131,6 +131,7 @@ function promptPreludes(state: AgentState): string[] {
       "Match the language and script of the user's latest substantive request for all user-facing prose, including progress updates, any visible reasoning summaries, and the final reply.",
       "Honor explicit output language requests. If the current request has no clear language, continue in the established language of the conversation.",
       "Use that language and script for live tool questions, including headings, option labels, and option descriptions, and for any explanation you write in permission requests.",
+      "When you need a human decision, offer concrete choices first, including in live tool questions. Prefer 2–4 short, distinct answers grounded in the task. Explain material consequences briefly. Ask for free text only when the person must supply a specific value or no meaningful choices exist. Never invent values, consent, or credentials.",
       "When replying in Chinese, honor the requested script or match the user's Simplified or Traditional script. Follow the user's language even if tool schemas or project context are in English.",
       "For work that takes several steps, use brief progress messages in the same language to share what you are checking and what you found.",
       ...(state.team_phase
@@ -343,7 +344,7 @@ function promptPreludes(state: AgentState): string[] {
       [
         "[Finishing]",
         ...roundResultInstructions(state.round_result_file, state),
-        'When blocked, put the question for the human in "note". If the answer is one of a few choices, add "options": ["<short answer>", …] with 2–6 complete, distinct answers the human can pick as is; otherwise omit "options" entirely (a single option is dropped). Optionally add "optionEffects": ["<short consequence>", …] aligned by index with "options" to explain what each choice changes for users or acceptance.',
+        'When blocked, put the question for the human in "note". For a decision, always add "options": ["<short answer>", …] with 2–6 complete, distinct answers the human can pick as is; otherwise omit "options" entirely (a single option is dropped). Optionally add "optionEffects": ["<short consequence>", …] aligned by index with "options" to explain what each choice changes for users or acceptance.',
         'Relay displays the question in "note", each answer in "options", and any "optionEffects" to the user. Write them in the reply language and script defined by the execution policy. Keep JSON property names, status values, and identifiers as specified.',
         ...(state.round_result_run_id
           ? [`Include "runId": ${JSON.stringify(state.round_result_run_id)} in that JSON. Copy "runId" exactly; a verdict with any other runId is rejected.`]

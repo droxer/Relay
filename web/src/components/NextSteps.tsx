@@ -119,7 +119,14 @@ export function NextSteps({
     >
       <header className="next-steps-header">
         <div className="next-steps-head">
-          <h2 id={headingId} className={interactive ? "next-steps-title sub-label m-0" : "next-steps-title micro-label m-0"}>{headingText}</h2>
+          <h2 id={headingId} aria-label={headingText} className={interactive ? "next-steps-title sub-label m-0" : "next-steps-title micro-label m-0"}>
+            {interactive && !title ? (
+              <>
+                <span className="next-steps-wide">{headingText}</span>
+                <span className="next-steps-compact">{t("next_steps.short_title")}</span>
+              </>
+            ) : headingText}
+          </h2>
           {!interactive ? <span className="next-steps-readonly-badge">{t("next_steps.readonly_badge")}</span> : null}
         </div>
         {statusNote ? (
@@ -261,13 +268,15 @@ function NextStepRow({
                 aria-label={t("next_steps.open_task", { ref: taskRef(task) })}
               >
                 <StatusOk size={ICON.sm} aria-hidden="true" />
-                <span>{t("next_steps.adopted", { ref: taskRef(task) })}</span>
+                <span className="next-steps-wide">{t("next_steps.adopted", { ref: taskRef(task) })}</span>
+                <span className="next-steps-compact">{taskRef(task)}</span>
               </button>
             ) : (
               <button
                 ref={adoptRef}
                 type="button"
                 className="next-steps-adopt"
+                title={t("next_steps.adopt")}
                 aria-expanded={open}
                 aria-controls={open ? confirmId : undefined}
                 aria-label={t("next_steps.adopt_label", { step })}
@@ -275,7 +284,7 @@ function NextStepRow({
                 onClick={startConfirm}
               >
                 <ActionAdoptStep size={ICON.sm} aria-hidden="true" />
-                <span>{t("next_steps.adopt")}</span>
+                <span className="next-steps-wide">{t("next_steps.adopt")}</span>
               </button>
             )}
           </div>

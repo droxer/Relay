@@ -1,4 +1,4 @@
-import { cloneElement, createElement } from "react";
+import type { ComponentProps, PropsWithChildren, ReactElement } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { WorkflowRun } from "relay-core";
@@ -8,10 +8,11 @@ import { WorkflowRunLedger, WorkflowRunSummary } from "../src/components/workflo
 
 // Floating popups do not open under jsdom; render them inline instead.
 vi.mock("@/components/ui/dropdown-menu", () => ({
-  DropdownMenu: ({ children }: any) => createElement("div", null, children),
-  DropdownMenuTrigger: ({ render }: any) => cloneElement(render),
-  DropdownMenuContent: ({ children }: any) => createElement("div", { role: "menu" }, children),
-  DropdownMenuItem: ({ children, onClick, danger: _danger, ...props }: any) => createElement("div", { ...props, role: "menuitem", onClick }, children),
+  DropdownMenu: ({ children }: PropsWithChildren) => <div>{children}</div>,
+  DropdownMenuTrigger: ({ render }: { render: ReactElement }) => render,
+  DropdownMenuContent: ({ children }: PropsWithChildren) => <div role="menu">{children}</div>,
+  DropdownMenuItem: ({ danger, ...props }: ComponentProps<"div"> & { danger?: boolean }) =>
+    <div {...props} role="menuitem" data-danger={danger} />,
 }));
 const confirm = vi.fn().mockResolvedValue(true);
 vi.mock("@/components/ui/DialogProvider", () => ({
@@ -186,6 +187,9 @@ it("quotes a step's question and sends the owner's picked or written answer", as
   await waitFor(() => expect(decide).toHaveBeenCalledOnce());
   const binding = { workflowRunId: "run-1", workflowStepId: "deploy", workflowAttempt: 1, assignmentId: "deploy-a1", expectedRevision: 4 };
   expect(decide).toHaveBeenLastCalledWith("answer", binding, "eu-west");
+  expect(within(slip).queryByRole("textbox")).toBeNull();
+  expect(within(slip).getByRole("list").getAttribute("data-layout")).toBe("inline");
+  fireEvent.click(within(slip).getByRole("button", { name: "awaiting.write_own" }));
   const send = within(slip).getByRole("button", { name: "workflow.answer_send" });
   expect((send as HTMLButtonElement).disabled).toBe(true);
   const field = within(slip).getByRole<HTMLTextAreaElement>("textbox", { name: "workflow.answer_label" });
@@ -215,6 +219,7 @@ it("submits a workflow question answer on Enter and keeps Shift+Enter for a newl
     }],
   });
   render(<WorkflowSlip run={asking} decide={decide} />);
+  fireEvent.click(screen.getByRole("button", { name: "awaiting.write_own" }));
   const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "workflow.answer_label" });
   fireEvent.change(field, { target: { value: "ap-northeast" } });
   fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
