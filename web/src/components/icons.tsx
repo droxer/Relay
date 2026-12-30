@@ -26,7 +26,9 @@ import {
   ChevronsUpDown,
   ChevronUp as LucideChevronUp,
   CircleAlert,
+  Circle,
   CircleCheck,
+  CircleDot,
   CircleDashed,
   CircleX,
   Clock3,
@@ -332,6 +334,8 @@ export const PrefLanguage = withStandardStroke(Languages, "PrefLanguage");
 // lines, destructive dialogs). A deliberate geometric family: circle /
 // circle / triangle / circle for info / ok / warn / error, so severity is
 // carried by the enclosing shape and not by colour alone.
+export const StepPending = withStandardStroke(Circle, "StepPending");
+export const StepActive = withStandardStroke(CircleDot, "StepActive");
 export const StatusOk = withStandardStroke(CircleCheck, "StatusOk");
 export const StatusInfo = withStandardStroke(Info, "StatusInfo");
 export const StatusWarn = withStandardStroke(TriangleAlert, "StatusWarn");

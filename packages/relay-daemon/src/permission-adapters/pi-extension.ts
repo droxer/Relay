@@ -11,7 +11,7 @@
 // an agent that can reach the broker can put questions of its own in front of
 // the person. Verified against Pi 0.73.1 (`tool_call` carries `toolName`,
 // `toolCallId`, `input`; returning `{ block, reason }` stops the call).
-import registerConnections, { type PiConnections } from "./pi-connections.js";
+import registerPiTools, { PLAN_TOOL, type PiConnections } from "./pi-connections.js";
 import {
   BROKER_UNAVAILABLE,
   askBroker,
@@ -51,7 +51,7 @@ export const PREVIEW_LIMIT = 500;
 /** Translates one Pi tool call into the question a person sees, or nothing when it needs no answer. */
 export function questionFor(event: PiToolCallEvent): PermissionQuestion | undefined {
   const toolName = event.toolName;
-  if (READ_ONLY_TOOLS.has(toolName)) return undefined;
+  if (READ_ONLY_TOOLS.has(toolName) || toolName === PLAN_TOOL) return undefined;
   const input = record(event.input);
   const toolUseId = typeof event.toolCallId === "string" && event.toolCallId ? { toolUseId: event.toolCallId } : {};
   switch (toolName) {
@@ -143,7 +143,7 @@ export function createLiveMessageHandler(pi: PiExtensionApi): LiveMessageHandler
 
 /** The extension factory Pi calls once at load. */
 export default function relayPermissionExtension(pi: PiExtensionApi): Promise<void> | undefined {
-  const connections = registerConnections(pi);
+  const connections = registerPiTools(pi);
   const brokerEnv = captureBrokerEnv();
   pi.on("tool_call", createToolCallHandler((question) => askBroker(question, brokerEnv)));
   // The listener never holds Pi open; it ends with the process.

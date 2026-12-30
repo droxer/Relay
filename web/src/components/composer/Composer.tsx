@@ -25,6 +25,7 @@ import {
   NavProjects,
 } from "../icons";
 import { AgentSelect, type ProjectRoomOption } from "./AgentSelect";
+import type { RunPlanProgressProps } from "./RunPlanProgress";
 import { ComposerContextLine } from "./ComposerContext";
 import { useComposer } from "../../hooks/useComposer";
 import { StateMark } from "../StateMark";
@@ -79,6 +80,7 @@ export type MentionAction = { kind: "delegate" | "handoff"; targetId: string; re
 export type ComposerDispatchOptions = { toProjectBot?: boolean; summaryOfRoundId?: string; replyToRoundId?: string; mentionAction?: MentionAction; userMessageId?: string; attachmentIds?: string[]; connectionGrants?: ConnectionGrant[]; literal?: boolean; questionId?: string; approve?: boolean };
 
 const CreateAgentDialog = lazy(() => import("../agents/CreateAgentDialog").then(m => ({ default: m.CreateAgentDialog })));
+const RunPlanProgress = lazy(() => import("./RunPlanProgress").then(m => ({ default: m.RunPlanProgress })));
 const ComposerMentionActions = lazy(() => import("./ComposerMentionActions"));
 const ComposerMentionFooterChip = lazy(() => import("./ComposerMentionActions").then(m => ({ default: m.ComposerMentionFooterChip })));
 
@@ -152,6 +154,7 @@ type ComposerProps = {
   prompt?: ReactNode;
   /** Docked under `prompt` — the messages waiting for the next round. */
   discussionProgress?: ReactNode;
+  runPlan?: RunPlanProgressProps;
   queue?: ReactNode;
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
@@ -167,7 +170,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
   running: runActive, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
   mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, onSendNow, queuePending = false,
-  prompt, queue, discussionProgress, placeholder,
+  prompt, queue, discussionProgress, runPlan, placeholder,
 }, ref) {
   const { t } = useTranslation();
   const composer = useComposer(draftKey);
@@ -567,8 +570,13 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
         </div>
       ) : null}
       {!workflowControls && discussionProgress}
-      {prompt || queue || hasUnconfirmedSend ? (
+      {prompt || queue || hasUnconfirmedSend || runPlan ? (
         <div className="composer-dock">
+          {runPlan && (
+            <Suspense fallback={null}>
+              <RunPlanProgress key={sessionId} {...runPlan} />
+            </Suspense>
+          )}
           {!workflowControls && prompt}
           {queue}
           {([["direct", messageRetry], ["queue", queueMessageRetry]] as const).map(([kind, message]) => message ? (

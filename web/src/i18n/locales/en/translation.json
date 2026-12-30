@@ -2900,6 +2900,12 @@
     "empty_cta_back": "Back to the thread"
   },
   "agent_stream": {
+    "subtasks": "Subtasks",
+    "step_status": {
+      "completed": "Completed",
+      "in_progress": "In progress",
+      "pending": "Pending"
+    },
     "permission": {
       "allow": "Allowed",
       "allow_always": "Always allowed",

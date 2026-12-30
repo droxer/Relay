@@ -106,7 +106,8 @@ export class CodexExecEventTranslator {
   private plan(params: Json): ExecEvent[] {
     this.todoItems = array(params.plan).map((step) => {
       const entry = record(step);
-      return { text: str(entry.step), completed: entry.status === "completed" };
+      const status = entry.status === "inProgress" ? "in_progress" : str(entry.status);
+      return { text: str(entry.step), completed: status === "completed", status };
     });
     const started = this.todoId === undefined;
     this.todoId ??= this.freshId();

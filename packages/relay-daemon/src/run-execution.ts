@@ -220,10 +220,10 @@ async function executeInWorkspace(
     const asksPermission = permissionPromptsApply(command.agent, environment.sandboxMode);
     const grokLiveMessages = support.adapter === "grok-acp" && environment.sandboxMode === "none";
     if (!asksPermission && !grokLiveMessages) {
-      const piConnections = support.adapter === "pi-extension" && runState.connection_tools;
-      if (!definition.adapterRequiredForExecution && !piConnections) return await run(runState);
+      const piTools = support.adapter === "pi-extension";
+      if (!definition.adapterRequiredForExecution && !piTools) return await run(runState);
       if (environment.sandboxMode === "none") {
-        const launch = piConnections ? piConnectionLaunch() : permissionAdapterLaunch(support.adapter, { env: {} });
+        const launch = piTools ? piConnectionLaunch() : permissionAdapterLaunch(support.adapter, { env: {} });
         return await run({ ...runState, permission_prompt: launch });
       }
       const staged = await stageGuestPermissionAdapter(support.adapter, execution, threadWorkspace.executionPath, signal);

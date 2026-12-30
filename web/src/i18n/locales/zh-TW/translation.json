@@ -2824,6 +2824,12 @@
     "empty_cta_back": "返回對話"
   },
   "agent_stream": {
+    "subtasks": "子任務",
+    "step_status": {
+      "completed": "已完成",
+      "in_progress": "進行中",
+      "pending": "待開始"
+    },
     "permission": {
       "allow": "已允許",
       "allow_always": "始終允許",

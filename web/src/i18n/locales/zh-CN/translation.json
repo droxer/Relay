@@ -2824,6 +2824,12 @@
     "empty_cta_back": "返回对话"
   },
   "agent_stream": {
+    "subtasks": "子任务",
+    "step_status": {
+      "completed": "已完成",
+      "in_progress": "进行中",
+      "pending": "待开始"
+    },
     "permission": {
       "allow": "已允许",
       "allow_always": "始终允许",

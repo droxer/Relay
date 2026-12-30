@@ -1,0 +1,72 @@
+.run-plan {
+  background: var(--surface-1);
+  color: var(--ink-3);
+  font: var(--type-body);
+}
+
+.run-plan summary,
+.run-plan li {
+  display: flex;
+  gap: var(--sp-2);
+  padding-inline: var(--sp-3);
+}
+
+.run-plan summary {
+  align-items: center;
+  min-height: var(--control-h-lg);
+  border-radius: inherit;
+  cursor: pointer;
+  user-select: none;
+  font: var(--type-label);
+}
+
+.run-plan summary::-webkit-details-marker {
+  display: none;
+}
+
+.run-plan summary:hover {
+  color: var(--ink-1);
+}
+
+.run-plan summary span {
+  margin-inline-start: auto;
+}
+
+.run-plan:not([open]) summary svg:last-child {
+  transform: rotate(180deg);
+}
+
+.run-plan ul {
+  margin: 0;
+  padding: 0 0 var(--sp-2);
+  max-height: min(24dvh, 12rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.run-plan li {
+  align-items: start;
+  padding-block: var(--sp-0-5);
+  overflow-wrap: anywhere;
+}
+
+.run-plan li svg {
+  flex: none;
+  margin-top: calc((1lh - var(--icon-md)) / 2);
+}
+
+.run-plan li[data-status="completed"] {
+  color: var(--ink-4);
+  text-decoration: line-through;
+}
+
+.run-plan li[data-status="in_progress"] {
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+}
+
+@media (pointer: coarse) {
+  .run-plan summary {
+    min-height: var(--touch-target);
+  }
+}

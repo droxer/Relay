@@ -120,6 +120,26 @@ describe("ProjectMessagesAccumulator", () => {
     assert.equal(second[1]?.kind === "agent" ? second[1].stdout : "", "hello");
   });
 
+  it("keeps a live plan on its run across batches and steering messages", () => {
+    const run = { runId: "run", agent: "codex", sessionId: "ses_1", timestamp } as const;
+    const steps = [{ text: "Verify", status: "in_progress" }];
+    const frame = JSON.stringify({ type: "item.started", item: { type: "todo_list", items: steps } }) + "\n";
+    const events: RelaySession["events"] = [
+      { ...run, id: "first", type: "agent.output.batch", entries: [
+        { stream: "stdout", text: frame.slice(0, 16), sequence: 0 },
+        { stream: "stderr", text: frame, sequence: 1 },
+      ] },
+      { ...run, id: "next", type: "agent.output", stream: "stdout", text: frame.slice(16), sequence: 2 },
+      { ...run, id: "steer", type: "user.live_message", text: "Also check phones", delivery: "steer" },
+    ];
+    const projector = new ProjectMessagesAccumulator();
+    const initial = projector.update(session(events.slice(0, 1)), t).at(-1);
+    assert.ok(initial?.kind === "agent" && !initial.steps);
+    const current = projector.update(session(events), t).at(-1);
+    assert.ok(current?.kind === "agent" && current.streaming);
+    assert.deepEqual(current.steps, steps);
+  });
+
   it("projects an ordered output batch in one update", () => {
     const projected = new ProjectMessagesAccumulator().update(session([
       {

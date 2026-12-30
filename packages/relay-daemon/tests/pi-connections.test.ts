@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import registerConnections from "../src/permission-adapters/pi-connections.js";
+import registerPiTools, { PLAN_TOOL } from "../src/permission-adapters/pi-connections.js";
+import { questionFor } from "../src/permission-adapters/pi-extension.js";
+import { piConnectionLaunch } from "../src/permission-adapters/index.js";
+import { buildPiCommand, initialAgentState } from "relay-core";
 import { connectionServers, runtimeEnv } from "../src/permission-adapters/protocol.js";
+
+test("Pi can report a plan without a connection or permission request", async () => {
+  const names: string[] = [];
+  await registerPiTools({ registerTool(tool) { names.push(tool.name); } });
+  assert.deepEqual(names, [PLAN_TOOL]);
+  assert.equal(questionFor({ toolName: PLAN_TOOL, input: { plan: [] } }), undefined);
+  const command = buildPiCommand({ ...initialAgentState("test"), permission_prompt: piConnectionLaunch() }, "/workspace");
+  assert.match(command, /--extension .*pi-connections.js/);
+  assert.doesNotMatch(command, /RELAY_PERMISSION_FILE/);
+});
 
 test("Pi registers the granted MCP tool and removes its environment from shell tools", async () => {
   const args = ["-e", `
@@ -20,7 +33,8 @@ test("Pi registers the granted MCP tool and removes its environment from shell t
     assert.deepEqual(connectionServers(), [spec]);
     assert.equal(runtimeEnv().RELAY_PERMISSION_CONNECTION, undefined);
     let result: Promise<unknown> | undefined;
-    await registerConnections({ registerTool(tool) {
+    await registerPiTools({ registerTool(tool) {
+      if (tool.name === PLAN_TOOL) return;
       assert.equal(tool.name, "connection_call");
       assert.equal(tool.description, "Inbox");
       result = tool.execute("id", { action: "list" });
