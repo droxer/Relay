@@ -13,6 +13,7 @@ import {
   ActionScrollBottom,
   ICON,
 } from "./icons";
+import { useBotTaskProgress } from "../hooks/useBotTaskProgress";
 import { RelayMark } from "./RelayMark";
 import type { AgentName, AgentTeam, CurrentUser, DaemonNodeMonitorRecord, UserAgent, ProjectListItem, ProjectRailItem, ProjectDashboardSummary, RelayArtifact, RelaySession, RelayTaskListItem } from "../types";
 import type { PermissionAnswerInput } from "../lib/permissionRequests";
@@ -100,6 +101,7 @@ const DirectDelegationCard = lazy(() => import("./DirectDelegationCard").then(m 
 const QueuedRunCard = lazy(() => loadQueuedRunCard().then(m => ({ default: m.QueuedRunCard })));
 const ExecutionRecoveryPanel = lazy(() => import("./ExecutionRecoveryPanel").then(m => ({ default: m.ExecutionRecoveryPanel })));
 const NextSteps = lazy(() => import("./NextSteps").then(m => ({ default: m.NextSteps })));
+const BotTaskProgress = lazy(() => import("./BotTaskProgress").then(m => ({ default: m.BotTaskProgress })));
 const MessageBlock = lazy(() => loadMessageBlock().then(m => ({ default: m.MessageBlock })));
 const ConversationPanel = lazy(loadConversationPanel);
 const Composer = lazy(() => loadComposer().then(m => ({ default: m.Composer })));
@@ -464,10 +466,24 @@ export function ThreadsView({
   const restoringOpening = hasEarlierMessages && canLoadAutomatically && !earlierFailed
     && (displayMessages.length === 0 || missingPrompt);
   const showEarlierMessages = hasEarlierMessages && !restoringOpening;
-  const { start: transcriptStart, sentinelRef } = useTranscriptWindow(
+  const { start: transcriptStart, sentinelRef, reveal } = useTranscriptWindow(
     activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition, transcriptFollowingLatest,
     transcriptVisible && showEarlierMessages && !earlierFailed ? loadEarlier : undefined,
   );
+  function openPlanMessage(id: string) {
+    const index = displayMessages.findIndex(message => message.id === id);
+    if (index < 0) return;
+    const focus = () => {
+      const reply = document.getElementById(`agent-reply-${id}`);
+      if (!reply) return;
+      reply.focus({ preventScroll: true });
+      reply.scrollIntoView({ block: "start", inline: "nearest" });
+      onTranscriptScroll();
+    };
+    if (index >= transcriptStart) return focus();
+    reveal(index);
+    requestAnimationFrame(focus);
+  }
   const agentDisplayNames = useMemo(() => buildExecutorDisplayNameMap(logicalAgents), [logicalAgents]);
   // A private bot identifies its own runs only. Keep it out of the account
   // roster and the fallback labels shared by runs using the same runtime.
@@ -758,6 +774,7 @@ export function ThreadsView({
     [activeSession?.agentRuns],
   );
   const activeProjectId = activeSession?.projectId ?? null;
+  const botTasks = useBotTaskProgress(transcriptVisible ? activeProjectId : null, displayMessages, transcriptStart);
   const activeThreadProject = useMemo(
     () => (activeProjectId ? projects.find((project) => project.id === activeProjectId) ?? null : null),
     [projects, activeProjectId],
@@ -1082,6 +1099,11 @@ export function ThreadsView({
                         nextStepAdoption={nextStepAdoption}
                         pickupFrom={source ? labelForAgentRun(source, logicalAgentNames, agentDisplayNames) : undefined}
                       />
+                      {msg.kind === "agent" && msg.taskIds?.length ? (
+                        <Suspense fallback={null}>
+                          <BotTaskProgress ids={msg.taskIds} tasks={botTasks} onOpen={onOpenTaskRecord} />
+                        </Suspense>
+                      ) : null}
                       {placedDelegations.afterByMessageId.get(msg.id)?.map(renderDelegation)}
                       {handoffPlacement?.position === "after" && i === handoffPlacement.index ? handoffStatusNode : null}
                       {activeThreadProject && placedProposals.byMessageId.get(msg.id)?.length ? (
@@ -1218,6 +1240,7 @@ export function ThreadsView({
               runPlan={running && displayMessages.some(message =>
                 message.kind === "agent" && message.streaming && message.steps?.length) ? {
                 messages: displayMessages,
+                onOpenMessage: openPlanMessage,
                 runs: runsById,
                 roundId: activeSession?.activeRoundId,
                 agentNames: logicalAgentNames,

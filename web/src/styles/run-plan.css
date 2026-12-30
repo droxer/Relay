@@ -1,72 +1,130 @@
 .run-plan {
+  container-type: inline-size;
+  overflow: clip;
   background: var(--surface-1);
   color: var(--ink-3);
-  font: var(--type-body);
-}
-
-.run-plan summary,
-.run-plan li {
-  display: flex;
-  gap: var(--sp-2);
-  padding-inline: var(--sp-3);
-}
-
-.run-plan summary {
-  align-items: center;
-  min-height: var(--control-h-lg);
-  border-radius: inherit;
-  cursor: pointer;
-  user-select: none;
   font: var(--type-label);
 }
 
-.run-plan summary::-webkit-details-marker {
-  display: none;
+.run-plan summary,
+.run-plan button {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--touch-target);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
 }
 
-.run-plan summary:hover {
+.run-plan summary {
+  position: relative;
+  border-radius: inherit;
+  background: var(--surface-2);
   color: var(--ink-1);
+  font: var(--type-label-strong);
+  user-select: none;
+  list-style: none;
 }
 
-.run-plan summary span {
+.run-plan summary::-webkit-details-marker { display: none; }
+.run-plan svg { flex: none; }
+.run-plan summary svg, .run-plan button svg:last-child { color: var(--ink-4); }
+.run-plan:not([open]) summary svg:last-of-type { transform: rotate(-90deg); }
+
+.run-plan-track {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--sp-0-5);
+  background: var(--line-1);
+}
+
+.run-plan-track > span {
+  display: block;
+  height: 100%;
+  background: var(--signature);
+}
+
+.run-plan-count {
   margin-inline-start: auto;
+  color: var(--ink-3);
+  font: var(--type-meta);
 }
 
-.run-plan:not([open]) summary svg:last-child {
-  transform: rotate(180deg);
+.run-plan-current {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--live);
+  font: var(--type-label);
 }
+
+.run-plan[open] .run-plan-current { display: none; }
 
 .run-plan ul {
+  position: relative;
   margin: 0;
-  padding: 0 0 var(--sp-2);
-  max-height: min(24dvh, 12rem);
+  padding: 0;
+  max-height: min(30dvh, calc(5 * var(--touch-target) + 4 * var(--sp-hairline)));
   overflow-y: auto;
   overscroll-behavior: contain;
+  list-style: none;
 }
 
-.run-plan li {
-  align-items: start;
-  padding-block: var(--sp-0-5);
+.run-plan li + li { border-top: var(--hairline-soft); }
+
+.run-plan button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  color: inherit;
+  font: inherit;
+}
+
+.run-plan-text {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-.run-plan li svg {
-  flex: none;
-  margin-top: calc((1lh - var(--icon-md)) / 2);
-}
+.run-plan-status { font: var(--type-meta); }
 
-.run-plan li[data-status="completed"] {
-  color: var(--ink-4);
-  text-decoration: line-through;
-}
+.run-plan li[data-status="completed"] { color: var(--ok); }
+.run-plan li[data-status="completed"] .run-plan-text { color: var(--ink-4); }
 
 .run-plan li[data-status="in_progress"] {
+  --tone: var(--live);
+  background: var(--tone-tint);
+  color: var(--live);
+}
+
+.run-plan li[data-status="in_progress"] .run-plan-text {
   color: var(--ink-1);
   font: var(--type-label-strong);
 }
 
-@media (pointer: coarse) {
+@media (hover: hover) {
+  .run-plan :is(summary, button):hover { background: var(--control-fill-hover); }
+}
+
+.run-plan summary:focus-visible .run-plan-track { bottom: var(--focus-w); }
+.run-plan :is(summary, button):focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+@container (max-width: 26rem) {
   .run-plan summary {
-    min-height: var(--touch-target);
+    flex-wrap: wrap;
+    row-gap: var(--sp-1);
+  }
+
+  .run-plan-current {
+    order: 1;
+    flex-basis: 100%;
+    padding-inline-start: calc(var(--icon-md) + var(--sp-2));
   }
 }

@@ -723,6 +723,15 @@ export type RelayEvent =
     }
   | {
       id: string;
+      type: "agent.tasks_referenced";
+      sessionId: string;
+      timestamp: string;
+      runId: string;
+      agent: AgentName;
+      taskIds: string[];
+    }
+  | {
+      id: string;
       type: "agent.collaboration";
       sessionId: string;
       timestamp: string;
@@ -994,6 +1003,7 @@ export function materializeEvents(events: RelayEvent[]): RelaySession {
 
   for (const event of events) {
     session.events.push(event);
+    if (event.type === "agent.tasks_referenced") continue;
     if (event.type === "session.discussion_pin_changed") {
       session.discussionPinned = event.pinned;
       continue;

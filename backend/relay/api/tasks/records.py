@@ -57,7 +57,7 @@ from ..schemas import (
 from .prerequisites import task_with_prerequisite_view, with_waiting_on, with_dependency_summaries
 from .automation_lists import read_automation_page
 from .issues import read_issue_page, task_page_number
-from .thread_tasks import read_thread_tasks
+from .thread_tasks import read_task_progress, read_thread_tasks
 from ..record_cursor import decode_record_cursor, encode_record_cursor
 from ..connections.work import validate_work
 from ..connections.routes import connection_errors, service as connection_service
@@ -117,6 +117,13 @@ def list_tasks(request: Request, ctx: AppContextDep) -> dict[str, Any] | Respons
             "tasks": [], "projectDashboard": ctx.task_store.project_dashboard(actor["userId"], project_id, today),
             **_user_task_flow(ctx, actor["userId"]),
         }
+    if view == "progress":
+        ids = request.query_params.getlist("taskId")
+        project_id = request.query_params.get("projectId", "")
+        if not project_id or not 1 <= len(ids) <= 100 or any(not key or len(key) > 128 or "\x00" in key for key in ids):
+            raise HTTPException(400, "A Project and 1 to 100 Task IDs are required.")
+        project = project_for_owner(ctx, project_id, actor["userId"], require_enabled=False)
+        return read_task_progress(ctx, actor, project["id"], ids) if project else {"tasks": []}
     if view == "prerequisite-choices":
         project_id = request.query_params.get("projectId", "")
         project = project_for_owner(ctx, project_id, actor["userId"], require_enabled=False)

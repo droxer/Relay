@@ -198,15 +198,20 @@ test("live subtasks stay docked above the composer on desktop and phone", async 
   await expect(panel.locator("ul")).toBeHidden();
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(summary.locator(".run-plan-current")).toHaveText(todos[3].content);
     await page.locator(".composer").screenshot({ path: info.outputPath(`subtasks-closed-${width}.png`) });
     await summary.click();
     await expect(panel.locator("li")).toHaveCount(5);
-    await expect(panel.locator("li").first()).toHaveCSS("text-decoration-line", "line-through");
+    await expect(panel.locator(".run-plan-current")).toBeHidden();
+    await expect(panel.locator("li").first()).toContainText("已完成");
+    await expect(panel.locator("li").last()).toContainText("待开始");
     await expect(panel.locator('[data-status="in_progress"]')).toContainText(todos[3].content);
     await expect(panel.locator("ul")).toBeInViewport();
     await expect(page.locator(".composer-textarea")).toBeInViewport();
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.locator(".composer").screenshot({ path: info.outputPath(`subtasks-${width}.png`) });
+    await panel.getByRole("button", { name: /缩小移动端/ }).click();
+    await expect(page.locator(".msg-agent.streaming")).toBeFocused();
     await summary.press("Enter");
     await expect(panel.locator("ul")).toBeHidden();
   }

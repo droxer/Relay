@@ -8,8 +8,9 @@ from mcp.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.types import CallToolRequest, CallToolResult, ServerResult, TextContent, Tool
 from starlette.concurrency import run_in_threadpool
+from ..projects.manager import record_task_references, referenced_task_ids
 from ..projects.runtime import project_work_error
-from .access import project_management_allowed, scoped_project, standalone_allowed
+from .access import active_command, project_management_allowed, scoped_project, standalone_allowed
 from .catalog import (
     PROJECT_LEAD_OPERATIONS, PROJECT_READ_OPERATIONS, TASK_WRITE_OPERATIONS,
     TOOL_OPERATIONS, WORK_OPERATIONS, tool_definitions,
@@ -44,6 +45,13 @@ def _visible_operations(ctx: Any, grant: dict[str, Any]) -> set[str]:
         # An owner credential can read Projects within its grant.
         operations |= PROJECT_READ_OPERATIONS
     return operations
+
+
+def _record_task_references(ctx: Any, grant: dict[str, Any], task_ids: list[str]) -> None:
+    project = scoped_project(ctx, grant, grant["workspaceProjectId"])
+    if not project_management_allowed(grant, project):
+        return
+    record_task_references(ctx, active_command(ctx, grant["commandId"]), task_ids)
 
 
 def create_server(ctx: Any) -> StreamableHTTPSessionManager:
@@ -91,6 +99,14 @@ def create_server(ctx: Any) -> StreamableHTTPSessionManager:
             reply = CallToolResult(content=[TextContent(type="text", text=encoded)], structuredContent=result)
             if len(reply.model_dump_json(exclude_none=True).encode()) > MAX_RESULT_BYTES - 4096:
                 raise McpError(400, "Tool result too large; narrow the query.")
+            if grant.get("access") == "manage" and grant.get("workspaceProjectId"):
+                # Keep the tool result authoritative even if the conversation closed
+                # after a successful write. Never ask the Agent to repeat that write.
+                try:
+                    if task_ids := referenced_task_ids(operation, result, arguments):
+                        await run_in_threadpool(_record_task_references, ctx, grant, task_ids)
+                except Exception as error:  # noqa: BLE001 - a failed reference must never trigger a retry of a completed write.
+                    logger.warning("Could not attach Project Bot Tasks (%s)", type(error).__name__)
             return reply
         except McpError as error:
             return CallToolResult(isError=True, content=[TextContent(type="text", text=error.code)])

@@ -1484,3 +1484,16 @@ describe("hasTurnSeparator", () => {
     assert.equal(turnSeparatorKind(messages, 5), "intra");
   });
 });
+
+it("keeps Bot Task references in tool order, scoped to the reply around a live message", () => {
+  const run = { sessionId: "ses_1", timestamp, runId: "run", agent: "codex" as const };
+  const messages = projectMessages(session([
+    { ...run, id: "start", type: "agent.started" },
+    { ...run, id: "list", type: "agent.tasks_referenced", taskIds: ["a", "b"] },
+    { ...run, id: "get", type: "agent.tasks_referenced", taskIds: ["b"] },
+    { ...run, id: "steer", type: "user.live_message", text: "Start a", delivery: "steer" },
+    { ...run, id: "launch", type: "agent.tasks_referenced", taskIds: ["a"] },
+    { ...run, id: "end", type: "agent.completed", status: "completed", exitCode: 0 },
+  ]), t);
+  assert.deepEqual(messages.flatMap(m => m.kind === "agent" ? [m.taskIds] : []), [["a", "b"], ["a"]]);
+});

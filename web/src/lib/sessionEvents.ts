@@ -53,6 +53,7 @@ export function applySessionEventsUnchecked(session: RelaySession, events: Relay
 }
 
 function applySessionEventProjection(session: RelaySession, event: RelayEvent): RelaySession {
+  if (event.type === "agent.tasks_referenced") return session;
   if (event.type === "session.discussion_pin_changed") {
     return { ...session, discussionPinned: event.pinned };
   }

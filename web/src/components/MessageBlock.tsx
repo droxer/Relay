@@ -402,6 +402,8 @@ export const MessageBlock = memo(function MessageBlock({
       : runReceipt(message);
     return (
       <article
+        id={message.steps?.length ? `agent-reply-${message.id}` : undefined}
+        tabIndex={message.steps?.length ? -1 : undefined}
         className={`msg msg-agent ${message.streaming ? "streaming" : ""} ${grouped ? "grouped" : ""}`}
         aria-label={t("message.agent_header", { user: agentName })}
       >

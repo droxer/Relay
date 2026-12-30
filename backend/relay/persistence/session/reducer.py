@@ -89,6 +89,8 @@ def apply_session_event(
     """Incrementally update a derived session projection with one event."""
     if retain_event:
         session.setdefault("events", []).append(event)
+    if event.get("type") == "agent.tasks_referenced":
+        return session
     if event.get("type") == "session.discussion_pin_changed":
         session["discussionPinned"] = event["pinned"]
         return session
@@ -432,5 +434,5 @@ SESSION_EVENT_HANDLERS: dict[str, SessionEventHandler] = {
 # hottest write in the system). Such an event deliberately does not bump the
 # session's updatedAt; the run's agent.started/agent.completed already do.
 SNAPSHOT_NEUTRAL_SESSION_EVENTS = frozenset(
-    {"agent.output", "agent.output.batch", "agent.collaboration"}
+    {"agent.output", "agent.output.batch", "agent.collaboration", "agent.tasks_referenced"}
 )

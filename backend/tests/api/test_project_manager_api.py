@@ -238,6 +238,9 @@ def test_live_tools_proposals_apply_once_in_backlog(managed_env):
     read = _tool(managed_env, command, "tasks")
     assert read.status_code == 200, read.text
     assert read.json()["tasks"][0]["title"] == "Old title"
+    reference = app.state.session_store.get_session(result["threadId"])["events"][-1]
+    assert reference["type"] == "agent.tasks_referenced"
+    assert reference["taskIds"] == [task["id"]] and reference["runId"] == command["runId"]
     notifier = app.state.context.control_plane_notifier
     key = f"thread-activity:{project['ownerUserId']}"
     with notifier.observe(key) as version:

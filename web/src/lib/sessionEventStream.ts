@@ -63,6 +63,9 @@ export function usableSessionEvent(event: RelayEvent, sessionId: string): boolea
     case "agent.output": return !!event.runId && validOutput(event);
     case "agent.output.batch": return !!event.runId && Array.isArray(event.entries) && event.entries.every(validOutput);
     case "agent.permission_requested": return !!event.request?.id;
+    case "agent.tasks_referenced":
+      return !!event.runId && !!event.agent && Array.isArray(event.taskIds) && event.taskIds.length <= 100
+        && event.taskIds.every(id => typeof id === "string" && id.length > 0 && id.length <= 128);
     case "agent.collaboration": return !!event.collaboration;
     case "artifact.created": return !!event.artifact?.id;
     case "collaboration.round.started": return !!event.manifest?.roundId;

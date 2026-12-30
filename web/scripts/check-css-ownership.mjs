@@ -26,6 +26,7 @@ const owners = new Map(Object.entries({
   "landing-sections": "landing/LandingScreen",
   "task-tags": "TaskTags",
   "manager-proposal": "ManagerProposalCard",
+  "bot-task-progress": "BotTaskProgress",
   "project-manager": "ProjectManagerLine",
   "workspace-dossier": ["AgentDetailPage", "AgentProfileEditor", "AgentSkillsPanel", "TeamWorkspacePage",
     "MessageBlock", "ProjectWorkspacePage", "workspace/WorkspacePrimitives"],
