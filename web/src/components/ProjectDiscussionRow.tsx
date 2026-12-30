@@ -1,3 +1,5 @@
+import { useLongPress } from "../hooks/useLongPress";
+import { ThreadActionSheet } from "./ThreadActionSheet";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -153,6 +155,10 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
 
   const deleteEnabled = canDeleteThread(item);
   const pinned = Boolean(session.discussionPinned);
+  const pinDisabled = discussionPinPending || Boolean(session.deletionRequestedAt);
+  const press = useLongPress(!discussionSelection?.selecting && Boolean(
+    onRename || onClose || onSetDiscussionPin || discussionSelection,
+  ));
   const PinIcon = pinned ? ActionUnpin : ActionPin;
   const pinActionLabel = t(pinned ? "project.discussions_unpin" : "project.discussions_pin");
 
@@ -191,6 +197,8 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
         variant="ghost"
         className="discussion-row-main"
         type="button"
+        ref={press.trigger}
+        {...press.handlers}
         aria-label={rowLabel}
         onClick={() => onSelect(session.id)}
       >
@@ -256,7 +264,22 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
         </span>
       </Button>
 
-      {discussionSelection?.selecting ? null : (
+      {press.open && (
+        <ThreadActionSheet
+          title={label}
+          trigger={press.trigger}
+          onOpenChange={press.setOpen}
+          onSelectMultiple={discussionSelection?.onToggle}
+          selectDisabled={discussionSelection?.disabled}
+          onPin={onSetDiscussionPin && (() => onSetDiscussionPin(session.id, !pinned))}
+          pinned={pinned}
+          pinDisabled={pinDisabled}
+          onRename={onRename && (() => onRename(session))}
+          onDelete={onClose && (() => onClose(session.id, label))}
+          deleteEnabled={deleteEnabled}
+        />
+      )}
+      {discussionSelection?.selecting || press.compact ? null : (
         <span className="discussion-row-actions">
           {(onRename || onClose || onSetDiscussionPin) ? (
             <DropdownMenu>
@@ -274,14 +297,9 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
                 )}
               />
               <DropdownMenuContent align="end">
-                {discussionSelection?.menuOnly && (
-                  <DropdownMenuItem onClick={discussionSelection.onToggle}>
-                    {t("project.discussions_select")}
-                  </DropdownMenuItem>
-                )}
                 {onSetDiscussionPin ? (
                   <DropdownMenuItem
-                    disabled={discussionPinPending || Boolean(session.deletionRequestedAt)}
+                    disabled={pinDisabled}
                     onClick={() => onSetDiscussionPin(session.id, !pinned)}
                   >
                     <PinIcon size={ICON.sm} aria-hidden="true" />

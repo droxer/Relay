@@ -220,6 +220,15 @@
   color: var(--err);
 }
 
+.more-sheet .more-sheet-row:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .more-sheet .more-sheet-row:disabled { color: GrayText; }
+}
+
 /* Light mode: step the sheet background to the cool stone frame (--surface-0)
    and edge each white inset card with a hairline so grouped lists stay legible
    on white/bright screens instead of collapsing onto --surface-list (#fbfcfd). */
