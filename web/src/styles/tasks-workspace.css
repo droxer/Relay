@@ -187,6 +187,8 @@
   }
 
   .computer-tasks .computer-workspace-nav > a {
+    grid-column: 1;
+    grid-row: 1;
     align-self: center;
     font: var(--type-title);
     letter-spacing: var(--type-title-track);
@@ -194,10 +196,14 @@
 
   .computer-tasks .computer-workspace-tabs {
     grid-column: 2;
+    grid-row: 1;
     align-self: stretch;
   }
 
   .computer-tasks .computer-workspace-nav .computer-new-task {
+    grid-column: 3;
+    grid-row: 1;
     align-self: center;
+    height: var(--control-h-xs);
   }
 }
