@@ -587,6 +587,36 @@ for (const touch of [false, true]) {
   });
 }
 
+test("phone Thread actions survive touch release and dismiss without navigation in high contrast", async ({ browser, browserName }) => {
+  const page = await openPage(browser, "/threads", true, undefined, undefined, { sessions: [session] });
+  try {
+    await page.emulateMedia({ contrast: "more", forcedColors: "active" });
+    const row = page.locator(".conversation-row-inner").first();
+    await expect(row).toBeVisible();
+    const sheet = page.getByRole("dialog", { name: session.title });
+    if (browserName === "chromium") {
+      const touch = await page.context().newCDPSession(page);
+      const box = (await row.boundingBox())!;
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await expect(sheet).toBeVisible();
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await row.dispatchEvent("contextmenu");
+    }
+    await sheet.getByRole("button", { name: "Cancel" }).tap();
+    await expect(row).toBeFocused();
+    await expect(page).toHaveURL(/\/threads$/);
+    await row.press("Shift+F10");
+    await expect(sheet).toBeVisible();
+    await page.touchscreen.tap(40, 40);
+    await expect(sheet).toHaveCount(0);
+    await expect(row).toBeFocused();
+  } finally {
+    await page.context().close();
+  }
+});
+
 const activityViewports = [
   { name: "compact phone", width: 320, height: 568, touch: true, menu: true },
   { name: "narrow pointer viewport", width: 320, height: 568, touch: false, menu: true },
@@ -652,33 +682,38 @@ for (const { name, width, height, touch, menu, theme } of activityPresentations)
         })).toEqual({ truncated: true, singleLine: true, hasRoomForText: true, timeBesideTitle: true, fits: true });
       }
       await expect(list.getByRole("listitem").filter({ hasText: taskThread.title }).locator(".conversation-ref")).toHaveText("#12");
-      const row = list.getByRole("listitem").filter({ hasText: chat.title });
+      const row = list.locator(".conversation-row").filter({ hasText: chat.title });
       const timestamp = row.locator(".conversation-stamp");
       const action = row.getByRole("button", { name: `More actions for ${chat.title}`, exact: true });
-      if (!menu) {
+      if (menu) {
+        await expect(row.locator(".conversation-row-actions")).toHaveCount(0);
+        await expect(timestamp).toHaveCSS("visibility", "visible");
+        const main = row.locator(".conversation-row-inner");
+        await main.dispatchEvent("pointerdown", { pointerType: touch ? "touch" : "mouse", isPrimary: true, button: 0 });
+        const sheet = page.getByRole("dialog", { name: chat.title });
+        await expect(sheet).toBeVisible();
+        await main.dispatchEvent("pointerup");
+        await main.dispatchEvent("click");
+        await expect(page).toHaveURL(/\/threads$/);
+        const rename = sheet.getByRole("button", { name: "Rename", exact: true });
+        expect((await rename.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await page.keyboard.press("Escape");
+        await expect(main).toBeFocused();
+      } else {
         await row.hover();
         await expect(timestamp).toHaveCSS("visibility", "hidden");
         await page.mouse.move(0, 0);
+        await action.focus();
+        await expect(timestamp).toHaveCSS("visibility", "hidden");
+        const titleBox = (await row.locator(".conversation-name strong").boundingBox())!;
+        const actionBox = (await action.boundingBox())!;
+        expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(actionBox.x + 1);
+        await action.press("Enter");
+        await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(action).toBeFocused();
+        await expect(timestamp).toHaveCSS("visibility", "hidden");
       }
-      await action.focus();
-      await expect(timestamp).toHaveCSS("visibility", menu ? "visible" : "hidden");
-      const titleBox = (await row.locator(".conversation-name strong").boundingBox())!;
-      const actionBox = (await action.boundingBox())!;
-      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(actionBox.x + 1);
-      if (menu) {
-        const stampBox = (await timestamp.boundingBox())!;
-        expect(stampBox.x + stampBox.width).toBeLessThanOrEqual(actionBox.x + 1);
-        if (touch) {
-          expect(actionBox.width).toBeGreaterThanOrEqual(44);
-          expect(actionBox.height).toBeGreaterThanOrEqual(44);
-        }
-      }
-      if (touch) await action.tap();
-      else await action.press("Enter");
-      await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(action).toBeFocused();
-      await expect(timestamp).toHaveCSS("visibility", menu ? "visible" : "hidden");
       await page.locator("#thread-panel").screenshot({ path: testInfo.outputPath("activity-titles.png") });
     } finally {
       await page.context().close();
