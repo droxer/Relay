@@ -15,6 +15,7 @@ from ...collaboration.work import (
 )
 from ...collaboration.policy import (
     ROUND_RESULT_REJECTIONS,
+    is_direct_task,
     is_question,
 )
 from ...core.task_verification import CHECK_STATE_KEY
@@ -200,9 +201,15 @@ def decide_completed_turn(
     round_result = reported_round_result if reports_round_result or member_stop else None
     rejected_reason = None
     if uses_work_protocol or reports_round_result:
+        # An explicit continuation remains authoritative even when optional
+        # evidence is unusable. The envelope still has to belong to this run.
+        direct_continue = status == "continue" and is_direct_task(run_request)
         rejected_reason = _result_rejection(
             event, invalid_verdict=reported_round_result is None,
-            invalid_work=uses_work_protocol and work_result is None and not is_question(round_result),
+            invalid_work=(
+                uses_work_protocol and work_result is None
+                and not is_question(round_result) and not direct_continue
+            ),
         )
     if rejected_reason:
         work_result = None

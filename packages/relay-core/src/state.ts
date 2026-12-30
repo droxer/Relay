@@ -114,6 +114,8 @@ export interface AgentState {
   round_result_file?: string;
   /** Older servers still require a report even on an ordinary successful exit. */
   optional_completion_report?: boolean;
+  /** A direct Task ends with the Agent's final answer unless it signals a stop or handoff. */
+  task_decision_only?: boolean;
   /** Present for a Custom Workflow step. Only legacy steps require named outputs. */
   workflow_expected_outputs?: string[];
   /** Set by the daemon to reject a verdict belonging to another run. */

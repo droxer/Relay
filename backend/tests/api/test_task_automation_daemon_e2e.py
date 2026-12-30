@@ -32,8 +32,9 @@ def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, 
     h = task_daemon
     scheduler = h.scheduler()
     automation = entry != "task"
-    if entry == "schedule" or acceptance_policy == "human":
-        (h.root / "faults.json").write_text(json.dumps({"kind": "omit-completion-report"}))
+    if entry in ("schedule", "manual") or acceptance_policy == "human":
+        fault = "stale-completion-report" if entry == "manual" else "omit-completion-report"
+        (h.root / "faults.json").write_text(json.dumps({"kind": fault}))
     source = h.post("/tasks", {
         "title": f"{scope} {entry}", "assignedAgentId": h.agent["id"],
         **({"acceptancePolicy": acceptance_policy} if acceptance_policy else {}),
@@ -62,15 +63,18 @@ def test_task_and_automation_execution_scope_and_occurrence_ledger(task_daemon, 
     completed = h.settled(sid, 1)
     expected_status = "review" if acceptance_policy == "human" else "done"
     finished = eventually(lambda: (item if (item := h.ctx.task_store.get_task(task["id"]))["status"] == expected_status else None))
-    if entry == "schedule" or acceptance_policy == "human":
+    if entry in ("schedule", "manual") or acceptance_policy == "human":
         assert completed["nextSteps"] == ["Compare this edition with yesterday"]
         assert completed["workOutcome"] == ("needs_review" if acceptance_policy == "human" else "unverified")
         assert not finished.get("waitingRequest")
+    if entry == "manual":
+        assert any(row.get("reason") == "run_id_mismatch" for row in h.traces() if row["kind"] == "warn")
     assert finished["linkedSessionIds"] == [sid]
     assert completed.get("projectId") == (h.project["id"] if scope == "project" else None)
     assert not completed.get("teamId")
     launch, = [item for item in h.traces() if item["kind"] == "launch"]
     command = h.ctx.daemon_store.get_command(launch["commandId"])["command"]
+    assert command["state"]["task_decision_only"] is True
     assert command.get("_permissionMode") == (None if automation else "yolo")
     assert command["workspaceScope"]["taskId"] == task["id"]
     if scope == "project":

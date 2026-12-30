@@ -542,8 +542,9 @@ use `ask`. Switching to `yolo` also allows open tool approvals. Runtime
 questions still require a person's answer.
 
 **Completion report**:
-An optional Agent account of completed work and supporting evidence. Successful
-execution can finish a Task without this account. A question, required handoff,
+An account of completed work and supporting evidence produced on request.
+For a direct Task the Agent finishes by delivering its answer. It signals
+remaining work or a need for human input separately. A question, required handoff,
 Workflow output, verification check or approval still follows its own rules.
 An Automation report is a separate delivery to a person.
 

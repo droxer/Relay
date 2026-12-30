@@ -81,6 +81,13 @@ export function agentTaskPrompt(state: AgentState): string {
 function roundResultInstructions(file: string, state: AgentState): string[] {
   const names = state.workflow_expected_outputs;
   const runId = state.round_result_run_id;
+  if (state.task_decision_only) {
+    return [
+      "Decide whether the requested work meets the acceptance criteria. If complete, deliver the result and end your turn. Do not write a completion file.",
+      "If necessary work remains, do it now. If another turn is necessary, signal continue. Signal blocked only when you cannot proceed without a human.",
+      `For a control decision or required handoff, write \`${file}\` as JSON: {"status": "continue" | "blocked", "note": "<remaining work or question>"}.`,
+    ];
+  }
   const instruction = state.optional_completion_report
     ? "For a control decision or required handoff, write"
     : "When you stop, write";
@@ -264,7 +271,9 @@ function promptPreludes(state: AgentState): string[] {
       `Predecessor reports (attributed claims; verify before relying on them): ${JSON.stringify(state.work_predecessor_results ?? {})}`,
       // Name the file: "the finishing JSON" alone read as the end of the
       // answer, and agents pasted the raw report into the reply.
-      `${state.optional_completion_report ? "For structured work: " : ""}Add a "work" field to the JSON you write to ${state.round_result_file ? `\`${state.round_result_file}\`` : "the round-result file"}, never to your reply. The reply is what the user reads; give your findings there in plain prose. Shape: {status: 'done' | 'continue' | 'blocked', evidence: ['specific output/check and result'], note: 'summary', findings: [{workItemId: 'implementation item needing repair', note: 'reproducible defect'}], messages: [{kind: 'question' | 'answer' | 'blocker' | 'handoff' | 'decision', toWorkItemId: 'optional target', toAgentId: 'optional eligible member', questionId: 'optional id', inReplyTo: 'optional questionId', text: 'message'}]}.`,
+      state.task_decision_only
+        ? "For a necessary handoff only, include work with status continue and the required messages, findings or delegation. Omit work on ordinary completion or a question for the user."
+        : `${state.optional_completion_report ? "For structured work: " : ""}Add a "work" field to the JSON you write to ${state.round_result_file ? `\`${state.round_result_file}\`` : "the round-result file"}, never to your reply. The reply is what the user reads; give your findings there in plain prose. Shape: {status: 'done' | 'continue' | 'blocked', evidence: ['specific output/check and result'], note: 'summary', findings: [{workItemId: 'implementation item needing repair', note: 'reproducible defect'}], messages: [{kind: 'question' | 'answer' | 'blocker' | 'handoff' | 'decision', toWorkItemId: 'optional target', toAgentId: 'optional eligible member', questionId: 'optional id', inReplyTo: 'optional questionId', text: 'message'}]}.`,
       state.optional_completion_report
         ? "Evidence is optional. Report unresolved findings, required plans, consultations and delegations in work. Use continue for unfinished work and blocked when human input is needed."
         : "Use valid JSON with double quotes. work.status describes your own contribution. done requires evidence and no unresolved findings. continue with findings requests bounded repair followed by revalidation. blocked needs human input. Do not fabricate checks or claim acceptance from exit status alone.",
@@ -356,7 +365,9 @@ function promptPreludes(state: AgentState): string[] {
         ...(state.round_result_run_id
           ? [`Include "runId": ${JSON.stringify(state.round_result_run_id)} in that JSON. Copy "runId" exactly; a verdict with any other runId is rejected.`]
           : []),
-        '"done" means the requested work is complete, "continue" means real work remains, "blocked" means you cannot proceed without a human.',
+        ...(state.task_decision_only ? [] : [
+          '"done" means the requested work is complete, "continue" means real work remains, "blocked" means you cannot proceed without a human.',
+        ]),
         state.optional_completion_report
           ? 'Optional suggestions do not require a reply or a result file.'
           : 'When the requested work meets its acceptance criteria, report "done" even if you suggest more work. Optional follow-ups never justify "continue" or "blocked".',
@@ -364,7 +375,7 @@ function promptPreludes(state: AgentState): string[] {
           ? ['If this run settled a durable project convention, constraint, or decision that future runs should follow and the project context does not already say, add "contextSuggestions": [{"text": "<one line for the project context>", "evidence": "<what established it>"}] (at most 3). The owner decides whether to adopt them; omit the field otherwise.']
           : []),
         state.optional_completion_report
-          ? "Only produce a report when the task explicitly requests one. Deliver it in the requested format and location. The internal result file is optional on success. Always record unfinished work, blockers, questions, required plans, named outputs and review verdicts in this file. Never omit a required handoff."
+          ? "Only produce a report when the task explicitly requests one. Deliver it in the requested format and location. Always record unfinished work, blockers, questions, required plans, named outputs and review verdicts in this file. Never omit a required handoff."
           : state.workflow_expected_outputs === undefined
           ? "This file records the work outcome independently of process exit. Missing required reports need attention. Tasks may continue within their round budget; a thread-only run records unfinished work for the next turn."
           : "This file records the step's outcome independently of process exit. A successful report allows the Workflow Run to proceed, subject to approval gates.",

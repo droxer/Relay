@@ -508,6 +508,17 @@ describe("prompts", () => {
     assert.match(prompt, /Copy "runId" exactly/);
     assert.doesNotMatch(prompt, /Missing required reports|done requires evidence|When you stop, write/);
   });
+  it("lets a direct Agent finish with the deliverable and signal only necessary follow-up", () => {
+    const prompt = claudeTaskPrompt(state({
+      task_goal: "Daily news", optional_completion_report: true, task_decision_only: true,
+      work_result_required: true, round_result_file: ".relay/result.json", round_result_run_id: "current",
+    }));
+    assert.match(prompt, /If complete, deliver the result and end your turn/);
+    assert.match(prompt, /Do not write a completion file/);
+    assert.match(prompt, /"status": "continue" \| "blocked"/);
+    assert.match(prompt, /Only produce a report when the task explicitly requests one/);
+    assert.doesNotMatch(prompt, /"status": "done"|Add a "work" field/);
+  });
   it("asks a run to state whether the task is finished", () => {
     const roundState = state({
       task_goal: "Migrate the billing tables",

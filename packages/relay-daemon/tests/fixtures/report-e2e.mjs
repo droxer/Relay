@@ -197,11 +197,17 @@ const environment = {
       trace('runtime-ended', { commandId: command.id, aborted: false });
       return { exit_code: 0, stdout: stdout.join(''), stderr: '' };
     }
-    if (faults().kind === 'omit-completion-report') {
+    const completionFault = faults().kind;
+    if (completionFault === 'omit-completion-report' || completionFault === 'stale-completion-report') {
       if (!prompt.includes('Only produce a report when the task explicitly requests one')) throw new Error('Expected optional completion');
       const suggestionPath = /At the end of this turn, write `([^`]+)`/.exec(prompt)?.[1];
       if (!suggestionPath) throw new Error('Missing suggestions path');
       mkdirSync(join(options.probeWorkspace, '.relay'), { recursive: true });
+      if (completionFault === 'stale-completion-report') {
+        const resultPath = /For a control decision or required handoff, write `([^`]+)`/.exec(prompt)?.[1];
+        if (!resultPath) throw new Error('Missing decision path');
+        writeFileSync(resultPath, JSON.stringify({ status: 'done', runId: 'another-run' }));
+      }
       writeFileSync(suggestionPath, JSON.stringify({ nextSteps: ['Compare this edition with yesterday'] }));
       trace('runtime-ended', { commandId: command.id, aborted: false });
       return { exit_code: 0, stdout: stdout.join(''), stderr: '' };

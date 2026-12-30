@@ -5824,7 +5824,7 @@ def test_a_malformed_round_result_is_ignored_rather_than_steering_the_task() -> 
             _complete_round_turn(registry, command, **malformed)
             assert registry.take_commands("sbx_alice", "node_token") == []
 
-            assert task_store.get_task(task["id"])["status"] == "waiting_for_human"
+            assert task_store.get_task(task["id"])["status"] == "done"
 
     asyncio.run(run_flow())
 
@@ -8768,27 +8768,48 @@ def test_a_lone_offered_answer_still_reaches_the_human() -> None:
     asyncio.run(run_flow())
 
 
-def test_a_rejected_verdict_file_says_why_on_the_task() -> None:
-    async def run_flow() -> None:
-        with TemporaryDirectory() as root:
-            _sessions, task_store, registry = _round_result_registry(root)
-            task = task_store.create_task({"title": "Deploy"})
-            command = await _run_task_round(
-                registry, ServerDaemonNodeBackend(registry), task["id"]
-            )
-            _report_blocked(
-                registry, command, exitCode=0,
-                roundResultRejected={"reason": "run_id_mismatch"},
-            )
+@pytest.mark.parametrize("acceptance,expected", [("automatic", "done"), ("human", "review")])
+@pytest.mark.parametrize("extra", [
+    {"roundResultRejected": {"reason": "run_id_mismatch"}},
+    {"roundResult": {"runId": "stale", "status": "blocked", "note": "Approve?"}},
+    {"roundResultRejected": {"reason": "malformed"}},
+])
+def test_rejected_optional_result_is_diagnostic_only(tmp_path, acceptance, expected, extra):
+    sessions, _, registry = _pipeline_registry(str(tmp_path), work_results=True)
+    task = registry.task_store.create_task({"title": "Daily news", "acceptancePolicy": acceptance})
+    command = asyncio.run(_run_task_round(registry, ServerDaemonNodeBackend(registry), task["id"]))
+    _start_run(registry, command)
+    _complete_round_turn(registry, command, nextSteps=["Translate", "Check layout"], **extra)
 
-            waiting = task_store.get_task(task["id"])
-            assert waiting["status"] == "waiting_for_human"
-            messages = [item["message"] for item in waiting["activity"]]
-            assert any("runId" in message for message in messages), messages
-            # The agent did file a report; the refusal is the thing to quote.
-            assert "unreported" not in waiting["waitingRequest"]
+    closed = registry.task_store.get_task(task["id"])
+    assert closed["status"] == expected
+    assert not closed.get("waitingRequest") and not closed.get("lastRoundResult")
+    assert any("was rejected" in item["message"] for item in closed["activity"])
+    session = sessions.get_session(command["sessionId"])
+    assert session["workOutcome"] == ("unverified" if expected == "done" else "needs_review")
+    assert session["nextSteps"] == ["Translate", "Check layout"]
+    assert registry.take_commands("sbx_alice", "node_token") == []
 
-    asyncio.run(run_flow())
+
+@pytest.mark.parametrize("status,expected", [("continue", "assigned"), ("blocked", "waiting_for_human")])
+def test_direct_task_decision_survives_invalid_optional_evidence(tmp_path, status, expected):
+    _, _, registry = _pipeline_registry(str(tmp_path), work_results=True)
+    task = registry.task_store.create_task({"title": "Daily news"})
+    command = asyncio.run(_run_task_round(registry, ServerDaemonNodeBackend(registry), task["id"]))
+    _start_run(registry, command)
+    _complete_round_turn(registry, command, roundResult={
+        "status": status, "note": "Check sources", "runId": command["runId"],
+        "work": {"status": status, "evidence": 42},
+    }, nextSteps=["Translate"])
+    assert registry.task_store.get_task(task["id"])["status"] == expected
+
+
+def test_rejected_file_does_not_hide_execution_truncation(tmp_path):
+    _, tasks, registry = _round_result_registry(str(tmp_path))
+    task = tasks.create_task({"title": "Daily news"})
+    command = asyncio.run(_run_task_round(registry, ServerDaemonNodeBackend(registry), task["id"]))
+    _complete_round_turn(registry, command, outputTruncated=True, roundResultRejected={"reason": "malformed"})
+    assert tasks.get_task(task["id"])["status"] == "waiting_for_human"
 
 
 def test_a_retried_completion_repairs_a_missing_task_wait() -> None:
