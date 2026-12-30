@@ -3,6 +3,81 @@
    Uses .composer-input-wrap and semantic theme tokens for full dark/light/
    forced-colors parity. */
 
+.composer-input-wrap.quick-task-input-wrap {
+  position: relative;
+  overflow: hidden;
+}
+
+.composer-input-wrap.quick-task-input-wrap[data-busy="true"] {
+  border-color: color-mix(in srgb, var(--signature) 35%, var(--line-2));
+}
+
+.quick-task-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--signature) 14%, transparent);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.quick-task-progress::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 40%;
+  border-radius: var(--r-full);
+  background: var(--signature);
+  animation: quick-task-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes quick-task-progress-slide {
+  0% { left: -40%; width: 35%; }
+  50% { left: 35%; width: 45%; }
+  100% { left: 100%; width: 35%; }
+}
+
+.quick-task-starting-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0 var(--composer-inline) var(--sp-2);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  color: var(--ink-3);
+}
+
+.quick-task-starting-dot {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: var(--r-full);
+  background: var(--signature);
+  flex: none;
+  animation: quick-task-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes quick-task-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-task-progress::after,
+  .quick-task-starting-dot {
+    animation: none;
+  }
+  .quick-task-progress::after {
+    left: 0;
+    width: 100%;
+    opacity: 0.45;
+  }
+}
+
 .composer-input-wrap.quick-task-input-wrap:has(:is(.quick-task-title, .quick-task-description):focus) {
   border-color: var(--line-drag);
   outline: var(--focus-outline);

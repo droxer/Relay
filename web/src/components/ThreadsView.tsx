@@ -78,7 +78,15 @@ import { buildSpaceItems, threadHasMultipleProducers } from "../lib/threadSpace"
 import { latestThreadArtifacts } from "../lib/threadArtifacts";
 import { indexThreadFileLinks } from "../lib/threadFileLinks";
 
-import { loadComposer, loadConversationPanel, loadMessageBlock, loadProjectWorkspace } from "../lib/routeChunks";
+import {
+  loadComposer,
+  loadConversationPanel,
+  loadLandingModeTabs,
+  loadMessageBlock,
+  loadProjectWorkspace,
+  loadQueuedRunCard,
+  loadQuickTaskComposer,
+} from "../lib/routeChunks";
 import { RelayEmptyState } from "./RelayEmptyState";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { Button } from "@/components/ui/button";
@@ -89,14 +97,14 @@ import type { QuickTaskComposerHandle } from "./composer/QuickTaskComposer";
 const ThreadWorkflowSlip = lazy(() => import("./composer/WorkflowSlip").then(m => ({ default: m.ThreadWorkflowSlip })));
 const ProjectDrawer = lazy(() => import("./ProjectDrawer").then(m => ({ default: m.ProjectDrawer })));
 const DirectDelegationCard = lazy(() => import("./DirectDelegationCard").then(m => ({ default: m.DirectDelegationCard })));
-const QueuedRunCard = lazy(() => import("./QueuedRunCard").then(m => ({ default: m.QueuedRunCard })));
+const QueuedRunCard = lazy(() => loadQueuedRunCard().then(m => ({ default: m.QueuedRunCard })));
 const ExecutionRecoveryPanel = lazy(() => import("./ExecutionRecoveryPanel").then(m => ({ default: m.ExecutionRecoveryPanel })));
 const NextSteps = lazy(() => import("./NextSteps").then(m => ({ default: m.NextSteps })));
 const MessageBlock = lazy(() => loadMessageBlock().then(m => ({ default: m.MessageBlock })));
 const ConversationPanel = lazy(loadConversationPanel);
 const Composer = lazy(() => loadComposer().then(m => ({ default: m.Composer })));
-const LandingModeTabs = lazy(() => import("./composer/LandingModeTabs").then(m => ({ default: m.LandingModeTabs })));
-const QuickTaskComposer = lazy(() => import("./composer/QuickTaskComposer").then(m => ({ default: m.QuickTaskComposer })));
+const LandingModeTabs = lazy(() => loadLandingModeTabs().then(m => ({ default: m.LandingModeTabs })));
+const QuickTaskComposer = lazy(() => loadQuickTaskComposer().then(m => ({ default: m.QuickTaskComposer })));
 const ThreadMeta = lazy(() => import("./ThreadMeta").then(m => ({ default: m.ThreadMeta })));
 const TaskStatusTimeline = lazy(() => import("./TaskStatusTimeline").then(m => ({ default: m.TaskStatusTimeline })));
 const TaskActionBar = lazy(() => import("./TaskActionBar").then(m => ({ default: m.TaskActionBar })));
@@ -104,6 +112,38 @@ const WorkflowProgress = lazy(() => import("./workflow/WorkflowProgress").then(m
 const TaskReviewPanel = lazy(() => import("./task-record/TaskReviewPanel").then(m => ({ default: m.TaskReviewPanel })));
 const ThreadSpacePanel = lazy(() => import("./space/ThreadSpacePanel").then(m => ({ default: m.ThreadSpacePanel })));
 const ProjectWorkspacePage = lazy(() => loadProjectWorkspace().then((module) => ({ default: module.ProjectWorkspacePage })));
+
+/** Composer-shaped skeleton shown if the Task tab opens before preload finishes. */
+function QuickTaskComposerSkeleton() {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="composer quick-task-composer quick-task-skeleton"
+      role="status"
+      aria-busy="true"
+      aria-label={t("quick_task.loading_form")}
+    >
+      <div className="composer-input-wrap quick-task-input-wrap">
+        <div className="quick-task-skeleton-body">
+          <div className="skeleton-line quick-task-skeleton-title" />
+          <div className="skeleton-line quick-task-skeleton-desc" />
+          <div className="skeleton-line quick-task-skeleton-desc-short" />
+        </div>
+        <div className="composer-footer quick-task-footer">
+          <div className="quick-task-skeleton-tools">
+            <div className="skeleton-line quick-task-skeleton-pill-sm" />
+            <div className="skeleton-line quick-task-skeleton-pill" />
+            <div className="skeleton-line quick-task-skeleton-pill" />
+          </div>
+          <div className="quick-task-actions">
+            <div className="skeleton-line quick-task-skeleton-btn" />
+            <div className="skeleton-line quick-task-skeleton-btn" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** The project pane while its record, or the page's own code, is on the way. */
 function ProjectLoadingState() {
@@ -533,6 +573,22 @@ export function ThreadsView({
   const [taskFocusRequestKey, setTaskFocusRequestKey] = useState(0);
   const quickTaskRef = useRef<QuickTaskComposerHandle | null>(null);
   const effectiveLandingMode: LandingMode = showLandingTabs ? landingMode : "chat";
+  const prefetchQuickTaskComposer = useCallback(() => {
+    void loadQuickTaskComposer().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!showLandingTabs || taskTabOpened) return;
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      const id = idleWindow.requestIdleCallback(prefetchQuickTaskComposer, { timeout: 1200 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchQuickTaskComposer, 250);
+    return () => window.clearTimeout(timer);
+  }, [showLandingTabs, taskTabOpened, prefetchQuickTaskComposer]);
   const handleLandingModeChange = useCallback((next: LandingMode) => {
     setLandingMode(next);
     if (next === "task") setTaskTabOpened(true);
@@ -1349,7 +1405,10 @@ export function ThreadsView({
             >
               {showLandingTabs ? (
                 <Suspense fallback={null}>
-                  <LandingModeTabs onPointerActivate={handleLandingModePointerActivate} />
+                  <LandingModeTabs
+                    onPointerActivate={handleLandingModePointerActivate}
+                    onTaskTabIntent={prefetchQuickTaskComposer}
+                  />
                 </Suspense>
               ) : null}
               <TabsContent
@@ -1363,7 +1422,7 @@ export function ThreadsView({
               </TabsContent>
               <TabsContent value="task" keepMounted={showLandingTabs && taskTabOpened} className="min-w-0">
                 {showLandingTabs && taskTabOpened ? (
-                  <Suspense fallback={null}>
+                  <Suspense fallback={<QuickTaskComposerSkeleton />}>
                     <QuickTaskComposer
                       ref={quickTaskRef}
                       currentUser={currentUser}

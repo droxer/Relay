@@ -8,6 +8,8 @@ import "../../styles/features/task-drawer.css";
 
 import {
   forwardRef,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -23,14 +25,14 @@ import { useTranslation } from "react-i18next";
 import type { TaskAttachment, TaskPermissionMode } from "relay-core";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
-import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { RelayApiError } from "../../api-client/client";
 import { validConnectionGrants } from "../../api-client/connections";
-import { startTask, uploadTaskAttachment } from "../../api-client/tasks";
+import { createAndStartTask, uploadTaskAttachment } from "../../api-client/tasks";
+import { loadMessageBlock, loadQueuedRunCard } from "../../lib/routeChunks";
 import { taskComputerState, waitingForCommands } from "../../lib/taskDispatch";
 import { TASK_PRIORITIES } from "../../lib/backlog";
 import { computerId } from "../../lib/createAgent";
@@ -46,7 +48,6 @@ import {
 } from "../../lib/taskAttachments";
 import {
   NEW_TASK_ACCEPTANCE_POLICY,
-  taskStartMutationInput,
   type AcceptancePolicy,
 } from "../../lib/taskBoardForm";
 import { taskRef } from "../../lib/taskRef";
@@ -62,7 +63,6 @@ import { useCreateTaskMutation } from "../../hooks/mutations/useTaskMutations";
 import { invalidateNodes } from "../../hooks/mutations/invalidation";
 import { publishTaskState } from "../../hooks/mutations/taskCache";
 import { cacheSession } from "../../hooks/mutations/threadCache";
-import { invalidateTaskState } from "../../hooks/taskStateQueries";
 import { useProjectWorkflowChoices, useStandaloneWorkflowChoices } from "../../hooks/useProjectWorkflows";
 import type { OpenTaskRecord } from "../../hooks/useTaskThreadLifecycle";
 import type {
@@ -75,7 +75,6 @@ import type {
 } from "../../types";
 import { AssignmentSelect, type AgentView } from "../assignment/AssignmentField";
 import { WorkspaceFileIcon } from "../artifact/ArtifactKindIcon";
-import { ConnectionGrantField } from "../connections/ConnectionGrantField";
 import {
   ActionAdd,
   ActionRemove,
@@ -132,10 +131,22 @@ export type QuickTaskComposerProps = {
   focusRequestKey?: number;
 };
 
-function startFailureReason(error: unknown, fallback: string): string {
-  if (error instanceof RelayApiError && error.message.trim()) return error.message;
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return fallback;
+const DatePicker = lazy(() => import("@/components/ui/date-picker").then((m) => ({ default: m.DatePicker })));
+const ConnectionGrantField = lazy(() => import("../connections/ConnectionGrantField").then((m) => ({ default: m.ConnectionGrantField })));
+
+function createSaveErrorKey(error: unknown): string {
+  if (error instanceof RelayApiError) {
+    const code = error.code ?? error.message;
+    if (code === "connection_grants_changed") return "connections.changed";
+    if (code === "connection_trigger_grant_required") return "connections.trigger_required";
+    if (code === "connection_client_update_required") return "composer.connections_client_outdated";
+  }
+  return "errors.save_task";
+}
+
+function preloadThreadRunChunks() {
+  void loadMessageBlock().catch(() => undefined);
+  void loadQueuedRunCard().catch(() => undefined);
 }
 
 export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskComposerProps>(
@@ -459,6 +470,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       && !workflowIncompatible
       && !connectionCompatibilityWarning
       && validConnectionGrants(draft.connectionGrants);
+    const showCreateAndStart = (hasAssignee && hasCompleteScope) || submittingMode === "start";
     const canCreateAndStart = hasAssignee && hasCompleteScope && canSubmit;
 
     const assignedAgentView: AgentView | undefined = draft.assignedAgentId
@@ -632,18 +644,16 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         }),
       };
 
-      let created;
-      try {
-        created = await createTaskMutation.mutateAsync(payload);
-      } catch {
-        // Error key is recorded by useCreateTaskMutation -> onTaskSaveError.
-        if (mountedRef.current) setSubmittingMode(null);
-        return;
-      }
-
-      const ref = taskRef(created);
-
       if (mode === "create") {
+        let created;
+        try {
+          created = await createTaskMutation.mutateAsync(payload);
+        } catch {
+          // Error key is recorded by useCreateTaskMutation -> onTaskSaveError.
+          if (mountedRef.current) setSubmittingMode(null);
+          return;
+        }
+        const ref = taskRef(created);
         clearAllLocalFormState();
         if (mountedRef.current) {
           refocusTitleRef.current = true;
@@ -660,34 +670,25 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         return;
       }
 
-      // Create & start: clear form immediately once the task exists so a failed
-      // start never tempts the user into creating a duplicate record.
-      clearAllLocalFormState();
+      preloadThreadRunChunks();
       let result;
       try {
-        result = await startTask(created.id, taskStartMutationInput(created));
+        result = await createAndStartTask(payload);
       } catch (error) {
-        invalidateTaskState(queryClient, [created.id]);
-        const reason = startFailureReason(error, t("quick_task.start_failed_generic"));
-        announce({
-          message: t("quick_task.created_start_failed_toast", { ref, reason }),
-          tone: "warn",
-          action: {
-            label: t("quick_task.view_task"),
-            onClick: () => onOpenTaskRecord({ taskId: created.id }),
-          },
-        });
-        if (mountedRef.current) setSubmittingMode(null);
+        if (mountedRef.current) {
+          setSaveErrorKey(createSaveErrorKey(error));
+          setSubmittingMode(null);
+        }
         return;
       }
 
-      try {
-        if (result.session) cacheSession(queryClient, result.session);
-        await publishTaskState(queryClient, result.task, created.id);
-        void invalidateNodes(queryClient);
-      } catch {
-        // The task already started; list polling reconciles any cache miss.
-      }
+      const ref = taskRef(result.task);
+      clearAllLocalFormState();
+
+      if (result.session) cacheSession(queryClient, result.session);
+      if (payload.connectionGrants) void queryClient.invalidateQueries({ queryKey: ["connections"] });
+      void publishTaskState(queryClient, result.task, result.task.id).catch(() => undefined);
+      void invalidateNodes(queryClient);
 
       if (result.dispatch.state === "rejected") {
         const reason = result.dispatch.message ?? t("backlog.toast_start_rejected");
@@ -696,7 +697,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
           tone: "warn",
           action: {
             label: t("quick_task.view_task"),
-            onClick: () => onOpenTaskRecord({ taskId: created.id }),
+            onClick: () => onOpenTaskRecord({ taskId: result.task.id }),
           },
         });
         if (mountedRef.current) setSubmittingMode(null);
@@ -714,7 +715,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       if (result.session?.id) {
         onSelectThread(result.session.id);
       } else {
-        onOpenTaskRecord({ taskId: created.id });
+        onOpenTaskRecord({ taskId: result.task.id });
       }
       if (mountedRef.current) setSubmittingMode(null);
     };
@@ -776,7 +777,8 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         onKeyDown={handleFormKeyDown}
         noValidate
       >
-        <div className="composer-input-wrap quick-task-input-wrap">
+        <div className="composer-input-wrap quick-task-input-wrap" data-busy={busy || undefined}>
+          {submittingMode === "start" ? <div className="quick-task-progress" aria-hidden="true" /> : null}
           <div className="composer-input quick-task-input">
             <input
               ref={titleInputRef}
@@ -901,14 +903,16 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
 
             {shouldRenderConnections ? (
               <div className="quick-task-connections">
-                <ConnectionGrantField
-                  targetType="task"
-                  value={draft.connectionGrants}
-                  disabled={busy}
-                  onChange={(connectionGrants, baseline) =>
-                    updateDraft({ connectionGrants, expectedGrantIds: draft.expectedGrantIds ?? baseline })
-                  }
-                />
+                <Suspense fallback={null}>
+                  <ConnectionGrantField
+                    targetType="task"
+                    value={draft.connectionGrants}
+                    disabled={busy}
+                    onChange={(connectionGrants, baseline) =>
+                      updateDraft({ connectionGrants, expectedGrantIds: draft.expectedGrantIds ?? baseline })
+                    }
+                  />
+                </Suspense>
               </div>
             ) : null}
 
@@ -956,6 +960,13 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
             {connectionCompatibilityWarning ? (
               <p className="quick-task-notice quick-task-notice--warn" role="alert">
                 {connectionCompatibilityWarning}
+              </p>
+            ) : null}
+
+            {submittingMode === "start" ? (
+              <p className="quick-task-starting-status" role="status">
+                <span className="quick-task-starting-dot" aria-hidden="true" />
+                <span>{t(queueOnStart ? "quick_task.queueing_status" : "quick_task.starting_status")}</span>
               </p>
             ) : null}
 
@@ -1159,12 +1170,14 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                   >
                     <div className="flex flex-col gap-(--sp-4) min-w-0">
                       <Field label={t("backlog.due")} wrapper="div" labelId={dueLabelId}>
-                        <DatePicker
-                          labelId={dueLabelId}
-                          name="quick-task-due-date"
-                          value={draft.dueDate}
-                          onValueChange={(dueDate) => updateDraft({ dueDate })}
-                        />
+                        <Suspense fallback={null}>
+                          <DatePicker
+                            labelId={dueLabelId}
+                            name="quick-task-due-date"
+                            value={draft.dueDate}
+                            onValueChange={(dueDate) => updateDraft({ dueDate })}
+                          />
+                        </Suspense>
                       </Field>
 
                       <Field
@@ -1213,17 +1226,19 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
               </div>
 
               <div className="quick-task-actions">
-                {canCreateAndStart ? (
+                {showCreateAndStart ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     className="quick-task-start-btn"
                     loading={submittingMode === "start"}
-                    disabled={busy}
+                    disabled={!canCreateAndStart}
+                    onPointerEnter={preloadThreadRunChunks}
+                    onFocus={preloadThreadRunChunks}
                     onClick={() => void submitTask("start")}
                   >
-                    <ActionStart size={ICON.xs} aria-hidden="true" />
+                    {submittingMode === "start" ? null : <ActionStart size={ICON.xs} aria-hidden="true" />}
                     <span>{submittingMode === "start" ? t("quick_task.starting") : t(queueOnStart ? "quick_task.create_and_queue" : "quick_task.create_and_start")}</span>
                   </Button>
                 ) : null}

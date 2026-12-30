@@ -15,6 +15,7 @@ from ...tasks.deletion import task_has_active_linked_session
 from ...tasks.dispatch import start_task_on_ready_node
 from ...tasks.dispatch_outcome import DispatchResult
 from ...tasks.requests import (
+    TaskRequestError,
     ensure_issue_in_project,
     update_task_unless_dispatching,
 )
@@ -31,12 +32,15 @@ from ..deps import AppContext, AppContextDep
 from ..threads.transcript import workflow_transcript
 from ..projects.access import ensure_task_project_writable
 from ..schemas import (
+    TaskCreateBody,
+    TaskCreateBodyDep,
     TaskStartBody,
     openapi_body,
     parse_request_body,
 )
 from .history import newest_artifacts_by_file
 from .payloads import public_task_envelope, task_request_errors
+from .records import create_task_for_actor
 
 router = APIRouter()
 
@@ -53,6 +57,55 @@ def _prepare_task_start(task_id: str, ctx: AppContext, actor: Actor, body: TaskS
             assignments=assignment_list(raw_assignments),
             agent_requested=body.requests_agent(),
         )
+
+
+@router.post("/tasks/runs", status_code=202, openapi_extra=openapi_body(TaskCreateBody))
+async def create_and_start_task(
+    request: Request, ctx: AppContextDep, *, _request_body: TaskCreateBodyDep
+) -> dict[str, Any]:
+    """Create a task and start its run in a single round-trip."""
+    actor = await run_in_threadpool(request_actor, request, ctx.auth_store)
+    task = await run_in_threadpool(create_task_for_actor, request, ctx, actor, _request_body)
+    raw_result = await _start_created_task(task, ctx, actor, _request_body)
+    result = public_task_envelope(raw_result)
+    if (session := result.get("session")) and session.get("workflowRuns") and "events" not in session:
+        result["session"] = await run_in_threadpool(workflow_transcript, ctx.session_store, session)
+    return result
+
+
+async def _start_created_task(
+    task: dict[str, Any], ctx: AppContext, actor: Actor, body: TaskCreateBody
+) -> dict[str, Any] | DispatchResult:
+    def _prepare() -> PreparedStart:
+        ensure_task_project_writable(ctx, task)
+        raw_assignments = body.assignments
+        return prepare_task_start(
+            ctx,
+            task,
+            raw_assignments=raw_assignments,
+            assignments=assignment_list(raw_assignments),
+            agent_requested=False,
+        )
+
+    try:
+        prepared = await run_in_threadpool(_prepare)
+    except TaskRequestError as error:
+        return {
+            "task": task,
+            "dispatch": {"state": "rejected", "code": error.detail, "message": error.detail},
+        }
+    except HTTPException as error:
+        message = error.detail if isinstance(error.detail, str) else "Unable to start task."
+        return {
+            "task": task,
+            "dispatch": {"state": "rejected", "code": message, "message": message},
+        }
+    if isinstance(prepared, dict):
+        return prepared
+    prepared_task, _agent, assignments = prepared
+    return await start_prepared_task(
+        ctx, prepared_task, assignments, actor, automation_store=ctx.automation_store
+    )
 
 
 @router.post("/tasks/{task_id}/runs", status_code=202, openapi_extra=openapi_body(TaskStartBody))
