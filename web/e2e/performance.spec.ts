@@ -1029,13 +1029,13 @@ for (const { viewport, language, colorScheme, heroPath, action, alt } of [
     action: "Sign in", alt: /Relay Home on a phone/ },
   { viewport: { width: 390, height: 800 }, language: "en", colorScheme: "light", heroPath: "/landing/home-mobile-light.webp",
     action: "Sign in", alt: /Relay Home on a phone/ },
-  { viewport: { width: 1920, height: 900 }, language: "en", colorScheme: "light", heroPath: "/landing/home-light.webp",
+  { viewport: { width: 1920, height: 900 }, language: "en", colorScheme: "light", heroPath: "/landing/home-light-800w.webp",
     action: "Sign in", alt: /Relay Home with an Up next queue/ },
   { viewport: { width: 390, height: 800 }, language: "zh-CN", colorScheme: "dark", heroPath: "/landing/home-mobile-zh-CN.webp",
     action: "登录", alt: /Relay/ },
-  { viewport: { width: 390, height: 800 }, language: "zh-TW", colorScheme: "dark", heroPath: "/landing/home-mobile-zh-CN.webp",
+  { viewport: { width: 390, height: 800 }, language: "zh-TW", colorScheme: "dark", heroPath: "/landing/home-mobile-zh-TW.webp",
     action: "登入", alt: /Relay/ },
-  { viewport: { width: 1920, height: 900 }, language: "zh-TW", colorScheme: "light", heroPath: "/landing/home-light-zh-TW.webp",
+  { viewport: { width: 1920, height: 900 }, language: "zh-TW", colorScheme: "light", heroPath: "/landing/home-light-zh-TW-800w.webp",
     action: "登入", alt: /Relay/ },
 ] as const) {
   test(`the landing hero starts before JavaScript at ${viewport.width}px (${language})`, async ({ page }) => {
@@ -1120,6 +1120,10 @@ test("landing keeps runtime names readable and opens the full Home screenshot", 
     const clipped = await page.locator(".landing-runtime-name").evaluateAll(names =>
       names.filter(name => name.scrollWidth > name.clientWidth).map(name => name.textContent));
     expect(clipped, String(width)).toEqual([]);
+    const copy = await page.locator(".landing-hero-top").boundingBox();
+    const shot = await preview.boundingBox();
+    if (width >= 1041) expect(shot!.x).toBeGreaterThan(copy!.x + copy!.width);
+    else expect(shot!.y).toBeGreaterThan(copy!.y + copy!.height);
   }
   await preview.click();
   const dialog = page.getByRole("dialog");

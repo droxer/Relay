@@ -94,7 +94,6 @@
     "workflow_step_reviewer_role": "Code Reviewer",
     "workflow_step_reviewer_status": "Queued",
     "workflow_step_reviewer_summary": "Audits the final diff against project standards and returns structured findings or sign-off.",
-    "bento_photo_alt": "Machined dark aluminum workstation cooling fins beside a braided USB-C connector",
     "bento_fleet_label": "Registered computers",
     "bento_record_label": "Durable workspace record",
     "demo_dispatch_controls": "Dispatch preview controls",

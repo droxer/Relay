@@ -155,9 +155,9 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--ld-fs-display);
-  font-weight: 500;
-  line-height: var(--leading-banner);
-  letter-spacing: var(--track-display);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
   color: var(--ld-ink);
   text-wrap: balance;
 }
@@ -175,6 +175,34 @@
   font-size: var(--ld-fs-body);
 }
 .landing-hero-media {
+  position: relative;
+  isolation: isolate;
   margin: var(--sp-8) auto 0;
   max-width: 72rem;
+}
+
+.landing-hero-media::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  z-index: -1;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--signature) 18%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+@media (min-width: 1041px) {
+  .landing-hero .landing-container {
+    display: grid;
+    grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+    align-items: center;
+    column-gap: 4%;
+  }
+
+  .landing-hero-top { text-align: left; }
+  .landing-headline { font-size: clamp(3rem, 3.7vw, 3.7rem); text-wrap: initial; }
+  .landing-lede { margin: 1.5rem 0 1.75rem; max-width: 36ch; text-wrap: pretty; }
+  .landing-hero-media { margin: 0; }
+  .landing-quickstart,
+  .landing-runtimes { grid-column: 1 / -1; }
+  .landing-quickstart { margin-top: 3.5rem; }
 }

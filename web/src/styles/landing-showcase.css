@@ -52,33 +52,14 @@
 
 /* ---------- 3. Capabilities: Hardware craft photo + structured grid -- */
 
-.landing-features-split {
-  display: grid;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
-  gap: clamp(var(--sp-6), 4vw, var(--sp-8));
-  align-items: start;
-}
-
-.landing-shaped-media {
-  overflow: hidden;
-  border: var(--hairline-soft);
-  border-radius: var(--ld-r-panel);
-  background: var(--ld-surface);
-  aspect-ratio: 4 / 5;
-}
-
-.landing-shaped-media img,
-.landing-about-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .landing-cap-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-5);
+}
+
+@media (min-width: 1150px) {
+  .landing-cap-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .landing-cap-card {
@@ -174,13 +155,6 @@
   flex-direction: column;
   gap: var(--sp-5);
   min-width: 0;
-}
-
-.landing-about-photo {
-  overflow: hidden;
-  border: var(--hairline-soft);
-  border-radius: var(--ld-r-control);
-  aspect-ratio: 16 / 10;
 }
 
 .landing-about-right {

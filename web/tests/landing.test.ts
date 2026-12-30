@@ -12,7 +12,6 @@ import {
   LANDING_RUNTIME_ITEMS,
   LANDING_SHOWCASE_SHOT,
   LANDING_SUPPORTED_RUNTIMES,
-  LANDING_PHOTOS,
   LANDING_PRINCIPLES,
   LANDING_SHOT_WIDTHS,
   LANDING_STEPS,
@@ -42,23 +41,23 @@ describe("landingShotSrc", () => {
 
   it("serves the Traditional Chinese screenshot", () => {
     assert.equal(landingShotSrc("threads", "zh-TW", "light", 800), "/landing/threads-light-zh-TW-800w.webp");
-    assert.equal(landingShotSrc("teams", "zh-TW"), "/landing/teams-zh-CN.webp");
+    assert.equal(landingShotSrc("home-mobile", "zh-TW"), "/landing/home-mobile-zh-TW.webp");
   });
 
   it("serves the light cut under the light theme", () => {
     assert.equal(landingShotSrc("threads", "en", "light"), "/landing/threads-light.webp");
-    assert.equal(landingShotSrc("teams", "zh-CN", "light"), "/landing/teams-light-zh-CN.webp");
-    assert.equal(landingShotSrc("teams", "zh-CN", "dark"), "/landing/teams-zh-CN.webp");
+    assert.equal(landingShotSrc("home", "zh-CN", "light"), "/landing/home-light-zh-CN.webp");
+    assert.equal(landingShotSrc("home", "zh-CN", "dark"), "/landing/home-zh-CN.webp");
   });
 
   it("falls back to the English screenshot for any other language", () => {
     assert.equal(landingShotSrc("threads", "en"), "/landing/threads.webp");
-    assert.equal(landingShotSrc("teams", undefined), "/landing/teams.webp");
+    assert.equal(landingShotSrc("home", undefined), "/landing/home.webp");
   });
 
   it("names the smaller cut by its width and the full cut plainly", () => {
     assert.equal(landingShotSrc("threads", "en", "dark", 800), "/landing/threads-800w.webp");
-    assert.equal(landingShotSrc("teams", "zh-CN", "light", 800), "/landing/teams-light-zh-CN-800w.webp");
+    assert.equal(landingShotSrc("home", "zh-CN", "light", 800), "/landing/home-light-zh-CN-800w.webp");
     assert.equal(landingShotSrc("threads", "en", "dark", 1600), "/landing/threads.webp");
   });
 
@@ -83,22 +82,12 @@ describe("landingShotSrc", () => {
     }
   });
 
-  it("ships a real phone preview in both languages and themes", () => {
-    for (const language of ["en", "zh-CN"]) {
+  it("ships a phone preview for every language and theme", () => {
+    for (const language of SUPPORTED_LANGUAGES) {
       for (const theme of ["dark", "light"] as const) {
-        const suffix = `${theme === "light" ? "-light" : ""}${language === "zh-CN" ? "-zh-CN" : ""}`;
-        const file = path.join(webRoot, "public", "landing", `home-mobile${suffix}.webp`);
+        const file = path.join(webRoot, "public", landingShotSrc("home-mobile", language, theme));
         assert.ok(existsSync(file), `missing phone preview: ${file}`);
       }
-    }
-  });
-
-  it("ships the editorial studio photography in both full and 800w WebP cuts", () => {
-    for (const photo of Object.values(LANDING_PHOTOS)) {
-      const full = path.join(webRoot, "public", photo.src);
-      const small = path.join(webRoot, "public", photo.src.replace(/\.webp$/, "-800w.webp"));
-      assert.ok(existsSync(full), `missing studio photo: ${full}`);
-      assert.ok(existsSync(small), `missing 800w studio photo: ${small}`);
     }
   });
 });

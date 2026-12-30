@@ -107,15 +107,9 @@
 .landing-footer-link:hover { color: var(--ld-ink); }
 
 @media (max-width: 1040px) {
-  .landing-features-split,
   .landing-about-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-6);
-  }
-
-  .landing-shaped-media {
-    max-height: 44svh;
-    aspect-ratio: 16 / 10;
   }
 
   .landing-cap-grid {

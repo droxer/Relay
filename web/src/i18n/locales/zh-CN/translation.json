@@ -2601,7 +2601,6 @@
     "workflow_step_reviewer_role": "代码审查员",
     "workflow_step_reviewer_status": "排队中",
     "workflow_step_reviewer_summary": "对照项目规范审查最终差异，输出结构化意见或批准结果。",
-    "bento_photo_alt": "深色阳极氧化铝工作站散热鳍片与编织 USB-C 数据线特写",
     "bento_fleet_label": "已注册电脑",
     "bento_record_label": "持久化工作区记录",
     "demo_dispatch_controls": "运行预览控件",
