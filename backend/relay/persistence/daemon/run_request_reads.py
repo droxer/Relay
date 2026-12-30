@@ -122,6 +122,17 @@ class RunRequestReads(DaemonStoreState):
             return None
         return {"id": str(row.id), "status": row.status, "currentCommandId": row.current_command_id}
 
+    def settled_workflow_requests(self, node_id: str, request_ids: list[str]) -> list[str]:
+        """Only this node's terminal parents can release their shared step snapshots."""
+        c = self.run_requests.c
+        with store_transaction(self.engine) as conn:
+            rows = conn.execute(select(c.id).where(
+                c.node_id == node_id, c.parent_request_id.is_(None), c.id.in_(request_ids),
+                c.status.in_(("completed", "cancelled", "failed")),
+                c.state["_relay_parallel_workflow"].as_boolean().is_(True),
+            ))
+            return [str(row.id) for row in rows]
+
     def list_active_run_requests(
         self,
         node_id: str | None = None,

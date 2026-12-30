@@ -62,6 +62,11 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
             options=result.get("options"),
             option_effects=result.get("optionEffects"),
         )
+    elif run["status"] == "awaiting_approval":
+        assignment = run["assignments"][run["currentIndex"]]
+        waiting_request = wait_record(
+            "approval", question_id_for_run(assignment["assignmentId"]), next_agent_id=assignment["agentId"],
+        )
     same_block = (task.get("attention") or {}).get("workflowAssignmentId") == blocked_attempt
     if task["status"] == status and same_block and (waiting_request is None or (
         task.get("waitingRequest") == waiting_request and task.get("waitingSessionId") == session["id"]

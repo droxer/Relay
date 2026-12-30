@@ -87,7 +87,11 @@ class RegistryState:
         def _placement_admits_run(self, run_request: dict[str, Any], assignment: dict[str, Any], sandbox: dict[str, Any], *, node_id: str, index: int, active_runs: list[dict[str, Any]] | None, validate_logical_assignment: bool) -> bool:
             ...
 
-        def _prepare_run_start_command(self, run_request: dict[str, Any], assignment: dict[str, Any], sandbox: dict[str, Any], *, assignments: list[dict[str, Any]], index: int, node_id: str, run_id: str) -> dict[str, Any]:
+        def _prepare_run_start_command(
+            self, run_request: dict[str, Any], assignment: dict[str, Any], sandbox: dict[str, Any], *,
+            assignments: list[dict[str, Any]], index: int, node_id: str, run_id: str,
+            workflow_project: dict[str, Any] | None = None,
+        ) -> dict[str, Any]:
             ...
 
         def _dispatch_run_start(self, run_request: dict[str, Any], node_id: str, command: dict[str, Any]) -> dict[str, Any]:

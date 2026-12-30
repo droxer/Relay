@@ -44,7 +44,7 @@ def test_project_lead_can_create_a_reusable_workflow(managed_env):
     reviewer = add_reviewer(managed_env)
     _, command = manager_api._start(managed_env)
     token = credential(app, node, command)
-    steps = [_step("build", builder), {**_step("review", reviewer), "requiresApproval": True}]
+    steps = [{**_step("build", builder), "maxRetries": 2}, {**_step("review", reviewer), "requiresApproval": True}]
     inputs = {"projectId": project["id"], "name": "Build and review", "workflowSteps": steps, "enabled": False}
     with TestClient(app) as client:
         assert TOOL in _tools(client, token)

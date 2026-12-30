@@ -104,6 +104,7 @@ def apply_workflow_started(session: dict[str, Any], event: dict[str, Any]) -> No
         "assignments": assignments, "currentIndex": 0, "revision": 0,
         "status": "awaiting_approval" if assignments[0]["awaitApproval"] else "ready",
         "gateDecisions": [], "startedAt": event["timestamp"],
+        **({"projectSnapshot": deepcopy(event["projectSnapshot"])} if event.get("projectSnapshot") else {}),
         **({"taskId": event["taskId"]} if event.get("taskId") else {}),
         **({"loop": loop} if loop else {}),
         # A later run in the same thread may carry a re-worded Task goal; the
@@ -169,6 +170,41 @@ def current_workflow_attempt(session: dict[str, Any], event: dict[str, Any]) -> 
     return current
 
 
+_RETRYABLE_FAILURES = frozenset({
+    "workflow_execution_failed", "workflow_result_missing", "workflow_result_invalid",
+    "workflow_result_incomplete", "workflow_result_wrong_run", "workflow_evidence_required",
+    "workflow_outputs_required", "workflow_outputs_too_large", "workflow_review_verdict_required",
+    "workflow_review_feedback_required",
+})
+
+
+def _retry_failed_step(run: dict[str, Any], index: int, evidence: dict[str, Any]) -> bool:
+    """One chain of consecutive failures, independent of review iterations and owner retries."""
+    step = run["assignments"][index]
+    limit = step.get("maxRetries", 0)
+    results = run["attemptResults"]
+    failure = results[-1]
+    if not limit or not failure.get("observedExit") or failure.get("reason") not in _RETRYABLE_FAILURES:
+        return False
+    # A failed process exits before verification. Once the check may have run, require owner review.
+    if step.get("verificationCheck") and (not evidence.get("exitCode") or evidence.get("verificationResult") is not None):
+        return False
+    previous = next((item for item in reversed(results[:-1])
+                     if item["workflowStepId"] == step["workflowStepId"]), None)
+    used = previous.get("autoRetry", 0) if previous and previous["workflowAttempt"] + 1 == step["workflowAttempt"] else 0
+    if used >= limit:
+        return False
+    failure["autoRetry"] = used + 1
+    run["assignments"][index] = retry_workflow_assignment(step)
+    status = "awaiting_approval" if step["awaitApproval"] else "ready"
+    if "parallelSteps" in run:
+        # No successor has consumed this failed attempt. Leave pending and sibling identities alone.
+        run["parallelSteps"][step["workflowStepId"]] = status
+    else:
+        run["status"] = status
+    return True
+
+
 def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any]) -> None:
     current = current_workflow_attempt(session, event)
     parallel = "parallelSteps" in current
@@ -204,9 +240,11 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
         **({"nextSteps": next_steps} if next_steps else {}),
     })
     updated["revision"] += 1
+    retrying = _retry_failed_step(updated, index, evidence)
     if parallel:
         step = assignment["workflowStepId"]
-        updated["parallelSteps"][step] = "awaiting_input" if result["status"] == "question" else result["status"]
+        if not retrying:
+            updated["parallelSteps"][step] = "awaiting_input" if result["status"] == "question" else result["status"]
         updated["attemptResults"][-1]["inputAssignmentIds"] = [
             item["assignmentId"] for item in parallel_workflow_inputs(current, assignment)
         ]
@@ -224,7 +262,7 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
             updated["status"] = "awaiting_approval" if successor["awaitApproval"] else "ready"
     elif result["status"] == "question":
         updated["status"] = "awaiting_input"
-    else:
+    elif not retrying:
         updated["status"] = "blocked"
     session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
 

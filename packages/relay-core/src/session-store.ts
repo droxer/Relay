@@ -362,6 +362,7 @@ export interface WorkflowStepDefinition {
   /** @deprecated Legacy metadata; new workflow steps have no classification. */
   kind?: "work" | "deployment";
   requiresApproval: boolean;
+  maxRetries?: number;
   /** On a revise verdict, repeat from this earlier step through this review. */
   repeatOnChanges?: { fromStepId: string; maxIterations: number };
   /** @deprecated The original four-step parallel Workflow format. */
@@ -377,6 +378,7 @@ export interface WorkflowAssignment {
   workflowRunId: string;
   workflowStepId: string;
   workflowAttempt: number;
+  maxRetries?: number;
   assignmentId: string;
   workItemId: string;
   agentId?: string;
@@ -405,6 +407,7 @@ export interface WorkflowAttemptResult {
   timestamp: string;
   loopIteration?: number;
   observedExit?: true;
+  autoRetry?: number;
   inputAssignmentIds?: string[];
   /** `question`: the step stopped to ask its owner; it reruns with the answer. */
   status: "succeeded" | "blocked" | "question";
@@ -449,6 +452,8 @@ export type WorkflowRunStatus = "awaiting_approval" | "awaiting_input" | "ready"
  *  (`backend/relay/collaboration/workflow_events.py`). */
 export interface WorkflowRun {
   taskId?: string;
+  taskGoal?: string;
+  projectSnapshot?: Record<string, unknown>;
   workflowRunId: string;
   teamSnapshot: NonNullable<WorkflowAssignment["teamSnapshot"]>;
   workflowSnapshot?: WorkflowAssignment["workflowSnapshot"];
@@ -855,7 +860,7 @@ export type RelayEvent =
       title: string;
     }
   | { id: string; type: "session.discussion_pin_changed"; sessionId: string; timestamp: string; pinned: boolean }
-  | { id: string; type: "workflow.started"; sessionId: string; timestamp: string; assignments: WorkflowAssignment[]; actorUserId?: string; taskId?: string }
+  | { id: string; type: "workflow.started"; sessionId: string; timestamp: string; assignments: WorkflowAssignment[]; actorUserId?: string; taskId?: string; taskGoal?: string; projectSnapshot?: Record<string, unknown> }
   | ({ id: string; type: "workflow.gate_decided"; sessionId: string; timestamp: string; kind: "approve" | "reject"; actorUserId: string } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_delivery"; sessionId: string; timestamp: string; delivery: "queued" | "running" } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true; observedExit?: boolean } & WorkflowAttemptBinding)

@@ -262,6 +262,10 @@ A Task's execution remains linked to that Thread across gates and retries.
 Assigned Tasks and Automation occurrences enter the same runtime through the
 scheduler. A step may pause to ask its owner a question; answering reruns that
 step with the answer while preserving the run's frozen definition.
+A step can allow up to three automatic retries after a confirmed failure.
+Each retry gets a fresh attempt and repeats any approval gate. Retries keep
+successful parallel results and use no review iterations. The retry limit
+starts over when a loop returns to the step or the owner starts a new attempt.
 Every loop iteration uses fresh attempts for its steps and carries the prior
 review findings forward. A passing review advances the run. A review that
 requests more changes at the automatic limit blocks the run for its owner.
