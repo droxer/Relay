@@ -201,10 +201,13 @@ for (const operation of ["move", "delete"] as const) {
 
 test("task controls stay on one row and Display exposes grouping and sorting", async ({ page }) => {
   await mockApi(page);
-  for (const width of [1440, 1040, 821, 820, 480, 320]) {
+  const widths = [1440, 1040, 821, 820, 480, 320];
+  await page.setViewportSize({ width: widths[0], height: 900 });
+  await page.goto("/computers/node%3Afilters/tasks?priority=high");
+  const bar = page.locator(".backlog-filter-bar");
+  await expect(bar.locator(".compact-filter").first()).toBeVisible();
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/computers/node%3Afilters/tasks?priority=high");
-    const bar = page.locator(".backlog-filter-bar");
     await expect(bar.locator(".compact-filter").first()).toBeVisible();
     const centers = await bar.evaluate(el => Array.from(el.querySelectorAll(
       ".backlog-project-status, .backlog-filter-search-wrap, .compact-filter, .backlog-project-actions"
@@ -218,8 +221,12 @@ test("task controls stay on one row and Display exposes grouping and sorting", a
     }
     const chip = await bar.locator('[role="toolbar"]').boundingBox();
     expect(chip!.y).toBeGreaterThan(Math.max(...centers));
-    await page.goto("/tasks");
-    const display = page.locator(".backlog-display-trigger");
+  }
+  await page.setViewportSize({ width: widths[0], height: 900 });
+  await page.goto("/tasks");
+  const display = page.locator(".backlog-display-trigger");
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
     await expect(display).toBeVisible();
     if (width > 820 && width <= 1040) {
       await expect(page.locator(".issues-queue-actions")).toBeVisible();
