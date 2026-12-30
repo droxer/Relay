@@ -438,7 +438,7 @@ describe("task list framed-sheet surface and column alignment", () => {
       assert.equal(weight.trim(), "600");
     }
     assert.match(rosterCss, /\.role-level-badge\[data-role-level="junior"\]\s*\{[^}]*color:\s*var\(--ink-3\);[^}]*font-weight:\s*500;/s);
-    assert.match(indicatorsCss, /\.priority-glyph\s*\{[^}]*width:\s*var\(--icon-sm\);[^}]*height:\s*var\(--icon-sm\);/s);
+    assert.match(indicatorsCss, /\.priority-glyph\s*\{[^}]*width:\s*var\(--icon-md\);[^}]*height:\s*var\(--icon-md\);/s);
     assert.match(assignee, /agent-state--empty/);
     assert.match(holdup, /import \{ taskHoldup, type TaskHoldup \} from "\.\.\/\.\.\/lib\/taskExceptions"/);
     assert.match(holdup, /function CompactHoldupIcon\([^\n]*kind: TaskHoldup\["kind"\]/);

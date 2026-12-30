@@ -669,7 +669,7 @@ describe("focus contract", () => {
        native tags, so a hand-focusable div is covered without a copy. A
        component may still add to the focused state — a border tint, a
        box-shadow, a z-index — it just may not restate the ring itself. */
-    let copies: string[] = [];
+    const copies: string[] = [];
     for (const name of surfaceSheetNames()) {
       const source = stripStyleComments(readStyle(name));
       for (const m of source.matchAll(/([^{}]*?:focus-visible[^{}]*?)\{([^{}]*)\}/g)) {
@@ -896,6 +896,26 @@ describe("status marks", () => {
 
 describe("signature and tint hygiene", () => {
   const SOLID_PLANES = ["--surface-0", "--surface-1", "--surface-2", "--surface-3", "--surface-rail", "--surface-list", "--surface-band"];
+
+  it("keeps Home actions, queue status and active navigation readable in both themes", () => {
+    for (const [theme, register] of [["dark", darkRegister], ["light", lightRegister]] as const) {
+      const color = (name: string) => tokenIn(register, name);
+      const sheet = color(theme === "light" ? "--surface-1" : "--surface-0");
+      const hover = composite(color("--mineral"), sheet, 0.06);
+      const check = (ink: string, backgrounds: string[]) => {
+        for (const background of backgrounds) {
+          const ratio = contrast(color(ink), background);
+          assert.ok(ratio >= 4.5, `${theme} ${ink} on ${background} is ${ratio.toFixed(2)}:1`);
+        }
+      };
+      check("--mineral", [sheet, color("--mineral-selected")]);
+      check("--mineral-hover", [sheet]);
+      check("--on-mineral", [color("--mineral"), color("--mineral-hover")]);
+      for (const ink of ["--queue-attention", "--queue-blocked", "--queue-meta"]) {
+        check(ink, [sheet, hover, color("--mineral-soft")]);
+      }
+    }
+  });
 
   it("keeps the signature ring clear of every solid plane in both registers", () => {
     /* --signature (the mark's --brand-lead) is the focus ring and every

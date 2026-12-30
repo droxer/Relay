@@ -301,6 +301,13 @@ for (const theme of ["dark", "light"] as const) {
     const focus = queue(page).locator(".home-focus");
     await expect(focus.getByRole("heading", { name: "Next action" })).toHaveClass(/sr-only/);
     await expect(focus.locator(".home-item-actions button")).toBeVisible();
+    const action = theme === "light" ? "rgb(0, 108, 98)" : "rgb(85, 217, 195)";
+    await expect(focus.locator(".home-item-actions button")).toHaveCSS("background-color", action);
+    await expect(page.locator('.sidenav-btn[data-nav="home"]')).toHaveCSS("color", action);
+    await expect(focus.locator(".home-item-kind")).toHaveCSS("color",
+      theme === "light" ? "rgb(153, 80, 0)" : "rgb(255, 191, 98)");
+    await expect(queue(page).locator('[data-kind="blocked"] .home-item-kind')).toHaveCSS("color",
+      theme === "light" ? "rgb(181, 37, 61)" : "rgb(255, 139, 148)");
     await expect(queue(page).locator(".home-item-title").filter({hasText:"Migrate billing tables"})).toHaveCount(1);
     await expect(page.getByRole("region", {name:"Upcoming"})).toContainText("Review the release checklist");
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
@@ -426,8 +433,12 @@ test("stacks into one column on a phone", async ({ page }, testInfo) => {
   await expect(queue(page).getByRole("button", { name: "Open thread", exact: true })).toBeInViewport({ ratio: 1 });
   const first = queue(page).locator(".home-item").first();
   await expect(first.locator(".home-item-meta")).toContainText("Atlas");
-  await expect(first).toHaveCSS("margin-inline-start", "-8px");
-  await expect(first).toHaveCSS("padding-inline-start", "8px");
+  await expect(first).toHaveCSS("margin-inline-start", "0px");
+  await expect(first).toHaveCSS("padding-inline-start", "12px");
+  for (const kind of ["permission", "wait"]) {
+    const reason = queue(page).locator(`[data-kind="${kind}"] .home-item-why`);
+    expect(await reason.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  }
   await expect(first.locator(".home-item-trail")).toHaveCSS("position", "static");
   expect(await first.locator(".home-item-meta").evaluate(meta =>
     meta.scrollHeight <= meta.clientHeight && Array.from(meta.children).every(field => field.scrollWidth <= field.clientWidth),
@@ -710,7 +721,7 @@ test("the narrow desktop rail keeps a single footer row and a visible active mar
   await expect(rail).toHaveCSS("width", "180px");
   const active = rail.locator('[aria-current="page"]');
   await expect(active).toBeVisible();
-  await expect(active).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(active).toHaveCSS("background-color", "rgb(217, 238, 233)");
   const marker = () => active.evaluate(el => getComputedStyle(el, "::before").borderInlineStartWidth);
   expect(await marker()).toBe("2px");
   const footer = rail.locator(".sidenav-bottom .sidenav-btn:visible");
@@ -720,7 +731,7 @@ test("the narrow desktop rail keeps a single footer row and a visible active mar
   await rail.locator('[data-nav="collapse"]').click();
   const expand = rail.locator('.sidenav-brand-row + [data-nav="collapse"]');
   await expect(expand).toBeVisible();
-  await expect(active).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(active).toHaveCSS("background-color", "rgb(217, 238, 233)");
   await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
   expect(await marker()).toBe("2px");
   await expand.press("Enter");
