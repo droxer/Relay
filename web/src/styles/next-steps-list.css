@@ -87,15 +87,6 @@
   .step-followup-status[data-tone="error"] { color: var(--err); }
   .step-followup-status[data-tone="error"]::before { background: var(--err); }
 
-  /* Quiet supporting caption: keeps both clicks unambiguous without competing
-     with the suggestions at body size. */
-  .next-steps-hint {
-    margin: 0;
-    color: var(--ink-3);
-    font: var(--type-meta);
-    letter-spacing: var(--type-meta-track);
-  }
-
   /* Unified framed container for active suggestions. No overflow: hidden so
      2px keyboard focus rings are never clipped; inner rows round their own
      first/last corners concentrically. */
@@ -181,8 +172,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* Subtle compose-fill affordance revealed on intent, signalling that
-     clicking the row drops it into the composer rather than sending immediately. */
+  /* Sending is immediate. On phones the single leading arrow is enough. */
   .next-steps-cue {
     flex: 0 0 auto;
     block-size: 1lh;

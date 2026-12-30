@@ -483,6 +483,13 @@ export function ThreadsView({
     composer.setText(next);
     composer.focus();
   }, [composerRef, mentionCandidates]);
+  const prefillReply = useCallback((text: string) => {
+    const composer = composerRef.current;
+    if (!composer) return;
+    const draft = composer.getText();
+    composer.setText(draft.trim() && draft !== text ? `${draft}\n${text}` : text);
+    composer.focus();
+  }, [composerRef]);
   const handleSendNextStep = useCallback(async (step: string) => {
     return await composerRef.current?.send(step, { asTyped: true }) ?? false;
   }, [composerRef]);
@@ -1279,6 +1286,7 @@ export function ThreadsView({
                   sendDecision={sendDecision}
                   sendHandoff={sendHandoff}
                   onRequestChanges={() => composerRef.current?.focus()}
+                  onPrefill={prefillReply}
                 />
               ) : showFollowUpSteps || taskContextPending ? null : waiting ? (
                 <AwaitingInputPrompt
@@ -1289,10 +1297,7 @@ export function ThreadsView({
                   supersededNotice={supersededNotice}
                   onDismissSuperseded={dismissSuperseded}
                   onChoose={(reply, options) => composerRef.current?.send(reply, options) ?? Promise.resolve(false)}
-                  onPrefill={(reply) => {
-                    composerRef.current?.setText(reply);
-                    composerRef.current?.focus();
-                  }}
+                  onPrefill={prefillReply}
                   onReply={() => composerRef.current?.focus()}
                   onMarkDone={canMarkWaitingTaskDone ? () => sendDecision("mark_done") : undefined}
                 />
@@ -1317,6 +1322,7 @@ export function ThreadsView({
                     taskId={actionTask.id}
                     compact
                     onRequestChanges={() => composerRef.current?.focus()}
+                    onPrefill={prefillReply}
                   />
                 </Suspense>
               ) : actionTask && !running ? (

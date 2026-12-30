@@ -99,8 +99,7 @@
   .overlay-close,
   .record-band-copy,
   .adm-chat-rows button,
-  .awaiting-input-superseded-dismiss,
-  .awaiting-input-choice-prefill {
+  .awaiting-input-superseded-dismiss {
     width: var(--touch-target);
     height: var(--touch-target);
   }

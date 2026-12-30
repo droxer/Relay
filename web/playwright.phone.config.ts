@@ -8,7 +8,7 @@ const port = process.env.RELAY_E2E_PORT ?? "5124";
    docked toolbar can hold there and slip in Safari. */
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: ["skillAuthorization.spec.ts", "surfaceLayout.spec.ts", "routes.spec.ts", "taskStatus.spec.ts"],
+  testMatch: ["skillAuthorization.spec.ts", "surfaceLayout.spec.ts", "routes.spec.ts", "taskStatus.spec.ts", "awaitingInput.spec.ts"],
   fullyParallel: true,
   workers: 2,
   use: {

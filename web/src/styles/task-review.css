@@ -105,7 +105,8 @@
 }
 
 .task-review--compact .task-review-actions {
-  flex: none;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
   margin-inline-start: auto;
   gap: var(--sp-1);

@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { RequestChanges } from "./AnswerChoices";
 import { useHandoffStore } from "@/lib/handoffStore";
 
 type DecisionAction = "approve" | "rerun" | "mark_done" | "handoff";
@@ -35,12 +36,13 @@ const TYPING_TARGET = 'input, textarea, select, [contenteditable=""], [contented
  * after a reject, so rejecting again is not offered. Rarer moves — closing
  * the work outright, handing it to another agent — sit in the menu.
  */
-export function DecisionBar({ logicalAgents, sendDecision, sendHandoff, onRequestChanges }: {
+export function DecisionBar({ logicalAgents, sendDecision, sendHandoff, onRequestChanges, onPrefill }: {
   logicalAgents: UserAgent[];
   sendDecision: (kind: "approve" | "rerun" | "mark_done") => Promise<unknown>;
   sendHandoff: () => Promise<void>;
   /** Moves the caret to the reply box, where the change request is written. */
   onRequestChanges: () => void;
+  onPrefill?: (text: string) => void;
 }) {
   const { t } = useTranslation();
   const handoffOpen = useHandoffStore((s) => s.open);
@@ -102,7 +104,7 @@ export function DecisionBar({ logicalAgents, sendDecision, sendHandoff, onReques
                   onClick={() => void runAction(choice.action, () => sendDecision(choice.action))}
                 >
                   <span className="awaiting-input-choice-label">{choice.label}</span>
-                  <span className="awaiting-input-choice-effect meta-text whitespace-nowrap">{choice.effect}</span>
+                  <span className="awaiting-input-choice-effect meta-text">{choice.effect}</span>
                   <ActionSend className="awaiting-input-choice-send" size={ICON.sm} aria-hidden="true" />
                 </button>
               </li>
@@ -128,7 +130,7 @@ export function DecisionBar({ logicalAgents, sendDecision, sendHandoff, onReques
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button variant="ghost" size="dense" type="button" disabled={busy} onClick={onRequestChanges}>{t("decision.request_changes")}</Button>
+              <RequestChanges label={t("decision.request_changes")} busy={busy} onReply={onRequestChanges} onPrefill={onPrefill} />
             </div>
           </div>
         </>

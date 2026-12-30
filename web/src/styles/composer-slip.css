@@ -11,8 +11,8 @@
    same order every time: a head (what is asked · a quiet trailing fact), the
    thing at stake, the answers, and a foot for the lesser moves. */
 
-/* Single outer cap when prompt slips and queued messages dock above the
-   composer together: one rounded top, one hairline divider between them. */
+/* A single rule separates the decision from the conversation. Queues and
+   delivery retries retain their own surrounding surface. */
 .composer-dock {
   --slip-inset: var(--composer-radius, var(--sp-5));
   position: relative;
@@ -35,7 +35,8 @@
 .composer-slip {
   --slip-inset: var(--composer-radius, var(--sp-5));
   display: grid;
-  gap: var(--sp-1);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-1-5);
   width: min(100% - var(--slip-inset) * 2, var(--thread-measure) - var(--slip-inset) * 2);
   max-height: min(32dvh, 18rem);
   margin: 0 auto calc(-1 * var(--stroke-w));
@@ -72,6 +73,18 @@
   border-top: var(--hairline-soft);
 }
 
+.composer-dock:has(> section.composer-slip),
+.workflow-controls > .composer-slip {
+  border: 0;
+  border-top: var(--hairline-soft);
+  border-radius: 0;
+  background: transparent;
+}
+
+.composer-dock > section.composer-slip {
+  background: transparent;
+}
+
 /* Quiet attention dot shared by every HITL slip header: --warn for waiting on
    the human, overridable via --slip-pip (e.g. --err for a blocked step). */
 .composer-slip-head::before {
@@ -88,9 +101,9 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  color: var(--ink-1);
-  font: var(--type-label);
-  letter-spacing: var(--type-label-track);
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

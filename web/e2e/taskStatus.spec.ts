@@ -204,7 +204,7 @@ test("work in review docks a revision-bound review on the composer", async ({ pa
 
   await bar.getByRole("button", { name: "Request changes" }).click();
   await expect(page.getByRole("textbox").first()).toBeFocused();
-  await bar.getByRole("button", { name: "Accept" }).click();
+  await bar.getByRole("button", { name: "Accept", exact: true }).click();
   await expect.poll(() => patches).toEqual([{ status: "done", reviewRevision: "a".repeat(64) }]);
 });
 

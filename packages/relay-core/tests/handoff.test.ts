@@ -510,6 +510,8 @@ describe("prompts", () => {
     // A blocked verdict's question lives in note; options are a closed choice
     // or nothing, so a lone option never stands in for the question.
     assert.match(prompt, /When blocked, put the question for the human in "note"/);
+    assert.match(prompt, /offer concrete choices first, including in live tool questions/);
+    assert.match(prompt, /Never invent values, consent, or credentials/);
     assert.match(prompt, /2–6 complete, distinct answers/);
     assert.match(prompt, /a single option is dropped/);
     // The verdict file is Relay's control record, not part of the answer:
