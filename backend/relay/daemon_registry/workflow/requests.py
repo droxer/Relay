@@ -12,6 +12,11 @@ def workflow_gate_lock_key(session_id: str) -> str:
     return f"workflow-gate:{session_id}"
 
 
+def workflow_execution_key(command_id: str) -> str:
+    """Scope exit evidence to the command even when a late start races a retry."""
+    return f"_relay_workflow_executing_{command_id}"
+
+
 def workflow_request_id(run: dict[str, Any]) -> str:
     """Derive the parent request ID from the first attempt, including after retry."""
     first = run["assignments"][0]

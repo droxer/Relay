@@ -138,6 +138,8 @@ function applyWorkflowUpdate(base: Workflow, update: Omit<WorkflowUpdate, "teamL
     steps.push({
       id, name: step.name, agentId: step.agentId, instructions: step.instructions,
       acceptanceCriteria: step.acceptanceCriteria, requiresApproval: step.requiresApproval,
+      ...(step.maxRetries == null ? {} : { maxRetries: step.maxRetries }),
+      ...(step.verificationCheck == null ? {} : { verificationCheck: step.verificationCheck }),
       ...(kind == null ? {} : { kind }),
       ...(expectedOutputs == null ? {} : { expectedOutputs }),
       ...(repeatOnChanges == null ? {} : { repeatOnChanges }),

@@ -13,9 +13,18 @@ from ..records import TERMINAL_CLAIM_ID_STATE_KEY, capacity_refused_start
 from ..runs.run_cursor import CLEARED_RUN_CURSOR
 from ..state import RegistryState
 from .requests import (
-    workflow_binding, workflow_gate_lock_key, workflow_node_ids, workflow_request_id, workflow_request_state,
+    workflow_binding, workflow_execution_key, workflow_gate_lock_key, workflow_node_ids, workflow_request_id,
+    workflow_request_state,
 )
 from .tasks import sync_workflow_task
+
+
+def _observed_exit(event: dict[str, Any]) -> bool:
+    return (
+        event["type"] in ("run.completed", "run.failed")
+        and not (event.get("_deliveryLost") or event.get("_requireUndelivered") or event.get("runtimeInputUnconfirmed"))
+        and not str(event.get("error", "")).startswith("Daemon lost agent output:")
+    )
 
 
 class WorkflowProgressionMixin(RegistryState):
@@ -56,7 +65,8 @@ class WorkflowProgressionMixin(RegistryState):
             payload = {**workflow_binding(run), "expectedRevision": run["revision"],
                        "terminalEvent": event, "reportDiagnostics": True}
             payload.pop("revision")
-            previous_loop = run.get("loop")
+            if request["state"].get(workflow_execution_key(event["commandId"])) and _observed_exit(event):
+                payload["observedExit"] = True
             session = self.store.append_event(sid, relay_event("workflow.step_finished", sid, payload), hydrate_events=False)
             run = current_workflow_run(session)
             owner_stopped = request["state"].get("_relay_stop_actor_user_id") == session.get("ownerUserId")
@@ -69,7 +79,7 @@ class WorkflowProgressionMixin(RegistryState):
             self.daemon_store.update_run_request_if_claimed(
                 request["id"], TERMINAL_CLAIM_ID_STATE_KEY, claim,
                 {"status": status, "currentIndex": run["currentIndex"], **CLEARED_RUN_CURSOR,
-                 **({"assignments": run["assignments"]} if previous_loop != run.get("loop") else {}),
+                 **({"assignments": run["assignments"]} if request["assignments"] != run["assignments"] else {}),
                  "state": workflow_request_state(run, request)},
             )
             if status == "completed":
@@ -113,9 +123,7 @@ class WorkflowProgressionMixin(RegistryState):
             # advances this assignment's delivery from queued to running.
             "observedExit": (
                 run.get("parallelDelivery", {}).get(binding["assignmentId"]) == "running"
-                and event["type"] in ("run.completed", "run.failed")
-                and not (event.get("_deliveryLost") or event.get("_requireUndelivered") or event.get("runtimeInputUnconfirmed"))
-                and not str(event.get("error", "")).startswith("Daemon lost agent output:")
+                and _observed_exit(event)
             ),
         }), hydrate_events=False)
         self.daemon_store.update_run_request_if_claimed(
@@ -125,6 +133,7 @@ class WorkflowProgressionMixin(RegistryState):
         parent = self.daemon_store.update_run_request(parent["id"], {
             "status": "completed" if run["status"] == "completed" else "prepared",
             "currentIndex": run["currentIndex"], "state": workflow_request_state(run, parent),
+            **({"assignments": run["assignments"]} if parent["assignments"] != run["assignments"] else {}),
         })
         if run["status"] == "completed":
             session = self.store.append_event(sid, relay_event("session.completed", sid, {

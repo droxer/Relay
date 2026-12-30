@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from relay.collaboration import queue
+from relay.daemon_registry.registry import DaemonNodeRegistry
 from relay.sessions.controller import SessionController
 
 from test_thread_same_computer_targets import _agent, _sync, _thread, _world
@@ -25,6 +26,63 @@ def _without_round_receipts(monkeypatch):
         return record_round(self, session_id, manifest, hydrate=hydrate)
 
     monkeypatch.setattr(SessionController, "record_collaboration_round_started", record_legacy)
+
+
+@pytest.mark.parametrize(("previous", "expired"), [
+    ("completed", False), ("failed", False), ("cancelled", False), ("completed", True),
+])
+def test_followup_during_recovery_on_another_replica(monkeypatch, previous, expired):
+    with _world(monkeypatch) as (app, client, node, _):
+        agent = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        sid = _thread(app, node, agent)["id"]
+        controller = SessionController(app.state.session_store)
+        if expired:
+            monkeypatch.setattr("relay.daemon_registry.config.PREPARED_ADMISSION_LEASE_SECONDS", 0)
+        if previous == "completed":
+            controller.complete_session(sid, "Finished")
+        elif previous == "failed":
+            controller.fail_session(sid, "Interrupted")
+        else:
+            controller.cancel_session(sid)
+
+        registry = app.state.registry
+        replica = DaemonNodeRegistry(registry.store, registry.daemon_store)
+        prepare = registry.prepare_run_request
+
+        def recover_before_reopen(*args, **kwargs):
+            request = prepare(*args, **kwargs)
+            # The reservation is visible, but the new round is not committed yet.
+            replica.reap_stale_runs()
+            return request
+
+        monkeypatch.setattr(registry, "prepare_run_request", recover_before_reopen)
+        url = f"/api/v1/threads/{sid}/messages?view=compact"
+        body = {
+            "text": "Continue", "intent": "accomplish", "addressAgentIds": [agent["id"]],
+            "userMessageId": "evt_continue", "idempotencyKey": "evt_continue",
+        }
+        sent = client.post(url, json=body)
+        if expired:
+            assert sent.status_code == 409
+            session = registry.store.get_session(sid)
+            assert session["status"] == previous
+            assert not any(event["id"] == "evt_continue" for event in session["events"])
+            assert not session.get("collaborationRounds")
+            assert registry.take_commands(node["id"], "token_node_here") == []
+            return
+        assert sent.status_code == 202, sent.text
+        assert sent.json()["status"] == "running"
+        replay = client.post(url, json=body)
+        assert replay.status_code == 202, replay.text
+        assert replay.json()["messageRunRequestId"] == sent.json()["messageRunRequestId"]
+        session = registry.store.get_session(sid)
+        assert sum(event["id"] == "evt_continue" for event in session["events"]) == 1
+        assert len(session["collaborationRounds"]) == 1
+        [command] = registry.take_commands(node["id"], "token_node_here")
+        assert command["type"] == "run.start"
+        assert command["sessionId"] == sid
+        assert command["taskGoal"] == body["text"]
 
 
 @pytest.mark.parametrize("opening", [False, True])

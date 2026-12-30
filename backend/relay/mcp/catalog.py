@@ -4,7 +4,7 @@ from collections.abc import Collection
 from typing import Any
 from mcp.types import Tool, ToolAnnotations
 from ..automations.model import MAX_TRIGGERS
-from ..core.team_workflows import MAX_WORKFLOW_ITERATIONS
+from ..core.team_workflows import MAX_WORKFLOW_ITERATIONS, MAX_WORKFLOW_RETRIES
 
 TOOL_OPERATIONS = {
     "relay_list_projects": "projects",
@@ -105,6 +105,10 @@ CREATE_WORKFLOW_INPUT = {
                     "instructions": {"type": "string", "minLength": 1, "maxLength": 8000},
                     "acceptanceCriteria": _WORKFLOW_REQUIREMENTS,
                     "requiresApproval": {"type": "boolean", "default": False},
+                    "maxRetries": {
+                        "type": "integer", "minimum": 0, "maximum": MAX_WORKFLOW_RETRIES, "default": 0,
+                        "description": "Extra attempts after a confirmed failure. Enable only for steps safe to repeat.",
+                    },
                     "repeatOnChanges": {
                         "type": "object",
                         "description": "Repeat from an earlier step when this review requests changes. One loop per Workflow.",

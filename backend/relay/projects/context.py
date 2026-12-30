@@ -9,6 +9,23 @@ from __future__ import annotations
 from typing import Any
 
 
+def project_runtime_snapshot(project: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "projectId": project["id"],
+        "projectRevision": project["version"],
+        "name": project.get("name") or "",
+        "description": project.get("description") or "",
+        "goal": project.get("goal") or "",
+        "context": project.get("context") or "",
+        "contextRevision": int(project.get("contextRevision") or 0),
+        "computerId": project["computerId"],
+        "workspaceSubpath": project["workspaceSubpath"],
+        **({"botName": project["botName"]} if project.get("botName") else {}),
+        **({"botAgentId": project["botAgentId"]} if project.get("botAgentId") else {}),
+        "members": [dict(member) for member in project.get("members", [])],
+    }
+
+
 def project_context_brief(
     snapshot: dict[str, Any] | None, agent_names: dict[str, str] | None = None
 ) -> str | None:

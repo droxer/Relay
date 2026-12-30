@@ -7,11 +7,11 @@ from typing import Any
 
 from ..core.project_roles import PROJECT_BOT_ADDRESS, project_bot_id
 from ..core.workflow_selection import default_workflow_id, predefined_style, require_selectable_workflow
+from ..projects.context import project_runtime_snapshot
 from ..projects.runtime import (
     ProjectDispatchError,
     project_thread_assignments,
     project_computer_assignment_error,
-    project_runtime_snapshot,
     project_styled_assignments,
 )
 from ..teams.dispatch import (

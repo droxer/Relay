@@ -9,7 +9,54 @@ import { WorkspaceRunGate } from "./workspace-run-gate.js";
 const maxSnapshotBytes = 512 * 1024 * 1024;
 const maxSnapshotEntries = 30_000;
 const controlDirectories = new Set([".relay", ".git", ".threads", "node_modules"]);
-const snapshotGates = new Map<string, WorkspaceRunGate>();
+const snapshotGate = new WorkspaceRunGate();
+const requestId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** Keep retry inputs until an authenticated heartbeat confirms parent settlement.
+ * A restart discovers pending captures from directory names. Never use a remote
+ * value as a path, or let a long-running review starve the rest of the queue. */
+export class WorkflowSnapshotCleanup {
+  private readonly root: string;
+  private pending: string[] = [];
+  private sweeping = false;
+
+  constructor(stateDir: string) {
+    this.root = join(stateDir, "workflow-workspaces");
+  }
+
+  candidates(): string[] {
+    return this.pending.slice(0, 50);
+  }
+
+  async refresh(submitted: string[], settled: unknown): Promise<void> {
+    if (this.sweeping) return;
+    this.sweeping = true;
+    try {
+      const released = new Set(Array.isArray(settled) ? settled : []);
+      let removalError: unknown;
+      for (const id of submitted) {
+        if (requestId.test(id) && released.has(id)) {
+          // A busy directory must not prevent other parents from being released.
+          try {
+            await rm(join(this.root, id), { recursive: true, force: true });
+          } catch (error) {
+            removalError ??= error;
+          }
+        }
+      }
+      const entries = await readdir(this.root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      });
+      const remaining = new Set(entries.filter(e => e.isDirectory() && requestId.test(e.name)).map(e => e.name));
+      this.pending = [...this.pending.slice(submitted.length), ...submitted].filter(id => remaining.delete(id));
+      this.pending.push(...remaining);
+      if (removalError) throw removalError;
+    } finally {
+      this.sweeping = false;
+    }
+  }
+}
 
 async function copyWorkspace(source: string, destination: string, signal?: AbortSignal): Promise<void> {
   const root = await realpath(source);
@@ -65,19 +112,34 @@ export async function prepareWorkflowWorkspace(
   stateDir: string, source: string, isolation: NonNullable<DaemonNodeRunCommand["workflowIsolation"]>,
   signal?: AbortSignal,
 ): Promise<{ path: string; dispose: () => Promise<void> }> {
-  const root = join(stateDir, "workflow-workspaces");
+  const base = join(stateDir, "workflow-workspaces");
+  const { parentRequestId, ...identity } = isolation;
+  if (parentRequestId !== undefined && (typeof parentRequestId !== "string" || !requestId.test(parentRequestId))) {
+    throw new Error("Invalid Workflow parent ID.");
+  }
+  const root = parentRequestId ? join(base, parentRequestId) : base;
   await mkdir(root, { recursive: true, mode: 0o700 });
-  const key = createHash("sha256").update(JSON.stringify(isolation)).digest("hex");
+  const key = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
   const snapshot = join(root, key);
-  const gate = snapshotGates.get(root) ?? new WorkspaceRunGate();
-  snapshotGates.set(root, gate);
-  await gate.run(snapshot, signal, async () => {
+  await snapshotGate.run(snapshot, signal, async () => {
     const existing = await lstat(snapshot).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     });
     if (existing?.isDirectory()) return;
     if (existing) throw new Error("Invalid Workflow workspace snapshot.");
+    // Adopt the original capture if a pre-upgrade run resumes on this daemon.
+    if (parentRequestId) {
+      const legacy = join(base, key);
+      const prior = await lstat(legacy).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return undefined;
+      });
+      if (prior?.isDirectory()) {
+        await rename(legacy, snapshot);
+        return;
+      }
+    }
     const temporary = await mkdtemp(join(root, ".snapshot-"));
     try {
       await copyWorkspace(source, temporary, signal);

@@ -262,6 +262,7 @@ def test_parallel_task_resumes_after_server_restart_and_joins_both_reports(workf
     h.stop_daemon()
     h.profile["parallelWorkflow"] = True
     h.daemon_options["maxConcurrentRuns"] = 2
+    h.daemon_options["livenessHeartbeatIntervalMs"] = 400
     (h.root / "profile.json").write_text(json.dumps(h.profile))
     h.start_daemon()
     h.wait_for_daemon()
@@ -309,3 +310,24 @@ def test_parallel_task_resumes_after_server_restart_and_joins_both_reports(workf
     assert len(completed["workflowRuns"][0]["attemptResults"]) == 4
     assert h.ctx.task_store.get_task(task["id"])["status"] == "done"
     assert (shared / "input.txt").read_text() == "original shared input"
+    snapshots = h.root / "state" / "workflow-workspaces"
+    eventually(lambda: snapshots.exists() and not list(snapshots.iterdir()))
+
+
+@pytest.mark.integration
+def test_daemon_retries_a_missing_output_without_losing_the_review_loop(workflow_daemon):
+    h = workflow_daemon
+    _, build, verify, _ = workflow_fields(h)["workflowSteps"]
+    verify.update(maxRetries=1, repeatOnChanges={"fromStepId": build["id"], "maxIterations": 2})
+    workflow = h.post("/workflows", {
+        "name": "Retry then review", "projectId": h.project["id"], "workflowSteps": [build, verify],
+    }, 201)["workflow"]
+    sid = h.post(f"/workflows/{workflow['id']}/runs", {
+        "requestId": str(uuid4()), "taskGoal": "Verify the new candidate",
+    }, 201)["id"]
+    results = wait_for(h, sid, 1, "completed")["workflowRuns"][-1]["attemptResults"]
+    assert [result["loopIteration"] for result in results] == [1, 1, 1, 2, 2]
+    assert results[1]["reason"] == "workflow_outputs_required"
+    assert results[1]["autoRetry"] == 1
+    assert results[2]["outputs"]["reviewVerdict"] == "revise"
+    assert results[-1]["outputs"]["reviewVerdict"] == "pass"

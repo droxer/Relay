@@ -356,6 +356,7 @@ export interface DaemonNodeHeartbeatSettings {
 }
 
 export interface DaemonNodeHeartbeat {
+  workflowSnapshotRequests?: string[];
   activeCommandLeases: Array<{ commandId: string; leaseId?: string }>;
   leaseSeconds?: number;
   /** `draining`: still alive for its runs, but will not poll again; `stopped`: gone. */
@@ -386,6 +387,7 @@ export type DaemonProjectLinkErrorCode =
   | "protected";
 
 export interface DaemonNodeHeartbeatResponse {
+  settledWorkflowRequests?: string[];
   heartbeat: DaemonNodeHeartbeatSettings;
 }
 
@@ -434,6 +436,7 @@ export interface DaemonNodeRunCommand {
   /** Run in a private BoxLite workspace copied from a Workflow Run snapshot. */
   discussionOpening?: boolean;
   workflowIsolation?: {
+    parentRequestId?: string;
     workflowRunId: string;
     snapshot: "investigation" | "review";
     revision?: string;

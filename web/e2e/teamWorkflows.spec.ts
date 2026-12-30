@@ -713,3 +713,33 @@ for (const [theme, width] of [["light", 320], ["dark", 390], ["dark", 820], ["li
     for (const name of names) await expect(graph.getByText(name, { exact: true })).toBeVisible();
   });
 }
+
+test("an independent review starter requires a second eligible Agent", async ({ page }) => {
+  await fixture(page, false, "light", 1, false, true);
+  await page.goto("/projects/project?tab=members");
+  await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "New workflow" });
+  await expect(drawer.getByRole("button", { name: "Parallel → Review" })).toBeDisabled();
+  await expect(drawer.getByText("Independent review requires at least two available Agents.")).toBeVisible();
+});
+
+test("new steps expose named outputs and an editable retry limit", async ({ page }) => {
+  const { workflowWrites } = await fixture(page, false, "light", 2);
+  await page.goto("/projects/web?tab=members");
+  await page.getByRole("button", { name: "New workflow", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "New workflow" });
+  await drawer.getByRole("textbox", { name: "Workflow name", exact: true }).fill("Checks");
+  await drawer.getByRole("button", { name: "Parallel → Review" }).click();
+  await drawer.getByRole("textbox", { name: /^Outputs/ }).fill("Report\nEvidence");
+  const retries = drawer.getByRole("combobox", { name: "Automatic retries after failure" });
+  await expect(retries).toContainText("1");
+  await retries.click();
+  await page.getByRole("option", { name: "2", exact: true }).click();
+  await drawer.getByRole("button", { name: "Save workflow", exact: true }).click();
+  await expect.poll(() => workflowWrites[0]).toMatchObject({ workflowSteps: [
+    { expectedOutputs: ["Report", "Evidence"], maxRetries: 2 },
+    { executionMode: "parallel", maxRetries: 1 },
+    { maxRetries: 1 },
+    { executionMode: "review", maxRetries: 1 },
+  ] });
+});

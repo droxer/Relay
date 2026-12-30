@@ -11,7 +11,7 @@ from ...core.team_workflows import REVIEW_VERDICT
 from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
 from ...core.permission_requests import effective_permission_mode
 from ...sessions.agent_state import initial_agent_state
-from .requests import is_final_workflow_step
+from .requests import is_final_workflow_step, workflow_request_id
 
 
 def isolated_retry_command(session: dict[str, Any], command: dict[str, Any]) -> bool:
@@ -33,6 +33,8 @@ def populate_workflow_command(
         "assignment_brief": workflow_step_brief(run, index),
         "workflow_expected_outputs": step["expectedOutputs"],
     }
+    if step.get("maxRetries"):
+        command["reportExecutionStarted"] = True
     if is_final_workflow_step(run, step["workflowStepId"]):
         state["next_steps_file"] = NEXT_STEPS_RELATIVE_PATH
     else:
@@ -76,6 +78,7 @@ def _snapshot_isolation(run: dict[str, Any], step: dict[str, Any], index: int) -
         revision = run["assignments"][index - 1]["assignmentId"]
     return {
         "workflowRunId": step["workflowRunId"],
+        "parentRequestId": workflow_request_id(run),
         "snapshot": "review" if review else "investigation",
         **({"revision": revision} if revision else {}),
     }

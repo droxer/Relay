@@ -2808,9 +2808,11 @@ these fields. Legacy Teams omit both fields and keep their existing behavior.
 | step `name` | Nonempty string, at most 200 characters; free text, not an Agent role. |
 | step `agentId` | Nonempty string, at most 128 characters; one pinned Team member. Repeated assignees across steps are allowed. |
 | step `instructions` | Nonempty string, at most 8,000 characters. |
-| step `expectedOutputs` | Named report outputs. Required on the first three steps of a Parallel Workflow. Existing frozen runs retain their saved output requirements. |
+| step `expectedOutputs` | Optional list of 1–32 required report output names. Required on the first three steps of the legacy four-step Parallel Workflow. |
+| step `maxRetries` | Integer from 0 to 3. Defaults to 0. Each additional attempt needs fresh approval if gated. |
+| step `executionMode` | Use `parallel` to join the previous stage or `review` for an independent reviewer outside the preceding stage. Omit for a sequential step. Incompatible with `repeatOnChanges` and legacy `parallelWithPrevious`. |
 | step `parallelWithPrevious` | Boolean. Set to `true` on the second step of a four-step Parallel Workflow. The first two steps use different Agents, and the fourth step has an Agent distinct from the third. The parallel group and the sequential review loop are mutually exclusive. |
-| step `acceptanceCriteria` | Required array of 1–32 nonempty strings, each at most 2,000 characters. Instructions, not proof of success. |
+| step `acceptanceCriteria` | Optional array of up to 32 nonempty strings, each at most 2,000 characters. The Agent provides evidence against these criteria. |
 | step `kind` | Deprecated compatibility metadata (`work` or `deployment`); omitted for new steps. Steps have no predefined type. |
 | step `requiresApproval` | Boolean; defaults to `false` for every step, independently of legacy `kind` metadata. This records future per-attempt gates; W1 cannot approve or execute them. |
 
@@ -2914,8 +2916,8 @@ and `workflow-results`. The latter guarantees the daemon forwards the verified
 The agent writes the existing run-bound round-result envelope with outer
 `status: "done"`, matching `runId`, and `work: {status: "done", evidence: [...]}`.
 Evidence must describe concrete checks against the step’s acceptance criteria.
-Recorded `work.outputs` are optional for new steps. Existing frozen runs still
-require a nonblank value for every saved `expectedOutputs` name. When supplied,
+Recorded `work.outputs` are optional unless the step declares output names.
+Every frozen `expectedOutputs` name requires a nonblank value. When supplied,
 output maps contain at most 32 entries, keys at most 2,000 characters, values at most
 8,000 characters, and at most 65,536 characters combined. The normal work report
 validation also applies. These are attributed reports, not backend verification
@@ -2923,16 +2925,29 @@ of artifact correctness or satisfaction of the acceptance criteria.
 
 `workflow.step_finished` records the attempt result and advances the frozen
 index only for successful execution and a valid structured success report with
-nonempty completion evidence (plus any legacy frozen output requirements).
-Missing, rejected, truncated or failed results block the current step. New
+nonempty completion evidence and any required outputs. Failed results either
+retry the same step within its allowance or block for the owner. New
 attempt results distinguish a missing report, an invalid report, a wrong run ID,
 an unfinished step, and missing completion evidence. Older events keep their
-original reason when replayed. An owner retry carries the previous attempt's
+original reason when replayed. A retry carries the previous attempt's
 recorded failure reason into the new step brief when one is available. Earlier
 successful results, including evidence and any recorded outputs, are included in
 every successor's assignment brief. Repeated assignees retain distinct step/attempt
 identities. The final successful step completes the Thread. No legacy repair,
 consultation, delegation or report-reminder policy applies.
+
+Each step accepts optional `maxRetries`, an integer from 0 to 3. Omission means
+0. The editor initializes new steps to 1. An automatic retry requires matching
+`run.executing` and confirmed terminal evidence. Execution failures, invalid
+reports and missing required evidence, outputs or review fields are eligible.
+Questions, explicit blocks, uncertain delivery, cancellation, admission failures,
+review decisions and verification failures are ineligible. A step with a required
+check can retry automatically only after a nonzero exit before verification.
+The failed result stores `autoRetry` (1-based) when it creates a new attempt.
+That attempt repeats its gate and keeps successful siblings and the current
+`loopIteration`. A new review iteration or owner retry starts a fresh allowance.
+Exhaustion leaves the step blocked. Clients refresh the Workflow Run on
+`workflow.step_finished` to get its authoritative assignment and revision.
 
 A successor gate remains `awaiting_approval` until the owner approves that exact
 attempt/revision. Ungated successors revalidate the live Project, current enabled
@@ -2973,6 +2988,12 @@ An owner can send `kind: "rework"` with the blocked review attempt binding and
 selected step and its dependent steps, retaining the other branch's output.
 `parallelSteps` and `parallelDelivery` describe step status and command delivery.
 Accepted results carry the `inputAssignmentIds` they consumed.
+
+An isolated command includes `workflowIsolation.parentRequestId` so the BoxLite
+Daemon Node can retain the original capture across retries and restarts. A
+heartbeat can include `workflowSnapshotRequests` with up to 50 parent UUIDs.
+Only submitted terminal Workflow parents belonging to the authenticated node
+appear in `settledWorkflowRequests`. An absent response field releases nothing.
 
 The existing `/execution/reconcile` route additionally requires the workflow
 owner's real session. For an interrupted workflow that has not been cancelled,
@@ -3032,6 +3053,9 @@ The owner-session API is `GET/POST /api/v1/workflows`,
 accepts `requestId`, `taskGoal`, and optional eligible `teamId`. Team-owned
 definitions additionally require their owning Team and an execution `projectId`.
 A new run freezes `workflowSnapshot`, retaining `teamSnapshot` as a wire alias.
+Project runs also freeze `projectSnapshot` for the step briefs. A later run in
+the same Thread uses the current Task goal in `taskGoal`. Each step still
+checks live access before dispatch.
 
 A custom definition can set `repeatOnChanges: {"fromStepId":"build","maxIterations":3}`
 on one review step. The step ID must be earlier in the saved order, and the

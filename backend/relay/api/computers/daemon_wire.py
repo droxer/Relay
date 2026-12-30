@@ -281,6 +281,12 @@ async def daemon_heartbeat(
     state = body.get("state")
     if state is not None and state not in HEARTBEAT_STATES:
         raise HTTPException(400, "state must be one of ready, draining, stopped.")
+    parents = body.get("workflowSnapshotRequests", [])
+    if not isinstance(parents, list) or len(parents) > 50 or any(
+        not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", key)
+        for key in parents
+    ):
+        raise HTTPException(400, "Expected at most 50 Workflow request IDs.")
     try:
         return {
             "heartbeat": await run_in_threadpool(
@@ -293,7 +299,10 @@ async def daemon_heartbeat(
                     maximum=MAX_COMMAND_LEASE_SECONDS, field="leaseSeconds",
                 ),
                 state=state,
-            )
+            ),
+            **({"settledWorkflowRequests": await run_in_threadpool(
+                ctx.registry.daemon_store.settled_workflow_requests, sandbox_id, parents,
+            )} if parents else {}),
         }
     except DeletedDaemonNodeError as error:
         raise HTTPException(410, str(error)) from error

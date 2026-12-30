@@ -34,3 +34,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-030](030-project-bot-task-supervision.md) | Project Bot supervision across Task execution attempts |
 | [ADR-031](031-project-bot-task-recovery.md) | Project Bot Task recovery and one bounded retry |
 | [ADR-032](032-project-bot-execution.md) | Project Bot participation during Task execution |
+| [ADR-033](033-workflow-step-retries.md) | Bounded Workflow step retries and private snapshot lifetime |
