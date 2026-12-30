@@ -140,6 +140,8 @@ class ThreadQueueDispatcher:
                 pause_unknown_live_message(state)
                 _save_queue(store, thread_id, state)
                 return None
+            if not queue_can_continue(session):
+                return None
             if state.get("sending"):
                 if state["leaseUntil"] > datetime.now(UTC).isoformat():
                     return None
@@ -147,8 +149,6 @@ class ThreadQueueDispatcher:
                 message = next(m for m in state["messages"] if m["id"] == state["sending"])
             else:
                 if self.ctx.execution_lifecycle.status(session)["phase"] != "terminal":
-                    return None
-                if not queue_can_continue(session):
                     return None
                 message = next((m for m in state["messages"] if not m.get("deliveryUnknown")), None)
                 if message is None:

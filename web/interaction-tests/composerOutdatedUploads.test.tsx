@@ -136,7 +136,8 @@ it.each([true, false])("retains text and images across Workflow controls with st
   });
   await waitFor(() => expect(container.querySelector(".composer-images img")).toBeTruthy());
   rerender(composer({ draftKey, workflowControls: { prompt: <span>Waiting for review</span> } }));
-  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveProperty("value", "Review the screenshot");
+  expect(container.querySelector(".composer-images img")).toBeTruthy();
   expect(screen.getByText("Waiting for review")).toBeTruthy();
   expect(revoke).not.toHaveBeenCalled();
   rerender(composer({ draftKey }));
@@ -147,4 +148,27 @@ it.each([true, false])("retains text and images across Workflow controls with st
   expect(container.querySelector(".composer-images img")).toBeNull();
   unmount();
   expect(revoke).toHaveBeenCalledWith("blob:preview");
+});
+
+it.each([true, false])("queues text throughout an open Workflow with running=%s", async running => {
+  const onSend = vi.fn();
+  const onSendNow = vi.fn();
+  const onQueue = vi.fn().mockResolvedValue(true);
+  const { container, rerender } = setup({
+    running, workflowControls: { prompt: <span>Review</span> }, activeLogicalAgentId: "lead",
+    mentionCandidates: [{ id: "lead", displayName: "Lead", eligible: true }],
+    onSend, onSendNow, onQueue,
+  });
+  const draft = screen.getByRole("textbox");
+  fireEvent.change(draft, { target: { value: "Check the report" } });
+  expect(container.querySelector(".send-button, .composer-send-now")).toBeNull();
+  fireEvent.keyDown(draft, { key: "Enter" });
+  await waitFor(() => expect(draft).toHaveProperty("value", ""));
+  expect(onQueue).toHaveBeenCalledExactlyOnceWith("Check the report", { addressAgentIds: ["lead"] });
+  expect(onSendNow).not.toHaveBeenCalled();
+  expect(onSend).not.toHaveBeenCalled();
+  rerender(composer({ onSend }));
+  fireEvent.change(draft, { target: { value: "Later" } });
+  fireEvent.keyDown(draft, { key: "Enter" });
+  await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
 });

@@ -21,10 +21,10 @@
   min-width: 0;
 }
 
-/* Open Workflows use their own controls in place of ordinary messages. */
+/* Workflow decisions sit above the independent message draft. */
 .workflow-controls:not(:empty) {
   max-width: var(--thread-measure);
-  padding: var(--sp-3) var(--page-gutter) max(var(--sp-4), var(--safe-bottom));
+  margin-bottom: var(--sp-2);
 }
 
 .workflow-controls > .composer-slip {

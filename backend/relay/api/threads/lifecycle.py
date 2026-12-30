@@ -11,6 +11,7 @@ from ...collaboration.conversation.turns import stopped_chat
 from ...collaboration.live_queue import send_live_message
 from ...collaboration.queue import change_queue, stop_and_send
 from ...core.computer_identity import computer_id as resolve_computer_id
+from ...core.thread_queue import workflow_holds_queue
 from ...execution.session_deletion import delete_thread
 from ...persistence.events import relay_event
 from ...persistence.session.transfers import task_transfers
@@ -431,6 +432,9 @@ def steer_thread_queue(
     assert_workflow_owner_session(request, ctx, session)
     session_id = session["id"]
     with ctx.registry.dispatch_lock:
+        session = ctx.session_store.get_session_header(session_id)
+        if workflow_holds_queue(session):
+            raise HTTPException(409, "workflow_run_in_progress")
         # A run that can take the message keeps going; any other stops first.
         live = send_live_message(ctx, session, message_id)
         if live is not None:

@@ -138,9 +138,14 @@ the latest findings in the Thread and in Task Activities.
 - **Cancel run** is available in the actions menu.
 
 For execution or reporting failures, **Retry step** still repeats only the
-stopped step. While the Workflow Run is open, use its controls in place of
-ordinary Thread messages. Each repeated approval gate needs a fresh decision.
-Run details show which iteration produced each result.
+stopped step. Each repeated approval gate needs a fresh decision. Run details
+show which iteration produced each result.
+
+You can queue text messages in the Thread while a Workflow Run is open.
+They wait through approvals, questions and retries, then send in order after
+the run completes. Use the Workflow controls above the message box to answer
+a step or approve it. Cancelling the run pauses the queue and keeps your
+messages for you to resume or remove.
 
 ## Require a Git check
 

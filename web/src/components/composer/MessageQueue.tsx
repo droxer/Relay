@@ -85,7 +85,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
   removedAt?: string;
   onUndo?: () => void;
   onResume?: () => void;
-  onSteer: (id: string) => void;
+  onSteer?: (id: string) => void;
   onEdit: (id: string) => void;
   onRevise?: (id: string, text: string, revision: number) => Promise<boolean>;
   onRemove: (id: string) => void;
@@ -137,7 +137,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
           ) : null}
         </div>
       ) : null}
-      {running && !chat && messages.length > 0 && !sending && !folded ? (
+      {running && onSteer && !chat && messages.length > 0 && !sending && !folded ? (
         <p className="message-queue-guidance detail-hint">{t("queue.guidance")}</p>
       ) : null}
       {error ? <p className="message-queue-error" role="alert">{error}</p> : null}
@@ -191,7 +191,7 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                   ) : message.deliveryUnknown || failed === message.id ? (
                     <>
                       <span className="message-queue-held sub-label whitespace-nowrap">{t(message.deliveryUnknown ? "queue.uncertain" : "queue.failed")}</span>
-                      <Button
+                      {onSteer && <Button
                         type="button"
                         size="xs"
                         variant="ghost"
@@ -200,9 +200,9 @@ export function MessageQueue({ messages, running, chat, discussionPaused, pendin
                         onClick={() => onSteer(message.id)}
                       >
                         {t("queue.retry")}
-                      </Button>
+                      </Button>}
                     </>
-                  ) : !chat && (
+                  ) : onSteer && !chat && (
                     <Button
                       type="button"
                       size="xs"
