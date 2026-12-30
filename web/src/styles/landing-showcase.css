@@ -58,7 +58,7 @@
   gap: var(--sp-5);
 }
 
-@media (min-width: 1150px) {
+@media (min-width: 1200px) {
   .landing-cap-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 

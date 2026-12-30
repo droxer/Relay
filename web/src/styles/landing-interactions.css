@@ -1,5 +1,49 @@
 /* Full landing interactions load after the static hero, only on the public page. */
 @layer relay {
+  .landing-install-tab {
+    min-height: var(--control-h-2xs);
+    padding: 0 var(--sp-2);
+    border: 0;
+    border-radius: var(--ld-r-micro);
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: var(--ld-fs-meta);
+    font-weight: 500;
+    color: var(--ld-muted);
+    cursor: pointer;
+    transition: color var(--t-fast) var(--ease);
+  }
+
+  .landing-install-tab:hover { color: var(--ld-ink); }
+
+  .landing-install-tab[aria-pressed="true"] {
+    color: var(--ld-ink);
+    box-shadow: inset 0 -2px 0 var(--signature);
+  }
+
+  .landing-install-copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-1);
+    flex-shrink: 0;
+    min-width: var(--control-h-xs);
+    min-height: var(--control-h-xs);
+    padding: 0 var(--sp-2);
+    border: 0;
+    border-radius: var(--ld-r-micro);
+    background: var(--control-fill);
+    color: var(--ld-ink);
+    font-family: var(--font-sans);
+    font-size: var(--ld-fs-meta);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+  }
+
+  .landing-install-copy:hover { background: var(--control-fill-hover); }
+  .landing-install-copy-text:empty { display: none; }
+
   .landing-theme-toggle,
   .landing-language-picker {
     flex-shrink: 0;
