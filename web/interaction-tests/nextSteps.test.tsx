@@ -1,36 +1,53 @@
-import { useState } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { WorkflowRun } from "relay-core";
 import { NextSteps, type NextStepAdoption } from "../src/components/NextSteps";
 import { WorkflowRunLedger } from "../src/components/workflow/WorkflowProgress";
 import type { RelayTaskListItem } from "../src/types";
 
-it("prefills the composer on click without sending until the user explicitly submits", () => {
-  const sendRequest = vi.fn();
-  function Harness() {
-    const [draft, setDraft] = useState("");
-    return (
-      <div>
-        <NextSteps
-          steps={["Add tests for the parser", "Ship it"]}
-          onSelect={(step) => setDraft(step)}
-        />
-        <textarea aria-label="composer" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <button type="button" onClick={() => sendRequest(draft)}>Send</button>
-      </div>
-    );
-  }
-  render(<Harness />);
+it("sends a suggestion immediately on click without a separate send button or hint", async () => {
+  const send = vi.fn(async () => true);
+  render(<NextSteps steps={["Add tests for the parser", "Ship it"]} onSelect={send} />);
   expect(screen.getByRole("region", { name: "next_steps.title" })).toBeTruthy();
+  expect(document.querySelector(".next-steps-hint")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Add tests for the parser" }));
-  expect((screen.getByLabelText("composer") as HTMLTextAreaElement).value).toBe("Add tests for the parser");
-  expect(sendRequest).toHaveBeenCalledTimes(0);
+  await waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith("Add tests for the parser"));
+});
 
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect(sendRequest).toHaveBeenCalledTimes(1);
-  expect(sendRequest).toHaveBeenCalledWith("Add tests for the parser");
+it("prevents repeated or competing suggestions while a send is pending", async () => {
+  let finish!: (sent: boolean) => void;
+  const send = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const adopt = adoption();
+  render(<NextSteps steps={["First", "Second"]} onSelect={send} adoption={adopt} />);
+  const first = screen.getByRole<HTMLButtonElement>("button", { name: "First" });
+  const second = screen.getByRole<HTMLButtonElement>("button", { name: "Second" });
+
+  fireEvent.click(first);
+  fireEvent.click(first);
+  fireEvent.click(second);
+  expect(send).toHaveBeenCalledExactlyOnceWith("First");
+  expect(first.disabled).toBe(true);
+  expect(second.disabled).toBe(true);
+  expect(screen.getByRole("region").getAttribute("aria-busy")).toBe("true");
+  expect(screen.getAllByRole<HTMLButtonElement>("button", { name: "next_steps.adopt_label" }).every(button => button.disabled)).toBe(true);
+
+  await act(async () => finish(true));
+  expect(first.disabled).toBe(false);
+  expect(second.disabled).toBe(false);
+});
+
+it.each([false, "rejected"])("allows another attempt after a send returns %s", async (result) => {
+  const send = vi.fn(async () => {
+    if (result === "rejected") throw new Error("offline");
+    return false;
+  });
+  render(<NextSteps steps={["Try this"]} onSelect={send} />);
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Try this" });
+  fireEvent.click(button);
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
 });
 
 it("renders historical or fenced suggestions read-only with no execute or adopt buttons", () => {
@@ -85,7 +102,7 @@ function adoption(overrides: Partial<NextStepAdoption> = {}): NextStepAdoption {
 it("creates a task from a suggestion only after the person confirms", async () => {
   const adopt = adoption();
   render(<NextSteps steps={["Ship it"]} onSelect={vi.fn()} adoption={adopt} />);
-  expect(screen.getByText("next_steps.hint")).toBeTruthy();
+  expect(document.querySelector(".next-steps-hint")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "next_steps.adopt_label" }));
   expect(adopt.onAdopt).not.toHaveBeenCalled();
   const confirm = screen.getByRole("group", { name: "next_steps.confirm_label" });
@@ -125,8 +142,8 @@ it("shows a suggestion that is already a task instead of offering it again", () 
   expect(screen.getByRole("button", { name: "next_steps.open_task" }).textContent).toContain("next_steps.adopted");
 });
 
-it("omits intermediate workflow follow-ups and prefills the final suggestion", () => {
-  const onPrefill = vi.fn();
+it("omits intermediate workflow follow-ups and sends the final suggestion", () => {
+  const onSend = vi.fn();
   const run: WorkflowRun = {
     workflowRunId: "wf_1",
     teamSnapshot: {
@@ -151,16 +168,16 @@ it("omits intermediate workflow follow-ups and prefills the final suggestion", (
     startedAt: "2026-10-25T00:00:00.000Z",
   };
 
-  render(<WorkflowRunLedger run={run} agentName={(id) => id} canPrefillNextStep onPrefillNextStep={onPrefill} />);
+  render(<WorkflowRunLedger run={run} agentName={(id) => id} canSendNextStep onSendNextStep={onSend} />);
   expect(screen.queryByText("Inspect build output")).toBeNull();
   expect(screen.queryByTestId("step-followup-status")).toBeNull();
-  // Final completed step suggestion is clickable to prefill.
+  // The final completed step sends its suggestion immediately.
   fireEvent.click(screen.getByRole("button", { name: "Tag release" }));
-  expect(onPrefill).toHaveBeenCalledTimes(1);
-  expect(onPrefill).toHaveBeenCalledWith("Tag release");
+  expect(onSend).toHaveBeenCalledTimes(1);
+  expect(onSend).toHaveBeenCalledWith("Tag release");
 });
 
-it("marks the selected suggestion row and moves selection on click", () => {
+it("marks the selected suggestion row and moves selection on click", async () => {
   const onSelect = vi.fn();
   render(<NextSteps steps={["First follow-up", "Second follow-up"]} onSelect={onSelect} />);
   const first = screen.getByRole("button", { name: "First follow-up" });
@@ -171,6 +188,7 @@ it("marks the selected suggestion row and moves selection on click", () => {
   expect(first.getAttribute("data-selected")).toBe("true");
   expect(second.getAttribute("data-selected")).toBeNull();
 
+  await waitFor(() => expect((second as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(second);
   expect(first.getAttribute("data-selected")).toBeNull();
   expect(second.getAttribute("data-selected")).toBe("true");

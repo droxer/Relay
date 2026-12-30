@@ -94,12 +94,12 @@ function AttemptResult({
   result,
   inputs,
   followUp,
-  onPrefillNextStep,
+  onSendNextStep,
 }: {
   result: WorkflowAttemptResult;
   inputs?: string[];
   followUp: StepFollowUp | null;
-  onPrefillNextStep?: (step: string) => void;
+  onSendNextStep?: (step: string) => void | Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const reason = (WORKFLOW_RESULT_REASONS as readonly string[]).includes(result.reason ?? "")
@@ -140,7 +140,7 @@ function AttemptResult({
           embedded
           steps={followUp.suggestions}
           readOnly={!followUp.interactive}
-          onSelect={followUp.interactive ? onPrefillNextStep : undefined}
+          onSelect={followUp.interactive ? onSendNextStep : undefined}
           statusNote={followUp.statusKey ? t(followUp.statusKey) : null}
           statusTone={followUp.tone}
         />
@@ -153,8 +153,8 @@ type RunViewProps = {
   run: WorkflowRun;
   agentName: (agentId: string) => string;
   agentImage?: (agentId: string) => string | null | undefined;
-  canPrefillNextStep?: boolean;
-  onPrefillNextStep?: (step: string) => void;
+  canSendNextStep?: boolean;
+  onSendNextStep?: (step: string) => void | Promise<boolean>;
   onOpenActionStep?: (stepId: string) => void;
 };
 
@@ -201,7 +201,7 @@ export function WorkflowRunSummary({
   );
 }
 
-export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextStep, onPrefillNextStep, onOpenActionStep }: RunViewProps) {
+export function WorkflowProgress({ run, agentName, agentImage, canSendNextStep, onSendNextStep, onOpenActionStep }: RunViewProps) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -372,10 +372,10 @@ export function WorkflowProgress({ run, agentName, agentImage, canPrefillNextSte
                   selectedStepId={selectedStepId}
                   onSelectStep={handleSelectStep}
                   onOpenActionStep={onOpenActionStep ? handleOpenAction : undefined}
-                  canPrefillNextStep={canPrefillNextStep}
-                  onPrefillNextStep={onPrefillNextStep ? (step) => {
+                  canSendNextStep={canSendNextStep}
+                  onSendNextStep={onSendNextStep ? (step) => {
                     setOpen(false);
-                    onPrefillNextStep(step);
+                    return onSendNextStep(step);
                   } : undefined}
                 />
               </div>
@@ -395,8 +395,8 @@ export function WorkflowRunLedger({
   selectedStepId,
   onSelectStep,
   onOpenActionStep,
-  canPrefillNextStep = false,
-  onPrefillNextStep,
+  canSendNextStep = false,
+  onSendNextStep,
 }: RunViewProps & {
   selectedStepId?: string | null;
   onSelectStep?: (stepId: string) => void;
@@ -493,8 +493,8 @@ export function WorkflowRunLedger({
                 key={result.assignmentId}
                 result={result}
                 inputs={inputs(result)}
-                followUp={deriveWorkflowAttemptFollowUp(run, result, { canPrefill: canPrefillNextStep && Boolean(onPrefillNextStep) })}
-                onPrefillNextStep={onPrefillNextStep}
+                followUp={deriveWorkflowAttemptFollowUp(run, result, { canSend: canSendNextStep && Boolean(onSendNextStep) })}
+                onSendNextStep={onSendNextStep}
               />
             ))}
             {[...run.gateDecisions, ...(run.recoveryDecisions ?? [])]

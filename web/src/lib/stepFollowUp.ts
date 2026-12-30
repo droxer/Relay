@@ -8,7 +8,7 @@ export type StepFollowUpTone = "neutral" | "active" | "warning" | "error";
 export type StepFollowUp = {
   /** Sanitized follow-up suggestions owned by this step (0..3). */
   suggestions: string[];
-  /** Whether clicking a suggestion prefills the composer (and Adopt is allowed). */
+  /** Whether a suggestion can be sent directly (and Adopt is allowed). */
   interactive: boolean;
   /** Translation key describing the real next status or action for this step. */
   statusKey: string | null;
@@ -167,12 +167,12 @@ export function deriveRunFollowUp(
  *
  * Suggestions on open/gated/blocked/historical attempts are always read-only so
  * revision-bound workflow decisions remain the sole control path. Only the
- * final attempt of a completed workflow may prefill the composer when allowed.
+ * final attempt of a completed workflow may send a follow-up when allowed.
  */
 export function deriveWorkflowAttemptFollowUp(
   run: WorkflowRun,
   result: WorkflowAttemptResult,
-  { canPrefill = false }: { canPrefill?: boolean } = {},
+  { canSend = false }: { canSend?: boolean } = {},
 ): StepFollowUp | null {
   if (!isFinalWorkflowStep(run, result.workflowStepId)) return null;
   const suggestions = sanitizeNextSteps(result.nextSteps);
@@ -189,7 +189,7 @@ export function deriveWorkflowAttemptFollowUp(
   const interactive = suggestions.length > 0
     && run.status === "completed"
     && isLatestAttempt
-    && canPrefill;
+    && canSend;
 
   if (result.status === "question") {
     const waitingNow = (run.status === "awaiting_input" && isCurrentAssignment) || parallelState === "awaiting_input";

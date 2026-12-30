@@ -255,7 +255,7 @@ type MessageBlockProps = {
   mentionableAgentIds?: ReadonlySet<string>;
   retryDisabled?: boolean;
   stepFollowUp?: StepFollowUp | null;
-  onPrefillNextStep?: (step: string) => void;
+  onSendNextStep?: (step: string) => void | Promise<boolean>;
   nextStepAdoption?: NextStepAdoption;
   /** Name of the teammate this turn takes over from, when it is a handoff.
    * Until the first output lands the turn says so instead of "Working…". */
@@ -295,7 +295,7 @@ export const MessageBlock = memo(function MessageBlock({
   mentionableAgentIds,
   retryDisabled = false,
   stepFollowUp,
-  onPrefillNextStep,
+  onSendNextStep,
   nextStepAdoption,
   pickupFrom,
 }: MessageBlockProps) {
@@ -488,7 +488,7 @@ export const MessageBlock = memo(function MessageBlock({
               embedded
               steps={stepFollowUp.suggestions}
               readOnly={!stepFollowUp.interactive}
-              onSelect={stepFollowUp.interactive ? onPrefillNextStep : undefined}
+              onSelect={stepFollowUp.interactive ? onSendNextStep : undefined}
               adoption={stepFollowUp.interactive ? nextStepAdoption : undefined}
               statusNote={stepFollowUp.statusKey ? t(stepFollowUp.statusKey) : null}
               statusTone={stepFollowUp.tone}
