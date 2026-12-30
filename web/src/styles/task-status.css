@@ -152,8 +152,8 @@
 .task-status-icon {
   flex: none;
   display: block;
-  width: 14px;
-  height: 14px;
+  width: var(--icon-md);
+  height: var(--icon-md);
   color: var(--ink-3);
 }
 

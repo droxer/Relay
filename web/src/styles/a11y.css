@@ -149,15 +149,6 @@
     height: var(--touch-target);
   }
 
-  /* The thread row's one overflow glyph (it replaced the pencil and the
-     cross on touch) takes the full 44px square target so thumbs never miss. */
-  .conversation-more-btn {
-    width: var(--touch-target);
-    min-width: var(--touch-target);
-    height: var(--touch-target);
-    min-height: var(--touch-target);
-  }
-
   /* A row's tags are words in its meta line, and each one doubles as a
      filter toggle. At 44px a 20px chip became a grey block that pushed every
      task row on a phone to twice its height. The chip keeps its drawing and

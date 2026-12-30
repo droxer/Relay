@@ -434,7 +434,7 @@ it("moves the Discussions create action into the mobile top bar as the shared ba
   window.history.replaceState({}, "", "/projects/p?tab=discussions");
   const originalMatchMedia = window.matchMedia;
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query === PHONE_QUERY,
+    matches: query.includes(PHONE_QUERY),
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -485,8 +485,9 @@ it("moves the Discussions create action into the mobile top bar as the shared ba
 
     // Entering selection mode hides the topbar create action; cancelling restores it.
     expect(within(toolbar).queryByRole("button", { name: "project.discussions_select" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "thread.more_actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "project.discussions_select" }));
+    expect(screen.queryByRole("button", { name: "thread.more_actions" })).toBeNull();
+    fireEvent.contextMenu(document.querySelector(".discussion-row-main")!);
+    fireEvent.click(await screen.findByRole("button", { name: "project.discussions_select" }));
     expect(within(slot).queryByRole("button", { name: "project.discussions_new" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "backlog.clear_selection" }));
     expect(within(slot).getByRole("button", { name: "project.discussions_new" })).toBeTruthy();

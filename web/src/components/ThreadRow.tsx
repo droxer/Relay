@@ -6,6 +6,8 @@ import {
   NavMore,
   NavRoutine,
 } from "./icons";
+import { useLongPress } from "../hooks/useLongPress";
+import { ThreadActionSheet } from "./ThreadActionSheet";
 import { memo } from "react";
 import { ChatSource, chatProviderName } from "./ChatSource";
 import { useTranslation } from "react-i18next";
@@ -28,8 +30,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useMediaQuery } from "../hooks/useMediaQuery";
-import { OVERLAY_TAKEOVER_QUERY } from "../lib/breakpoints";
 
 export type { ThreadItem };
 
@@ -63,7 +63,6 @@ export const ThreadRow = memo(function ThreadRow({
   item, selected, runStartingInTranscript, onSelect, onRename, onClose, tone: suppliedTone, layout = "full", now,
 }: ThreadRowProps) {
   const { t, i18n } = useTranslation();
-  const compact = useMediaQuery(`${OVERLAY_TAKEOVER_QUERY}, (hover: none)`);
   const { session } = item;
   // A run inside its queue grace reads as running everywhere on the row, in
   // step with the rail group groupThreads put it in.
@@ -118,7 +117,9 @@ export const ThreadRow = memo(function ThreadRow({
   const source = chatProviderName(session.chatProvider, i18n.language);
   const rowLabel = [label, source, participantNames, projectLabel, originLabel, relatedLabel, relatedLabels, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
   const deleteEnabled = canDeleteThread(item);
-  const menuActions = onRename || onClose;
+  const menuActions = Boolean(onRename || onClose);
+  const press = useLongPress(menuActions);
+  const { compact } = press;
 
   // Live activity names the agent or the input it needs. Only linked work
   // keeps failure/cancellation labels after execution ends; standalone chats
@@ -197,6 +198,8 @@ export const ThreadRow = memo(function ThreadRow({
       <Button variant="ghost"
         className="conversation-row-inner"
         type="button"
+        ref={press.trigger}
+        {...press.handlers}
         aria-label={rowLabel}
         aria-current={selected ? "page" : undefined}
         onClick={() => onSelect(session.id)}
@@ -264,7 +267,17 @@ export const ThreadRow = memo(function ThreadRow({
           ) : null}
         </span>
       </Button>
-      {menuActions ? (
+      {press.open && (
+        <ThreadActionSheet
+          title={label}
+          trigger={press.trigger}
+          onOpenChange={press.setOpen}
+          onRename={onRename && (() => onRename(session))}
+          onDelete={onClose && handleClose}
+          deleteEnabled={deleteEnabled}
+        />
+      )}
+      {menuActions && !compact ? (
         <span className="conversation-row-actions">
           <DropdownMenu>
             <DropdownMenuTrigger

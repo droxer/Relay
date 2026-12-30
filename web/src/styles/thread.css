@@ -24,27 +24,6 @@
   }
 }
 
-@media (max-width: 820px), (hover: none), (pointer: coarse) {
-  .conversation-row-actions,
-  .conversation-row.nested .conversation-row-actions {
-    position: static;
-    flex: none;
-    align-self: start;
-    transform: none;
-    padding-inline-end: var(--sp-1);
-  }
-
-  .conversation-more-btn {
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
-    padding: 0;
-  }
-
-  #thread-panel .conversation-row-inner {
-    padding-inline-end: var(--sp-1);
-  }
-}
-
 .conversation-stamp {
   flex-shrink: 0;
   color: var(--ink-3);

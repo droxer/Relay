@@ -1,4 +1,25 @@
 import { expect, test } from "@playwright/test";
+import { mockApi } from "./taskListFixture";
+
+for (const theme of ["light", "dark"]) {
+  test(`priority menu distinguishes all three ranks in ${theme}`, async ({ page }) => {
+    await mockApi(page, {}, { theme });
+    await page.goto("/computers/node%3Afilters/tasks");
+    await page.locator('button:has(.priority-glyph[data-priority="high"])').first().click();
+    const menu = page.getByRole("menu");
+    await expect(menu.locator(".priority-glyph")).toHaveCount(3);
+    for (const [priority, filled] of [["low", 1], ["normal", 2], ["high", 3]] as const) {
+      const glyph = menu.locator(`[data-priority="${priority}"].priority-glyph`);
+      await expect(glyph).toHaveCSS("width", "16px");
+      const bars = await glyph.locator("i").evaluateAll(nodes => nodes.map(node => ({
+        height: node.offsetHeight,
+        color: getComputedStyle(node).backgroundColor,
+      })));
+      expect(bars.map(bar => bar.height)).toEqual([5, 8, 12]);
+      expect(bars.filter(bar => bar.color === bars[0].color)).toHaveLength(filled);
+    }
+  });
+}
 
 const computer = { id: "workspace", userId: "u", online: true, stale: false, status: "ready", agents: {}, activeRuns: [] };
 const tasksPath = "/computers/node%3Aworkspace/tasks";
