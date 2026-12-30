@@ -39,28 +39,32 @@
 }
 
 .agent-detail-page .workspace-header-mark {
-  width: var(--avatar-lg);
-  height: var(--avatar-lg);
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
 }
 
-/* Promote the agent record title to the page-title rung so the agent's name
-   clearly leads its profile tabs, properties, and embedded instructions. */
+/* Keep the agent record title aligned with the single-line header rung
+   matching Team and Project workspaces. */
 .agents-detail .page-header-title--record {
-  font: var(--type-page);
-  letter-spacing: var(--type-page-track);
+  font: var(--type-title-content);
+  letter-spacing: var(--type-title-content-track);
 }
 
-/* Stacked workspace header stays compact in the agents detail pane.
+/* Stacked workspace header stays compact.
    When tabs sit inside the header, drop bottom padding so the active tab's
    2px indicator rests flush on the header's bottom hairline instead of
    floating above it. */
 .workspace-page .page-header {
-  padding-block: var(--sp-4);
+  padding-block: var(--sp-1-5);
 }
 
 .workspace-page .page-header:has(.workspace-page-tabs) {
   padding-bottom: 0;
   border-bottom: var(--hairline-soft);
+}
+
+.workspace-page .page-header:has(.workspace-page-tabs) .workspace-page-tab {
+  min-height: var(--control-h-xs);
 }
 
 .workspace-page .page-header-subtitle {
@@ -70,7 +74,7 @@
 .workspace-page .page-header-toolbar {
   width: 100%;
   max-width: 100%;
-  margin-top: var(--sp-1);
+  margin-top: 0;
 }
 
 /* The runtime/computer/status chips that used to crowd this slot now live in

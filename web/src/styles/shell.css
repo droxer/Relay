@@ -22,7 +22,7 @@
 
 .page-header--stacked {
   align-items: flex-start;
-  padding-block: var(--sp-4);
+  padding-block: var(--sp-2);
 }
 
 /* A collection rail — the agents, teams, skills and threads rosters — heads
@@ -51,7 +51,7 @@
 
 .page-header-lead--stacked {
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-1);
 }
 
 .page-header-title-row {
@@ -246,7 +246,7 @@
     padding-inline: var(--sp-4);
   }
   .page-header--inline {
-    padding-block: var(--sp-3);
+    padding-block: var(--sp-2);
   }
 }
 

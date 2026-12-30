@@ -27,7 +27,7 @@ function indexStyles(file: string, owner: string | null) {
   // descendants below get their base appearance from shared text utilities.
   css.walkRules(rule => {
     for (const [, name] of rule.selector.matchAll(/(?:^|[\s,>+~])\.([a-zA-Z_][\w-]*)/g)) {
-      if ((name === "page-header-kicker" && rule.selector.startsWith(".project-workspace-page ")) ||
+      if ((name === "page-header-kicker" && (rule.selector.startsWith(".project-workspace-page ") || rule.selector.startsWith("#task-record-panel "))) ||
           (name === "tag-badge-text" && rule.selector.startsWith(".tag-manager-name ")) ||
           (name === "list-group-name" && rule.selector.startsWith(".issues-band ")) ||
           (name === "msg-speaker-slot" && rule.selector.startsWith(".direct-delegation"))) continue;
