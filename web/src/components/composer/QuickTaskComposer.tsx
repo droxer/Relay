@@ -237,7 +237,8 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       const el = descriptionRef.current;
       if (!el) return;
       el.style.height = "auto";
-      el.style.height = `${Math.min(Math.max(el.scrollHeight, 76), 240)}px`;
+      const minHeight = parseFloat(getComputedStyle(el).minHeight) || 44;
+      el.style.height = `${Math.min(Math.max(el.scrollHeight, minHeight), 240)}px`;
     }, [draft.description]);
 
     const effectiveProjectId = draftProject?.projectId ?? null;

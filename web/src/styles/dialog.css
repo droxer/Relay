@@ -35,7 +35,7 @@
   max-height: min(100%, 640px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--sp-6);
+  padding: var(--sp-5);
   background: var(--surface-3);
   border-radius: var(--r-3);
   box-shadow: var(--shadow-2);

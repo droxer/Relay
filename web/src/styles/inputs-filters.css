@@ -7,8 +7,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--sp-2);
-  min-height: var(--control-h);
-  padding: 0 var(--sp-2) 0 var(--sp-4);
+  min-height: var(--control-h-sm);
+  padding: 0 var(--sp-2) 0 var(--sp-3);
   /* A text field, so the text-field edge (--field-border, the 3:1 boundary
      floor) the Input primitive's `border-field` also draws. */
   border: var(--sp-hairline) solid var(--field-border);
@@ -17,6 +17,13 @@
   color: var(--ink-1);
   max-width: 480px;
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+@media (pointer: coarse) {
+  .relay-search,
+  .adm-search {
+    min-height: var(--touch-target);
+  }
 }
 
 .relay-search svg,

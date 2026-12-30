@@ -5,7 +5,7 @@
 
 .message-queue {
   min-width: 0;
-  padding: var(--sp-2) var(--sp-3) calc(var(--sp-2) + var(--stroke-w));
+  padding: var(--sp-1-5) var(--sp-2) calc(var(--sp-1-5) + var(--stroke-w));
   background: var(--surface-list);
   --rise-from: 0;
   animation: rise var(--t-fast) var(--ease) both;
@@ -159,7 +159,7 @@
 .message-queue-editor { padding-block: var(--sp-0-5); }
 .message-queue-editor-input {
   min-height: 0;
-  padding: var(--sp-2);
+  padding: var(--sp-1-5) var(--sp-2);
   border-color: var(--field-border);
   background: var(--surface-3);
   color: var(--ink-1);
