@@ -48,11 +48,11 @@ export function ProjectDiscussionsPanel({
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery(PHONE_QUERY);
+  const touch = useMediaQuery("(pointer: coarse), (hover: none)");
   const [search, setSearch] = useUrlSearchState("q", "", (value) => value ?? "", (value) => value);
   const query = useDebouncedValue(search.trim(), 250);
   const discussions = useProjectDiscussions(projectId, query);
   const pin = useProjectDiscussionPin(projectId);
-  const [selecting, setSelecting] = useState(false);
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
   const [deleting, setDeleting] = useState(false);
   const sessions = useMemo(() => mergeSessionSummaries([], discussions.sessions), [discussions.sessions]);
@@ -106,7 +106,9 @@ export function ProjectDiscussionsPanel({
   ];
   const showRecentHeading = sections.some(section => section.tone !== "idle" && section.items.length > 0);
   const selectableIds = sections.flatMap(section => section.items.filter(canDeleteThread).map(item => item.session.id));
-  const checked = pruneSelection(selection, selectableIds);
+  const writable = Boolean(onNewThread) && !archived;
+  const checked = pruneSelection(selection, writable ? selectableIds : []);
+  const selecting = checked.size > 0;
   const checkState = selectionCheckState(checked, selectableIds);
   const filtered = query.length > 0 || search.trim().length > 0;
   const empty = discussions.loaded && items.length === 0;
@@ -118,7 +120,6 @@ export function ProjectDiscussionsPanel({
       const accepted = new Set(await onDeleteDiscussions(ids));
       const remaining = ids.filter(id => !accepted.has(id));
       setSelection(new Set(remaining));
-      if (!remaining.length) setSelecting(false);
     } finally {
       setDeleting(false);
     }
@@ -232,7 +233,7 @@ export function ProjectDiscussionsPanel({
         <MobileTopbarActions>{phoneActions}</MobileTopbarActions>
       ) : null}
       {(!empty || filtered || selecting) && (
-        <div className="project-discussions-toolbar inline-cluster flex-wrap">
+        <div className="project-discussions-toolbar inline-cluster">
           <SearchInput
             className="list-filter-search"
             iconSize={ICON.sm}
@@ -245,37 +246,7 @@ export function ProjectDiscussionsPanel({
               setSearch(event.currentTarget.value);
             }}
           />
-          {(selectableIds.length > 0 || selecting) && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={deleting || pin.isPending}
-              onClick={() => {
-                setSelecting(!selecting);
-                setSelection(new Set());
-              }}
-            >
-              {t(selecting ? "dialog.cancel" : "project.discussions_select")}
-            </Button>
-          )}
           {!phone && !empty && !selecting && actions}
-        </div>
-      )}
-      {selecting && !empty && (
-        <div className="project-discussions-select-strip">
-          <label className="project-discussions-select-all">
-            <Checkbox
-              checked={checkState === "all"}
-              indeterminate={checkState === "some"}
-              disabled={deleting || !selectableIds.length}
-              onCheckedChange={() => setSelection(toggleAllSelected(checked, selectableIds))}
-            />
-            {t("project.discussions_select_all")}
-          </label>
-          <span className="meta-text tnum">
-            {t("project.discussions_selected", { count: checked.size })}
-          </span>
         </div>
       )}
       {discussions.isPending ? (
@@ -316,7 +287,9 @@ export function ProjectDiscussionsPanel({
                 onClose={onCloseThread}
                 onSetDiscussionPin={(id, pinned) => pin.mutate({ id, pinned })}
                 discussionPinPending={pin.isPending}
-                discussionSelection={selecting ? {
+                discussionSelection={writable && canDeleteThread(item) ? {
+                  selecting,
+                  menuOnly: phone || touch,
                   checked: checked.has(item.session.id),
                   disabled: deleting,
                   onToggle: () => setSelection(current => toggleSelected(current, item.session.id)),
@@ -343,6 +316,17 @@ export function ProjectDiscussionsPanel({
       {selecting && (
         <TaskSelectionBar
           count={checked.size}
+          actions={(
+            <label className="project-discussions-select-all">
+              <Checkbox
+                checked={checkState === "all"}
+                indeterminate={checkState === "some"}
+                disabled={deleting || !selectableIds.length}
+                onCheckedChange={() => setSelection(toggleAllSelected(checked, selectableIds))}
+              />
+              {t("project.discussions_select_all")}
+            </label>
+          )}
           deleting={deleting}
           onClear={() => setSelection(new Set())}
           onDelete={() => void deleteSelected()}

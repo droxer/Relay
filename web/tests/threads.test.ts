@@ -95,14 +95,14 @@ describe("runningAgentName", () => {
 });
 
 describe("web thread helpers", () => {
-  it("blocks deletion while the session or daemon still has a run in flight", () => {
-    assert.equal(canDeleteThread({ session: session({ status: "running" }) }), true);
+  it("blocks list deletion while the session or daemon still has a run in flight", () => {
+    assert.equal(canDeleteThread({ session: session({ status: "running" }) }), false);
     assert.equal(
       canDeleteThread({
         session: session({ status: "cancelled" }),
         runningAgent: "claude",
       }),
-      true,
+      false,
     );
     assert.equal(canDeleteThread({ session: session({ status: "cancelled" }) }), true);
   });

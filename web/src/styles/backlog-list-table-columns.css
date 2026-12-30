@@ -51,7 +51,7 @@
   font-variant-numeric: tabular-nums;
 }
 .task-col-assignee { width: 224px; min-width: 204px; }
-.task-col-actions { width: 176px; text-align: right; }
+.task-col-actions { text-align: right; }
 /* The title is the one flexible track. Under auto table layout a nowrap
    cell's min-content is the WHOLE title,
    so the table widened past its pane and the trailing columns slid out of

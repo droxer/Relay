@@ -79,7 +79,7 @@ test("a pending send stays in its Thread across selection and browser history", 
   await page.locator("textarea").fill("Only for billing");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(() => posted.length).toBe(1);
-  await page.getByRole("button", { name: /Other conversation/ }).click();
+  await page.getByRole("button", { name: /^Other conversation/ }).click();
   await expect(page).toHaveURL(/\/threads\/other$/);
   await expect(page.locator(".msg-user").filter({ hasText: "Only for billing" })).toHaveCount(0);
   await page.locator("textarea").fill("Keep this other draft");
@@ -96,7 +96,7 @@ test("a pending send stays in its Thread across selection and browser history", 
   await expect(page.locator("textarea")).toHaveValue("Keep this other draft");
   await expect(page).toHaveURL(/\/threads\/other$/);
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
-  await expect(page.getByRole("button", { name: /Other conversation/ })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /Billing migration/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Other conversation/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Billing migration/ })).toHaveCount(1);
   expect(posted).toHaveLength(1);
 });

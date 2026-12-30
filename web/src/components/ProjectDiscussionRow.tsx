@@ -47,14 +47,14 @@ type ProjectDiscussionRowProps = {
   onClose?: (sessionId: string, title?: string) => void;
   onSetDiscussionPin?: (sessionId: string, pinned: boolean) => void;
   discussionPinPending?: boolean;
-  discussionSelection?: { checked: boolean; disabled: boolean; onToggle: () => void };
+  discussionSelection?: { selecting: boolean; menuOnly: boolean; checked: boolean; disabled: boolean; onToggle: () => void };
 };
 
 const MAX_INLINE_REFS = 2;
 
 /** Wide-surface row for the Project Discussions tab: aligned status track,
  *  identity + context subline, participants track, tabular timestamp, and
- *  quick pin + overflow menu actions. */
+ *  overflow menu actions. */
 export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
   item,
   tone: suppliedTone,
@@ -156,24 +156,25 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
   const PinIcon = pinned ? ActionUnpin : ActionPin;
   const pinActionLabel = t(pinned ? "project.discussions_unpin" : "project.discussions_pin");
 
-  const leadMark = tone === "run"
-    ? <StateMark tone="live" />
-    : tone === "attn" || tone === "queued"
-      ? <StateMark tone="warn" />
-      : tone === "err"
-        ? <StateMark tone="bad" />
-        : pinned
-          ? <ActionPin size={ICON.sm} aria-hidden="true" />
+  const leadMark = pinned
+    ? <ActionPin size={ICON.sm} aria-hidden="true" />
+    : tone === "run"
+      ? <StateMark tone="live" />
+      : tone === "attn" || tone === "queued"
+        ? <StateMark tone="warn" />
+        : tone === "err"
+          ? <StateMark tone="bad" />
           : <NavThreads size={ICON.sm} aria-hidden="true" />;
 
   return (
     <li
       className="discussion-row rail-row list-virtual"
+      data-selecting={discussionSelection?.selecting || undefined}
       data-selected={discussionSelection?.checked ? "true" : "false"}
       data-tone={tone}
       data-pinned={pinned ? "true" : undefined}
     >
-      {discussionSelection && (
+      {discussionSelection && (!discussionSelection.menuOnly || discussionSelection.selecting) && (
         <span className="discussion-row-selection">
           {deleteEnabled && (
             <Checkbox
@@ -255,23 +256,8 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
         </span>
       </Button>
 
-      {discussionSelection ? null : (
+      {discussionSelection?.selecting ? null : (
         <span className="discussion-row-actions">
-          {onSetDiscussionPin ? (
-            <Button
-              variant="icon"
-              size="icon-xs"
-              className="discussion-pin-btn"
-              type="button"
-              data-pinned={pinned ? "true" : undefined}
-              tooltip={pinActionLabel}
-              aria-label={pinActionLabel}
-              disabled={discussionPinPending || !deleteEnabled}
-              onClick={() => onSetDiscussionPin(session.id, !pinned)}
-            >
-              <PinIcon size={ICON.xs} aria-hidden="true" />
-            </Button>
-          ) : null}
           {(onRename || onClose || onSetDiscussionPin) ? (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -288,9 +274,14 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
                 )}
               />
               <DropdownMenuContent align="end">
+                {discussionSelection?.menuOnly && (
+                  <DropdownMenuItem onClick={discussionSelection.onToggle}>
+                    {t("project.discussions_select")}
+                  </DropdownMenuItem>
+                )}
                 {onSetDiscussionPin ? (
                   <DropdownMenuItem
-                    disabled={discussionPinPending || !deleteEnabled}
+                    disabled={discussionPinPending || Boolean(session.deletionRequestedAt)}
                     onClick={() => onSetDiscussionPin(session.id, !pinned)}
                   >
                     <PinIcon size={ICON.sm} aria-hidden="true" />

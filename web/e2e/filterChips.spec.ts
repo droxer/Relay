@@ -64,8 +64,8 @@ test("the mobile task filter owns status without an extra toolbar", async ({ pag
   await mockApi(page);
   await page.goto("/computers/node%3Afilters/tasks");
   await expect(page.locator(".backlog-project-status")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add filter" })).toHaveText("Filter");
-  await expect(page.getByRole("button", { name: "Display", exact: true })).toHaveText("Display");
+  await expect(page.getByRole("button", { name: "Add filter" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: /^Display/ })).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Add filter" }).click();
   await page.getByRole("option", { name: /^Status/ }).click();
   await page.getByRole("option", { name: "Backlog", exact: true }).click();
@@ -198,3 +198,61 @@ for (const operation of ["move", "delete"] as const) {
     await expect(page.getByRole("checkbox", { name: "Select Third" })).toBeChecked();
   });
 }
+
+test("task controls stay on one row and Display exposes grouping and sorting", async ({ page }) => {
+  await mockApi(page);
+  for (const width of [1440, 1040, 821, 820, 480, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/computers/node%3Afilters/tasks?priority=high");
+    const bar = page.locator(".backlog-filter-bar");
+    await expect(bar.locator(".compact-filter").first()).toBeVisible();
+    const centers = await bar.evaluate(el => Array.from(el.querySelectorAll(
+      ".backlog-project-status, .backlog-filter-search-wrap, .compact-filter, .backlog-project-actions"
+    )).map(item => item.getBoundingClientRect()).filter(box => box.width).map(box => box.y + box.height / 2));
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
+    if (width <= 820) {
+      for (const control of await bar.locator(".compact-filter, .backlog-filter-search-wrap").all()) {
+        const box = await control.boundingBox();
+        expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+      }
+    }
+    const chip = await bar.locator('[role="toolbar"]').boundingBox();
+    expect(chip!.y).toBeGreaterThan(Math.max(...centers));
+    await page.goto("/tasks");
+    const display = page.locator(".backlog-display-trigger");
+    await expect(display).toBeVisible();
+    if (width > 820 && width <= 1040) {
+      await expect(page.locator(".issues-queue-actions")).toBeVisible();
+      await expect(page.locator(".sec-main > .page-header")).toHaveCount(0);
+    }
+    await display.click();
+    await expect(display).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".backlog-display-panel .issues-group-by")).toBeVisible();
+    await expect(page.locator(".backlog-display-panel .list-sort-menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(display).toBeFocused();
+  }
+});
+
+test("Display updates list grouping and board sort in dark high contrast", async ({ page }, testInfo) => {
+  await mockApi(page, {}, { theme: "dark" });
+  await page.emulateMedia({ contrast: "more" });
+  await page.setViewportSize({ width: 940, height: 900 });
+  await page.goto("/tasks");
+  const display = page.locator(".backlog-display-trigger");
+  await display.click();
+  await page.locator(".issues-group-by").click();
+  await page.getByRole("option", { name: "Status", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]group=status/);
+  await expect(display).toHaveAttribute("data-active", "true");
+  await page.keyboard.press("Escape");
+  await page.locator(".issues-queue-actions .view-toggle-btn").first().click();
+  await display.click();
+  await expect(page.locator(".issues-group-by")).toHaveCount(0);
+  await page.locator(".backlog-display-panel .list-sort-menu").click();
+  await page.getByRole("option", { name: "Priority ↑" }).click();
+  await expect(page).toHaveURL(/[?&]sort=priority/);
+  await expect(display).toHaveAccessibleName("Display (1 active)");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("display-dark-tablet.png") });
+});

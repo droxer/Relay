@@ -28,6 +28,7 @@ import { useLanePagination, usePagination } from "../hooks/usePagination";
 import { useClientMounted } from "../hooks/useClientMounted";
 import { useKeyChange } from "../hooks/useKeyChange";
 import { useListSort } from "../hooks/useListSort";
+import { TABLET_SIDENAV_QUERY } from "../lib/breakpoints";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { PHONE_QUERY } from "./MobileTopbarSlot";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,7 @@ function IssuesPageView({
      opens the record, where every property is a full-size control. Inline
      chips there were 28px targets crowded onto one meta line. */
   const phone = useMediaQuery(PHONE_QUERY);
+  const tablet = useMediaQuery(TABLET_SIDENAV_QUERY) && !phone;
   const { agents: logicalAgents } = useUserAgents(currentUser.userId);
   const { teams } = useTeams(currentUser.userId);
 
@@ -355,6 +357,31 @@ function IssuesPageView({
     value: projectFilter ?? "",
     onChange: (id: string) => { setProjectFilter(id || null); setPage(1); },
   };
+  const sortOptions = [
+    { key: "title", label: t("issues.col_issue") },
+    /* On the board the lanes already are the status order. */
+    ...(board ? [] : [{ key: "status" as const, label: t("backlog.status") }]),
+    { key: "project", label: t("issues.col_project") },
+    { key: "priority", label: t("backlog.priority") },
+    { key: "assignee", label: t("backlog.assignee") },
+    { key: "due", label: t("backlog.due") },
+    { key: "updated", label: t("issues.col_updated"), defaultDirection: "desc" },
+  ] as const;
+  const sortLabel = sort
+    ? t(sort.direction === "asc" ? "list.sort_option_ascending" : "list.sort_option_descending", {
+        column: sortOptions.find(option => option.key === sort.key)?.label ?? t("backlog.status"),
+      })
+    : t("list.sort_none");
+  const headerActions = (
+    <TaskBoardHeaderActions
+      leading={<BacklogViewToggle view={view} onChange={changeView} />}
+      refreshLabel={t("nav.refresh")}
+      createLabel={t("issues.new_issue")}
+      isRefreshing={isRefreshing}
+      onRefresh={onRefresh ? () => void onRefresh() : undefined}
+      onCreate={openCreate}
+    />
+  );
   const creatable = queue === "open" || queue === "untriaged";
 
   return (
@@ -364,26 +391,20 @@ function IssuesPageView({
           <PageHeader title={t("issues.title")} titleAs="h1"
             count={!countsKnown ? undefined : t("issues.sub", { count: response?.issueCount ?? issues.length })} titleVariant="title" />
           <IssueQueueNav value={queue} counts={counts} onChange={(next) => { setQueue(next); setPage(1); }} />
+          {tablet && <div className="issues-queue-actions inline-cluster">{headerActions}</div>}
         </SectionRailPanel>
         <div className="sec-main" ref={listRef}>
           {!board && !waitingForSearch && refreshList
             ? <PullToRefresh target={listRef} onRefresh={refreshList} /> : null}
-          <PageHeader
-            title={t(`issues.queues.${queue}`)}
-            titleAs="h2"
-            titleVariant="title"
-            topbarActions
-            actions={(
-              <TaskBoardHeaderActions
-                leading={<BacklogViewToggle view={view} onChange={changeView} />}
-                refreshLabel={t("nav.refresh")}
-                createLabel={t("issues.new_issue")}
-                isRefreshing={isRefreshing}
-                onRefresh={onRefresh ? () => void onRefresh() : undefined}
-                onCreate={openCreate}
-              />
-            )}
-          />
+          {!tablet && (
+            <PageHeader
+              title={t(`issues.queues.${queue}`)}
+              titleAs="h2"
+              titleVariant="title"
+              topbarActions
+              actions={headerActions}
+            />
+          )}
           {projectNotice}
           {loadFailed ? (
             <div className="task-project-notice" role="alert">
@@ -398,6 +419,11 @@ function IssuesPageView({
             teams={teams}
             tags={tagOptions}
             onChange={(next) => { setFilters(next); setPage(1); }}
+            display={{
+              active: Number(!board && groupBy !== DEFAULT_ISSUE_GROUPING) + Number(Boolean(sort)),
+              sort: sortLabel,
+              group: board ? undefined : t("issues.group_by_value", { value: t(`issues.groupings.${groupBy}`) }),
+            }}
             sortMenu={(
               <>
                 {board ? null : <Select value={groupBy} onValueChange={(value) => { if (value) setGroupBy(parseIssueGroupBy(value)); }}>
@@ -411,16 +437,7 @@ function IssuesPageView({
                   </SelectContent>
                 </Select>}
                 <SortMenu
-                  options={[
-                    { key: "title", label: t("issues.col_issue") },
-                    /* On the board the lanes already are the status order. */
-                    ...(board ? [] : [{ key: "status" as const, label: t("backlog.status") }]),
-                    { key: "project", label: t("issues.col_project") },
-                    { key: "priority", label: t("backlog.priority") },
-                    { key: "assignee", label: t("backlog.assignee") },
-                    { key: "due", label: t("backlog.due") },
-                    { key: "updated", label: t("issues.col_updated"), defaultDirection: "desc" },
-                  ]}
+                  options={sortOptions}
                   sort={sort}
                   onSortChange={setSort}
                   label={t("backlog.sort_label")}

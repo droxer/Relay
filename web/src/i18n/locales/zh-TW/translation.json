@@ -407,7 +407,7 @@
     "discussions_unpin": "取消置頂",
     "discussions_pin_failed": "無法置頂討論，請再試一次。",
     "discussions_unpin_failed": "無法取消置頂，請再試一次。",
-    "discussions_select": "選取",
+    "discussions_select": "批次選取",
     "discussions_select_all": "選取所有可見的討論",
     "discussions_select_row": "選取「{{name}}」",
     "discussions_selected_other": "已選取 {{count}} 則討論",
@@ -624,6 +624,8 @@
     "kind_filter_chats": "會話",
     "kind_filter_empty_tasks": "還沒有任務或自動化執行。",
     "kind_filter_empty_chats": "還沒有會話。",
+    "filter_count": "篩選（已啟用 {{count}} 項）",
+    "remove_filter": "移除「{{name}}」篩選",
     "kind_filter_clear": "顯示所有活動",
     "project_kind_filter_empty_tasks": "該專案還沒有任務或自動化執行。",
     "project_kind_filter_empty_chats": "該專案還沒有會話。",
@@ -3767,6 +3769,7 @@
     "loading": "正在載入…"
   },
   "filters": {
+    "display_count": "顯示（已啟用 {{count}} 項）",
     "clear_search": "清除搜尋",
     "add_filter": "新增篩選",
     "filter": "篩選",

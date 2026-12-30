@@ -1,7 +1,6 @@
 import "../styles/features/thread.css";
 import {
   ActionEdit,
-  ActionRemove,
   AdminDelete,
   ICON,
   NavMore,
@@ -119,7 +118,7 @@ export const ThreadRow = memo(function ThreadRow({
   const source = chatProviderName(session.chatProvider, i18n.language);
   const rowLabel = [label, source, participantNames, projectLabel, originLabel, relatedLabel, relatedLabels, offlineLabel, stateLabel, stamp].filter(Boolean).join(" · ");
   const deleteEnabled = canDeleteThread(item);
-  const menuActions = compact && (onRename || onClose);
+  const menuActions = onRename || onClose;
 
   // Live activity names the agent or the input it needs. Only linked work
   // keeps failure/cancellation labels after execution ends; standalone chats
@@ -296,34 +295,7 @@ export const ThreadRow = memo(function ThreadRow({
             </DropdownMenuContent>
           </DropdownMenu>
         </span>
-      ) : (
-        <span className="conversation-row-actions">
-          {onRename ? (
-            <Button variant="icon"
-              size="icon-xs"
-              className="conversation-rename-btn"
-              type="button"
-              tooltip={t("thread.rename")}
-              onClick={() => onRename(session)}
-            >
-              <ActionEdit size={ICON.xs} />
-            </Button>
-          ) : null}
-          {onClose ? (
-            <Button variant="icon"
-              size="icon-xs"
-              danger
-              className="conversation-remove-btn"
-              type="button"
-              tooltip={deleteEnabled ? t("thread.delete") : t("thread.delete_blocked")}
-              disabled={!deleteEnabled}
-              onClick={handleClose}
-            >
-              <ActionRemove size={ICON.xs} />
-            </Button>
-          ) : null}
-        </span>
-      )}
+      ) : null}
     </li>
   );
 });

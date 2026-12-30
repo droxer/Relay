@@ -49,7 +49,7 @@ test("slow task reads show progress and a keyboard retry restores the queue", as
   await page.goto("/issues");
   const queue = page.locator(".issues-page");
   await expect(queue.locator(".list-skeleton")).toContainText("Loading tasks");
-  const filters = queue.locator(".backlog-filter-chips");
+  const filters = queue.locator(".backlog-filter-bar");
   const top = (await filters.boundingBox())!.y;
   release();
   const retry = queue.getByRole("button", { name: "Try again" });

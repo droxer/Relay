@@ -282,6 +282,17 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
     inlineEdits?.changeStatus(task, status);
   }
 
+  const sortOptions = [
+    { key: "title", label: t("backlog.col_task") },
+    { key: "priority", label: t("backlog.priority") },
+    { key: "assignee", label: t("backlog.assignee") },
+    { key: "due", label: t("backlog.due") },
+  ] as const;
+  const sortLabel = sort
+    ? t(sort.direction === "asc" ? "list.sort_option_ascending" : "list.sort_option_descending", {
+        column: sortOptions.find(option => option.key === sort.key)?.label ?? t("backlog.status"),
+      })
+    : t("list.sort_none");
   const headerActions = (
     <TaskBoardHeaderActions
       topbar
@@ -294,13 +305,15 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
     />
   );
 
-  /* The board view has no status strip (the lanes are the statuses), so its
-     toolbar band held nothing but the view toggle and the plus. Those ride the
-     filter toolbar instead whenever it is showing — one band, not two. */
   // Keep filter controls mounted while changing a server-side filter or page.
   const showFilters = taskCount > 0 || (providedTasks === undefined && (loading || loadFailed));
   const statusInFilterBar = phone && view === "list";
-  const actionsInFilterBar = (view === "board" || statusInFilterBar) && showFilters;
+  const statusNav = view === "list" && !phone ? (
+    <div className="backlog-project-status">
+      <TaskStatusNav value={filters.status} counts={providedTasks !== undefined || response ? sectionCounts : undefined}
+        onChange={(status) => { setFilters({ ...filters, status }); setPage(1); }} />
+    </div>
+  ) : null;
 
   return (
     <TagFilterContext value={tagFilters.list}>
@@ -314,23 +327,10 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
         <div className="backlog-project-main" ref={listRef}>
           {view === "list" && !waitingForSearch && refreshList
             ? <PullToRefresh target={listRef} onRefresh={refreshList} /> : null}
-          {/* The header is controls only: the metrics live on the project's
-              Dashboard tab, and on the board the lanes already name each status. */}
-          {actionsInFilterBar ? null : (
-            <div className="backlog-project-toolbar">
-              {view === "list" && !statusInFilterBar ? (
-                <div className="backlog-project-status">
-                  <TaskStatusNav value={filters.status} counts={providedTasks !== undefined || response ? sectionCounts : undefined}
-                    onChange={(status) => { setFilters({ ...filters, status }); setPage(1); }} />
-                </div>
-              ) : null}
-              <div className="backlog-project-actions">{headerActions}</div>
-            </div>
-          )}
-
-        {showFilters ? (
-          <>
+          {showFilters ? (
             <BacklogFiltersBar
+              leading={statusNav}
+              display={phone || view === "board" ? { active: Number(Boolean(sort)), sort: sortLabel } : undefined}
               filters={filters}
               showSource={false}
               includeStatus={statusInFilterBar}
@@ -339,23 +339,22 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
               tags={tagOptions}
               onChange={(next) => { setFilters(next); setPage(1); }}
               sortMenu={
-                  <SortMenu
-                    /* Status belongs to the section navigation. */
-                    options={[
-                      { key: "title", label: t("backlog.col_task") },
-                      { key: "priority", label: t("backlog.priority") },
-                      { key: "assignee", label: t("backlog.assignee") },
-                      { key: "due", label: t("backlog.due") },
-                    ]}
-                    sort={sort}
-                    onSortChange={setSort}
-                    label={t("backlog.sort_label")}
-                  />
+                <SortMenu
+                  /* Status belongs to the section navigation. */
+                  options={sortOptions}
+                  sort={sort}
+                  onSortChange={setSort}
+                  label={t("backlog.sort_label")}
+                />
               }
-              actions={actionsInFilterBar ? <div className="backlog-project-actions">{headerActions}</div> : null}
+              actions={<div className="backlog-project-actions">{headerActions}</div>}
             />
-          </>
-        ) : null}
+          ) : (
+            <div className="backlog-project-toolbar">
+              {statusNav}
+              <div className="backlog-project-actions">{headerActions}</div>
+            </div>
+          )}
 
         {loadFailed && !response ? (
           <div className="task-project-notice" role="alert">

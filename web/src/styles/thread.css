@@ -7,97 +7,43 @@
   transform: translateY(-50%);
 }
 
-/* GEOMETRY + the hover-reveal only. Paint comes from the `icon` variant both
-   buttons now carry (--ink-3 at rest, --ink-1 + a --control-fill-hover wash on
-   hover), with `danger` on the remove action supplying --err ink plus the
-   --err hairline that keeps the destructive signal alive in forced-colors mode
-   — where a hue-only hover, which is what this block used to declare, leaves
-   delete looking exactly like rename.
-
-   `color` in particular must NOT be set here: an unconditional colour in
-   `@layer relay` outranks the variant's :hover utility by layer order, so it
-   would pin the icon to its resting ink and no hover colour would ever land. */
-.conversation-rename-btn,
-.conversation-remove-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-h-2xs);
-  height: var(--control-h-2xs);
-  padding: 0;
-  border-radius: var(--r-2);
-  cursor: pointer;
-  touch-action: manipulation;
-  opacity: 0;
-  font-size: var(--fs-2);
-  line-height: var(--leading-none);
-}
-
-.conversation-row:hover .conversation-rename-btn,
-.conversation-row:hover .conversation-remove-btn,
-.conversation-row:focus-within .conversation-rename-btn,
-.conversation-row:focus-within .conversation-remove-btn,
-.conversation-rename-btn:focus-visible,
-.conversation-remove-btn:focus-visible {
-  opacity: 1;
-}
-
-.conversation-stamp {
-  transition: opacity var(--t-fast) var(--ease);
-}
-
-@media (width > 820px) and (hover: hover) {
-  /* The time and the revealed row actions share the end of the title line.
-     Reserve room for both actions even when the timestamp is short or absent. */
+@media (width > 820px) and (hover: hover) and (pointer: fine) {
   #thread-panel .conversation-topline {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(calc(2 * var(--control-h-2xs) + var(--sp-0-5)), max-content);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  #thread-panel .conversation-stamp {
-    justify-self: end;
+  .conversation-row:not(:hover, :focus-within, :has([aria-expanded="true"])) .conversation-more-btn {
+    clip-path: inset(50%);
+    pointer-events: none;
   }
 
-  .conversation-row:hover .conversation-stamp,
-  .conversation-row:focus-within .conversation-stamp {
-    opacity: 0;
+  .conversation-row:has(.conversation-more-btn):is(:hover, :focus-within, :has([aria-expanded="true"])) .conversation-stamp {
+    visibility: hidden;
+    min-width: var(--control-h-2xs);
   }
 }
 
-/* The row menu has its own slot on narrow layouts and devices without hover. */
-@media (max-width: 820px), (hover: none) {
-  .conversation-rename-btn,
-  .conversation-remove-btn {
-    opacity: 1;
-  }
-
+@media (max-width: 820px), (hover: none), (pointer: coarse) {
   .conversation-row-actions,
   .conversation-row.nested .conversation-row-actions {
     position: static;
     flex: none;
-    align-self: center;
+    align-self: start;
     transform: none;
     padding-inline-end: var(--sp-1);
   }
 
-  /* The one overflow glyph that holds rename and delete on touch
-     (ThreadRow). Sized by a11y.css with the other touch exceptions; here
-     only quiet ink, so the title and state stay the loudest things on it. */
   .conversation-more-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
     padding: 0;
-    color: var(--ink-3);
   }
-}
 
-@media (width > 820px) and (hover: none) {
-  /* The adjacent touch menu already has inset space around its icon. */
   #thread-panel .conversation-row-inner {
     padding-inline-end: var(--sp-1);
   }
 }
-
-/* Coarse-pointer sizing is owned by a11y.css, which pins these buttons to
-   the documented 32px WCAG 2.5.8 tier — and loads last, so it wins. */
 
 .conversation-stamp {
   flex-shrink: 0;
@@ -123,4 +69,25 @@
 
 .conversation-group-count {
   color: var(--ink-4);
+}
+
+.thread-filter-panel [data-slot="select-value"] {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-kind-filter-item {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-h-xs);
+  border-radius: var(--r-1);
+  color: var(--ink-3);
+  font: var(--type-label);
+}
+
+.thread-kind-filter-item:hover {
+  color: var(--ink-1);
 }

@@ -181,6 +181,29 @@ it("pins and unpins a discussion from its row menu", async () => {
   expect(writes).toEqual([true, false]);
 });
 
+it("keeps running discussions out of selection and explains disabled deletion", async () => {
+  window.history.replaceState({}, "", "/projects/p?tab=discussions");
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
+    sessions: [{ ...discussion("live", "Running discussion"), status: "running" }],
+  }));
+  renderPage(project());
+  fireEvent.click(await screen.findByRole("button", { name: "thread.more_actions" }));
+  const blocked = await screen.findByRole("menuitem", { name: "thread.delete_blocked" });
+  expect(blocked.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.queryByRole("checkbox", { name: "project.discussions_select_row" })).toBeNull();
+});
+
+it("hides creation and selection for a read-only project", async () => {
+  window.history.replaceState({}, "", "/projects/p?tab=discussions");
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
+    sessions: [discussion("old", "Archived discussion")],
+  }));
+  renderPage(project({ archivedAt: "2026-09-01" }));
+  expect(await screen.findByRole("button", { name: /Archived discussion/ })).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "project.discussions_select_row" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "project.discussions_new" })).toBeNull();
+});
+
 it("selects only deletable discussions and keeps failed rows selected for retry", async () => {
   window.history.replaceState({}, "", "/projects/p?tab=discussions");
   const pending = { ...discussion("pending", "Pending deletion"), deletionRequestedAt: "2026-09-02T00:00:00Z" };
@@ -189,7 +212,7 @@ it("selects only deletable discussions and keeps failed rows selected for retry"
   }));
   const actions = renderPage(project());
   actions.onDeleteDiscussions.mockResolvedValueOnce(["first"]);
-  fireEvent.click(await screen.findByRole("button", { name: "project.discussions_select" }));
+  fireEvent.click((await screen.findAllByRole("checkbox", { name: "project.discussions_select_row" }))[0]);
   fireEvent.click(screen.getByRole("checkbox", { name: "project.discussions_select_all" }));
   const rows = screen.getAllByRole("checkbox", { name: "project.discussions_select_row" });
   expect(rows).toHaveLength(2);
@@ -461,9 +484,11 @@ it("moves the Discussions create action into the mobile top bar as the shared ba
     expect(onNewThread).toHaveBeenCalledWith("p");
 
     // Entering selection mode hides the topbar create action; cancelling restores it.
-    fireEvent.click(within(toolbar).getByRole("button", { name: "project.discussions_select" }));
+    expect(within(toolbar).queryByRole("button", { name: "project.discussions_select" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "thread.more_actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "project.discussions_select" }));
     expect(within(slot).queryByRole("button", { name: "project.discussions_new" })).toBeNull();
-    fireEvent.click(within(toolbar).getByRole("button", { name: "dialog.cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "backlog.clear_selection" }));
     expect(within(slot).getByRole("button", { name: "project.discussions_new" })).toBeTruthy();
 
     // With a lead, the topbar plus folds New discussion and lead topics into one menu.
@@ -607,7 +632,7 @@ it("displays participant agents for each discussion in the project discussion li
   expect(groupRow.querySelector(".avatar-stack-more")?.getAttribute("title")).toBe("Margaret");
 });
 
-it("shows discussion context, quick pin toggle, and solo participant name on wide rows", async () => {
+it("shows discussion context, pin menu, and solo participant name on wide rows", async () => {
   window.history.replaceState({}, "", "/projects/p?tab=discussions");
   const lead = { id: "lead", displayName: "Atlas" } as unknown as UserAgent;
   let pinned = false;
@@ -663,9 +688,10 @@ it("shows discussion context, quick pin toggle, and solo participant name on wid
   expect(within(row).getByText("task_review.artifact_count")).toBeTruthy();
   expect(within(row).getByText("Atlas")).toBeTruthy();
 
-  fireEvent.click(within(row).getByRole("button", { name: "project.discussions_pin" }));
+  fireEvent.click(within(row).getByRole("button", { name: "thread.more_actions" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "project.discussions_pin" }));
   const pins = await screen.findByRole("list", { name: "project.discussions_pinned" });
-  expect(within(pins).getByRole("button", { name: "project.discussions_unpin" })).toBeTruthy();
+  expect(pins.querySelector('[data-pinned="true"]')).toBeTruthy();
 });
 
 it("offers Project Bot starter topics in an empty Discussions tab", async () => {

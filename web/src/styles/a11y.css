@@ -129,11 +129,6 @@
     padding-inline: var(--sp-3);
   }
 
-  /* Hover-revealed row actions have no hover on touch: they would stay
-     invisible while still occupying layout and absorbing taps. Pin them
-     visible. */
-  .conversation-rename-btn,
-  .conversation-remove-btn,
   .md-fence-copy {
     opacity: 1;
   }
@@ -144,19 +139,7 @@
      is the stricter target this app holds itself to elsewhere. Adding to this
      list means writing down why the floor does not apply — "it looked too big"
      is not a reason, and neither is "the layout broke": a layout that cannot
-     hold a 44px control on touch is the thing to fix.
-
-     These are inline glyph buttons that share a line with running text. A
-     44px box around a control that sits inside a sentence does not enlarge a
-     target so much as bend the text it lives in — the row actions would set
-     the conversation row's height from a decoration. */
-  .conversation-rename-btn,
-  .conversation-remove-btn {
-    min-width: var(--control-h-xs);
-    min-height: var(--control-h-xs);
-    width: var(--control-h-xs);
-    height: var(--control-h-xs);
-  }
+     hold a 44px control on touch is the thing to fix. */
 
   /* The code-fence copy button sits in the fence header bar with room to
      spare, so on touch it takes the full 44px square target. */

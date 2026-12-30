@@ -43,7 +43,7 @@ for (const mobile of [false, true]) {
     expect(boardReads).toEqual(["node:workspace"]);
     await expect(panel.getByText("Project-only work")).toHaveCount(0);
     await expect(panel.getByText("Another Computer work")).toHaveCount(0);
-    await panel.getByRole("button", { name: "Add filter", exact: true }).click();
+    await panel.getByRole("button", { name: /^Add filter/ }).click();
     await page.getByRole("option", { name: /^Priority/ }).click();
     await page.getByRole("option", { name: "High", exact: true }).click();
     await expect(rows.getByRole("link", { name: "Answer customers", exact: true })).toHaveCount(0);
