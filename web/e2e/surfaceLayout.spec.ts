@@ -2638,6 +2638,8 @@ for (const width of [320, 390]) {
   test(`the Project Bot line keeps the name and its discuss controls inside a ${width}px phone`, async ({ browser }) => {
     const page = await openPage(browser, "/projects/launch", true, undefined, undefined, { agent: leadAgent, agents: [leadAgent], projects: [leadProject], tasks: [], sessions: [] });
     await page.setViewportSize({ width, height: 844 });
+    const actions = page.locator(".project-workspace-page > .page-header > .page-header-actions");
+    await expect(actions).toHaveCSS("display", "none");
     const line = page.getByRole("group", { name: "Project Bot", exact: true });
     await expect(line.getByRole("button", { name: "Discuss", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
@@ -3287,4 +3289,35 @@ test("task prerequisites keep section divider and stack Add prerequisite below N
     await page.screenshot({ path: testInfo.outputPath(`task-prerequisites-${touch ? "phone-light" : "desktop-dark"}.png`) });
     await page.context().close();
   }
+});
+
+test("phone Skill detail keeps authorization beside its title and the slug in the body", async ({ browser }) => {
+  const page = await openPage(browser, "/skills/layout-skill", true, skillsList, undefined, collectionFixtures);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const bar = page.locator(".mobile-topbar");
+  await expect(bar.getByRole("heading", { name: collectionSkill.displayName })).toBeVisible();
+  await expect(page.locator(".skill-detail > .page-header")).toBeHidden();
+  await expect(page.locator(".skill-detail-body > .skill-code")).toHaveText(collectionSkill.slug);
+  const authorize = bar.getByRole("button", { name: "Authorize agents" });
+  await authorize.tap();
+  await expect(page.getByRole("dialog", { name: collectionSkill.displayName }).getByRole("checkbox", { name: "All current and future agents" })).toBeVisible();
+  await page.context().close();
+});
+
+test("a long Computer name leaves the active phone tab visible in one row", async ({ browser }) => {
+  const page = await openPage(browser, "/computers/node%3Alayout/tasks", true, undefined, undefined, {
+    nodes: [{ ...computer, displayName: "Release engineering · 构建服务器" }],
+  });
+  const nav = page.locator(".computer-workspace-nav");
+  await expect(nav.locator("[aria-current=page]")).toBeInViewport({ ratio: 1 });
+  for (const width of [320, 375, 390, 820]) {
+    await page.setViewportSize({ width, height: width === 820 ? 390 : 844 });
+    await expect(nav.locator("[aria-current=page]")).toBeInViewport({ ratio: 1 });
+    const box = await nav.boundingBox();
+    expect(box!.height).toBeLessThanOrEqual(45);
+    for (const link of await nav.getByRole("link").all()) {
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await page.context().close();
 });

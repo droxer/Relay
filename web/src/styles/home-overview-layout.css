@@ -61,6 +61,40 @@
   letter-spacing: var(--type-body-track);
 }
 
+@media (max-width: 820px) {
+  .home-canvas > .page-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--sp-2);
+    margin-bottom: var(--sp-2);
+  }
+
+  .home-canvas > .page-header .page-header-lead {
+    display: contents;
+  }
+
+  .home-canvas > .page-header .page-header-title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .home-canvas > .page-header .page-header-actions {
+    grid-area: 1 / 2;
+    padding-top: 0;
+  }
+
+  .home-canvas > .page-header .page-header-subtitle {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .home-brief {
+    gap: 0 var(--sp-2);
+    font: var(--type-body-sm);
+  }
+}
+
 .home-brief-date {
   color: var(--ink-2);
 }

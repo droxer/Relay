@@ -63,8 +63,6 @@
      whenever more tabs sit behind an edge. Opted into via `stripKey` on
      TabsList so route-specific tab classes never leak into shared CSS. */
   [data-slot="tabs-list"][data-strip] {
-    --strip-fade-start: 0px;
-    --strip-fade-end: 0px;
     flex: none;
     width: 100%;
     min-height: fit-content;
@@ -72,6 +70,16 @@
     overflow-y: hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
+  }
+
+  [data-slot="tabs-list"][data-strip]::-webkit-scrollbar { display: none; }
+  [data-slot="tabs-list"][data-strip] > [data-slot="tabs-trigger"] { flex: none; }
+}
+
+@media (max-width: 820px) {
+  :is([data-slot="tabs-list"][data-strip], .computer-workspace-tabs) {
+    --strip-fade-start: 0px;
+    --strip-fade-end: 0px;
     /* Scroll-edge overflow fade mask, not a surface gradient. */
     mask-image: linear-gradient( /* taste-skill-ignore */
       to right,
@@ -82,10 +90,8 @@
     );
   }
 
-  [data-slot="tabs-list"][data-strip][data-more-start] { --strip-fade-start: var(--sp-8); }
-  [data-slot="tabs-list"][data-strip][data-more-end] { --strip-fade-end: var(--sp-8); }
-  [data-slot="tabs-list"][data-strip]::-webkit-scrollbar { display: none; }
-  [data-slot="tabs-list"][data-strip] > [data-slot="tabs-trigger"] { flex: none; }
+  :is([data-slot="tabs-list"][data-strip], .computer-workspace-tabs)[data-more-start] { --strip-fade-start: var(--sp-8); }
+  :is([data-slot="tabs-list"][data-strip], .computer-workspace-tabs)[data-more-end] { --strip-fade-end: var(--sp-8); }
 }
 
 /* The one tab-count treatment: caption size, quiet ink, one step up on the

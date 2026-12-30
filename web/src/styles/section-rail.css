@@ -264,6 +264,10 @@
 }
 
 @media (max-width: 820px) {
+  .sec-rail { border-bottom: var(--hairline-soft); }
+  .sec-nav { padding: var(--sp-1) var(--page-gutter); }
+  .sec-section-body { padding-top: var(--sp-3); }
+
   /* The mobile topbar names the route and the strip above names the section,
      so a header left holding nothing but a title is a dead band here. One
      rule for every consumer: personal settings used to hide it and the
@@ -276,7 +280,7 @@
 }
 
 @media (max-width: 640px) {
-  .sec-section-body { padding: var(--sp-4); }
+  .sec-section-body { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 }
 
 /* ── Tabs variant — the same sections as a horizontal strip ─────────────

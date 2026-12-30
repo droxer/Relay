@@ -48,6 +48,10 @@
     white-space: nowrap;
   }
 
+  .project-workspace-page .page-header-actions:has(> .project-mobile-back:only-child) {
+    display: none;
+  }
+
   .project-workspace-page .page-header-actions {
     width: 100%;
     flex-wrap: nowrap;

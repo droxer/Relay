@@ -983,19 +983,24 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
             <PageHeader
               title={skill.displayName}
               topbarTitle={skill.displayName}
-              /* The slug rides beside the name rather than under it: a third
-                 line made this the one header in the surface that could not
-                 sit on the shared header step (section-rail.css). */
-              count={<span className="skill-code">{skill.slug}</span>}
+              topbarActions
+              count={phone ? null : <span className="skill-code">{skill.slug}</span>}
               titleVariant="record"
               titleAs="h2"
               actions={
-                <Button type="button" variant="outline" onClick={() => setSharingSkillId(skill.id)}>
-                  {t("skills.authorize_agents")}
+                <Button
+                  type="button"
+                  variant={phone ? "ghost" : "outline"}
+                  className={phone ? "page-header-icon-action" : undefined}
+                  tooltip={phone ? t("skills.authorize_agents") : undefined}
+                  onClick={() => setSharingSkillId(skill.id)}
+                >
+                  {phone ? <AdminBatchInvite size={ICON.md} aria-hidden="true" /> : t("skills.authorize_agents")}
                 </Button>
               }
             />
             <div className="skill-detail-body">
+              {phone ? <div className="skill-code">{skill.slug}</div> : null}
               {skillDetailContent}
             </div>
           </>

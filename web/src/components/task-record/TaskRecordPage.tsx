@@ -11,6 +11,7 @@ import { recordHrefForLocation } from "../../lib/workspaceScope";
 import { projectReadOnly } from "../../lib/projectPage";
 import { navigateRecordBack, recordBackHref } from "../../lib/recordBack";
 import type { CurrentUser, RelayTaskListItem } from "../../types";
+import { MobileTopbarBack } from "../MobileTopbarSlot";
 import { PageHeader } from "../PageHeader";
 import type { RecordFact } from "../workspace/RecordBand";
 import { RecordLayout } from "../workspace/RecordLayout";
@@ -219,6 +220,11 @@ export function TaskRecordPage({
   const backLabel = parentRoutine ? parentRoutine.title : t(variant === "routine" ? "nav.routine" : "nav.backlog");
 
   const drawer = presentation === "drawer";
+  const title = drawer ? undefined : recordTitle(task, parentRoutine, i18n.language, t);
+  function goBack() {
+    if (parentRoutine) onOpenRun(parentRoutine.id);
+    else navigateRecordBack(listPath);
+  }
   const tabsList = (
     <TabsList className="workspace-page-tabs" stripKey={tab} aria-label={t("record.sections")}>
       {tabs.map((item) => (
@@ -272,23 +278,22 @@ export function TaskRecordPage({
       ) : (
         <PageHeader
           kicker={(
-            <a
-              className="record-back"
-              href={backHref}
-              onClick={(event) => {
-                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-                event.preventDefault();
-                if (parentRoutine) {
-                  onOpenRun(parentRoutine.id);
-                  return;
-                }
-                navigateRecordBack(listPath);
-              }}
-            >
-              {backLabel}
-            </a>
+            <MobileTopbarBack label={backLabel} onBack={goBack} fallback={(
+              <a
+                className="record-back"
+                href={backHref}
+                onClick={(event) => {
+                  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  goBack();
+                }}
+              >
+                {backLabel}
+              </a>
+            )} />
           )}
-          title={recordTitle(task, parentRoutine, i18n.language, t)}
+          title={title}
+          topbarTitle={title}
           titleVariant="record"
           titleAs="h2"
           layout="stacked"
