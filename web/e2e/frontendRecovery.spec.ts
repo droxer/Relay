@@ -89,3 +89,38 @@ test("an expired session returns to sign-in with the current destination", async
   await expect(page).toHaveURL(url => url.pathname === "/login" && url.searchParams.get("returnTo") === "/tasks");
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
 });
+
+test("Activity deletion explains task preservation and leaves a required thread available", async ({ page }) => {
+  await page.route(url => url.pathname === "/api/v1/threads/review-thread", async route => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    await route.fulfill({ status: 409, json: { detail: "thread_required_by_task" } });
+  });
+  const row = page.locator(".conversation-row");
+  await row.hover();
+  await page.getByRole("button", { name: "More actions for Review thread" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toContainText("Linked tasks, automations and their runs keep their current status.");
+  await confirmation.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("A task still needs this thread. Resolve the task before deleting the thread.")).toBeVisible();
+  await expect(row).toContainText("Review thread");
+});
+
+test("phone Activity menu shows the Chinese task preservation warning", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/v1/auth/me", route => route.fulfill({ json: {
+    authenticated: true, user: { id: "review-user", userId: "review-user", username: "review", role: "user", theme: "light", language: "zh-CN" },
+  } }));
+  await page.goto("/threads");
+  const row = page.locator(".conversation-row-inner");
+  await row.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, button: 0 });
+  const sheet = page.getByRole("dialog", { name: "Review thread" });
+  await expect(sheet).toBeVisible();
+  await row.dispatchEvent("pointerup");
+  await sheet.getByRole("button", { name: "删除", exact: true }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toContainText("关联的任务、自动化及其运行记录会保留，状态不变。若任务仍需此对话，请先处理任务再删除。");
+  await expect(confirmation.getByRole("button", { name: "删除", exact: true })).toBeInViewport();
+  await confirmation.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(row).toContainText("Review thread");
+});

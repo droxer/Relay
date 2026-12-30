@@ -372,6 +372,11 @@ def _apply_deletion_requested(session: dict[str, Any], event: dict[str, Any]) ->
     session.setdefault("deletionRequestedBy", event["requestedBy"])
 
 
+def _apply_deletion_rejected(session: dict[str, Any], event: dict[str, Any]) -> None:
+    session.pop("deletionRequestedAt", None)
+    session.pop("deletionRequestedBy", None)
+
+
 def _apply_participants_joined(session: dict[str, Any], event: dict[str, Any]) -> None:
     """Grow the thread's room. Membership only ever grows, never shrinks."""
     roster = list(session.get("participantAgentIds") or [])
@@ -421,6 +426,7 @@ SESSION_EVENT_HANDLERS: dict[str, SessionEventHandler] = {
     "session.runtime_affinity": _apply_session_runtime_affinity,
     "session.renamed": _apply_session_renamed,
     "session.deletion_requested": _apply_deletion_requested,
+    "session.deletion_rejected": _apply_deletion_rejected,
     "thread.participants_joined": _apply_participants_joined,
     "thread.project_manager_assigned": _apply_project_manager_assigned,
     "agent.permission_requested": apply_permission_requested,

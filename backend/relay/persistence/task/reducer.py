@@ -251,15 +251,14 @@ def _apply_task_session_linked(task: dict[str, Any], event: dict[str, Any]) -> N
 
 
 def _apply_task_session_unlinked(task: dict[str, Any], event: dict[str, Any]) -> None:
-    task["linkedSessionIds"] = [
-        session_id
-        for session_id in task["linkedSessionIds"]
-        if session_id != event["sessionId"]
-    ]
-    # A round cannot continue in a deleted thread. Dropping the pointer turns
-    # the pending continuation into a wait for a person, never a dispatch
-    # into a thread that is gone.
-    if task.get("continuationSessionId") == event["sessionId"]:
+    sid = event["sessionId"]
+    task["linkedSessionIds"] = [item for item in task["linkedSessionIds"] if item != sid]
+    # Retire the link while preserving the blocker and its historical evidence.
+    attention = task.get("attention")
+    if attention and attention.get("sessionId") == sid:
+        task["attention"] = {key: value for key, value in attention.items() if key != "sessionId"}
+    # A missing continuation must never dispatch into a deleted Thread.
+    if task.get("continuationSessionId") == sid:
         task.pop("continuationSessionId", None)
 
 

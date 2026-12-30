@@ -297,6 +297,11 @@ function applySessionEventProjection(session: RelaySession, event: RelayEvent): 
       return { ...next, archived: true };
     case "session.deletion_requested":
       return { ...next, deletionRequestedAt: next.deletionRequestedAt ?? event.timestamp, deletionRequestedBy: next.deletionRequestedBy ?? event.requestedBy };
+    case "session.deletion_rejected":
+      delete next.deletionRequestedAt;
+      delete next.deletionRequestedBy;
+      if (next.execution?.deletionRequested) delete next.execution;
+      return next;
     case "session.renamed":
       return { ...next, title: event.title };
     default:

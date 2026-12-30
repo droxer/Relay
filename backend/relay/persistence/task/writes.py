@@ -33,8 +33,7 @@ from .occurrence_number import project_automation_occurrences
 from .reducer import materialize_task_events, recorded_occurrence_ids
 from ...core.ids import new_database_id, now_iso
 from ..events import relay_task_event
-from ..engine import after_store_commit, publish_database_notification, store_transaction
-from ..listeners import thread_activity_key
+from ..engine import store_transaction
 from ..resource_lock import resource_transaction
 from ...tasks.execution import prepare_execution_events
 from .numbering import number_task_events
@@ -331,10 +330,7 @@ class TaskWriteRows(TaskStoreState):
                 or task.get("status") != current.get("status")
                 or task.get("deletedAt") != current.get("deletedAt")
             ):
-                key = thread_activity_key(owner)
-                changes = self._thread_activity_changes
-                publish_database_notification(conn, self.engine, changes.database_channel, key)
-                after_store_commit(self.engine, partial(changes.fire, key))
+                self._notify_thread_activity(conn, owner)
         logger.debug(
             "Database task events appended",
             task_id=task_id,

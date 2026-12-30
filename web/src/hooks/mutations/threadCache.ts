@@ -1,11 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { reconcileSessionSnapshot, refreshSessionAfterWrite } from "../../lib/sessionSnapshotQuery";
 import { readThreadDetail, removeThreadDetail, threadDetailKey } from "../../lib/threadDetailQuery";
+import { THREAD_QUEUE_QUERY_KEY } from "../../lib/threadQueue";
+import { taskWorkflowSessionQueryKey } from "../../lib/workflowRuns";
 import type { RelaySession } from "../../types";
+import { invalidateTaskState, refreshAfterThreadDeletion } from "../taskStateQueries";
 import { applyProjectDiscussionDeletions, PROJECT_DISCUSSIONS_QUERY_KEY } from "../useProjectDiscussions";
-import { SESSIONS_QUERY_KEY } from "../useRelayData";
-import { TASK_RECORD_QUERY_KEY } from "../useTaskRecord";
-import { invalidateSessions, invalidateTasks, invalidateWorkspaceActivity } from "./invalidation";
+import { SESSIONS_QUERY_KEY, THREAD_TASKS_QUERY_KEY } from "../useRelayData";
 
 export const cacheSession = (queryClient: QueryClient, session: RelaySession, { refreshExecution = false } = {}) => {
   // A compact response can need history reads after the write has succeeded.
@@ -22,10 +23,17 @@ export const cacheSessionDeletions = (queryClient: QueryClient, results: Readonl
   if (!results.size) return;
   applyProjectDiscussionDeletions(queryClient, results);
   const requestedAt = new Date().toISOString();
+  const deleted = new Set<string>();
   for (const [id, execution] of results) {
     const current = readThreadDetail(queryClient, id);
-    if (!execution) removeThreadDetail(queryClient, id);
-    else if (current) queryClient.setQueryData(threadDetailKey(id), {
+    if (!execution) {
+      deleted.add(id);
+      removeThreadDetail(queryClient, id);
+      queryClient.removeQueries({ queryKey: [...THREAD_TASKS_QUERY_KEY, id] });
+      queryClient.removeQueries({ queryKey: [...THREAD_QUEUE_QUERY_KEY, id] });
+      queryClient.removeQueries({ queryKey: ["transcript-history", id] });
+      queryClient.removeQueries({ queryKey: taskWorkflowSessionQueryKey(id) });
+    } else if (current) queryClient.setQueryData(threadDetailKey(id), {
       ...current, execution, deletionRequestedAt: current.deletionRequestedAt ?? requestedAt,
     });
   }
@@ -34,9 +42,7 @@ export const cacheSessionDeletions = (queryClient: QueryClient, results: Readonl
     const execution = results.get(session.id);
     return execution ? [{ ...session, execution, deletionRequestedAt: session.deletionRequestedAt ?? requestedAt }] : [];
   }));
-  void invalidateSessions(queryClient);
+  invalidateTaskState(queryClient);
   void queryClient.invalidateQueries({ queryKey: PROJECT_DISCUSSIONS_QUERY_KEY });
-  void invalidateTasks(queryClient);
-  void queryClient.invalidateQueries({ queryKey: [TASK_RECORD_QUERY_KEY] });
-  void invalidateWorkspaceActivity(queryClient);
+  refreshAfterThreadDeletion(queryClient, deleted);
 };

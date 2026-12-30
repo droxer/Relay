@@ -54,17 +54,19 @@ export function useRenameSessionMutation() {
   });
 }
 
+function requiredByTask(error: unknown) {
+  return error instanceof RelayApiError && error.code === "thread_required_by_task";
+}
+
 export function useDeleteSessionMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { reportMutationError } = useMutationError();
-  const onRelayError = (context: string, messageKey: string) => (error: unknown) => {
-    reportMutationError(context, error, t(messageKey));
-  };
   return useMutation({
     mutationFn: ({ sessionId, token }: { sessionId: string } & TokenArg) => deleteSession(sessionId, token),
     onSuccess: (execution, { sessionId }) => cacheSessionDeletions(queryClient, new Map([[sessionId, execution]])),
-    onError: onRelayError("Failed to delete thread", "errors.delete_thread"),
+    onError: error => reportMutationError("Failed to delete thread", error,
+      t(requiredByTask(error) ? "errors.thread_required_by_task" : "errors.delete_thread")),
   });
 }
 
@@ -90,7 +92,8 @@ export function useDeleteDiscussionsMutation() {
     onSuccess: ({ accepted, failed }) => {
       cacheSessionDeletions(queryClient, accepted);
       if (failed.length) {
-        reportMutationError("Failed to delete discussions", failed[0], t("project.discussions_delete_failed", { count: failed.length }));
+        reportMutationError("Failed to delete discussions", failed[0], failed.every(requiredByTask)
+          ? t("errors.thread_required_by_task") : t("project.discussions_delete_failed", { count: failed.length }));
       }
     },
   });

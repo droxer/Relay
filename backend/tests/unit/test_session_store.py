@@ -378,12 +378,14 @@ def test_database_session_delete_rolls_back_task_unlinks_atomically(
         }
     )
     tasks = [
-        task_store.create_task({"title": "first"}),
-        task_store.create_task({"title": "second"}),
+        task_store.create_task({"title": "first", "ownerUserId": "alice"}),
+        task_store.create_task({"title": "second", "ownerUserId": "alice"}),
     ]
     for task in tasks:
         task_store.link_session(task["id"], session["id"])
 
+    changes: list[str] = []
+    task_store.set_thread_activity_listener(changes.append)
     original = task_store.unlink_session_in_transaction
     calls = 0
 
@@ -401,6 +403,7 @@ def test_database_session_delete_rolls_back_task_unlinks_atomically(
     with pytest.raises(RuntimeError, match="simulated unlink failure"):
         session_store.delete_session_with_task_unlinks(session["id"], task_store)
 
+    assert changes == []
     assert session_store.get_session(session["id"])["id"] == session["id"]
     for task in tasks:
         assert session["id"] in task_store.get_task(task["id"])["linkedSessionIds"]
