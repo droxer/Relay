@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import ClassVar
 
@@ -73,11 +74,19 @@ class ServerTimingMiddleware:
             state = scope.get("state", {})
             completion_count = state.get("run_completed_count", 0)
             slow_write = scope.get("method") in {"POST", "PUT", "PATCH", "DELETE"} and duration_ms >= 5000
+            request_id = None
+            if re.fullmatch(r"/api/v1/daemon-nodes/[^/]+/(commands|transport)", scope.get("path", "")):
+                value = next((v for k, v in scope.get("headers", ()) if k == b"x-relay-request-id"), b"")
+                if re.fullmatch(rb"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", value):
+                    request_id = value.decode("ascii")
+            if request_id and not slow_write:
+                logger.debug("Daemon transport request finished", request_id=request_id,
+                             duration_ms=round(duration_ms, 1), status=status, response_complete=response_complete)
             if slow_write or completion_count:
                 log = logger.warning if slow_write else logger.info
                 log(
                     "Slow write request" if slow_write else "Run completion request finished",
-                    method=scope.get("method"), path=scope.get("path"),
+                    method=scope.get("method"), path=scope.get("path"), request_id=request_id,
                     status=status, response_complete=response_complete,
                     duration_ms=round(duration_ms, 1),
                     run_completed_count=completion_count,

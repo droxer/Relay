@@ -8457,3 +8457,77 @@ test("a rejected personal load sample leaves heartbeat and command polling alive
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('slow diagnostics and long polls allow response latency while local sampling continues', { timeout: 10_000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'relay-slow-transport-'));
+  const stop = new AbortController();
+  const deadline = setTimeout(() => stop.abort(), 8500);
+  t.after(() => { clearTimeout(deadline); stop.abort(); rmSync(root, { recursive: true, force: true }); });
+  const heartbeat = { intervalMs: 6000, timeoutMs: 30000, features: ['durable-reports', 'transport-status'] };
+  const warnings: string[] = [];
+  let uploads = 0, polls = 0, sampled = false;
+  await runRelayDaemon({
+    backendUrl: 'http://relay.test', sandboxId: 'slow-transport', token: 'fixture',
+    workspacePath: root, stateDir: root, signal: stop.signal, commandPollWaitMs: 3000,
+    environment: fakeEnvironment(), preflight: false,
+    logger: { ...testLogger(), warn: message => { warnings.push(message); } },
+    fetchFn: async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      if (path.endsWith('/transport')) {
+        uploads++;
+        const observed = JSON.parse(String(init?.body)).observedAt;
+        await new Promise(resolve => setTimeout(resolve, 2400));
+        sampled = JSON.parse(readFileSync(join(root, 'transport-diagnostics.json'), 'utf8')).observedAt > observed;
+        init!.signal!.throwIfAborted();
+      }
+      if (path.endsWith('/commands')) {
+        if (++polls === 1) {
+          await new Promise(resolve => setTimeout(resolve, 5400));
+          init!.signal!.throwIfAborted();
+        }
+        stop.abort();
+        return jsonResponse({ commands: [], heartbeat });
+      }
+      return jsonResponse({ heartbeat });
+    },
+  });
+  assert.deepEqual(warnings.filter(message => /Transport diagnostics|command poll failed/.test(message)), []);
+  assert.equal(polls, 1);
+  assert.equal(uploads, 1);
+  assert.ok(sampled);
+});
+
+for (const failure of ['socket', 'timeout']) for (const drops of [1, 2]) test(`a long poll gets one immediate probe before outage handling (${failure}, ${drops} failures)`, { timeout: 8000 }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'relay-poll-socket-'));
+  const stop = new AbortController();
+  t.after(() => { stop.abort(); rmSync(root, { recursive: true, force: true }); });
+  const waits: string[] = [];
+  const warnings: unknown[] = [];
+  const heartbeat = { intervalMs: 6000, timeoutMs: 30000, features: ['durable-reports'] };
+  await runRelayDaemon({
+    backendUrl: 'http://relay.test', sandboxId: 'socket-probe', token: 'fixture',
+    workspacePath: root, stateDir: root, signal: stop.signal, preflight: false, pollIntervalMs: 1,
+    environment: fakeEnvironment(),
+    logger: { ...testLogger(), warn: (message, fields) => {
+      if (message === 'command poll failed; retrying') warnings.push(fields?.error);
+    } },
+    fetchFn: async url => {
+      const parsed = new URL(String(url));
+      if (parsed.pathname.endsWith('/commands')) {
+        waits.push(parsed.searchParams.get('waitSeconds')!);
+        if (waits.length <= drops) {
+          if (failure === 'timeout') throw new DOMException('Operation timed out', 'TimeoutError');
+          throw new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) });
+        }
+        if (waits.length === drops + 2) stop.abort();
+        return jsonResponse({ commands: [], heartbeat });
+      }
+      return jsonResponse({ heartbeat });
+    },
+  });
+  assert.deepEqual(waits, ['20', ...Array(drops).fill('0'), '15']);
+  assert.equal(warnings.length, drops - 1);
+  if (drops === 2) assert.match(String(warnings[0]), failure === 'socket' ? /UND_ERR_SOCKET/ : /timed out/);
+  const journal = join(root, 'transport.json');
+  assert.equal(existsSync(journal) ? JSON.parse(readFileSync(journal, 'utf8')).attempts : 0, drops - 1);
+});

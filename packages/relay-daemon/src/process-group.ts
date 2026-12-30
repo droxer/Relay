@@ -1,8 +1,10 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 
+const darwinPsArgs = ["-axo", "pgid=,stat="];
+
 function listDarwinProcessStates(): string {
-  return execFileSync("/bin/ps", ["-axo", "pgid=,stat="], {
+  return execFileSync("/bin/ps", darwinPsArgs, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
     timeout: 1_000,
@@ -86,4 +88,25 @@ export function processGroupAlive(
     if (fields[0] !== "Z" && fields[0] !== "X") return true;
   }
   return members === 0;
+}
+
+/** Keep repeated macOS process-table scans off the daemon event loop. */
+export async function processGroupAliveDuringCleanup(group: number): Promise<boolean> {
+  if (process.platform !== "darwin") return processGroupAlive(group);
+  try {
+    process.kill(-group, 0);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ESRCH") return false;
+    if (code !== "EPERM") throw error;
+  }
+  const states = await new Promise<string>((resolve, reject) => {
+    execFile("/bin/ps", darwinPsArgs, { encoding: "utf8", timeout: 1_000 }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(stdout);
+    });
+  });
+  // Recheck the kernel after ps. The last member may already have been reaped.
+  return processGroupAlive(group, "darwin", undefined, undefined, () => states);
 }

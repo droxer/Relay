@@ -61,7 +61,7 @@ function http2Failure(error: unknown, signal: AbortSignal | null | undefined): T
 }
 
 /**
- * One dedicated pool per origin. HTTP/1.1 by default; with HTTP/2 enabled, replace a
+ * Separate long polls on HTTP/1.1. With HTTP/2 enabled, replace a
  * failed or stalled pool, then fall back per origin until restart.
  */
 export function createBackendFetch(
@@ -74,16 +74,25 @@ export function createBackendFetch(
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input : input.url);
     const origin = url.origin;
     const startedAt = performance.now();
-    let state = origins.get(origin);
+    const poll = !http2 && /\/daemon-nodes\/[^/]+\/commands$/.test(url.pathname);
+    const poolKey = poll ? origin + "/poll" : origin;
+    let state = origins.get(poolKey);
     if (!state) {
       state = { dispatcher: new EnvHttpProxyAgent({ allowH2: http2 }), failures: [], http1: !http2 };
-      origins.set(origin, state);
+      origins.set(poolKey, state);
     }
     const dispatcher = state.dispatcher;
     const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     try {
       return await fetch(input, { ...init, dispatcher } as RequestInit);
     } catch (error) {
+      // Retire only the isolated poll pool. A retry may otherwise pick
+      // another idle socket from before a network change or sleep.
+      if (poll && origins.get(poolKey) === state && (signal?.aborted ||
+        (error instanceof TypeError && (error.cause as NodeJS.ErrnoException | undefined)?.code === "UND_ERR_SOCKET"))) {
+        origins.delete(poolKey);
+        void dispatcher.close().catch(() => undefined);
+      }
       const cause = !state.http1 && state.dispatcher === dispatcher ? http2Failure(error, signal) : undefined;
       if (cause) {
         const now = performance.now();

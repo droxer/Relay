@@ -25,19 +25,21 @@ test("a local run whose group cannot be verified is reported and held until rele
     if (pid < 0 && signal === 0) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
     return realKill(pid, signal as NodeJS.Signals);
   });
+  const writes = t.mock.method(process.stderr, "write", () => true);
   const controller = new AbortController();
   const release = new AbortController();
   let reports = 0;
   watchExecutionExit(controller.signal, { onExitUnconfirmed: () => { reports++; }, release: release.signal });
   let settled = false;
   const running = superviseLocalProcess("sh", ["-c", "sleep 30"], {
-    signal: controller.signal, exitUnconfirmedAfterMs: 200,
+    signal: controller.signal, exitUnconfirmedAfterMs: 200, cleanupTimeoutMs: 0,
   }).finally(() => { settled = true; });
   await new Promise((resolve) => setTimeout(resolve, 100));
   controller.abort();
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(settled, false);
   assert.equal(reports, 1);
+  assert.equal(writes.mock.calls.filter(call => String(call.arguments[0]).includes("Cannot verify process-group")).length, 1);
   release.abort();
   const result = await running;
   assert.match(result.error_message ?? "", /reported gone/);
@@ -102,4 +104,18 @@ test("root exit reports unconfirmed while a detached helper retains the pipes", 
   });
   assert.equal(reports, 1);
   assert.equal(result.exit_code, 0);
+});
+
+test("a transient group probe refusal is rechecked before warning", skipOnWindows, async t => {
+  const realKill = process.kill.bind(process);
+  let probes = 0;
+  t.mock.method(process, "kill", (pid: number, signal?: string | number) => {
+    if (pid < 0 && signal === 0 && ++probes === 1) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+    return realKill(pid, signal as NodeJS.Signals);
+  });
+  const writes = t.mock.method(process.stderr, "write", () => true);
+  const result = await superviseLocalProcess("sh", ["-c", "exit 0"]);
+  assert.equal(result.exit_code, 0);
+  assert.ok(probes >= 2);
+  assert.ok(!writes.mock.calls.some(call => String(call.arguments[0]).includes("Cannot verify process-group")));
 });
