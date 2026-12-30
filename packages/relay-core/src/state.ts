@@ -177,6 +177,8 @@ export interface AgentState {
  */
 export interface PermissionPromptLaunch {
   adapter: PermissionPromptAdapter;
+  /** Standalone Pi tools extension without a permission broker (trusted execution). */
+  piToolsOnly?: true;
   command: string;
   args: string[];
   env: Record<string, string>;

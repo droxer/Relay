@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import type { AgentRun, CodexCollaborationEvent, RelayArtifact, RunFollowUp } from "relay-core";
 import type { AgentName, RelaySession, TokenUsage, Tone } from "../types.js";
 import { permissionInputSummary } from "./permissionRequests.ts";
+import { appendRunPlan, type RunPlan, type RunStep } from "./agent-stream/run-plan.ts";
 import { routeAntigravityToolUpdates } from "./agent-stream/antigravity.ts";
 import { OUTPUT_OMISSION_LINE, recoverCompletedStdout } from "./agent-stream/completed-output.ts";
 import { toolInput, toolTarget } from "./agent-stream/builders.ts";
@@ -49,6 +50,7 @@ export type DerivedMessage =
        * answer above it. */
       followUp?: RunFollowUp;
       streaming: boolean;
+      steps?: readonly RunStep[];
       stdout: string;
       stderr: string;
       collaborations: CodexCollaborationEvent[];
@@ -281,6 +283,7 @@ function applyCompletedLogFallback(
 type RunStreams = { stdout: string; stderr: string };
 
 type RunProjectionState = RunStreams & {
+  plan?: RunPlan;
   /** The run's current (latest) block. */
   index: number;
   attachmentIds: ReadonlySet<string>;
@@ -589,6 +592,7 @@ export class ProjectMessagesAccumulator {
       runStartedAt: block.runStartedAt ?? block.timestamp,
       streaming: true,
       ...segmentStreams(state),
+      ...(state.plan?.steps.length ? { steps: state.plan.steps } : {}),
       collaborations: [],
       attachments: [],
     });
@@ -656,7 +660,12 @@ export class ProjectMessagesAccumulator {
     const entries = event.type === "agent.output" ? [event] : event.entries;
     const completed = state.completedOutput;
     const output = completed ? { ...completed.streamed } : state;
-    for (const entry of entries) output[entry.stream] += entry.text;
+    for (const entry of entries) {
+      output[entry.stream] += entry.text;
+      if (!completed && entry.stream === "stdout") {
+        state.plan = appendRunPlan(event.agent, state.plan, entry.text);
+      }
+    }
     if (completed) {
       state.completedOutput = { ...completed, streamed: output };
       reconcileCompletedOutput(state, event.agent, t);
@@ -666,7 +675,10 @@ export class ProjectMessagesAccumulator {
     const streams = segmentStreams(state);
     if (block.kind === "agent" && state.antigravityBlocks) streams.stdout = block.stdout;
     if (block.kind === "agent" && (block.stdout !== streams.stdout || block.stderr !== streams.stderr)) {
-      this.out[index] = { ...block, ...streams };
+      const next = { ...block, ...streams };
+      if (state.plan?.steps.length) next.steps = state.plan.steps;
+      else delete next.steps;
+      this.out[index] = next;
       return true;
     }
     return created || routed;

@@ -6,7 +6,7 @@ import type { PermissionAnswer, PermissionQuestion, PermissionQuestionKind } fro
 /** Asks about one request until the prompt ends or a person answers. */
 export type AskBroker = (question: PermissionQuestion, signal?: AbortSignal) => Promise<PermissionAnswer>;
 
-const PROMPT_UPDATES = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update"]);
+const PROMPT_UPDATES = new Set(["agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update", "plan"]);
 
 export function isPromptUpdate(update: Record<string, unknown>): boolean {
   return typeof update.sessionUpdate === "string" && PROMPT_UPDATES.has(update.sessionUpdate);
@@ -48,6 +48,17 @@ export class RunJsonWriter {
     this.line({ type: "relay.runtime.usage", usage });
   }
 
+  plan(entries: unknown[]): void {
+    const items = [];
+    for (const entry of entries) {
+      const { content, status } = asRecord(entry);
+      if (typeof content !== "string" || !content.trim()
+        || (status !== "pending" && status !== "in_progress" && status !== "completed")) return;
+      items.push({ text: content.trim(), status });
+    }
+    this.line({ type: "relay.runtime.plan", items });
+  }
+
   started(): void {
     this.line({ type: "relay.runtime.started" });
   }
@@ -78,6 +89,10 @@ export class SessionUpdateTranslator {
   }
 
   apply(update: Record<string, unknown>): void {
+    if (update.sessionUpdate === "plan" && Array.isArray(update.entries)) {
+      this.writer.plan(update.entries);
+      return;
+    }
     if (update.sessionUpdate === "agent_message_chunk" || update.sessionUpdate === "agent_thought_chunk") {
       const type = update.sessionUpdate === "agent_thought_chunk" ? "reasoning" : "text";
       this.writer.assistantDelta(type, contentText(update.content), update.messageId);

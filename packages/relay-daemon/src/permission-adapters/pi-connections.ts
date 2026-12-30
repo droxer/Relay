@@ -11,7 +11,28 @@ export interface PiConnections {
   }): void;
 }
 
-export default function registerConnections(pi: PiConnections): Promise<void> | undefined {
+// Pi includes the arguments in its JSONL tool_execution_start record. The
+// plan needs no file, external connection or additional transport.
+export const PLAN_TOOL = "relay_update_plan";
+
+export default function registerPiTools(pi: PiConnections): Promise<void> | undefined {
+  pi.registerTool?.({
+    name: PLAN_TOOL, label: "Subtasks",
+    description: "For multi-step work, report the full list of subtasks and refresh it as steps start or finish. Use the user's language.",
+    parameters: {
+      type: "object", required: ["plan"], properties: {
+        plan: { type: "array", items: {
+          type: "object", required: ["step", "status"], properties: {
+            step: { type: "string", minLength: 1 },
+            status: { type: "string", enum: ["pending", "in_progress", "completed"] },
+          },
+        } },
+      },
+    },
+    async execute() {
+      return { content: [{ type: "text", text: "Plan updated." }], details: {} };
+    },
+  });
   const raw = process.env.RELAY_PERMISSION_CONNECTION;
   delete process.env.RELAY_PERMISSION_CONNECTION;
   if (!raw) return;

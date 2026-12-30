@@ -42,7 +42,8 @@ export async function stageGuestPermissionAdapter(
     throw new Error(`Could not stage ${adapter} in the guest: ${staged.error_message || staged.stderr.trim() || "invalid staging result"}`);
   }
   return {
-    launch: { adapter, command: "node", args: [`${root}/${modules[0]}`], env: {} },
+    launch: { adapter, ...(adapter === "pi-extension" ? { piToolsOnly: true } : {}),
+      command: "node", args: [`${root}/${modules[0]}`], env: {} },
     async dispose() {
       const removal = commandExecution(runAsAgent(shellCommand(["rm", "-rf", "--", root]), cwd));
       await execution.execStream(removal.command, removal.args, { signal: AbortSignal.timeout(5_000), sink: () => undefined })

@@ -168,3 +168,46 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
     await laptop.close(); await phone.close();
   });
 }
+
+test("live subtasks stay docked above the composer on desktop and phone", async ({ page }, info) => {
+  const todos = [
+    { content: "检查受影响的页头组件和测试", status: "completed" },
+    { content: "统一全局页头和侧边栏间距", status: "completed" },
+    { content: "调整记录页、项目页和首页的页头", status: "completed" },
+    { content: "缩小移动端顶部栏的内边距", status: "in_progress" },
+    { content: "运行测试并检查页面布局", status: "pending" },
+  ];
+  const output = { type: "assistant", message: { content: [{ type: "tool_use", name: "TodoWrite", input: { todos } }] } };
+  const current = { ...thread, events: [...thread.events, {
+    ...thread.events[1], id: "e3", text: JSON.stringify(output) + "\n",
+  }], eventCount: 3 };
+  await page.route("**/api/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: "" });
+    if (path.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: {
+      id: "u", userId: "u", username: "Designer", role: "user", theme: "dark", language: "zh-CN",
+    } } });
+    if (path.endsWith(`/threads/${thread.id}`)) return route.fulfill({ json: current });
+    return route.fulfill({ json: { sessions: [current], agents: [agent], nodes: [node], teams: [], tasks: [], projects: [],
+      skills: [], sandboxes: [], files: [], entries: [], messages: [], paused: false } });
+  });
+  await page.goto(`/threads/${thread.id}`);
+  const panel = page.locator(".composer .run-plan");
+  const summary = panel.locator("summary");
+  await expect(summary).toContainText("3/5");
+  await expect(panel.locator("ul")).toBeHidden();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator(".composer").screenshot({ path: info.outputPath(`subtasks-closed-${width}.png`) });
+    await summary.click();
+    await expect(panel.locator("li")).toHaveCount(5);
+    await expect(panel.locator("li").first()).toHaveCSS("text-decoration-line", "line-through");
+    await expect(panel.locator('[data-status="in_progress"]')).toContainText(todos[3].content);
+    await expect(panel.locator("ul")).toBeInViewport();
+    await expect(page.locator(".composer-textarea")).toBeInViewport();
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.locator(".composer").screenshot({ path: info.outputPath(`subtasks-${width}.png`) });
+    await summary.press("Enter");
+    await expect(panel.locator("ul")).toBeHidden();
+  }
+});

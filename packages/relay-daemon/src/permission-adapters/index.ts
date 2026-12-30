@@ -23,7 +23,7 @@ export function permissionAdapterScript(adapter: PermissionPromptAdapter): strin
 const CLAUDE_LIVE_LAUNCHER = "./claude-stream.js";
 
 export function piConnectionLaunch(): PermissionPromptLaunch {
-  return { adapter: "pi-extension", command: process.execPath,
+  return { adapter: "pi-extension", piToolsOnly: true, command: process.execPath,
     args: [fileURLToPath(new URL("./pi-connections.js", import.meta.url))], env: {} };
 }
 

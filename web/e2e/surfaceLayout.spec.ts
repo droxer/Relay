@@ -799,6 +799,35 @@ test("Task Thread displays Ask when the linked Task cannot supply its permission
   await page.context().close();
 });
 
+test("a long task run plan scrolls without displacing the phone composer", async ({ browser }, info) => {
+  const items = Array.from({ length: 15 }, (_, index) => ({
+    text: index === 4 ? "Verify " + "very-long-path/".repeat(10) : `Check release file ${index + 1}`,
+    completed: index < 4,
+  }));
+  const output = JSON.stringify({ type: "item.updated", item: { type: "todo_list", items } });
+  const running = {
+    ...session, status: "running", phase: "codex",
+    agentRuns: [{ ...session.agentRuns[0], agent: "codex", status: "running", completedAt: undefined }],
+    events: [{ ...session.events[0], agent: "codex" }, { ...session.events[1], agent: "codex", text: output + "\n" }],
+    eventCount: 2, execution: { phase: "running", executionConfirmed: true },
+  };
+  const page = await openPage(browser, "/threads/review-thread", true, undefined, running, {
+    sessions: [running], tasks: [{ ...task, status: "running" }],
+  });
+  const summary = page.locator(".run-plan summary");
+  await expect(summary).toContainText("4/15");
+  await expect(page.locator(".run-plan ul")).toBeHidden();
+  await summary.tap();
+  const list = page.locator(".run-plan ul");
+  await expect(list).toBeVisible();
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.locator(".composer-footer .send-button")).toBeInViewport();
+  await page.locator(".composer").screenshot({ path: info.outputPath("subtasks-phone.png") });
+  await summary.tap();
+  await expect(list).toBeHidden();
+  await page.context().close();
+});
+
 for (const touch of [false, true]) {
   for (const theme of ["light", "dark"] as const) {
     test(`Chat Input switches live tool permissions (${touch ? "touch" : "pointer"}, ${theme})`, async ({ browser }) => {

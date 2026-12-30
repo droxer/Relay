@@ -289,7 +289,8 @@ function connectionLaunch(state: AgentState, launch: PermissionPromptLaunch): Pe
 
 export function buildPiCommand(state: AgentState, workspacePath?: string, outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   if (state.automation_report) return reportCommand("pi", state, workspacePath, stageInput);
-  const launch = state.connection_tools ? state.permission_prompt : permissionPromptLaunch(state, "pi-extension");
+  const launch = state.connection_tools || state.permission_prompt?.piToolsOnly
+    ? state.permission_prompt : permissionPromptLaunch(state, "pi-extension");
   if (state.connection_tools && launch?.adapter !== "pi-extension") throw new Error("Pi needs the Connections extension.");
   const prompt = piTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath()));
   return buildPiInvocation(prompt, state.skill_paths, workspacePath, state.agent_model, launch && connectionLaunch(state, launch), outputMode, stageInput, state.reasoning_effort);

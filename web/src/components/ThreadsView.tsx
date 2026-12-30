@@ -1198,6 +1198,14 @@ export function ThreadsView({
               activeAgentDisplayName={activeAgentDisplayName}
               workingAgentName={workingAgentId ? logicalAgentNames[workingAgentId] : undefined}
               showWorkingLine={!liveChat && (transcriptScrolledUp || !hasTranscriptProgressCue)}
+              runPlan={running && displayMessages.some(message =>
+                message.kind === "agent" && message.streaming && message.steps?.length) ? {
+                messages: displayMessages,
+                runs: runsById,
+                roundId: activeSession?.activeRoundId,
+                agentNames: logicalAgentNames,
+                executorNames: agentDisplayNames,
+              } : undefined}
               discussionProgress={running && activeSession && (
                 <DiscussionProgress key={activeSession.activeRoundId} session={activeSession}
                   onStop={onCancelRun} readOnly={recordReadOnly || projectReadOnly} queueCause={activeQueuedRun?.cause} />
