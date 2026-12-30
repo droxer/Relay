@@ -244,3 +244,13 @@ it("edits the original parallel Workflow without losing its independent review",
     parallelWithPrevious: false, executionMode: "parallel",
   });
 });
+
+it("keeps legacy retries off and sends explicit changes including zero", () => {
+  const saved = draftFromTeam({ name: draft.name, workflowSteps: workflowTeamInput(draft, project).workflowSteps });
+  assert.equal(saved.steps[0].maxRetries, undefined);
+  const changed = { ...saved, steps: saved.steps.map(step => ({ ...step, maxRetries: 2 })) };
+  assert.deepEqual(workflowDraftUpdate(changed, saved).workflowStepChanges?.byId?.design, { maxRetries: 2 });
+  const disabled = { ...saved, steps: saved.steps.map(step => ({ ...step, maxRetries: 0 })) };
+  assert.deepEqual(workflowDraftUpdate(disabled, changed).workflowStepChanges?.byId?.design, { maxRetries: 0 });
+  assert.equal(emptyWorkflowStep([]).maxRetries, 1);
+});

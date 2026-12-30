@@ -244,6 +244,7 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
       combineName: t("workflow.starter_step_combine"),
       combineInstructions: t("workflow.starter_step_combine_instructions"),
     });
+    if (!steps.length) return;
     setActiveStarter(kind);
     update({ ...draft, steps }, true);
     setExpandedStepId(steps[0]?.id);
@@ -436,13 +437,14 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
                   className="workflow-starter-chip"
                   data-selected={activeStarter === kind ? "true" : undefined}
                   aria-pressed={activeStarter === kind}
-                  disabled={busy}
+                  disabled={busy || (kind === "parallel_review" && orderedAgentIds.length < 2)}
                   onClick={() => applyStarter(kind)}
                 >
                   {t(`workflow.starter_${kind}`)}
                 </button>
               ))}
             </div>
+            {orderedAgentIds.length < 2 && <span className="meta-text">{t("workflow.review_needs_agents")}</span>}
           </div>
         ) : null}
 
@@ -517,7 +519,6 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
                       const index = stepIndexById.get(step.id) ?? 0;
                       const mode = workflowStepMode(step, index, legacyParallel);
                       const outputsRequired = legacyParallel && index < 3;
-                      const showOutputs = outputsRequired || Boolean(step.expectedOutputs?.trim());
                       const canToggleReview = stageIndex > 0 && stage.length === 1 && !hasRepeat && !legacyParallel;
                       return (
                         <WorkflowStepCard
@@ -528,7 +529,6 @@ function WorkflowEditorBody({ open, project: initialProject, team, projects, com
                           parallelGroup={groups.get(step.id)}
                           executionMode={mode}
                           outputsRequired={outputsRequired}
-                          showOutputs={showOutputs}
                           allowsVerification={index === draft.steps.length - 1 && !mode && !step.repeatOnChanges && !legacyParallel}
                           onIndependentReviewChange={canToggleReview ? enabled => update({
                             ...draft,

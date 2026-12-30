@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
@@ -32,7 +32,6 @@ type Props = {
   parallelGroup?: number;
   executionMode?: WorkflowStepDraft["executionMode"];
   outputsRequired?: boolean;
-  showOutputs?: boolean;
   allowsVerification?: boolean;
   onIndependentReviewChange?: (enabled: boolean) => void;
   expanded: boolean;
@@ -47,7 +46,7 @@ type Props = {
  *  (and the phone's action sheet), never drag, so touch and keyboard both work. */
 export function WorkflowStepCard({
   step, index, count, agents, errors = {}, disabled, parallelGroup, executionMode,
-  outputsRequired, showOutputs, allowsVerification, onIndependentReviewChange, expanded, onToggle, onChange, onMove, onRemove,
+  outputsRequired, allowsVerification, onIndependentReviewChange, expanded, onToggle, onChange, onMove, onRemove,
 }: Props) {
   const { t } = useTranslation();
   const uid = useId();
@@ -189,16 +188,24 @@ export function WorkflowStepCard({
                 {...described("acceptanceCriteria", "criteria", id("criteria-hint"))}
               />
             </Field>
-            {showOutputs ? (
-              <Field label={t(outputsRequired ? "workflow.parallel_outputs" : "workflow.step_outputs")}
-                wrapper="div" htmlFor={id("outputs")} required={outputsRequired}
-                hint={<span id={id("outputs-hint")}>{t(outputsRequired ? "team_work.one_per_line" : "workflow.optional_one_per_line")}</span>}
-                error={errorText("expectedOutputs")} errorId={id("outputs-error")} className="workflow-step-wide">
-                <Textarea id={id("outputs")} rows={2} required={outputsRequired} disabled={disabled} value={step.expectedOutputs ?? ""}
-                  onChange={event => onChange({ expectedOutputs: event.target.value })}
-                  {...described("expectedOutputs", "outputs", id("outputs-hint"))} />
-              </Field>
-            ) : null}
+            <Field label={t(outputsRequired ? "workflow.parallel_outputs" : "workflow.step_outputs")}
+              wrapper="div" htmlFor={id("outputs")} required={outputsRequired}
+              hint={<span id={id("outputs-hint")}>{t(outputsRequired ? "team_work.one_per_line" : "workflow.optional_one_per_line")}</span>}
+              error={errorText("expectedOutputs")} errorId={id("outputs-error")} className="workflow-step-wide">
+              <Textarea id={id("outputs")} rows={2} required={outputsRequired} disabled={disabled} value={step.expectedOutputs ?? ""}
+                onChange={event => onChange({ expectedOutputs: event.target.value })}
+                {...described("expectedOutputs", "outputs", id("outputs-hint"))} />
+            </Field>
+            <Field label={t("workflow.max_retries")} wrapper="div" htmlFor={id("retries")}
+              hint={<span id={id("retry-hint")}>{t("workflow.retry_hint")}</span>} className="workflow-step-wide">
+              <Select value={String(step.maxRetries ?? 0)} disabled={disabled}
+                onValueChange={value => { if (value !== null) onChange({ maxRetries: Number(value) }); }}>
+                <SelectTrigger id={id("retries")} aria-label={t("workflow.max_retries")} aria-describedby={id("retry-hint")}>
+                  <SelectValue>{step.maxRetries ?? 0}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>{[0, 1, 2, 3].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
+              </Select>
+            </Field>
           </div>
 
           <div className="workflow-step-policy">

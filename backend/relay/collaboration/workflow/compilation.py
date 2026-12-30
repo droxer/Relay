@@ -104,6 +104,7 @@ def compile_workflow(
             "synthesizer": False,
             "delegationAuthority": "conductor",
             "awaitApproval": step["requiresApproval"],
+            **({"maxRetries": step["maxRetries"]} if "maxRetries" in step else {}),
             "acceptanceCriteria": list(step["acceptanceCriteria"]),
             "expectedOutputs": expected_outputs,
             **({"verificationCheck": deepcopy(step["verificationCheck"])} if step.get("verificationCheck") else {}),
@@ -139,7 +140,7 @@ def workflow_work_graph(
         # Validate attempt identity, without interpreting it as authorization to
         # retry. The ledger records the decision that authorizes the attempt.
         validate_workflow_attempt(actual)
-        if (actual.keys() - contract.keys()).intersection({"workflowStageId", "workflowReview", "workflowReadOnly"}):
+        if (actual.keys() - contract.keys()).intersection({"workflowStageId", "workflowReview", "workflowReadOnly", "maxRetries"}):
             raise ValueError("workflow_assignment_contract_mismatch")
         for key, value in contract.items():
             if key in ("assignmentId", "workflowAttempt"):

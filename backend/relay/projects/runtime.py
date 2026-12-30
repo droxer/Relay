@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from .context import project_runtime_snapshot
 from ..core.project_predefined_workflows import selected_agent_ids
 from ..core.project_roles import PROJECT_MANAGER_RESPONSIBILITIES, member_with_agent_role, project_member_ids
 
@@ -484,23 +485,6 @@ def _outside_agent_assignment(
         "coordinator": coordinator,
         "brief": brief,
         "projectSnapshot": snapshot,
-    }
-
-
-def project_runtime_snapshot(project: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "projectId": project["id"],
-        "projectRevision": project["version"],
-        "name": project.get("name") or "",
-        "description": project.get("description") or "",
-        "goal": project.get("goal") or "",
-        "context": project.get("context") or "",
-        "contextRevision": int(project.get("contextRevision") or 0),
-        "computerId": project["computerId"],
-        "workspaceSubpath": project["workspaceSubpath"],
-        **({"botName": project["botName"]} if project.get("botName") else {}),
-        **({"botAgentId": project["botAgentId"]} if project.get("botAgentId") else {}),
-        "members": [dict(member) for member in project.get("members", [])],
     }
 
 

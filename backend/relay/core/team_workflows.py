@@ -9,10 +9,11 @@ from .task_verification import CHECK_FIELD, check_definition
 WORKFLOW_FIELDS = frozenset({"projectId", "workflowSteps"})
 STEP_FIELDS = frozenset({
     "id", "name", "agentId", "instructions", "expectedOutputs",
-    "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges", "parallelWithPrevious", "executionMode",
+    "acceptanceCriteria", "kind", "requiresApproval", "maxRetries", "repeatOnChanges", "parallelWithPrevious", "executionMode",
     CHECK_FIELD,
 })
 MAX_WORKFLOW_ITERATIONS = 10
+MAX_WORKFLOW_RETRIES = 3
 MAX_WORKFLOW_OUTPUTS = 32
 REVIEW_VERDICT = "reviewVerdict"
 REVIEW_FEEDBACK = "reviewFeedback"
@@ -124,6 +125,9 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
     approval = value.get("requiresApproval", False)
     if not isinstance(approval, bool):
         raise ValueError("requiresApproval must be a boolean.")
+    retries = value.get("maxRetries", 0)
+    if type(retries) is not int or not 0 <= retries <= MAX_WORKFLOW_RETRIES:
+        raise ValueError(f"maxRetries must be an integer from 0 to {MAX_WORKFLOW_RETRIES}.")
     parallel = value.get("parallelWithPrevious", False)
     if not isinstance(parallel, bool):
         raise ValueError("workflow_parallel_steps_invalid")
@@ -138,11 +142,12 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
         # Preserve explicit expected outputs when provided.
         **({"expectedOutputs": _texts(value["expectedOutputs"], "expectedOutputs")}
            if "expectedOutputs" in value else {}),
-        "acceptanceCriteria": _optional_texts(value.get("acceptanceCriteria", []), "acceptanceCriteria"),
+        "acceptanceCriteria": _texts(value.get("acceptanceCriteria"), "acceptanceCriteria", optional=True),
         **({"kind": value["kind"]} if "kind" in value else {}),
         **({"parallelWithPrevious": True} if parallel else {}),
         **({"executionMode": value["executionMode"]} if "executionMode" in value else {}),
         "requiresApproval": approval,
+        **({"maxRetries": retries} if "maxRetries" in value else {}),
         **({CHECK_FIELD: check} if check else {}),
     }
 
@@ -153,15 +158,10 @@ def _text(value: Any, field: str, limit: int) -> str:
     return value.strip()
 
 
-def _texts(value: Any, field: str) -> list[str]:
-    if not isinstance(value, list) or not 1 <= len(value) <= 32:
-        raise ValueError(f"{field} must contain 1 to 32 items.")
-    return [_text(item, field, 2000) for item in value]
-
-
-def _optional_texts(value: Any, field: str) -> list[str]:
-    if value is None:
+def _texts(value: Any, field: str, *, optional: bool = False) -> list[str]:
+    if optional and value is None:
         return []
-    if not isinstance(value, list) or len(value) > 32:
-        raise ValueError(f"{field} must contain at most 32 items.")
+    if not isinstance(value, list) or len(value) > 32 or (not optional and not value):
+        limit = "at most 32" if optional else "1 to 32"
+        raise ValueError(f"{field} must contain {limit} items.")
     return [_text(item, field, 2000) for item in value]

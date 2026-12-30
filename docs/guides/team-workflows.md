@@ -70,6 +70,24 @@ give another Agent the next turn. Automatic recovery from runtime failure
 requires an eligible Agent in the same role or a compatible implementation
 role. If no suitable Agent is available, choose a recipient manually.
 
+## Set automatic retries for a step
+
+Open a step and set **Automatic retries after failure** from 0 to 3. A new
+step in the editor starts at 1. Existing steps without a setting stay at 0.
+Choose 0 for actions that could send a message, publish twice or overwrite
+work if repeated. A failed process may already have changed files.
+
+Relay retries only the failed step after a confirmed execution failure or
+a missing or invalid report. The Agent sees the previous failure reason.
+Successful parallel steps keep their results. Each retry requires a fresh
+approval if the step has a gate. Questions, uncertain delivery, cancellation
+and failed verification checks never trigger automatic retries.
+
+For example, with one retry, a missing review verdict lets the reviewer try
+again in the same iteration. A valid request for changes sends the work back
+to the configured step. Each step gets its retry allowance again in the new
+iteration. After the last failed attempt, use **Retry step** or cancel the run.
+
 ## Retry a step after a model error
 
 If the model does not support the selected reasoning effort, open the
@@ -79,6 +97,10 @@ Relay keeps earlier results and review feedback. Later pending steps for
 the same Agent also use the corrected settings. Approval gates still apply.
 
 ## Run steps in parallel
+
+The parallel starter with independent review requires at least two eligible
+Agents. Add another Agent before choosing it. Use **Outputs** to name the
+values a step must report, one per line.
 
 In the Workflow editor, open a step and choose **In parallel with previous step**
 under **Execution**. Mark more consecutive steps to extend that group. Choose

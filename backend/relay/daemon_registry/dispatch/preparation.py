@@ -75,6 +75,7 @@ class RunPreparationMixin(RegistryState):
         index: int,
         node_id: str,
         run_id: str,
+        workflow_project: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Build the full ``run.start`` command; raises ``_DeliveryRefused``."""
         state = _persisted_agent_state(run_request["state"])
@@ -120,7 +121,8 @@ class RunPreparationMixin(RegistryState):
             state["task_goal"] = discussion_prompt(run_request, assignment, manifest["deliberation"])
         elif not context:
             state = self._continued_conversation_state(state, assignment, sandbox, session_snapshot)
-        state = _project_state(state, manifest, assignment, assignments, sandbox, run_id)
+        project_context = {"projectSnapshot": workflow_project} if workflow_project else manifest
+        state = _project_state(state, project_context, assignment, assignments, sandbox, run_id)
         state = _work_item_state(state, assignment)
         if not state.get("automation_report"):
             state = _work_protocol_state(state, sandbox, request_state, assignments, index)

@@ -12,6 +12,7 @@ from ...collaboration.workflow.events import current_workflow_run
 from ...core.task_attachments import TASK_ATTACHMENTS_STATE_KEY
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
+from ...projects.context import project_runtime_snapshot
 from ..state import RegistryState
 from .requests import workflow_binding, workflow_gate_lock_key, workflow_request_id
 
@@ -113,9 +114,15 @@ class WorkflowGateStagingMixin(RegistryState):
                 self.store.append_event(session_id, relay_event(
                     "session.status", session_id, {"status": "running", "phase": "workflow"},
                 ), hydrate_events=False)
+            project = self.project_store.get_project(payload["projectId"]) if (
+                payload.get("projectId") and self.project_store
+            ) else None
+            if project and project.get("ownerUserId") != payload["ownerUserId"]:
+                raise ValueError("workflow_scope_mismatch")
             session = self.store.append_event(session_id, relay_event(
                 "workflow.started", session_id,
                 {"assignments": assignments, "actorUserId": payload["ownerUserId"],
+                 **({"projectSnapshot": project_runtime_snapshot(project)} if project else {}),
                  **({"taskId": task["id"]} if task else {}),
                  **({"taskGoal": payload["taskGoal"]} if existing is not None else {})},
             ), hydrate_events=False)

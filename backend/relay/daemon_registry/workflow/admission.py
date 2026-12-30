@@ -132,10 +132,11 @@ class WorkflowAdmissionMixin(RegistryState):
                 command = self._prepare_run_start_command(
                     request, first, sandbox, assignments=run["assignments"],
                     index=index, node_id=node_id, run_id=new_database_id(),
+                    workflow_project=run.get("projectSnapshot"),
                 )
             except _DeliveryRefused as error:
                 raise ValueError(error.message) from error
-            populate_workflow_command(command, run, session=session, index=index, task_goal=session["taskGoal"])
+            populate_workflow_command(command, run, session=session, index=index, task_goal=request["taskGoal"])
             delivered = self._dispatch_run_start(request, node_id, command)
             linked = self.daemon_store.get_command(delivered.get("currentCommandId")) if delivered.get("currentCommandId") else None
             if not linked or linked.get("status") == "pending":
@@ -223,6 +224,7 @@ class WorkflowAdmissionMixin(RegistryState):
                 {**child, **({"taskId": parent["taskId"]} if parent.get("taskId") else {})},
                 step, sandbox, assignments=[step], index=0, node_id=node_id,
                 run_id=attempt_id if first_delivery else new_database_id(),
+                workflow_project=run.get("projectSnapshot"),
             )
         except _DeliveryRefused as error:
             raise ValueError(error.message) from error

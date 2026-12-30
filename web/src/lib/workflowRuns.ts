@@ -64,6 +64,8 @@ function startRun(session: RelaySession, event: Extract<WorkflowEvent, { type: "
   const run: WorkflowRun = {
     workflowRunId: first.workflowRunId,
     ...(event.taskId ? { taskId: event.taskId } : {}),
+    ...(event.taskGoal !== undefined ? { taskGoal: event.taskGoal } : {}),
+    ...(event.projectSnapshot ? { projectSnapshot: event.projectSnapshot } : {}),
     teamSnapshot: first.teamSnapshot,
     ...(first.workflowSnapshot ? { workflowSnapshot: first.workflowSnapshot } : {}),
     assignments: event.assignments,

@@ -138,6 +138,7 @@ import { confirmUpdateStartup } from "./update-startup.js";
 import { TerminalOutbox } from "./terminal-outbox.js";
 import { retireStaleGuests, type GuestRuntime } from "./exit-proof.js";
 import type { ExecutionRecord } from "./execution-journal.js";
+import { WorkflowSnapshotCleanup } from "./workflow-snapshot.js";
 import { WorkspaceRunGate } from "./workspace-run-gate.js";
 import { bootstrapRelayMcp, createMcpReconciler, configureRelayMcp } from "./relay-mcp-bootstrap.js";
 
@@ -921,9 +922,11 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       ...commandTasks.leases(),
       ...[...runtimeRefreshCommands].map(([commandId, leaseId]) => ({ commandId, leaseId })),
     ].slice(0, 50);
+    const snapshots = sandboxMode === "boxlite" ? new WorkflowSnapshotCleanup(stateDir) : undefined;
     const sendHeartbeat = async (state?: DaemonNodeHeartbeatState, signal: AbortSignal = runtimeSignal): Promise<void> => {
       const sentAt = performance.now();
       const renewing = supervisor.commands(true).map(command => ({ command }));
+      const workflowSnapshotRequests = snapshots?.candidates() ?? [];
       const url = relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/heartbeat`);
       try {
         const response = await postJsonResponse<DaemonNodeHeartbeatResponse>(
@@ -932,6 +935,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           {
             leaseSeconds: commandLeaseSeconds,
             activeCommandLeases: activeCommandLeases(),
+            ...(workflowSnapshotRequests.length ? { workflowSnapshotRequests } : {}),
             ...(state ? { state } : {}),
           } satisfies DaemonNodeHeartbeat,
           token,
@@ -942,6 +946,10 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           heartbeatRequestTimeoutMs(),
         );
         updateHeartbeatSettings(validHeartbeatSettings(response.heartbeat));
+        if (snapshots && !state) {
+          void snapshots.refresh(workflowSnapshotRequests, response.settledWorkflowRequests)
+            .catch(error => logger.warn("Workflow snapshot cleanup deferred", { error: transportErrorDetail(error) }));
+        }
         if (response.heartbeat.commandLeases) {
           renewExecutionLeases(response.heartbeat, sentAt);
         } else {

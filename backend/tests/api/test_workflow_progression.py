@@ -127,15 +127,22 @@ def test_final_required_check_blocks_until_the_pinned_candidate_passes(monkeypat
                                   "capabilities": [*node["capabilities"], "task-verification"]})
         _, last = payload["workflowSteps"]
         check = {"commit": "a" * 40, "path": "ci/check.sh"}
-        last.update(verificationCheck=check, requiresApproval=False)
+        last.update(verificationCheck=check, requiresApproval=False, maxRetries=1)
         session = start(client, payload)
         sid = session["id"]
         initial, = take(registry, node)
         assert "verificationCheck" not in initial
         finish(registry, node, initial, {"Design": "completed"})
-        final, = take(registry, node)
-        assert final["verificationCheck"] == check
-        finish(registry, node, final, {"URL": "completed"})
+        def take_final():
+            command, = take(registry, node)
+            assert command["verificationCheck"] == check
+            registry.handle_event(node["id"], {"type": "run.executing", **{key: command[key]
+                for key in ("sessionId", "runId", "agent", "leaseId")}, "commandId": command["id"]}, "token_node_here")
+            return command
+
+        finish(registry, node, take_final(), {}, type="run.failed", exitCode=1)
+        finish(registry, node, take_final(), {"URL": "completed"})
+        assert take(registry, node) == []
         blocked = app.state.session_store.get_session(sid)
         assert blocked["workflowRuns"][-1]["attemptResults"][-1]["reason"] == "workflow_verification_failed"
         response = client.post(f"/api/v1/threads/{sid}/workflow-decisions", json=decision(blocked, "retry"))

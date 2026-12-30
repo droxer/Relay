@@ -25,6 +25,7 @@ export type WorkflowStepDraft = {
   /** One acceptance criterion per line, as the person types it. */
   acceptanceCriteria: string;
   requiresApproval: boolean;
+  maxRetries?: number;
   repeatOnChanges?: WorkflowStep["repeatOnChanges"];
   expectedOutputs?: string;
   parallelWithPrevious?: boolean;
@@ -98,6 +99,7 @@ export function emptyWorkflowStep(
     instructions: "",
     acceptanceCriteria: "",
     requiresApproval: false,
+    maxRetries: 1,
   };
 }
 
@@ -111,6 +113,7 @@ export function draftFromTeam(team: Pick<AgentTeam, "name" | "workflowSteps">): 
       instructions: step.instructions,
       acceptanceCriteria: step.acceptanceCriteria.join("\n"),
       requiresApproval: step.requiresApproval,
+      ...(step.maxRetries !== undefined ? { maxRetries: step.maxRetries } : {}),
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
       ...(step.executionMode ? { executionMode: step.executionMode } : {}),
@@ -181,6 +184,7 @@ export function buildWorkflowStarter(
     };
     return [build, review];
   }
+  if (secondary === primary) return [];
   const branchA: WorkflowStepDraft = {
     ...emptyWorkflowStep([], primary),
     name: copy.branchAName,
@@ -197,16 +201,13 @@ export function buildWorkflowStarter(
     name: copy.combineName,
     instructions: copy.combineInstructions,
   };
-  if (agentIds.length >= 2 && secondary !== primary) {
-    const review: WorkflowStepDraft = {
-      ...emptyWorkflowStep([branchA, branchB, combine], secondary),
-      name: copy.reviewName,
-      instructions: copy.reviewInstructions,
-      executionMode: "review",
-    };
-    return [branchA, branchB, combine, review];
-  }
-  return [branchA, branchB, combine];
+  const review: WorkflowStepDraft = {
+    ...emptyWorkflowStep([branchA, branchB, combine], secondary),
+    name: copy.reviewName,
+    instructions: copy.reviewInstructions,
+    executionMode: "review",
+  };
+  return [branchA, branchB, combine, review];
 }
 
 export function removeWorkflowStep(steps: readonly WorkflowStepDraft[], stepId: string): WorkflowStepDraft[] {
@@ -463,6 +464,7 @@ function workflowDraftFields(draft: WorkflowTeamDraft): Pick<WorkflowMutationInp
       id: step.id, name: step.name.trim(), agentId: step.agentId,
       instructions: step.instructions.trim(), acceptanceCriteria: lines(step.acceptanceCriteria),
       requiresApproval: step.requiresApproval,
+      ...(step.maxRetries !== undefined ? { maxRetries: step.maxRetries } : {}),
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
       ...(step.executionMode ? { executionMode: step.executionMode } : {}),

@@ -85,6 +85,17 @@ describe("workflow event projection parity", () => {
     assert.equal(activeWorkflowRun(merged)?.revision, 1);
   });
 
+  it("keeps the current run goal and frozen Project context on a reused Thread", () => {
+    const scenario = fixture.progression;
+    const event = scenario.steps[0].event;
+    assert.equal(event.type, "workflow.started");
+    const projectSnapshot = { projectId: "project-1", context: "Current instructions" };
+    const next = applySessionEvent(base(scenario), { ...event, projectSnapshot, taskGoal: "Check release" });
+    assert.equal(activeWorkflowRun(next)?.taskGoal, "Check release");
+    assert.deepEqual(activeWorkflowRun(next)?.projectSnapshot, projectSnapshot);
+    assert.equal(next.taskGoal, scenario.base.taskGoal);
+  });
+
   it("fetches the Workflow snapshot when parallel steps occur after a sequential step", () => {
     const scenario = fixture.progression;
     const event = scenario.steps[0].event;

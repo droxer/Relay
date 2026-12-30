@@ -45,13 +45,15 @@ def _retry_feedback(run: dict[str, Any], attempt: dict[str, Any]) -> str:
     prior_retry = next((decision for decision in reversed(run.get("recoveryDecisions", []))
                         if decision["kind"] == "retry" and decision["workflowStepId"] == attempt["workflowStepId"]
                         and decision["workflowAttempt"] == attempt["workflowAttempt"] - 1), None)
-    if not prior_retry:
-        return ""
     for result in reversed(run.get("attemptResults", [])):
-        if result["assignmentId"] == prior_retry["assignmentId"] and result["status"] == "blocked":
+        if (result["workflowStepId"] == attempt["workflowStepId"]
+                and result.get("workflowAttempt") == attempt["workflowAttempt"] - 1
+                and result["status"] == "blocked"
+                and (result.get("autoRetry") or prior_retry and result["assignmentId"] == prior_retry["assignmentId"])):
             reason = workflow_failure_reason(result.get("reason", ""))
             if reason:
-                return (f"Previous attempt: {reason} Check existing work before repeating any actions. "
+                retry = f"Automatic retry {result['autoRetry']} of {attempt['maxRetries']}. " if result.get("autoRetry") else ""
+                return (f"{retry}Previous attempt: {reason} Check existing work before repeating any actions. "
                         "Address the failure and use the report path and run ID for this attempt.\n")
             break
     return ""
@@ -86,6 +88,7 @@ def _loop_brief(
         feedback = next((
             result["outputs"][REVIEW_FEEDBACK] for result in reversed(run.get("attemptResults", []))
             if result["workflowStepId"] == review_id and result["outputs"].get(REVIEW_VERDICT) == "revise"
+            and result["outputs"].get(REVIEW_FEEDBACK)
         ), None)
         if feedback:
             brief += "Previous review findings (attributed report): " + json.dumps(feedback, ensure_ascii=False) + "\n"
@@ -130,7 +133,7 @@ def workflow_step_brief(run: dict[str, Any], index: int) -> str:
         (
             "Workflow step: return outer status done and work.status done with nonempty work.evidence only on success. "
             "Check every acceptance criterion and record concrete evidence for each. "
-            "Do not start successors or delegate. Missing evidence or failure stop this workflow.\n"
+            "Do not start successors or delegate. Relay advances only after accepting the report.\n"
             "If you cannot finish without the owner's decision or information, stop and write outer status "
             "blocked with one question in note (and options when it is a choice); this step reruns with the answer.\n"
             + _owner_answers(run, first)

@@ -18,7 +18,8 @@ vi.mock("@/components/ui/select", () => ({
   SelectTrigger: ({ children, ...props }: any) => createElement("button", { type: "button", ...props }, children),
   SelectContent: ({ children }: any) => createElement("div", null, children),
   SelectGroup: ({ children }: any) => createElement("div", null, children),
-  SelectValue: () => null,
+  SelectItem: ({ children }: any) => createElement("div", { role: "option" }, children),
+  SelectValue: ({ children }: any) => typeof children === "function" ? null : children,
 }));
 
 const step: WorkflowStepDraft = {
@@ -66,8 +67,12 @@ it("names each invalid field beside its control", () => {
 });
 
 
-it("only asks for acceptance criteria as the completion requirements", () => {
-  renderCard();
-  expect(screen.queryByRole("textbox", { name: /workflow\.step_outputs/ })).toBeNull();
+it("lets owners add optional outputs and keeps retries off for existing steps", () => {
+  const props = renderCard();
+  const outputs = screen.getByRole("textbox", { name: /workflow\.step_outputs/ });
+  expect(outputs.hasAttribute("required")).toBe(false);
+  fireEvent.change(outputs, { target: { value: "Report" } });
+  expect(props.onChange).toHaveBeenCalledWith({ expectedOutputs: "Report" });
+  expect(screen.getByRole("button", { name: "workflow.max_retries" }).textContent).toBe("0");
   expect(screen.getByRole("textbox", { name: /workflow\.step_criteria/ })).toBeTruthy();
 });
