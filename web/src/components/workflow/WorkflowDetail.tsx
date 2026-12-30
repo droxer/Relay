@@ -20,7 +20,8 @@ import {
   NavTeams,
   NavWorkflows,
 } from "../icons";
-import { MobileTopbarBack } from "../MobileTopbarSlot";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { MobileTopbarBack, PHONE_QUERY } from "../MobileTopbarSlot";
 import { PageHeader } from "../PageHeader";
 import { RelayEmptyState } from "../RelayEmptyState";
 import { TonePill } from "../StatusPill";
@@ -67,6 +68,7 @@ export function WorkflowDetail({
   onDelete,
 }: WorkflowDetailProps) {
   const { t } = useTranslation();
+  const phone = useMediaQuery(PHONE_QUERY);
 
   const isPredefined = workflow.kind === "predefined" || detail?.kind === "predefined";
   const steps = detail?.workflowSteps ?? workflow.workflowSteps;
@@ -140,7 +142,7 @@ export function WorkflowDetail({
                 <ActionEdit size={ICON.sm} aria-hidden="true" />
                 {t(isPredefined ? "workflow.rename" : "workflow.edit_steps")}
               </Button>
-              {!isPredefined ? (
+              {!isPredefined && !phone ? (
                 <Button type="button" variant="outline" size="dense" disabled={busy} onClick={onToggleEnabled}>
                   <ActionToggle size={ICON.sm} aria-hidden="true" />
                   {t(workflow.enabled ? "workflows.disable" : "workflows.enable")}
@@ -153,6 +155,12 @@ export function WorkflowDetail({
                   </Button>
                 )} />
                 <DropdownMenuContent align="end">
+                  {!isPredefined && phone ? (
+                    <DropdownMenuItem disabled={busy} onClick={onToggleEnabled}>
+                      <ActionToggle size={ICON.sm} aria-hidden="true" />
+                      {t(workflow.enabled ? "workflows.disable" : "workflows.enable")}
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem danger onClick={onDelete}>
                     <AdminDelete size={ICON.sm} aria-hidden="true" />
                     {t("workflow.delete")}

@@ -21,6 +21,17 @@
   padding: var(--sp-6) var(--page-gutter) var(--sp-8);
 }
 
+@media (max-width: 820px) {
+  .skill-detail > .skill-detail-body {
+    padding-top: var(--sp-3);
+  }
+
+  .skill-detail-body > .skill-code {
+    margin-bottom: var(--sp-2);
+    overflow-wrap: anywhere;
+  }
+}
+
 .skill-description {
   max-width: var(--measure-wide);
   overflow-wrap: anywhere;

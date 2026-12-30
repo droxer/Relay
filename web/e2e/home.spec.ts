@@ -988,3 +988,22 @@ for (const width of [390, 1440]) {
     await expect(bot).toContainText("Atlas · 跟进中", { timeout: 15_000 });
   });
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test(`phone Home keeps the greeting beside its tabs above the brief (${theme})`, async ({ page }, info) => {
+    await serve(page, theme);
+    await page.goto("/home");
+    const header = page.locator(".home-canvas > .page-header");
+    await expect(header.locator(".home-brief")).toBeVisible();
+    for (const width of [320, 375, 390, 820]) {
+      await page.setViewportSize({ width, height: width === 820 ? 390 : 844 });
+      const greeting = (await header.locator(".page-header-title").boundingBox())!;
+      const tabs = (await header.locator(".home-sections").boundingBox())!;
+      const brief = (await header.locator(".home-brief").boundingBox())!;
+      expect(greeting.x + greeting.width).toBeLessThanOrEqual(tabs.x);
+      expect(greeting.y).toBeLessThan(tabs.y + tabs.height);
+      expect(brief.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+      await page.screenshot({ path: info.outputPath(`home-${width}-${theme}.png`) });
+    }
+  });
+}

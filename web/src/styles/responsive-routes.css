@@ -4,7 +4,6 @@
      record's content. (The control panel is not one of these: its sections
      live in their own nav strip, so its content header would only restate the
      section name the topbar already carries.) */
-  .messenger-shell[data-route="backlog"] #task-record-panel .page-header,
   .messenger-shell[data-route="agents"] .page-header,
   .messenger-shell[data-route="workflows"] .page-header,
   .messenger-shell[data-route="projects"] .page-header {
@@ -14,9 +13,9 @@
     border-bottom-color: var(--line-2);
   }
 
-  .messenger-shell[data-route="backlog"] #task-record-panel .page-header-lead,
+  #task-record-panel > .page-header > .page-header-lead,
   .messenger-shell[data-route="agents"] .page-header-lead,
-  .messenger-shell[data-route="workflows"] .page-header-lead,
+  .messenger-shell[data-route="workflows"] .page-header-lead:has(.page-header-toolbar),
   .messenger-shell[data-route="projects"] .page-header-lead {
     position: static;
     width: auto;
@@ -27,6 +26,12 @@
     clip-path: none;
     white-space: normal;
     border: 0;
+  }
+
+  #task-record-panel > .page-header,
+  .messenger-shell .workflow-detail-page > .page-header {
+    min-height: var(--header-h);
+    align-items: stretch;
   }
 
   /* Project directory: a readable two-line label and a full-row touch target.

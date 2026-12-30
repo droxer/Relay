@@ -303,9 +303,22 @@ for (const mobile of [false, true]) {
     await expect(drawer).toHaveCount(0);
     await page.getByRole("button", { name: /Nightly release/ }).click();
     await expect(page.getByText("Build the change", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Disable", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "More actions", exact: true }).click();
+    const more = page.getByRole("button", { name: "More actions", exact: true });
+    const toggleRole = mobile ? "menuitem" : "button";
+    if (mobile) {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const status = page.locator(".workflow-detail-mobile-status");
+      await expect(status).toBeVisible();
+      const pill = (await status.boundingBox())!;
+      const menu = (await more.boundingBox())!;
+      expect(pill.y + pill.height / 2).toBeCloseTo(menu.y + menu.height / 2, 0);
+      await expect(page.getByRole("button", { name: "Disable", exact: true })).toHaveCount(0);
+      await more.click();
+    }
+    await page.getByRole(toggleRole, { name: "Disable", exact: true }).click();
+    if (mobile) await more.click();
+    await expect(page.getByRole(toggleRole, { name: "Enable", exact: true })).toBeVisible();
+    if (!mobile) await more.click();
     await page.getByRole("menuitem", { name: "Delete workflow", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete workflow", exact: true }).click();
     await expect(page.getByRole("button", { name: /Nightly release/ })).toHaveCount(0);

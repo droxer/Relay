@@ -126,7 +126,7 @@
     align-items: center;
     gap: var(--sp-1);
     min-width: 0;
-    padding: var(--safe-top) max(var(--safe-right), var(--sp-2)) 0 max(var(--safe-left), var(--sp-4));
+    padding: var(--safe-top) max(var(--safe-right), var(--sp-1)) 0 max(var(--safe-left), var(--sp-4));
     border-bottom: var(--hairline-soft);
     background: var(--surface-sheet);
     z-index: var(--z-drawer);
