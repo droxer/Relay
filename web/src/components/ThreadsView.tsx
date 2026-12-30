@@ -113,38 +113,6 @@ const TaskReviewPanel = lazy(() => import("./task-record/TaskReviewPanel").then(
 const ThreadSpacePanel = lazy(() => import("./space/ThreadSpacePanel").then(m => ({ default: m.ThreadSpacePanel })));
 const ProjectWorkspacePage = lazy(() => loadProjectWorkspace().then((module) => ({ default: module.ProjectWorkspacePage })));
 
-/** Composer-shaped skeleton shown if the Task tab opens before preload finishes. */
-function QuickTaskComposerSkeleton() {
-  const { t } = useTranslation();
-  return (
-    <div
-      className="mx-auto w-full max-w-3xl px-(--sp-3) md:px-(--sp-6)"
-      role="status"
-      aria-busy="true"
-      aria-label={t("quick_task.loading_form")}
-    >
-      <div className="rounded-(--r-3) border border-(--line-1) bg-(--surface-1)">
-        <div className="flex flex-col gap-(--sp-2) px-(--sp-4) py-(--sp-3)">
-          <div className="skeleton-line h-5 w-1/2 rounded-(--r-1)" />
-          <div className="skeleton-line h-4 w-3/4 rounded-(--r-1)" />
-          <div className="skeleton-line h-4 w-1/2 rounded-(--r-1)" />
-        </div>
-        <div className="flex items-center justify-between gap-(--sp-2) border-t border-(--line-1) px-(--sp-3) py-(--sp-2)">
-          <div className="inline-flex items-center gap-(--sp-2)">
-            <div className="skeleton-line h-(--control-h-2xs) w-7 rounded-(--r-2)" />
-            <div className="skeleton-line h-(--control-h-2xs) w-18 rounded-(--r-2)" />
-            <div className="skeleton-line h-(--control-h-2xs) w-16 rounded-(--r-2)" />
-          </div>
-          <div className="inline-flex items-center gap-(--sp-2)">
-            <div className="skeleton-line h-(--control-h-xs) w-20 rounded-(--r-2)" />
-            <div className="skeleton-line h-(--control-h-xs) w-20 rounded-(--r-2)" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** The project pane while its record, or the page's own code, is on the way. */
 function ProjectLoadingState() {
   const { t } = useTranslation();
@@ -1409,7 +1377,7 @@ export function ThreadsView({
               </TabsContent>
               <TabsContent value="task" keepMounted={showLandingTabs && taskTabOpened} className="min-w-0">
                 {showLandingTabs && taskTabOpened ? (
-                  <Suspense fallback={<QuickTaskComposerSkeleton />}>
+                  <Suspense fallback={<DetailSkeleton variant="section" label={t("quick_task.loading_form")} />}>
                     <QuickTaskComposer
                       ref={quickTaskRef}
                       currentUser={currentUser}
