@@ -70,15 +70,37 @@ and do not append routine renewal events; command delivery and terminal
 transitions retain their events. Lease responses report the actual persisted
 expiry, so execution watchdogs never assume an extension that did not happen.
 
-Transport diagnostics are sampled locally every second. The daemon sends
-health transitions immediately and refreshes steady snapshots every 30 seconds,
-including changes to run IDs or pending report counts. Once a Computer is
+Transport diagnostics are sampled locally every second, even during uploads.
+Only one snapshot can be in flight, with a ten-second deadline. The next
+attempt uses a fresh sample. Outside backoff the daemon sends health changes
+at the next available sample and refreshes steady snapshots every 30 seconds
+during activity or faults and every minute when healthy and idle. Once a Computer is
 healthy during an unresolved incident, it refreshes every 5 seconds so the
 backend can confirm recovery and progress. Failed deliveries back off from 5 seconds to a maximum of 60
 seconds, honor `Retry-After`, and warn at most once per 30 seconds. A successful
 upload resets the backoff. Sampling and heartbeat probes continue independently.
 Transport errors include nested DNS/TLS/socket codes when available, without
 logging request headers or cause payloads.
+
+### Investigating an intermittent connection
+
+Inspect `timing.poll` and `timing.diagnostics` in the private
+`transport-diagnostics.json` file. Each contains per-process request,
+failure and recovery counts, the most recent completed sample and the most
+recent failure. A successful immediate retry counts as a recovery here even
+if the Computer never entered an outage. Shutdown and wake cancellations
+do not count. The daemon omits this section from uploads.
+
+Each sample identifies the request by a random `X-Relay-Request-Id`.
+The backend logs valid IDs for these two routes at debug level and includes
+them in slow-write warnings. Compare `headersMs` with `serverMs` (the
+`Server-Timing` app duration, including intentional idle wait). The difference
+includes client scheduling, connection setup and intermediaries. It cannot
+identify a particular proxy. `lookupMs`, `tcpMs`, `tlsMs`, `sendMs` and
+`headersMs` are elapsed milestones from request start, not additive durations.
+Reused sockets and connections without observable events omit milestones.
+`elapsedMs` includes body handling. `loopDelayMs` estimates the largest local
+timer delay during this request using a 250 ms interval.
 
 ## Alive is not listening
 
@@ -210,8 +232,23 @@ consecutive transient failures mark the heartbeat channel as retrying, and a
 successful heartbeat clears it. An open command poll keeps its own deadline
 through heartbeat failures and recoveries.
 
-A command poll's deadline covers headers and the full response body, allowing
-two seconds beyond its requested server wait. An invalid command envelope or
+The default server wait is 20 seconds. When a command poll loses its
+socket (`UND_ERR_SOCKET`) or a poll with over two seconds of server wait
+times out, the daemon tries
+one immediate zero-wait poll before marking an outage. A failed probe follows
+normal retry handling. Only a successful regular poll enables another such
+probe, so repeated long-poll disconnects still surface. Uploads never use
+this shortcut.
+
+A command poll's deadline covers headers and the full response body. Beyond
+the requested server wait it allows the shorter of the wait and one heartbeat
+period, bounded to two through five seconds. This extra time does not count
+toward lease renewal. After a socket loss, timeout or more than 2.5 seconds
+outside the server's reported processing time, polls with at least 15 seconds
+of wait and a heartbeat period of at least 5 seconds move 5 seconds from
+the server wait to the response allowance. The total deadline stays fixed.
+Three successful regular polls without another slow response restore the
+configured wait. Zero-wait probes neither consume nor extend this budget. An invalid command envelope or
 malformed lease observation counts as a transient poll failure and leaves active
 runs on their current lease policy. After a transient poll failure,
 the daemon retries with zero server wait and a two-second deadline until a poll
@@ -314,8 +351,10 @@ rejection logs include `event_type`, `command_id`, `reason`, and `error`.
 ## Repeated HTTP/2 stream failures
 
 Every daemon call to the backend — the daemon loop, `relay doctor`, computer
-setup, and the Relay MCP forwarder — goes through one dedicated dispatcher per
-origin. It speaks HTTP/1.1 by default, on every Node version: each request has
+setup, and the Relay MCP forwarder — uses dedicated dispatchers per origin.
+In default HTTP/1.1 mode command polls use a separate pool, retired on
+socket loss or abort before headers. Uploads continue on the original pool.
+Each concurrent HTTP/1.1 request has
 its own connection, so a cancelled or timed-out request closes its socket and
 the next attempt reconnects. Over HTTP/2 a request cancellation resets a stream
 on the shared connection, which peer protections can count against the client.

@@ -58,3 +58,24 @@ def test_completion_request_is_logged_even_when_fast(monkeypatch):
     assert log.info.call_args.kwargs["duration_ms"] == 200
     assert log.info.call_args.kwargs["response_complete"] is True
     log.warning.assert_not_called()
+
+
+@pytest.mark.parametrize("identifier", [b"11111111-2222-4333-8444-555555555555", b"secret\ninvalid"])
+def test_daemon_request_correlation_is_bounded(monkeypatch, identifier):
+    log = Mock()
+    monkeypatch.setattr(http, "logger", log)
+
+    async def endpoint(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"{}"})
+
+    async def send(message):
+        pass
+
+    scope = {"type": "http", "method": "GET", "path": "/api/v1/daemon-nodes/test/commands",
+             "headers": [(b"x-relay-request-id", identifier)]}
+    asyncio.run(http.ServerTimingMiddleware(endpoint)(scope, None, send))
+    if len(identifier) == 36:
+        assert log.debug.call_args.kwargs["request_id"] == identifier.decode()
+    else:
+        log.debug.assert_not_called()

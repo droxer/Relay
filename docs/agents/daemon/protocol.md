@@ -15,8 +15,8 @@
 - Wire routes (`/daemon-nodes/...`) and on-disk paths keep the historical `daemon-node` names for compatibility.
 
 - Daemon backend protocol: `RELAY_DAEMON_HTTP_PROTOCOL` (default HTTP/1.1;
-  `http2` opts in) — every daemon call to the backend uses one dedicated
-  dispatcher (`relay-daemon/src/backend-fetch.ts`), never the host's global
+  `http2` opts in) — daemon calls use dedicated dispatchers with an isolated
+  HTTP/1.1 command poll pool (`relay-daemon/src/backend-fetch.ts`), never the host's global
   `fetch` default. With HTTP/2 on, a reset or stalled pool is replaced and
   three resets in five minutes fall back to HTTP/1.1 until restart. See
   `docs/guides/node-heartbeats.md`.

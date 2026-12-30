@@ -33,6 +33,7 @@ import { syncDirectory } from "./sync-directory.js";
 import { retryAfterMs } from "./transport-retry.js";
 import { ReportStoragePolicy } from "./report-storage.js";
 import { TransportMonitor } from "./transport-monitor.js";
+import { TransportTiming } from "./transport-timing.js";
 import { DiagnosticsSchedule } from "./diagnostics-schedule.js";
 import { CommandTasks } from "./command-tasks.js";
 import { assertRunWorkspaceScope, durableWorkspaceLayout, requiredWorkspaceSubpath } from "./run-workspace.js";
@@ -1054,22 +1055,43 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         backgroundRuntimeRefresh = undefined;
       });
     };
+    const timing = new TransportTiming();
     const diagnosticsSchedule = new DiagnosticsSchedule();
+    let diagnosticsRefreshRequested = false;
     diagnosticsTask = (async () => {
+      let upload: Promise<void> | undefined;
+      const diagnosticsUrl = relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/transport`);
+      const failed = (error: unknown): void => {
+        if (runtimeSignal.aborted) return;
+        if (diagnosticsSchedule.failed(performance.now(), error instanceof DaemonHttpError ? error.retryAfterMs : 0)) {
+          logger.warn('Transport diagnostics retained locally; delivery will retry', { sandboxId, error: transportErrorDetail(error) });
+        }
+      };
       while (!runtimeSignal.aborted) {
         try {
           const retainedRuns = executionJournal.pending().filter(run => !pendingJournalCleanup.has(run.id));
           const snapshot = { ...monitor?.snapshot(), ...terminalOutbox.status(), runs: [...new Set(supervisor.commands().map(command => command.runId).concat(retainedRuns.map(run => run.runId)))].slice(0, 200) };
-          writePrivateDiagnostic(join(stateDir, 'transport-diagnostics.json'), snapshot);
-          if (heartbeatFeatures.has('transport-status') && diagnosticsSchedule.due(snapshot, performance.now())) {
-            await postJson(rawFetch, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/transport`), snapshot, token, runtimeSignal);
-            diagnosticsSchedule.sent(snapshot, performance.now());
+          writePrivateDiagnostic(join(stateDir, 'transport-diagnostics.json'), { ...snapshot, timing: timing.snapshot() });
+          // Keep sampling during a slow upload. Never queue stale snapshots.
+          if (!upload && diagnosticsRefreshRequested) {
+            diagnosticsSchedule.refresh();
+            diagnosticsRefreshRequested = false;
+          }
+          if (!upload && heartbeatFeatures.has('transport-status') && diagnosticsSchedule.due(snapshot, performance.now())) {
+            upload = timing.measure("diagnostics", 0, rawFetch, async send => {
+              const response = await postJsonRequest(send, diagnosticsUrl, snapshot, token, runtimeSignal, DIAGNOSTICS_TIMEOUT_MS);
+              await consumeResponseBody(response);
+            })
+              .then(() => diagnosticsSchedule.sent(snapshot, performance.now()))
+              .catch(failed)
+              .finally(() => { upload = undefined; });
           }
         } catch (error) {
-          if (!runtimeSignal.aborted && diagnosticsSchedule.failed(performance.now(), error instanceof DaemonHttpError ? error.retryAfterMs : 0)) logger.warn('Transport diagnostics retained locally; delivery will retry', { sandboxId, error: transportErrorDetail(error) });
+          failed(error);
         }
-        await delay(1000, runtimeSignal);
+        await delay(1000, runtimeSignal).catch(() => undefined);
       }
+      await upload;
     })().catch(() => undefined);
     const failBackgroundTask = (message: string, error: unknown): void => {
       backgroundFailure = new Error(message, { cause: error });
@@ -1228,23 +1250,38 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     // not about its credential (a proxy's 403/404 while the backend deploys)
     // is retried for a deploy's length: failing at once would stop every run
     // over one answer. One that outlasts the grace is still fatal.
+    let pollProbeUsed = false;
     const pollControl = {
       ...reconnectControl,
       rejectionGraceMs: options.rejectionGraceMs ?? DEFAULT_REJECTION_GRACE_MS,
-      retryImmediately: (error: unknown) => error === resumePoll,
+      retryImmediately: (error: unknown) => {
+        if (error === resumePoll) return true;
+        // An idle connection can close underneath a poll. Confirm reachability
+        // once with a fresh zero-wait GET. Only a normal poll rearms this path.
+        if (pollProbeUsed || recoveryPollPending || firstStartupPoll) return false;
+        const socketClosed = error instanceof TypeError
+          && (error.cause as NodeJS.ErrnoException | undefined)?.code === "UND_ERR_SOCKET";
+        const longPollExpired = commandPollWaitMs > 2_000 && error instanceof Error && error.name === "TimeoutError";
+        if (!socketClosed && !longPollExpired) return false;
+        reconnectControl.onTransientFailure(); // Keep lease grace active during the probe.
+        pollProbeUsed = true;
+        recoveryPollPending = true;
+        return true;
+      },
       onTransientFailure: () => {
         reconnectControl.onTransientFailure();
         recoveryPollPending = true;
         observe(() => monitor?.failure("poll"));
       },
     };
-    const requestCommands = async (url: string, startedAt: number, waitMs: number) => {
+    const requestCommands = (url: string, startedAt: number, waitMs: number, timeoutMs: number) => timing.measure("poll", waitMs, fetchFn, async send => {
       pollAbort = new AbortController();
       pollRenewsUntil = startedAt + waitMs;
-      const signal = requestSignal(AbortSignal.any([runtimeSignal, pollAbort.signal]),
-        waitMs + COMMAND_POLL_RESPONSE_TIMEOUT_MS);
+      // Allow a slow round trip after a long poll without extending short
+      // probes, recovery polls or the period credited for lease renewal.
+      const signal = requestSignal(AbortSignal.any([runtimeSignal, pollAbort.signal]), timeoutMs);
       try {
-        const response = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+        const response = await send(url, { headers: { Authorization: `Bearer ${token}` }, signal });
         // The server has left the long-poll loop once headers arrive.
         pollRenewsUntil = 0;
         if (!response.ok) {
@@ -1260,7 +1297,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         pollRenewsUntil = 0;
         pollAbort = undefined;
       }
-    };
+    });
     let pollRejections = 0;
     let pollRejectionLoggedAt: number | undefined;
     while (!stopping) {
@@ -1284,7 +1321,9 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           && (runtimeRefreshCommands.size > 0 || now - lastRegisteredAt >= registrationRefreshIntervalMs)) {
           startRuntimeRefresh(false);
         }
-        const waitMs = recoveryPollPending || firstStartupPoll ? 0 : commandPollWaitMs;
+        const { waitMs, timeoutMs } = timing.pollBudget(
+          recoveryPollPending || firstStartupPoll ? 0 : commandPollWaitMs, heartbeatPeriodMs(),
+        );
         const commandPollStartedAt = performance.now();
         let parsed: Awaited<ReturnType<typeof requestCommands>>;
         try {
@@ -1294,7 +1333,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
               || (startup && !runtimeMetadataPending)),
             leaseSeconds: commandLeaseSeconds,
             activeCommandLeases: activeCommandLeases(),
-          }), commandPollStartedAt, waitMs);
+          }), commandPollStartedAt, waitMs, timeoutMs);
           if (startup && !backgroundRuntimeRefresh && !firstStartupPoll && now >= nextStartupMetadataAttemptAt
             && (!runtimeMetadataPending || (prioritizeStartupRuns ? idle : canProbeNow || idle))) {
             startRuntimeRefresh(true);
@@ -1330,6 +1369,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         pollHeartbeat = parsed.heartbeat;
         renewExecutionLeases(pollHeartbeat, leaseObservationStartedAt);
         backendUnreachable = false;
+        if (!recoveryPollPending) pollProbeUsed = false;
         recoveryPollPending = false;
         firstStartupPoll = false;
         observe(() => monitor?.success("poll"));
@@ -1497,7 +1537,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
                 logger.warn("report cleanup interrupted", { sandboxId, commandId: command.id, error: transportErrorDetail(error) });
                 result = { ...terminalOutbox.cleanupSnapshot(), outcome: "failed" };
               }
-              diagnosticsSchedule.refresh();
+              diagnosticsRefreshRequested = true;
               protectStorage();
             }
             await postJsonWithRetry(fetchFn, relayApiUrl(backendUrl, `/daemon-nodes/${encodeURIComponent(sandboxId)}/events`),
@@ -2191,9 +2231,9 @@ const DEFAULT_REJECTION_GRACE_MS = 120_000;
 const CREDENTIAL_CONFIRM_BEAT_MS = 1_000;
 /** How often a poll the backend keeps refusing repeats its warning. */
 const POLL_REJECTION_LOG_INTERVAL_MS = 30_000;
-const DEFAULT_COMMAND_POLL_WAIT_MS = 25_000;
+const DEFAULT_COMMAND_POLL_WAIT_MS = 20_000;
 const MAX_COMMAND_POLL_WAIT_MS = 25_000;
-const COMMAND_POLL_RESPONSE_TIMEOUT_MS = 2_000;
+const DIAGNOSTICS_TIMEOUT_MS = 10_000;
 const HEARTBEAT_TRANSIENT_FAILURE_THRESHOLD = 2;
 const DEFAULT_LIVENESS_HEARTBEAT_MS = 6_000;
 // A beat's own request timeout is its period, but never so short that a

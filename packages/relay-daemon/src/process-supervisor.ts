@@ -3,7 +3,7 @@ import type { StreamExecResult } from "relay-core";
 import { BoundedTextCapture } from "./bounded-text.js";
 import { RELEASED_EXIT_MESSAGE, exitHooksFor } from "./execution-capture.js";
 import { listWindowsProcesses, taskkillArguments, windowsProcessTree } from "./windows-process-tree.js";
-import { processGroupAlive } from "./process-group.js";
+import { processGroupAliveDuringCleanup } from "./process-group.js";
 import { cleanupLinuxRunCgroup, createLinuxRunCgroup, linuxRunInvocation } from "./linux-run-cgroup.js";
 
 const SIGKILL_DELAY_MS = 5_000;
@@ -271,30 +271,41 @@ export async function superviseLocalProcess(
         // not cancel escalation just because the parent emitted close.
         terminate("SIGKILL");
         const groupId = child.pid;
-        const cleanupDeadline = Date.now() + (options.cleanupTimeoutMs ?? 5_000);
+        const cleanupStarted = performance.now();
+        const cleanupDeadline = cleanupStarted + (options.cleanupTimeoutMs ?? 5_000);
         scheduleExitReport();
         let warned = false;
-        const check = (): void => {
+        const check = async (): Promise<void> => {
           if (finished) return;
           let alive: boolean;
-          try { alive = processGroupAlive(groupId); } catch {
-            if (!warned) { process.stderr.write("[relay] Cannot verify process-group termination; retaining execution.\n"); warned = true; }
-            cleanupTimer = setTimeout(check, 100);
+          try { alive = await processGroupAliveDuringCleanup(groupId); } catch (error) {
+            if (finished) return;
+            // A probe can race the last descendant being reaped. Retain the
+            // execution immediately, but allow the normal cleanup grace to verify it.
+            if (!warned && performance.now() >= cleanupDeadline) {
+              const code = (error as NodeJS.ErrnoException)?.code;
+              const reason = code && /^[A-Z0-9_]{1,40}$/.test(code) ? code : "unknown";
+              const elapsed = Math.round(performance.now() - cleanupStarted);
+              process.stderr.write(`[relay] Cannot verify process-group termination (pid/pgid ${groupId}, ${reason}, ${elapsed} ms); retaining execution.\n`);
+              warned = true;
+            }
+            cleanupTimer = setTimeout(check, warned ? 1000 : 100);
             return;
           }
+          if (finished) return;
           // Only zombies left (or nothing): no member can execute any more.
           if (!alive) {
             settle(code ?? -1);
             return;
           }
-          if (!warned && Date.now() >= cleanupDeadline) {
+          if (!warned && performance.now() >= cleanupDeadline) {
             process.stderr.write("[relay] Process cleanup overdue; descendants may still be running. Retaining execution.\n");
             warned = true;
           }
           terminate("SIGKILL");
-          cleanupTimer = setTimeout(check, 100);
+          cleanupTimer = setTimeout(check, warned ? 1000 : 100);
         };
-        check();
+        void check();
         return;
       }
       settle(code ?? -1);

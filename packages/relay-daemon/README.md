@@ -70,7 +70,8 @@ Optional:
 - `RELAY_DAEMON_INVENTORY_TIMEOUT_MS`: maximum time for the best-effort agent
   skill/MCP inventory scan. Defaults to 10 seconds.
 - `RELAY_DAEMON_COMMAND_POLL_WAIT_MS`: long-poll wait for command requests
-  (capped at 25 seconds).
+  (default 20 seconds, capped at 25 seconds). Slow links can temporarily
+  shorten the wait to leave more time for the response.
 - `RELAY_DAEMON_COMMAND_LEASE_SECONDS`: command lease duration requested from
   the backend. Defaults to 90 seconds and is renewed by command polls while the
   daemon still owns the run; values are capped at one hour.
