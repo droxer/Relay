@@ -13,6 +13,7 @@ import {
   updateTask
 } from "../../api";
 import { useDialogs } from "../../components/ui/DialogProvider";
+import { waitingForCommands } from "../../lib/taskDispatch";
 import { taskFlowErrorKey } from "../../lib/taskFlow";
 import { batchOutcome, type BatchOutcome } from "../../lib/taskSelection";
 import type { BatchTaskUpdate } from "../../lib/batchTaskActions";
@@ -261,7 +262,8 @@ export function useStartTaskMutation() {
       void invalidateNodes(queryClient);
       announce({
         message:
-          (result.dispatch.code === "task_wip_limit" ? t("backlog.wip_wait") : result.dispatch.message) ??
+          (waitingForCommands(result.dispatch) ? t("recovery.command_wait.body")
+            : result.dispatch.code === "task_wip_limit" ? t("backlog.wip_wait") : result.dispatch.message) ??
           (result.dispatch.state === "rejected"
             ? t("backlog.toast_start_rejected")
             : t("backlog.toast_started")),

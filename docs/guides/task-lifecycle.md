@@ -19,10 +19,20 @@ The existing API status identifiers remain valid for reads; `queued` and `cancel
 `waiting_for_human` are conditions displayed within the preserved workflow stage,
 not separate board columns. Consumers should group by `workflowStage`.
 
-New tasks enter Backlog or Ready; clients cannot create tasks already running,
-waiting, in review, or done. A drag to In progress invokes `POST /tasks/{id}/runs`.
+On Home, **Create task** saves the Task in Backlog. **Create & start** saves it
+and requests a run. When the Computer is online but has stopped taking commands,
+the same action reads **Create & queue**. A drag to In progress also invokes
+`POST /tasks/{id}/runs`.
 PATCH cannot fabricate execution. Active task execution prevents manual stage
 changes; stopping a run remains an explicit thread operation.
+
+If the Computer stops polling before admission, Relay keeps the Task eligible
+for scheduling. A first start can show Ready with `dispatch.state=queued` and
+`dispatch.code=node_not_accepting_commands`. A Workflow can report
+`workflow_computer_unavailable`. No run has been admitted. The Task record
+links to Computers while the scheduler waits. When polling resumes the scheduler
+can start the same Task, subject to its normal capacity and prerequisite checks.
+Previously blocked Tasks still require an explicit retry.
 
 New Tasks and Automations default to automatic completion. Choose **Require
 review** to send successful work to Review for a person to accept. Project

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { waitingForCommands } from "../../lib/taskDispatch";
 import { taskRef } from "../../lib/taskRef";
 import type { HomeBlocker, UpcomingItem } from "../../lib/homePlan";
 import type { RelayTaskListItem, StartTaskResponse } from "../../types";
@@ -36,7 +37,8 @@ export function ReadyTask({ task, href, onOpen, onStart, focus = false }: {
     try {
       const result = await onStart(task);
       setDispatchState(result.dispatch.state === "rejected" ? null : result.dispatch.state);
-      setOutcome(result.dispatch.message || t(`home.plan.start_${result.dispatch.state}`));
+      setOutcome(waitingForCommands(result.dispatch) ? t("recovery.command_wait.body")
+        : result.dispatch.message || t(`home.plan.start_${result.dispatch.state}`));
     } catch {
       setOutcome(t("home.plan.start_error"));
     } finally {

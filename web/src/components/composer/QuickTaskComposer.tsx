@@ -31,6 +31,7 @@ import { useDialogs } from "@/components/ui/DialogProvider";
 import { RelayApiError } from "../../api-client/client";
 import { validConnectionGrants } from "../../api-client/connections";
 import { startTask, uploadTaskAttachment } from "../../api-client/tasks";
+import { taskComputerState, waitingForCommands } from "../../lib/taskDispatch";
 import { TASK_PRIORITIES } from "../../lib/backlog";
 import { computerId } from "../../lib/createAgent";
 import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
@@ -448,6 +449,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       teams,
       standaloneWorkflowQuery.data?.workflows,
     ]);
+    const queueOnStart = taskComputerState(runtimeNodes, effectiveProject?.computerId ?? derivedComputerId) === "paused";
     const hasCompleteScope = Boolean(effectiveProject || derivedComputerId);
     const canSubmit = !busy
       && !contextPending
@@ -702,7 +704,8 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       }
 
       announce({
-        message: result.dispatch.code === "task_wip_limit"
+        message: waitingForCommands(result.dispatch) ? t("recovery.command_wait.body")
+          : result.dispatch.code === "task_wip_limit"
           ? t("backlog.wip_wait")
           : (result.dispatch.message ?? t("backlog.toast_started")),
         tone: result.dispatch.state === "started" ? "success" : "info",
@@ -1221,7 +1224,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                     onClick={() => void submitTask("start")}
                   >
                     <ActionStart size={ICON.xs} aria-hidden="true" />
-                    <span>{submittingMode === "start" ? t("quick_task.starting") : t("quick_task.create_and_start")}</span>
+                    <span>{submittingMode === "start" ? t("quick_task.starting") : t(queueOnStart ? "quick_task.create_and_queue" : "quick_task.create_and_start")}</span>
                   </Button>
                 ) : null}
                 <Button

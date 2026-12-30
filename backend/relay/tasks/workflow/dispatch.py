@@ -25,6 +25,7 @@ from ..dispatch_outcome import TaskDispatchContext, DispatchResult, _result, _re
 from ..placement import task_goal_text
 from ..requests import TaskRequestError
 from ..dispatch_failure import record_computer_capacity_wait, record_dispatch_failure
+from ..scheduling.admission import record_command_wait
 from ..workspace import resolve_task_workspace
 
 
@@ -139,9 +140,11 @@ def _record_pending_failure(
             queued = record_computer_capacity_wait(ctx.task_store, current)
             return _result(queued, "queued", code=code, message=queued["dispatchOutcome"]["message"])
         if code == "workflow_computer_unavailable":
-            if current.get("dispatchOutcome") == {"state": "queued", "code": code, "message": code}:
-                return _result(current, "queued", code=code, message=code)
-            return _record_result(ctx, source["id"], "queued", code=code, message=code)
+            # Failed first-step admission rolled back the original Backlog → Ready
+            # transition. Only a requested start may put it back on the queue.
+            if current["status"] == "backlog" and source["status"] == "backlog":
+                current = ctx.task_store.update_task(current["id"], {"status": "assigned"})
+            return record_command_wait(ctx.task_store, current, code=code)
         updated = record_dispatch_failure(ctx.task_store, current, code=code, message=message or code)
         return _result(updated, updated["dispatchOutcome"]["state"], code=code,
                        message=updated["dispatchOutcome"].get("message"))

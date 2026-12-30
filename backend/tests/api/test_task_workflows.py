@@ -1,4 +1,5 @@
 """Project Task admission uses the frozen workflow ledger, not legacy Team rounds."""
+import asyncio
 from datetime import UTC, datetime, timedelta
 from inspect import currentframe
 
@@ -374,3 +375,26 @@ def test_cancel_before_delivery_is_bound_to_the_displayed_run(monkeypatch):
         assert [run["status"] for run in saved["workflowRuns"]] == ["completed", "cancelled"]
         assert saved["status"] == app.state.task_store.get_task(task["id"])["status"] == "cancelled"
         assert take(app.state.registry, node) == []
+
+
+def test_manual_workflow_start_waits_for_command_poll_then_runs_once(monkeypatch):
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        task, _ = task_workflow(client, project, payload)
+        registry = app.state.registry
+        token = "token_node_here"
+        registry.take_commands(node["id"], token)
+        stale = {**registry.sandboxes[node["id"]], "lastPollAt": "2020-01-01T00:00:00.000Z"}
+        registry.sandboxes[node["id"]] = stale
+        registry.daemon_store.register_node(stale)
+        registry.heartbeat(node["id"], token)
+        response = client.post(f"/api/v1/tasks/{task['id']}/runs", json={})
+        assert response.status_code == 202, response.text
+        waiting = response.json()
+        assert waiting["dispatch"]["state"] == "queued", waiting["dispatch"]
+        assert waiting["task"]["status"] == "assigned"
+        assert not waiting["task"].get("linkedSessionIds")
+        assert asyncio.run(app.state.task_scheduler.tick()).dispatched == 0
+        assert registry.take_commands(node["id"], token) == []
+        assert asyncio.run(app.state.task_scheduler.tick()).dispatched == 1
+        [command] = take(registry, node)
+        assert command["type"] == "run.start"

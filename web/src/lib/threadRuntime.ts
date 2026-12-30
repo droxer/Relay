@@ -7,6 +7,7 @@ type ThreadComputer = {
   userId?: string;
   workspaceId?: string;
   online: boolean;
+  dispatchable?: boolean;
   stale: boolean;
   status: string;
   capabilities?: readonly string[];
@@ -80,7 +81,7 @@ export function threadComputerSignature(
 ): string {
   return nodes
     .map((node) => [
-      node.id, node.displayName, node.nodeLocation, node.clientOutdated,
+      node.id, node.displayName, node.nodeLocation, node.clientOutdated, node.dispatchable,
       node.capabilities?.includes("service-connections"), node.capabilities?.includes("connection-adapters"),
     ].join(":"))
     .join("|");

@@ -305,7 +305,8 @@ def test_offline_workflow_computer_records_its_wait_once(monkeypatch):
         current = app.state.task_store.get_task(task['id'])
         assert current['status'] == 'assigned', current
         assert current['dispatchOutcome'] == {
-            'state': 'queued', 'code': 'workflow_computer_unavailable', 'message': 'workflow_computer_unavailable',
+            'state': 'queued', 'code': 'workflow_computer_unavailable',
+            'message': 'Waiting for the assigned Computer to accept commands. This task will start automatically.',
         }
         assert len(recorded) == 1, recorded
 

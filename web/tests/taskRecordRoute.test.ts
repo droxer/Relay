@@ -225,6 +225,14 @@ describe("record surface hygiene", () => {
 describe("record actions", () => {
   const assigned = { assignedAgentId: "agent-1", assignedTeamId: "", routineState: "active" as const, projectId: "project-1" };
 
+  it("waits for command admission without offering a redundant retry", () => {
+    for (const code of ["node_not_accepting_commands", "workflow_computer_unavailable"]) {
+      const task = { ...assigned, isRoutine: false, dispatchOutcome: { state: "queued" as const, code } };
+      assert.deepEqual(recordActions({ ...task, status: "assigned" }), ["done"]);
+      assert.deepEqual(recordActions({ ...task, status: "blocked" }), ["retry", "done"]);
+    }
+  });
+
   it("offers an intake issue triage instead of a run", () => {
     /* An issue outside a project cannot run — the server refuses it — so a
        legacy one that still carries an agent offers the way into a project,

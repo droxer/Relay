@@ -3753,6 +3753,10 @@
       "title": "Computer is unavailable",
       "body": "Open Computers and reconnect the assigned computer. Queued tasks can be retried once it is ready."
     },
+    "command_wait": {
+      "title": "Waiting for the computer",
+      "body": "This task will start automatically when the computer can accept work again."
+    },
     "provisioning": {
       "title": "Waiting for computer setup",
       "body": "Check setup progress in Computers. If setup fails, ask an administrator to investigate."
@@ -5510,6 +5514,7 @@
     "more_active": "More options ({{count}} changed)",
     "create": "Create task",
     "creating": "Creating…",
+    "create_and_queue": "Create & queue",
     "create_and_start": "Create & start",
     "starting": "Starting…",
     "view_task": "View task",

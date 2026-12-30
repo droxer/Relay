@@ -34,6 +34,11 @@ it("refreshes composer access checks when the Computer upgrades its adapters", (
   assert.notEqual(threadComputerSignature([before]), threadComputerSignature([after]));
 });
 
+it("updates the composer when an online computer stops polling", () => {
+  const before = { ...node(), dispatchable: true };
+  assert.notEqual(threadComputerSignature([before]), threadComputerSignature([{ ...before, dispatchable: false }]));
+});
+
 describe("threadNodeOffline", () => {
   it("is false when the pinned computer is online and fresh", () => {
     assert.equal(threadNodeOffline(session(), [], [node()]), false);

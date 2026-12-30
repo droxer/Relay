@@ -3663,6 +3663,10 @@
       "title": "电脑不可用",
       "body": "请打开“电脑”页面，重新连接所分配的电脑。电脑就绪后，可重试排队中的任务。"
     },
+    "command_wait": {
+      "title": "等待电脑接单",
+      "body": "电脑恢复接单后，任务会自动开始。"
+    },
     "provisioning": {
       "title": "等待电脑配置",
       "body": "请在“电脑”页面查看配置进度。如配置出错，请联系管理员处理。"
@@ -5401,6 +5405,7 @@
     "more_active": "更多选项（已调整 {{count}} 项）",
     "create": "创建任务",
     "creating": "正在创建…",
+    "create_and_queue": "创建并排队",
     "create_and_start": "创建并开始",
     "starting": "正在开始…",
     "view_task": "查看任务",

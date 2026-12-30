@@ -1,3 +1,4 @@
+import { waitingForCommands } from "./taskDispatch.ts";
 import type { RelaySession, RelayTaskListItem } from "../types.js";
 
 /** `tone` drives the panel rail. Review and human input use the same
@@ -73,7 +74,8 @@ register(["manual_block"], "manual_block");
  * reason is already on screen and not print the same failure twice.
  */
 export function taskRecoveryReason(task: RelayTaskListItem): string | undefined {
-  if (!taskRecoveryGuide(task)) return undefined;
+  const guide = taskRecoveryGuide(task);
+  if (!guide || guide.key === "command_wait") return undefined;
   if (task.status === "blocked") {
     const reason = task.attention?.summary ?? task.blockerReason;
     if (task.attention?.evidence === "unknown" || reason === "Execution needs attention.") return undefined;
@@ -89,6 +91,9 @@ export function taskRecoveryGuide(task: RelayTaskListItem): RecoveryGuide | null
   if (task.status === "done" || task.status === "cancelled") return null;
   if (task.workspaceWaiting) return { key: "ownership" };
   if (task.status === "running") return null;
+  if ((task.status === "assigned" || task.status === "queued") && waitingForCommands(task.dispatchOutcome)) {
+    return { key: "command_wait", destination: "computer", tone: "info" };
+  }
   if (task.status !== "blocked" && (!task.dispatchOutcome || task.dispatchOutcome.state === "started")) return null;
   if (task.status === "blocked" && task.attention) {
     const code = task.attention.code;

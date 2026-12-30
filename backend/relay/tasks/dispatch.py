@@ -13,7 +13,7 @@ from ..agents.routing import (
 )
 from ..collaboration.assignments import assignment_team_snapshot
 from ..collaboration.manifest import compile_assignment_work_graph
-from ..core.daemon_records import ComputerRunCapacityError, ThreadRunActiveError
+from ..core.daemon_records import ComputerNotDispatchableError, ComputerRunCapacityError, ThreadRunActiveError
 from ..core.ids import new_database_id
 from ..core.models import AgentName
 from ..core.validation import valid_agent
@@ -48,11 +48,10 @@ from .issue_triage import ISSUE_NEEDS_PROJECT, issue_needs_project
 from .placement import ensure_managed_capacity_for_task, ready_node_for_task
 from .requests import TaskRequestError
 from .run_request import task_run_request
+from .scheduling.admission import record_command_wait
 from .workflow.dispatch import dispatch_task_workflow
 from .workflow.predefined import resolve_standalone_predefined_assignments, standalone_predefined_for
-from .workspace import (
-    task_workspace_nodes,
-)
+from .workspace import task_workspace_nodes
 
 
 class TaskDispatcher:
@@ -174,6 +173,10 @@ class TaskDispatcher:
             return dispatch_result
         if node is None:
             return self._node_unavailable_result()
+
+        if self.record_pending and not self.ctx.registry.is_dispatchable(node["id"]):
+            self._mark_assigned_if_backlog()
+            return record_command_wait(self.ctx.task_store, self.task)
 
         self.run_assignments = compile_assignment_work_graph(
             self.run_assignments,
@@ -405,10 +408,7 @@ class TaskDispatcher:
             # Team assignments are already bound to the placements' node. Scanning
             # for a ready node again can hand back a different computer than the
             # one the commands go to, pinning the thread to the wrong workspace.
-            return (
-                self.ctx.registry.get(self.run_assignments[0]["daemonNodeId"]),
-                None,
-            )
+            return self.ctx.registry.get(self.run_assignments[0]["daemonNodeId"]), None
         if self.agent_first:
             try:
                 self.run_assignments = resolve_agent_assignments(
@@ -432,14 +432,8 @@ class TaskDispatcher:
                     error,
                     activity_payload={"agent": self.agent},
                 )
-            return (
-                self.ctx.registry.get(self.run_assignments[0]["daemonNodeId"]),
-                None,
-            )
-        return (
-            ready_node_for_task(self.ctx.registry, self.task, self.run_assignments),
-            None,
-        )
+            return self.ctx.registry.get(self.run_assignments[0]["daemonNodeId"]), None
+        return ready_node_for_task(self.ctx.registry, self.task, self.run_assignments), None
 
     def _routing_error_result(
         self,
@@ -610,7 +604,7 @@ class TaskDispatcher:
 
     def _dispatch_error_result(self, error: Exception) -> DispatchResult:
         code = dispatch_failure_code(error)
-        waiting_for_computer = isinstance(error, (ComputerRunCapacityError, ThreadRunActiveError))
+        waiting_for_computer = isinstance(error, (ComputerNotDispatchableError, ComputerRunCapacityError, ThreadRunActiveError))
         released = bool(self.claim_id and code != "dispatch_failed")
         if released and self.claim_id:
             self.ctx.task_store.release_dispatch_claim(self.task["id"], self.claim_id)
@@ -620,6 +614,8 @@ class TaskDispatcher:
             # Explicit, not a bare `raise`: this runs in a threadpool worker,
             # where no exception is being handled.
             raise error
+        if isinstance(error, ComputerNotDispatchableError):
+            return record_command_wait(self.ctx.task_store, self.task, code=code)
         if waiting_for_computer:
             updated = record_computer_capacity_wait(self.ctx.task_store, self.task)
         else:

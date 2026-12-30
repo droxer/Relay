@@ -1,8 +1,9 @@
 // Full browser -> FastAPI -> daemon -> controlled native process regressions.
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { requestUpdatePause } from "../../packages/relay-daemon/src/update-pause";
 import { computerId } from "../src/lib/createAgent";
 import type { ControlPanelDaemonNodeRecord } from "../src/types";
 
@@ -327,5 +328,61 @@ test("global Tasks and Automations open Project records in place", async ({ page
     }
   } finally {
     for (const record of records) expect((await context.request.delete(`/api/v1/tasks/${record.id}`)).ok()).toBeTruthy();
+  }
+});
+
+test("Home queues a Project Task while its Computer is updating and starts it once polling resumes", async ({ page, context }) => {
+  // Allow the real command poll to expire (30s maximum hold plus the heartbeat lease).
+  test.setTimeout(165_000);
+  page.setDefaultTimeout(15_000);
+  await page.setViewportSize({ width: 393, height: 852 });
+  const api = context.request;
+  const { node, agent } = await setup(page, context);
+  const p = await project(api, node, agent.id, "Paused computer");
+  const prefs = await api.patch("/api/v1/auth/preferences", { data: { onboarding: { introSeen: true, dismissed: true } } });
+  expect(prefs.ok(), await prefs.text()).toBeTruthy();
+  await page.goto("/threads/new");
+  await page.getByRole("tab", { name: "Task", exact: true }).click();
+  await page.locator(".quick-task-title").fill("Check project readiness");
+  await page.locator(".quick-task-composer .thread-project-select").click();
+  await page.getByRole("option", { name: p.name, exact: true }).click();
+  await page.locator(".quick-task-assign-trigger").click();
+  await page.getByRole("option").filter({ hasText: agent.displayName }).click();
+  await expect(page.getByRole("button", { name: "Create & start" })).toBeVisible();
+
+  const root = dirname(node.workspacePath);
+  expect(basename(root)).toMatch(/^relay-concurrency-e2e-/);
+  const pause = requestUpdatePause(join(root, "daemon"));
+  let taskId: string;
+  const waiting = page.getByText("Waiting for the computer", { exact: true });
+  try {
+    await expect.poll(pause.acknowledged).toBe(true);
+    const queue = page.getByRole("button", { name: "Create & queue" });
+    await expect(queue).toBeVisible({ timeout: 115_000 });
+    const [response] = await Promise.all([
+      page.waitForResponse(r => r.url().endsWith("/runs") && r.request().method() === "POST"),
+      queue.click(),
+    ]);
+    expect(response.status()).toBe(202);
+    const { task, dispatch } = await response.json();
+    taskId = task.id;
+    expect(task).toMatchObject({ status: "assigned", projectId: p.id, linkedSessionIds: [] });
+    expect(dispatch).toMatchObject({ state: "queued", code: "node_not_accepting_commands" });
+    await expect(waiting).toBeVisible();
+    await expect(page.getByRole("link", { name: "View computers" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Activity", exact: true }).click();
+    await expect(waiting).toBeVisible();
+  } finally {
+    pause.release();
+  }
+  const sessionId = await taskSession(api, taskId);
+  try {
+    await expect(page.getByRole("button", { name: "Watch live" })).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+    await expect.poll(() => existsSync(join(node.workspacePath, p.workspaceSubpath, ".relay/e2e-agent-started"))).toBe(true);
+    expect((await get(api, `/tasks/${taskId}`)).linkedSessionIds).toEqual([sessionId]);
+  } finally {
+    await stop(api, sessionId);
   }
 });

@@ -1,4 +1,5 @@
 import type { RelayTaskListItem } from "../../types.js";
+import { waitingForCommands } from "../../lib/taskDispatch.ts";
 import { issueNeedsProject } from "../../lib/issueQueues.ts";
 import { canRunAutomationNow } from "../../lib/routine.ts";
 
@@ -34,9 +35,11 @@ export function recordActions(
   // (see lib/issueQueues). A legacy intake issue can still carry an agent;
   // offering Retry on it would only be refused.
   if (issueNeedsProject(task)) actions.push("triage");
-  // A dispatch that was refused leaves the occurrence assigned and not
-  // running — the state `784d23fa` made require a manual retry.
-  else if (task.attention?.code !== "workflow_blocked" && assigned && !(task.dispatchOutcome?.state === "queued" && task.dispatchOutcome.code === "task_wip_limit") && (task.status === "blocked" || task.status === "assigned")) actions.push("retry");
+  else if (task.attention?.code !== "workflow_blocked" && assigned) {
+    const automatic = waitingForCommands(task.dispatchOutcome)
+      || (task.dispatchOutcome?.state === "queued" && task.dispatchOutcome.code === "task_wip_limit");
+    if (task.status === "blocked" || (task.status === "assigned" && !automatic)) actions.push("retry");
+  }
   if (!task.verificationCheck || task.status === "review") actions.push("done");
   return actions;
 }
