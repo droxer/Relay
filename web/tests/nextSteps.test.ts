@@ -263,17 +263,17 @@ describe("deriveWorkflowAttemptFollowUp", () => {
     const last = makeRun({ id: "run_2" });
     const runningWf = wfRun({ attemptResults: [a1] });
     const pending = session({ agentRuns: [first], workflowRuns: [runningWf] });
-    assert.equal(deriveWorkflowAttemptFollowUp(runningWf, a1, { canPrefill: true }), null);
+    assert.equal(deriveWorkflowAttemptFollowUp(runningWf, a1, { canSend: true }), null);
     assert.equal(deriveRunFollowUp(pending, first, baseContext({ workflowRun: runningWf })), null);
     assert.deepEqual(threadNextSteps(pending, { busy: false }), []);
 
     const completedWf = wfRun({ status: "completed", attemptResults: [a1, a2] });
     const done = session({ agentRuns: [first, last], workflowRuns: [completedWf] });
     const context = baseContext({ workflowRun: completedWf });
-    assert.equal(deriveWorkflowAttemptFollowUp(completedWf, a1, { canPrefill: true }), null);
+    assert.equal(deriveWorkflowAttemptFollowUp(completedWf, a1, { canSend: true }), null);
     assert.equal(deriveRunFollowUp(done, first, context), null);
     assert.deepEqual(deriveRunFollowUp(done, last, context)?.suggestions, a2.nextSteps);
-    assert.deepEqual(deriveWorkflowAttemptFollowUp(completedWf, a2, { canPrefill: true }), {
+    assert.deepEqual(deriveWorkflowAttemptFollowUp(completedWf, a2, { canSend: true }), {
       suggestions: ["Prepare release notes"],
       interactive: true,
       statusKey: null,
@@ -308,7 +308,7 @@ describe("deriveWorkflowAttemptFollowUp", () => {
   it("reports truthful status for blocked and question final attempts without bypassing gates", () => {
     const blocked = attempt({ status: "blocked", reason: "workflow_execution_failed", nextSteps: ["Fix flaky test"] });
     const blockedWf = wfRun({ assignments: wfRun().assignments.slice(0, 1), status: "blocked", currentIndex: 0, attemptResults: [blocked] });
-    assert.deepEqual(deriveWorkflowAttemptFollowUp(blockedWf, blocked, { canPrefill: true }), {
+    assert.deepEqual(deriveWorkflowAttemptFollowUp(blockedWf, blocked, { canSend: true }), {
       suggestions: ["Fix flaky test"],
       interactive: false,
       statusKey: "step_followup.workflow_blocked",
@@ -317,7 +317,7 @@ describe("deriveWorkflowAttemptFollowUp", () => {
 
     const question = attempt({ status: "question", question: "Which region?", options: ["eu", "us"] });
     const questionWf = wfRun({ assignments: wfRun().assignments.slice(0, 1), status: "awaiting_input", currentIndex: 0, attemptResults: [question] });
-    assert.deepEqual(deriveWorkflowAttemptFollowUp(questionWf, question, { canPrefill: true }), {
+    assert.deepEqual(deriveWorkflowAttemptFollowUp(questionWf, question, { canSend: true }), {
       suggestions: [],
       interactive: false,
       statusKey: "step_followup.waiting_question",

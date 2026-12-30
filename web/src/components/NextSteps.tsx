@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { taskRef } from "../lib/taskRef";
 import type { StepFollowUpTone } from "../lib/stepFollowUp";
 import type { RelayTaskListItem } from "../types";
-import { ActionAdoptStep, ActionCompose, ActionFollowUp, StatusOk, ICON } from "./icons";
+import { ActionAdoptStep, ActionSend, ActionFollowUp, StatusOk, ICON } from "./icons";
 
 /** Turning a suggestion into a task, when the thread's scope allows it. */
 export type NextStepAdoption = {
@@ -24,9 +24,8 @@ export type NextStepAdoption = {
 /**
  * Follow-up suggestions and status recorded under a finished step.
  *
- * Current suggestions prefill the composer so the person can review, edit, and
- * explicitly send them — clicking a suggestion never dispatches a network
- * request. Historical or gated suggestions render read-only with no execute or
+ * Clicking a current suggestion sends it through the composer immediately.
+ * Historical or gated suggestions render read-only with no execute or
  * adopt controls. Beside each current suggestion, Adopt keeps it as a task
  * after confirming where it will land.
  */
@@ -41,8 +40,8 @@ export function NextSteps({
   embedded = false,
 }: {
   steps: readonly string[];
-  /** Fill the composer with this suggestion for confirmation; never sends. */
-  onSelect?: (text: string) => void;
+  /** Send this suggestion through the composer, preserving any existing draft. */
+  onSelect?: (text: string) => void | Promise<boolean>;
   adoption?: NextStepAdoption;
   /** Historical or fenced suggestions remain visible for review without actions. */
   readOnly?: boolean;
@@ -57,6 +56,8 @@ export function NextSteps({
   const headingId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const [announcement, setAnnouncement] = useState("");
+  const sendingRef = useRef(false);
+  const [sending, setSending] = useState(false);
   const [selectedStep, setSelectedStep] = useState<string | null>(null);
   const [confirmingStep, setConfirmingStep] = useState<string | null>(null);
   const interactive = !readOnly && Boolean(onSelect);
@@ -83,9 +84,19 @@ export function NextSteps({
   const destination = activeAdoption?.projectName ?? t("next_steps.no_project");
   const headingText = title ?? (interactive ? t("next_steps.title") : t("next_steps.history_title"));
 
-  const handleSelect = (step: string) => {
+  const handleSelect = async (step: string) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
     setSelectedStep(step);
-    onSelect?.(step);
+    try {
+      await onSelect?.(step);
+    } catch {
+      // The composer owns delivery errors and retry handling.
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
   };
 
   const handleItemKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -104,6 +115,7 @@ export function NextSteps({
       data-embedded={embedded || undefined}
       data-readonly={!interactive || undefined}
       aria-labelledby={headingId}
+      aria-busy={sending || undefined}
     >
       <header className="next-steps-header">
         <div className="next-steps-head">
@@ -113,11 +125,6 @@ export function NextSteps({
         {statusNote ? (
           <p className="step-followup-status" data-tone={statusTone} data-testid="step-followup-status">{statusNote}</p>
         ) : null}
-        {interactive ? (
-          <p className="next-steps-hint">
-            {activeAdoption ? t("next_steps.hint", { destination }) : t("next_steps.hint_prefill")}
-          </p>
-        ) : null}
       </header>
       <ul ref={listRef} className="next-steps-list">
         {steps.map((step, index) => (
@@ -126,6 +133,7 @@ export function NextSteps({
             step={step}
             index={index}
             interactive={interactive}
+            sending={sending}
             selected={activeSelected === step}
             confirming={activeConfirming === step}
             destination={destination}
@@ -152,6 +160,7 @@ function NextStepRow({
   step,
   index,
   interactive,
+  sending,
   selected,
   confirming,
   destination,
@@ -165,6 +174,7 @@ function NextStepRow({
   step: string;
   index: number;
   interactive: boolean;
+  sending: boolean;
   selected: boolean;
   confirming: boolean;
   destination: string;
@@ -227,12 +237,13 @@ function NextStepRow({
             type="button"
             className="next-steps-item"
             data-selected={selected || undefined}
+            disabled={sending}
             onClick={() => onSelect(step)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
             <ActionFollowUp className="next-steps-mark" size={ICON.sm} aria-hidden="true" />
             <span className="next-steps-label">{step}</span>
-            <ActionCompose className="next-steps-cue" size={ICON.sm} aria-hidden="true" />
+            <ActionSend className="next-steps-cue" size={ICON.sm} aria-hidden="true" />
           </button>
         ) : (
           <div className="next-steps-item next-steps-item-readonly">
@@ -260,7 +271,7 @@ function NextStepRow({
                 aria-expanded={open}
                 aria-controls={open ? confirmId : undefined}
                 aria-label={t("next_steps.adopt_label", { step })}
-                disabled={open}
+                disabled={open || sending}
                 onClick={startConfirm}
               >
                 <ActionAdoptStep size={ICON.sm} aria-hidden="true" />

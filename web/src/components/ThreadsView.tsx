@@ -483,9 +483,8 @@ export function ThreadsView({
     composer.setText(next);
     composer.focus();
   }, [composerRef, mentionCandidates]);
-  const handlePrefillNextStep = useCallback((step: string) => {
-    composerRef.current?.setText(step);
-    composerRef.current?.focus();
+  const handleSendNextStep = useCallback(async (step: string) => {
+    return await composerRef.current?.send(step, { asTyped: true }) ?? false;
   }, [composerRef]);
   const workflowRun = activeWorkflowRun(activeSession);
   const workflowActive = workflowRun && workflowRun.status !== "completed" && workflowRun.status !== "cancelled";
@@ -957,8 +956,8 @@ export function ThreadsView({
                 run={workflowRun}
                 agentName={(agentId) => logicalAgentNames[agentId] ?? t("project.member_unavailable")}
                 agentImage={(agentId) => logicalAgentImages[agentId]}
-                canPrefillNextStep={Boolean(stepFollowUpsByRunId.get(workflowRun.attemptResults?.at(-1)?.runId ?? "")?.interactive)}
-                onPrefillNextStep={handlePrefillNextStep}
+                canSendNextStep={Boolean(stepFollowUpsByRunId.get(workflowRun.attemptResults?.at(-1)?.runId ?? "")?.interactive)}
+                onSendNextStep={handleSendNextStep}
                 onOpenActionStep={workflowOwnerWait && !workflowPermissionPromptOpen ? handleOpenWorkflowActionStep : undefined}
               />
             </Suspense>
@@ -1061,7 +1060,7 @@ export function ThreadsView({
                         stepFollowUp={msg.kind === "agent" && !msg.streaming && !msg.continued
                           ? stepFollowUpsByRunId.get(msg.runId)
                           : undefined}
-                        onPrefillNextStep={!recordReadOnly ? handlePrefillNextStep : undefined}
+                        onSendNextStep={!recordReadOnly ? handleSendNextStep : undefined}
                         nextStepAdoption={nextStepAdoption}
                         pickupFrom={source ? labelForAgentRun(source, logicalAgentNames, agentDisplayNames) : undefined}
                       />
@@ -1140,7 +1139,7 @@ export function ThreadsView({
                       key={JSON.stringify([activeSession?.id, activeSession?.activeRoundId, waitingQuestionId, followUpWait])}
                       steps={nextSteps}
                       readOnly={recordReadOnly}
-                      onSelect={!recordReadOnly ? handlePrefillNextStep : undefined}
+                      onSelect={!recordReadOnly ? handleSendNextStep : undefined}
                       adoption={nextStepAdoption}
                     />
                   </Suspense>

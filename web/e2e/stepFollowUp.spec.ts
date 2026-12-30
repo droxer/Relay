@@ -64,7 +64,7 @@ async function serve(page: Page, thread: Record<string, unknown> = fixture("comp
 }
 
 for (const width of [1440, 390]) {
-  test(`step suggestions survive refresh and require explicit sending (${width})`, async ({ page }, info) => {
+  test(`step suggestions survive refresh and send immediately while preserving a draft (${width})`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     const writes = await serve(page);
     await page.goto("/threads/followup");
@@ -75,15 +75,14 @@ for (const width of [1440, 390]) {
     const suggestion = page.getByRole("button", { name: "Inspect verification results", exact: true });
     await expect(suggestion).toHaveCount(1);
     await page.reload();
-    await suggestion.click();
     const editor = page.locator("textarea").first();
-    await expect(editor).toHaveValue("Inspect verification results");
-    expect(writes).toEqual([]);
-    await editor.fill("Inspect verification results and add an empty-input case");
+    await editor.fill("Keep this unsent draft");
+    await expect(page.locator(".next-steps-hint")).toHaveCount(0);
     await page.screenshot({ path: info.outputPath(`followup-${width}.png`) });
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await suggestion.click();
     await expect.poll(() => writes.filter(item => item.path.endsWith("/messages")).length).toBe(1);
-    expect(writes.find(item => item.path.endsWith("/messages"))?.body.text).toBe("Inspect verification results and add an empty-input case");
+    expect(writes.find(item => item.path.endsWith("/messages"))?.body.text).toBe("Inspect verification results");
+    await expect(editor).toHaveValue("Keep this unsent draft");
   });
 }
 
@@ -104,14 +103,12 @@ test("an unsuccessful send preserves request identity and offers explicit recove
   const writes = await serve(page, fixture("completed"), true);
   await page.goto("/threads/followup");
   await page.getByRole("button", { name: "Inspect verification results", exact: true }).click();
-  expect(writes).toEqual([]);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect.poll(() => writes.filter(item => item.path.endsWith("/messages")).length).toBe(1);
+  await expect.poll(() => writes.filter(item => item.path.endsWith("/messages")).length).toBe(3);
   const slip = page.locator(".composer-slip").filter({ hasText: "Message delivery unconfirmed" });
   await expect(slip).toContainText("Inspect verification results");
   await expect(slip.getByRole("button", { name: "Resend message", exact: true })).toBeEnabled();
   const attempts = writes.filter(item => item.path.endsWith("/messages"));
-  // Delivery retries reuse the already-confirmed message's idempotency key.
+  // Delivery retries reuse the selected message's idempotency key.
   expect(attempts).toHaveLength(3);
   expect(new Set(attempts.map(item => item.body.idempotencyKey)).size).toBe(1);
   expect(attempts.every(item => item.body.text === "Inspect verification results")).toBe(true);
@@ -162,8 +159,41 @@ for (const historical of [false, true]) {
     } else {
       await current.click();
       await expect(dialog).toBeHidden();
-      await expect(page.locator("textarea").first()).toHaveValue("Inspect verification results");
+      await expect.poll(() => writes.filter(item => item.path.endsWith("/messages")).length).toBe(1);
+      expect(writes.find(item => item.path.endsWith("/messages"))?.body.text).toBe("Inspect verification results");
     }
-    expect(writes).toEqual([]);
+    if (historical) expect(writes).toEqual([]);
   });
 }
+
+test("a standalone thread sends its suggested follow-up directly", async ({ page }) => {
+  const thread = { ...fixture("completed"), agentRuns: [], events: [], eventCount: 0,
+    runCount: 0, nextSteps: ["Investigate the edge case"] };
+  const writes = await serve(page, thread);
+  await page.goto("/threads/followup");
+  await page.getByRole("button", { name: "Investigate the edge case", exact: true }).click();
+  await expect.poll(() => writes.filter(item => item.path.endsWith("/messages")).length).toBe(1);
+  expect(writes.find(item => item.path.endsWith("/messages"))?.body).toMatchObject({
+    text: "Investigate the edge case",
+  });
+});
+
+test("a suggested follow-up preserves the Project Bot discussion recipient", async ({ page }) => {
+  const thread = { ...fixture("completed"), agentRuns: [], events: [], eventCount: 0,
+    runCount: 0, nextSteps: ["Summarize the remaining work"], activeRoundId: "consultation",
+    collaborationRounds: [{
+      roundId: "consultation", purpose: "discuss", source: "user", strategy: "direct",
+      address: { kind: "agents", agentIds: [agent.id] },
+      deliberation: { conversational: true, coordinatorAgentId: agent.id },
+      assignments: [{ assignmentId: "consultation-answer", agentId: agent.id, mode: "chat" }],
+    }],
+  };
+  const writes = await serve(page, thread);
+  await page.goto("/threads/followup");
+  await page.getByRole("button", { name: "Summarize the remaining work", exact: true }).click();
+  await expect.poll(() => writes.filter(item => item.path.endsWith("/messages")).length).toBe(1);
+  expect(writes.find(item => item.path.endsWith("/messages"))?.body).toMatchObject({
+    text: "Summarize the remaining work", intent: "discuss",
+    addressAgentIds: ["@project-bot"],
+  });
+});
