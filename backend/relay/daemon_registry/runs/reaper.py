@@ -286,9 +286,8 @@ class RunReaperMixin(DeliveryRecoveryMixin):
         self._recover_linked_request(request, command_id)
 
     def _recover_prepared_request(self, request: dict[str, Any]) -> None:
-        # Admission stages a follow-up before reopening its terminal Thread.
-        # Do not mistake that previous turn's status for this request's result.
-        # Reload after waiting: admission may already have linked a command.
+        # These locks serialize local admission only. Reload after waiting:
+        # admission may already have linked a command.
         with self.dispatch_lock, self.dispatch_scope([request["nodeId"]]):
             current = self.daemon_store.get_run_request(request["id"])
             if not current or current.get("status") != "prepared":
@@ -301,12 +300,21 @@ class RunReaperMixin(DeliveryRecoveryMixin):
         except KeyError:
             self._settle_prepared_request_for_missing_session(request["id"])
             return
-        if session.get("status") in TERMINAL_SESSION_STATUSES:
-            if (request["state"].get("_relay_parallel_workflow") or request["state"].get("_relay_parallel_discussion")):
-                self._settle_parallel_workflow_parent(request, session["status"])
-                return
-            self.daemon_store.update_run_request(
-                request["id"],
+        state = request["state"]
+        terminal = session.get("status") in TERMINAL_SESSION_STATUSES
+        if terminal and (state.get("_relay_parallel_workflow") or state.get("_relay_parallel_discussion")):
+            self._settle_parallel_workflow_parent(request, session["status"])
+            return
+        # Another replica reserves a follow-up before it commits the message,
+        # Thread reopen and round together. Until that round exists, a terminal
+        # status may belong to the previous turn. Only the admission lease
+        # can time out an uncommitted follow-up.
+        durable = prepared_round_is_durable(request, session)
+        if terminal and (
+            durable or state.get(COLLABORATION_NEW_SESSION_STATE_KEY) or state.get("_relay_workflow_admission")
+        ):
+            self.daemon_store.update_run_request_if_status(
+                request["id"], "prepared",
                 {
                     "status": session["status"],
                     "error": (
@@ -316,16 +324,24 @@ class RunReaperMixin(DeliveryRecoveryMixin):
                 },
             )
             return
-        if (request.get("state") or {}).get("_relay_workflow_admission"):
+        if state.get("_relay_workflow_admission"):
             # Only the frozen ledger can authorize recovery of a successor.
             if not request.get("parentRequestId"):
                 self._resume_workflow_admission(request["sessionId"], recovery_request_id=request["id"])
             return
-        if prepared_round_is_durable(request, session):
+        if durable:
             self.activate_run_request(request["id"])
             return
         if prepared_admission_expired(request, datetime.now(UTC)):
-            self._expire_prepared_admission(request)
+            # A slow commit may have finished while recovery was reading.
+            # Serialize expiry with the same Thread mutation as admission.
+            with self.store.mutation_scope(request["sessionId"]):
+                current = self.daemon_store.get_run_request(request["id"])
+                if not current or current["status"] != "prepared":
+                    return
+                session = self.store.get_session_header(request["sessionId"])
+                if prepared_admission_expired(current, datetime.now(UTC)) and not prepared_round_is_durable(current, session):
+                    self._expire_prepared_admission(current)
 
     def _settle_prepared_request_for_missing_session(self, request_id: str) -> None:
         reason = "Prepared collaboration session no longer exists."
@@ -342,15 +358,15 @@ class RunReaperMixin(DeliveryRecoveryMixin):
             **(request.get("state") or {}),
             COLLABORATION_ADMISSION_EXPIRED_STATE_KEY: True,
         }
-        self.daemon_store.update_run_request(
-            request["id"],
+        expired = self.daemon_store.update_run_request_if_status(
+            request["id"], "prepared",
             {
                 "status": "failed",
                 "error": COLLABORATION_ADMISSION_EXPIRED_ERROR,
                 "state": state,
             },
         )
-        if state.get(COLLABORATION_NEW_SESSION_STATE_KEY):
+        if expired and state.get(COLLABORATION_NEW_SESSION_STATE_KEY):
             SessionController(
                 self.store,
                 task_store=self.task_store,

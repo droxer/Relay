@@ -127,6 +127,13 @@ class RunIntentMixin(NodeBackendState):
                 if request.get("decision")
                 else dispatch_task_goal
             )
+        # The Thread lock also fences admission expiry and cancellation on
+        # other replicas. A late writer must not reopen the Thread or leave a
+        # send receipt after losing its reservation.
+        if existing_session and (request_id := request.get("_admissionId")):
+            reservation = self.registry.daemon_store.get_run_request_delivery(request_id)
+            if not reservation or reservation["status"] != "prepared":
+                raise ValueError("Thread admission ended before the new round was recorded.")
         decision = (
             request.get("decision")
             if isinstance(request.get("decision"), dict)
