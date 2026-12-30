@@ -106,6 +106,22 @@ def test_a_failed_run_offers_no_next_steps() -> None:
     asyncio.run(flow())
 
 
+def test_optional_next_steps_do_not_park_a_completed_task(tmp_path: Path) -> None:
+    sessions, tasks, registry = _registry(str(tmp_path))
+    task = tasks.create_task({"title": "Tidy the parser"})
+    command = asyncio.run(_thread_run(registry, taskId=task["id"]))
+    _complete(
+        registry, command,
+        roundResult={"status": "done", "note": "Parser tidied."},
+        nextSteps=["Benchmark the parser"],
+    )
+
+    session = sessions.get_session(command["sessionId"])
+    assert session["nextSteps"] == ["Benchmark the parser"]
+    assert session.get("workOutcome") != "blocked"
+    assert tasks.get_task_record(task["id"])["status"] == "done"
+
+
 def test_a_round_that_asks_its_person_offers_its_answers_not_next_steps() -> None:
     async def flow() -> None:
         with TemporaryDirectory() as root:

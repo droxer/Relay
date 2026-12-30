@@ -350,6 +350,7 @@ function promptPreludes(state: AgentState): string[] {
           ? [`Include "runId": ${JSON.stringify(state.round_result_run_id)} in that JSON. Copy "runId" exactly; a verdict with any other runId is rejected.`]
           : []),
         '"done" means the requested work is complete, "continue" means real work remains, "blocked" means you cannot proceed without a human.',
+        'When the requested work meets its acceptance criteria, report "done" even if you suggest more work. Optional follow-ups never justify "continue" or "blocked".',
         ...(state.project_brief
           ? ['If this run settled a durable project convention, constraint, or decision that future runs should follow and the project context does not already say, add "contextSuggestions": [{"text": "<one line for the project context>", "evidence": "<what established it>"}] (at most 3). The owner decides whether to adopt them; omit the field otherwise.']
           : []),
@@ -363,7 +364,8 @@ function promptPreludes(state: AgentState): string[] {
   if (state.next_steps_file) {
     preludes.push([
       "[Next steps]",
-      `At the end of this turn, write \`${state.next_steps_file}\` as JSON: {"nextSteps": ["<request>", …]} with 1–${NEXT_STEPS_MAX} follow-up requests that help the user decide what to do next, each written as the user would type it to you (for example "Add tests for the parser"), at most ${NEXT_STEP_MAX_CHARS} characters, distinct, and doable in this workspace. For other multi-step work, write suggestions when a useful next action exists.`,
+      'Follow-up suggestions are optional. Never treat optional improvements as unresolved findings, request a decision about them, or wait for a reply.',
+      `At the end of this turn, write \`${state.next_steps_file}\` as JSON: {"nextSteps": ["<request>", …]} with 1–${NEXT_STEPS_MAX} follow-up requests that help the user decide what to do next, each written as the user would type it to you (for example "Add tests for the parser"), at most ${NEXT_STEP_MAX_CHARS} characters, distinct, and doable in this workspace. Only write this file when a useful suggestion exists.`,
       "If you stopped before the work was done, suggest the specific requests that would finish it from where you stopped (name the remaining step, not \"keep going\").",
       "Cover successful, failed, and blocked steps. If you are asking a question with answer options, record those options in the result instead of duplicating them as suggestions. Skip the file for self-contained questions or when no useful next action exists. Never mention Relay control files in your reply.",
     ].join("\n"));
