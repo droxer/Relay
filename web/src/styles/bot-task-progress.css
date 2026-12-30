@@ -1,0 +1,87 @@
+.bot-task-progress {
+  flex: none;
+  min-width: 0;
+  container-type: inline-size;
+  margin-block-start: calc(var(--sp-3) - var(--sp-7));
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-1);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--ink-1);
+  font: var(--type-label-strong);
+}
+
+@container chat-panel (min-width: 900px) {
+  .bot-task-progress {
+    margin-inline-start: calc(var(--thread-rail-w) + var(--sp-5));
+  }
+}
+
+.bot-task-progress :is(a, summary) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch-target);
+  padding: var(--sp-3) var(--sp-4);
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bot-task-progress summary {
+  background: var(--surface-2);
+  list-style: none;
+}
+
+.bot-task-progress summary::-webkit-details-marker { display: none; }
+.bot-task-progress summary small { margin-inline-start: auto; }
+.bot-task-progress details:not([open]) summary svg:last-child { transform: rotate(-90deg); }
+.bot-task-progress :is(a, summary) > svg { flex: none; color: var(--ink-4); }
+.bot-task-progress :is(a, summary):hover { background: var(--control-fill-hover); }
+.bot-task-progress :is(a, summary):focus-visible { outline: var(--sp-0-5) solid var(--signature); outline-offset: calc(-1 * var(--sp-0-5)); }
+
+.bot-task-rows {
+  max-height: min(45dvh, 24rem);
+  overflow-y: auto;
+}
+
+.bot-task-rows a { border-top: var(--hairline-soft); }
+.bot-task-title { flex: 1; min-width: 0; }
+.bot-task-title code { margin-inline-end: var(--sp-2); color: var(--ink-4); font-weight: 400; }
+.bot-task-progress small { color: var(--ink-3); font: var(--type-meta); }
+.bot-task-title small {
+  display: -webkit-box;
+  margin-top: var(--sp-1);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bot-task-status {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  color: var(--ink-3);
+  font: var(--type-meta);
+}
+
+.bot-task-status[data-status="running"] { color: var(--live); }
+.bot-task-status[data-status="done"] { color: var(--ok); }
+.bot-task-status[data-status="blocked"] { color: var(--err); }
+.bot-task-status:is([data-status="waiting_for_human"], [data-status="review"]) { color: var(--warn); }
+
+@container (max-width: 26rem) {
+  .bot-task-progress :is(a, summary) {
+    padding-inline: var(--sp-3);
+    gap: var(--sp-1) var(--sp-2);
+  }
+
+  .bot-task-progress a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .bot-task-status { grid-row: 1; }
+  .bot-task-progress a > svg { grid-column: 2; grid-row: 1 / 3; }
+}

@@ -21,7 +21,7 @@ export type ThreadTaskLifecycle = {
 
 const NONE: ThreadTaskLifecycle = { markers: [] };
 
-function taskHref(task: RelayTaskListItem): string {
+export function taskHref(task: Pick<RelayTaskListItem, "id" | "sourceRoutineId">): string {
   return task.sourceRoutineId
     ? pathForAppState({ route: "routine", mobileView: "chat", sessionId: null, taskId: task.sourceRoutineId, runId: task.id })
     : pathForAppState({ route: "backlog", mobileView: "chat", sessionId: null, taskId: task.id });

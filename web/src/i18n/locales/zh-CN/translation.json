@@ -2831,6 +2831,9 @@
     "empty_cta_back": "返回对话"
   },
   "agent_stream": {
+    "task_progress": "任务进展",
+    "task_count": "已完成 {{done}} / {{total}}",
+    "task_updated": "更新于 {{time}}",
     "subtasks": "子任务",
     "step_status": {
       "completed": "已完成",

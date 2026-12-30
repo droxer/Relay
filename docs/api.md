@@ -215,6 +215,13 @@ saved suggestions in the same Project or intake. It includes source
 Automation names and a versioned `threadTaskContext` so the web can reconcile
 changes to suggestions or round scope as they stream in.
 
+Project Bot Task tools append an `agent.tasks_referenced` Thread event with
+the Bot's `runId`, `agent`, and ordered `taskIds`. These references grant no
+execution authority. The conversation reads current status and progress with
+`GET /tasks?view=progress&projectId=<id>&taskId=<id>`. Repeat `taskId` for up
+to 100 Tasks. The response includes only visible Tasks in that Project.
+The client matches rows by ID and preserves the tool result order.
+
 The browser opens Tasks and Automations with `GET /api/v1/tasks/{id}?view=record`,
 which includes current state, prerequisites, and history counts. New Tasks and
 Automation definitions record either `createdByUserId` or `createdByAgentId`

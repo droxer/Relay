@@ -563,3 +563,38 @@ def test_project_assignment_proposal_waits_for_owner_apply(managed_env):
     approved = owner.post(url, json={"idempotencyKey": "owner-approved-switch"})
     assert approved.status_code == 200, approved.text
     assert app.state.task_store.get_task(task["id"])["assignedAgentId"] == reviewer["id"]
+
+
+def test_bot_task_references_follow_tool_results_without_linking_execution(managed_env):
+    app, owner, node, project, _, worker = managed_env
+    _join(managed_env, worker)
+    _ready(app, node, max_runs=3)
+    discussion, command = _start(managed_env)
+    token = credential(app, node, command)
+    task = owner.post("/api/v1/tasks", json={
+        "title": "Trace bot task", "projectId": project["id"], "assignedAgentId": worker["id"],
+    }).json()
+    with TestClient(app) as client:
+        call(client, token, "relay_list_tasks", query="Trace bot task")
+        call(client, token, "relay_get_task", taskId=task["id"])
+        call(client, token, "relay_start_task", taskId=task["id"])
+        worker_command = _take_command(app, node)
+        worker_token = credential(app, node, worker_command)
+        call(client, worker_token, "relay_get_task", taskId=task["id"])
+        call(client, worker_token, "relay_task_progress", milestoneId="mobile", summary="Checking mobile layout")
+
+    def references(thread_id):
+        return [event for event in app.state.session_store.get_session(thread_id)["events"]
+                if event["type"] == "agent.tasks_referenced"]
+    events = references(discussion["threadId"])
+    assert [event["taskIds"] for event in events] == [[task["id"]]] * 3
+    assert all(event["runId"] == command["runId"] for event in events)
+    assert not references(worker_command["sessionId"])
+    assert discussion["threadId"] not in app.state.task_store.get_task(task["id"])["linkedSessionIds"]
+    params = {"view": "progress", "projectId": project["id"], "taskId": task["id"]}
+    result = owner.get("/api/v1/tasks", params=params).json()["tasks"]
+    assert len(result) == 1 and result[0]["title"] == task["title"]
+    assert result[0]["status"] == app.state.task_store.get_task(task["id"])["status"]
+    assert result[0]["detail"] == "Checking mobile layout"
+    assert "events" not in result[0] and "description" not in result[0]
+    assert owner.get("/api/v1/tasks", params={**params, "taskId": [task["id"]] * 101}).status_code == 400

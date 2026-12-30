@@ -277,3 +277,13 @@ export function taskAttachmentUrl({ taskId, attachmentId, download }: {
   const path = `/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;
   return relayApiEndpoint(download ? `${path}?download=1` : path);
 }
+
+export type TaskProgressRow = Pick<RelayTaskListItem, "id" | "number" | "title" | "status" | "updatedAt" | "sourceRoutineId"> & {
+  detail?: string;
+};
+
+export function listTaskProgress(projectId: string, ids: string[], signal: AbortSignal) {
+  const params = new URLSearchParams({ view: "progress", projectId });
+  for (const id of ids) params.append("taskId", id);
+  return apiJson<{ tasks: TaskProgressRow[] }>(`/tasks?${params}`, { signal });
+}

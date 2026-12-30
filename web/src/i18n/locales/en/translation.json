@@ -2907,6 +2907,9 @@
     "empty_cta_back": "Back to the thread"
   },
   "agent_stream": {
+    "task_progress": "Task progress",
+    "task_count": "{{done}} of {{total}} done",
+    "task_updated": "Updated {{time}}",
     "subtasks": "Subtasks",
     "step_status": {
       "completed": "Completed",

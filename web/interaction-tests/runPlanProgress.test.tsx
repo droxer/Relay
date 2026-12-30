@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { AgentRun } from "relay-core";
 import { RunPlanProgress } from "../src/components/composer/RunPlanProgress";
 import type { DerivedMessage } from "../src/lib/projectMessages";
@@ -11,21 +11,21 @@ const message: DerivedMessage = {
   steps: [{ text: "Inspect", status: "completed" }, { text: "Test", status: "in_progress" }],
 };
 function view(current: AgentRun, msg: DerivedMessage) {
-  return <RunPlanProgress messages={[msg]} runs={new Map([[current.id, current]])} agentNames={{}} />;
+  return <RunPlanProgress messages={[msg]} runs={new Map([[current.id, current]])} agentNames={{}} onOpenMessage={vi.fn()} />;
 }
 
 it("starts collapsed, preserves a toggle during updates and resets for a new run", () => {
   const { rerender, container } = render(view(run, message));
   const panel = () => container.querySelector("details");
   expect(panel()?.open).toBe(false);
-  fireEvent.click(screen.getByText("1/2"));
+  fireEvent.click(screen.getByText(/1\/2/));
   expect(panel()?.open).toBe(true);
   rerender(view(run, { ...message, steps: [{ text: "Test", status: "completed" }] }));
-  expect(screen.getByText("1/1")).toBeTruthy();
+  expect(screen.getByText(/1\/1/)).toBeTruthy();
   expect(panel()?.open).toBe(true);
   fireEvent.click(screen.getByText("agent_stream.subtasks"));
   expect(panel()?.open).toBe(false);
-  fireEvent.click(screen.getByText("1/1"));
+  fireEvent.click(screen.getByText(/1\/1/));
   rerender(view({ ...run, id: "two" }, { ...message, runId: "two" }));
   expect(panel()?.open).toBe(false);
 });
@@ -44,15 +44,21 @@ it("hides empty, superseded and finished plans", () => {
 it("keeps parallel agents' plans distinct while the current round remains open", () => {
   const a = { ...run, logicalAgentId: "a" };
   const b = { ...run, id: "two", logicalAgentId: "b" };
+  const onOpenMessage = vi.fn();
   const props = {
+    onOpenMessage,
     runs: new Map([[a.id, a], [b.id, b]]),
     agentNames: { a: "Ada", b: "Max" }, roundId: "round",
   };
   const { rerender, container } = render(<RunPlanProgress {...props} messages={[message]} />);
-  fireEvent.click(screen.getByText("1/2"));
-  rerender(<RunPlanProgress {...props} messages={[message, { ...message, runId: b.id }]} />);
+  fireEvent.click(screen.getByText(/1\/2/));
+  rerender(<RunPlanProgress {...props} messages={[message, { ...message, id: "second", runId: b.id }]} />);
   expect(container.querySelector("details")?.open).toBe(true);
-  expect(screen.getByText("2/4")).toBeTruthy();
-  expect(screen.getByText("Ada · Test")).toBeTruthy();
+  expect(screen.getByText(/2\/4/)).toBeTruthy();
+  expect(container.querySelector(".run-plan-current")?.textContent).toBe("Ada · Test");
+  fireEvent.click(screen.getByRole("button", { name: /Ada · Test/ }));
+  expect(onOpenMessage).toHaveBeenLastCalledWith("msg");
+  fireEvent.click(screen.getByRole("button", { name: /Max · Test/ }));
+  expect(onOpenMessage).toHaveBeenLastCalledWith("second");
   expect(screen.getByText("Max · Test")).toBeTruthy();
 });

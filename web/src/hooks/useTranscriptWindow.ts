@@ -38,6 +38,7 @@ export function useTranscriptWindow(
 ): {
   start: number;
   sentinelRef: (node: HTMLDivElement | null) => void;
+  reveal: (index: number) => void;
 } {
   const [state, setState] = useState<WindowState>({
     sessionId, total, visible: TRANSCRIPT_PAGE_SIZE, eventStart, hasEvents, followingLatest,
@@ -90,5 +91,9 @@ export function useTranscriptWindow(
     removeScrollListener.current = () => element.removeEventListener("scroll", onScroll);
   }, [grow, hasLocalOlder, holdReadingPosition, loadEarlier]);
 
-  return { start, sentinelRef };
+  // A parallel Agent can still be working above the newest page.
+  const reveal = useCallback((index: number) => {
+    setState(previous => ({ ...previous, visible: Math.max(previous.visible, previous.total - index) }));
+  }, []);
+  return { start, sentinelRef, reveal };
 }

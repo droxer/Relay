@@ -5,7 +5,10 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from ...agents.creation import AgentCreationError
 from ...projects.bot import bot_name, private_bot_patch
-from ...projects.manager import ManagerError, create_manager_conversation, manager_candidates, manager_role_patch, manager_view, visible_manager_proposals
+from ...projects.manager import (
+    ManagerError, create_manager_conversation, manager_candidates, manager_role_patch, manager_view,
+    record_task_references, referenced_task_ids, visible_manager_proposals,
+)
 from ...projects.manager_reads import manager_overview, read_manager_tool
 from ...projects.manager_proposals import apply_proposal, stage_proposal
 from ...core.project_roles import command_project_access, project_bot_id
@@ -233,10 +236,12 @@ def manager_tool(sandbox_id: str, request: Request, ctx: AppContextDep, *, _requ
             if access[1] != "manage":
                 raise HTTPException(403, "project_manager_required")
             return {"proposal": stage_proposal(ctx, project, command, arguments.get("operations"))}
-        return read_manager_tool(
-            ctx, project, _request_body.get("tool", ""), arguments,
-            include_management_details=access[1] == "manage" and project_bot_id(project) == command.get("logicalAgentId"),
-        )
+        tool = _request_body.get("tool", "")
+        is_bot = access[1] == "manage" and project_bot_id(project) == command.get("logicalAgentId")
+        result = read_manager_tool(ctx, project, tool, arguments, include_management_details=is_bot)
+        if is_bot and (ids := referenced_task_ids(tool, result, arguments)):
+            record_task_references(ctx, command, ids)
+        return result
     except ManagerError as error:
         raise HTTPException(error.status, error.code) from error
 

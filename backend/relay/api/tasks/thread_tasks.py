@@ -56,3 +56,23 @@ def _thread_task(task: dict[str, Any], thread_id: str) -> dict[str, Any]:
         "linkedSessionIds": selected_links,
         "awaiting": task_awaiting(task),
     }
+
+
+def read_task_progress(ctx: AppContext, actor: Actor, project_id: str, ids: list[str]) -> dict[str, Any]:
+    """References in a conversation do not make that Thread an execution owner."""
+    rows = ctx.task_store.list_task_summaries(user_id=actor["userId"], project_id=project_id, task_ids=ids, scope="issues")
+    tasks = []
+    for row in rows:
+        # Activity messages can contain raw session IDs. Prefer the executing
+        # Agent's checkpoint, then the round outcome when work has stopped.
+        milestone = (row.get("milestone") or {}).get("summary")
+        outcome = (row.get("lastRoundResult") or {}).get("note")
+        detail = (
+            row.get("blockerReason") or (row.get("waitingRequest") or {}).get("inputQuestion")
+            or (milestone if row["status"] == "running" else outcome or milestone)
+        )
+        item: dict[str, Any] = {key: row[key] for key in ("id", "number", "title", "status", "updatedAt", "sourceRoutineId") if key in row}
+        if detail:
+            item["detail"] = detail[:300]
+        tasks.append(item)
+    return {"tasks": tasks}

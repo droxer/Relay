@@ -851,12 +851,17 @@ test("a long task run plan scrolls without displacing the phone composer", async
   const summary = page.locator(".run-plan summary");
   await expect(summary).toContainText("4/15");
   await expect(page.locator(".run-plan ul")).toBeHidden();
+  await expect(summary.locator(".run-plan-current")).toContainText("Verify");
   await summary.tap();
   const list = page.locator(".run-plan ul");
   await expect(list).toBeVisible();
   expect(await list.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.locator(".composer-footer .send-button")).toBeInViewport();
   await page.locator(".composer").screenshot({ path: info.outputPath("subtasks-phone.png") });
+  const current = list.locator('[data-status="in_progress"] button');
+  await expect(current).toBeInViewport();
+  await current.tap();
+  await expect(page.locator(".msg-agent.streaming")).toBeFocused();
   await summary.tap();
   await expect(list).toBeHidden();
   await page.context().close();
@@ -3350,4 +3355,70 @@ test("a long Computer name leaves the active phone tab visible in one row", asyn
     }
   }
   await page.context().close();
+});
+
+for (const touch of [false, true]) {
+  test(`Project Bot task progress opens the task on ${touch ? "phone" : "desktop"}`, async ({ browser }, testInfo) => {
+    const projectId = refreshProject.id;
+    const events = [...session.events];
+    events.splice(1, 0, { ...events[0], id: "refs", type: "agent.tasks_referenced",
+      ...{ taskIds: ["one", "two", "one"] } });
+    const thread = { ...session, projectId, events, eventCount: events.length };
+    const page = await openPage(browser, "/threads/review-thread", touch, undefined, thread, {
+      sessions: [thread], tasks: [], projects: [refreshProject], user: { ...USER, theme: touch ? "dark" : "light" },
+    }, async page => {
+      await page.route("**/tasks?view=progress*", route => route.fulfill({ json: { tasks: [
+        { id: "two", number: 2, title: "Check mobile layout", updatedAt: stamp, status: "done" },
+        { id: "one", number: 1, title: "Verify login redirects", updatedAt: stamp, status: "running",
+          detail: "Checking Safari on iPhone" },
+      ] } }));
+    });
+    try {
+      const panel = page.locator(".bot-task-progress");
+      const links = panel.getByRole("link");
+      await expect(links).toHaveCount(2);
+      await expect(links.first()).toContainText("Checking Safari");
+      await expect(links.first()).toHaveAttribute("href", "/tasks/one");
+      await expect(panel.locator("summary")).toContainText("1 of 2 done");
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await panel.screenshot({ path: testInfo.outputPath("bot-progress.png") });
+      await panel.locator("summary").click();
+      await expect(links).toHaveCount(0);
+      await panel.locator("summary").click();
+      await links.first().click();
+      await expect(page).toHaveURL(/\/tasks\/one/);
+    } finally {
+      await page.context().close();
+    }
+  });
+}
+
+test("a single Project Bot task refreshes in place on a narrow phone", async ({ browser }, testInfo) => {
+  const thread = {
+    ...session, projectId: refreshProject.id, eventCount: 4,
+    events: [session.events[0], { ...session.events[0], id: "launch", type: "agent.tasks_referenced", taskIds: ["one"] },
+      ...session.events.slice(1)],
+  };
+  let finished = false;
+  const page = await openPage(browser, "/threads/review-thread", true, undefined, thread, {
+    sessions: [thread], tasks: [], projects: [refreshProject], user: { ...USER, language: "zh-CN" },
+  }, async page => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.route("**/tasks?view=progress*", route => route.fulfill({ json: { tasks: [{
+      id: "one", number: 128, title: "修复移动端登录回跳", updatedAt: stamp, status: finished ? "done" : "running",
+      detail: finished ? "已通过回归测试" : "正在验证 Safari 回跳流程",
+    }] } }));
+  });
+  try {
+    const panel = page.locator(".bot-task-progress");
+    await expect(panel.getByRole("link")).toContainText("正在验证 Safari 回跳流程");
+    await expect(panel.locator("summary")).toHaveCount(0);
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await panel.screenshot({ path: testInfo.outputPath("bot-single.png") });
+    finished = true;
+    await expect(panel.getByRole("link")).toContainText("已通过回归测试", { timeout: 16_000 });
+    await expect(panel.locator(".bot-task-status")).toHaveAttribute("data-status", "done");
+  } finally {
+    await page.context().close();
+  }
 });

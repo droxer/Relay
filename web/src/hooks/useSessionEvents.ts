@@ -17,6 +17,7 @@ import { browserFrameSchedulerHost, createFrameScheduler } from "../lib/frameSch
 import { setSessionStreamConnected } from "../lib/sessionStreamStatus";
 import { fetchSessionSnapshot, reconcileRejectedCursor, reconcileSessionSnapshot } from "../lib/sessionSnapshotQuery";
 import { cacheThreadQueue, EMPTY_THREAD_QUEUE } from "../lib/threadQueue";
+import { BOT_TASK_PROGRESS_KEY } from "./useBotTaskProgress";
 import { invalidateThreadTaskState } from "./taskStateQueries";
 
 import { publishThreadDirectory, readThreadDetail, threadDetailKey, THREAD_DETAIL_GC_MS } from "../lib/threadDetailQuery";
@@ -122,6 +123,10 @@ export function useSessionEvents(sessionId: string | undefined, enabled: boolean
       // Text deltas change only the selected detail; lifecycle facts update the directory.
       if (merged && events.some(event => event.type !== "agent.output" && event.type !== "agent.output.batch")) {
         publishThreadDirectory(queryClient, merged);
+      }
+      if (merged?.projectId && events.some(event => event.type === "agent.tasks_referenced")) {
+        // A launch can follow a read of the same Task without changing the set of IDs.
+        void queryClient.invalidateQueries({ queryKey: [BOT_TASK_PROGRESS_KEY, merged.projectId] });
       }
       if (events.some(event => event.type === "session.queue")) {
         const session = sessions?.find(item => item.id === sessionId);

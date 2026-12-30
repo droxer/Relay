@@ -18,6 +18,24 @@ from .workflow import proposal_workflows
 PROJECT_MEMBER_MAX_COUNT = 32
 
 
+def referenced_task_ids(operation: str, result: dict[str, Any], arguments: dict[str, Any]) -> list[str]:
+    """Only explicit Task operations count. Overview includes unrelated recent Tasks."""
+    if operation == "tasks":
+        return [task["id"] for task in result["tasks"]]
+    if operation in {"task", "create_task", "update_task", "start_task", "stop_task"}:
+        return [result["task"]["id"]]
+    if operation in {"review", "request_progress"}:
+        return [arguments["taskId"]]
+    return []
+
+
+def record_task_references(ctx: Any, command: dict[str, Any], task_ids: list[str]) -> None:
+    thread_id = command["sessionId"]
+    ctx.session_store.append_event(thread_id, relay_event("agent.tasks_referenced", thread_id, {
+        "runId": command["runId"], "agent": command["agent"], "taskIds": task_ids,
+    }), hydrate_events=False)
+
+
 class ManagerError(ValueError):
     def __init__(self, code: str, status: int = 409):
         self.code, self.status = code, status

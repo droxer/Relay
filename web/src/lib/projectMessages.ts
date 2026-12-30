@@ -51,6 +51,7 @@ export type DerivedMessage =
       followUp?: RunFollowUp;
       streaming: boolean;
       steps?: readonly RunStep[];
+      taskIds?: string[];
       stdout: string;
       stderr: string;
       collaborations: CodexCollaborationEvent[];
@@ -733,6 +734,15 @@ export class ProjectMessagesAccumulator {
       case "agent.output.batch":
         if (this.rewoundRuns.has(event.runId)) return false;
         return this.appendRunOutput(event, t);
+      case "agent.tasks_referenced": {
+        if (this.rewoundRuns.has(event.runId)) return false;
+        const { index } = this.ensureRun(event.runId, event.agent, event.timestamp);
+        const block = this.out[index];
+        if (block.kind !== "agent") return false;
+        const taskIds = [...new Set([...(block.taskIds ?? []), ...event.taskIds])];
+        this.out[index] = { ...block, taskIds };
+        return true;
+      }
       case "agent.collaboration": {
         if (this.rewoundRuns.has(event.runId)) return false;
         const ensured = this.ensureRun(event.runId, event.agent, event.timestamp);
