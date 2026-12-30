@@ -118,26 +118,26 @@ function QuickTaskComposerSkeleton() {
   const { t } = useTranslation();
   return (
     <div
-      className="composer quick-task-composer quick-task-skeleton"
+      className="mx-auto w-full max-w-3xl px-(--sp-3) md:px-(--sp-6)"
       role="status"
       aria-busy="true"
       aria-label={t("quick_task.loading_form")}
     >
-      <div className="composer-input-wrap quick-task-input-wrap">
-        <div className="quick-task-skeleton-body">
-          <div className="skeleton-line quick-task-skeleton-title" />
-          <div className="skeleton-line quick-task-skeleton-desc" />
-          <div className="skeleton-line quick-task-skeleton-desc-short" />
+      <div className="rounded-(--r-3) border border-(--line-1) bg-(--surface-1)">
+        <div className="flex flex-col gap-(--sp-2) px-(--sp-4) py-(--sp-3)">
+          <div className="skeleton-line h-5 w-1/2 rounded-(--r-1)" />
+          <div className="skeleton-line h-4 w-3/4 rounded-(--r-1)" />
+          <div className="skeleton-line h-4 w-1/2 rounded-(--r-1)" />
         </div>
-        <div className="composer-footer quick-task-footer">
-          <div className="quick-task-skeleton-tools">
-            <div className="skeleton-line quick-task-skeleton-pill-sm" />
-            <div className="skeleton-line quick-task-skeleton-pill" />
-            <div className="skeleton-line quick-task-skeleton-pill" />
+        <div className="flex items-center justify-between gap-(--sp-2) border-t border-(--line-1) px-(--sp-3) py-(--sp-2)">
+          <div className="inline-flex items-center gap-(--sp-2)">
+            <div className="skeleton-line h-(--control-h-2xs) w-7 rounded-(--r-2)" />
+            <div className="skeleton-line h-(--control-h-2xs) w-18 rounded-(--r-2)" />
+            <div className="skeleton-line h-(--control-h-2xs) w-16 rounded-(--r-2)" />
           </div>
-          <div className="quick-task-actions">
-            <div className="skeleton-line quick-task-skeleton-btn" />
-            <div className="skeleton-line quick-task-skeleton-btn" />
+          <div className="inline-flex items-center gap-(--sp-2)">
+            <div className="skeleton-line h-(--control-h-xs) w-20 rounded-(--r-2)" />
+            <div className="skeleton-line h-(--control-h-xs) w-20 rounded-(--r-2)" />
           </div>
         </div>
       </div>
