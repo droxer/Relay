@@ -7,7 +7,7 @@
    Colors via tokens. */
 
 .composer {
-  --composer-inline: var(--sp-4);
+  --composer-inline: var(--sp-3);
   /* Match the container corner. Scaling this role multiplied the Cool Mist
      radius to 40px and made short drafts look like capsules. The awaiting
      input dock reuses the same corner for its content inset. */
@@ -22,7 +22,7 @@
      chat panel is narrower than the --thread-measure cap on .composer-input-wrap —
      the common case — and the shadow gets clipped instead of reading as
      floating. */
-  padding: var(--sp-3) var(--composer-pad-x) max(var(--sp-4), var(--safe-bottom));
+  padding: var(--sp-2) var(--composer-pad-x) max(var(--sp-3), var(--safe-bottom));
   border-top: 0;
   background: transparent;
 }

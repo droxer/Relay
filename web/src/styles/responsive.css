@@ -256,9 +256,8 @@
   /* Bottom tab bar already owns safe-area-inset-bottom. Composer sits above
      it, so a second inset here creates a dead band on notched phones. */
   .composer {
-    --composer-inline: var(--sp-4);
-    --composer-pad-x: var(--sp-3);
-    padding: var(--sp-3) var(--composer-pad-x) var(--sp-4);
+    --composer-pad-x: var(--sp-2);
+    padding: var(--sp-1-5) var(--composer-pad-x) var(--sp-2);
   }
 
   /* Inside an open conversation the tab bar steps aside, as it does on a
@@ -270,12 +269,12 @@
   }
 
   .messenger-shell[data-mobile-chat] .composer {
-    padding-bottom: max(var(--safe-bottom), var(--sp-4));
+    padding-bottom: max(var(--safe-bottom), var(--sp-2));
   }
 
   .composer-footer {
-    align-items: flex-end;
-    gap: var(--sp-2);
+    align-items: center;
+    gap: var(--sp-1);
   }
 }
 
@@ -308,7 +307,7 @@
   }
 
   .chat-panel--landing .composer-textarea {
-    min-height: 72px;
+    min-height: 56px;
   }
 
   .chat-panel--landing .composer-meta {

@@ -49,7 +49,7 @@
   align-items: center;
   gap: var(--sp-2);
   padding: 0 var(--sp-3);
-  min-height: var(--sp-8);
+  min-height: var(--control-h-lg);
   border-bottom: var(--hairline);
   color: var(--ink-3);
 }
@@ -59,7 +59,7 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  padding: var(--sp-3) 0;
+  padding: var(--sp-2) 0;
   color: var(--ink-1);
   font: var(--type-body);
   letter-spacing: var(--type-body-track);

@@ -93,8 +93,8 @@
    and the composer docks at the bottom as usual. */
 .chat-panel--landing {
   /* Narrower than the 1280px thread stage: a single prompt field this wide
-     reads as a form, while 880px keeps the centered desktop prompt generous. */
-  --landing-measure: 880px;
+     reads as a form, while 760px keeps the centered desktop prompt compact. */
+  --landing-measure: 760px;
   grid-template-rows: var(--header-h) minmax(0, 1fr) auto minmax(0, 1fr);
 }
 
@@ -120,28 +120,28 @@
    leaves the flow and hangs below the card, and the composer pads its foot
    to match its head, so the auto row is symmetric around the card. */
 .chat-panel--landing .composer {
-  padding-bottom: var(--sp-3);
+  padding-bottom: var(--sp-2);
 }
 
 .chat-panel--landing .composer-meta {
   position: absolute;
-  top: calc(100% - var(--sp-3));
+  top: calc(100% - var(--sp-2));
   inset-inline: var(--composer-pad-x);
   width: auto;
   max-width: var(--landing-measure);
   margin-inline: auto;
 }
 
-/* The composer is the page here, so it opens a little roomier than its
-   docked size: a few lines tall, and the draft one rung up. The highlight
-   mirror takes the same size or the mention pills slide off their names. */
+/* The composer is the page here, so it opens a step roomier than its
+   docked size without turning into a tall empty slab. */
 .chat-panel--landing .composer-textarea {
-  min-height: 104px;
-  max-height: 280px;
+  min-height: 64px;
+  max-height: 240px;
 }
 
 .chat-panel--landing .composer-textarea,
 .chat-panel--landing .composer-highlight {
+  padding: var(--sp-3) var(--composer-inline) var(--sp-1);
   font-size: var(--fs-title);
 }
 
@@ -210,4 +210,11 @@
 .composer-setup > button {
   min-height: var(--touch-target);
   padding-inline: var(--sp-4);
+}
+
+@media (max-width: 820px) {
+  .chat-panel--landing .composer-textarea,
+  .chat-panel--landing .composer-highlight {
+    padding: var(--sp-2) var(--composer-inline) var(--sp-1);
+  }
 }

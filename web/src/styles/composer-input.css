@@ -61,7 +61,7 @@
   grid-area: 1 / 1;
   min-width: 0;
   border: 0;
-  padding: var(--sp-4) var(--composer-inline) var(--sp-1);
+  padding: var(--sp-3) var(--composer-inline) var(--sp-1);
   /* The draft reads at the transcript size and line box it is about to join,
      so a sent message does not reflow. */
   font: var(--type-transcript);
@@ -73,7 +73,7 @@
 }
 
 .composer-textarea {
-  min-height: 52px;
+  min-height: 36px;
   max-height: 200px;
   resize: none;
   overflow-y: hidden;
@@ -121,7 +121,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-1-5);
 }
 
 .composer-footer > .send-button {
@@ -136,9 +136,52 @@
 }
 .composer-footer:has(.composer-send-now) .send-button-cancel:hover { background: var(--control-fill-hover); }
 
+@media (max-width: 820px) {
+  .composer-textarea,
+  .composer-highlight {
+    padding: var(--sp-2) var(--composer-inline) var(--sp-0-5);
+    line-height: var(--leading-snug);
+  }
+
+  .composer-footer {
+    gap: var(--sp-1);
+    padding: 0 var(--sp-1) var(--sp-1);
+  }
+}
+
+@media (pointer: coarse) {
+  /* Keep the full 44px touch target while drawing the primary disc/pill
+     compactly at 32px so the mobile footer reads light and balanced. */
+  .send-button {
+    border: var(--sp-1-5) solid transparent;
+    background-clip: padding-box;
+  }
+
+  .send-button.send-button-group,
+  .send-button.send-button-cancel {
+    padding-inline: var(--sp-2);
+    border-inline-width: var(--sp-1);
+    border-radius: calc(var(--r-2) + var(--sp-1));
+  }
+}
+
 @media (max-width: 640px) {
-  .composer-footer:has(.composer-send-now) { flex-wrap: wrap; }
-  .composer-footer:has(.composer-send-now) .composer-targets { flex-basis: 100%; }
+  .composer-footer:has(.composer-send-now) {
+    flex-wrap: wrap;
+    row-gap: var(--sp-0-5);
+  }
+
+  .composer-footer:has(.composer-send-now) .composer-targets {
+    flex-basis: 100%;
+  }
+
+  .composer-footer:has(.composer-send-now) :is(.composer-queue-button, .composer-send-now) {
+    padding-inline: var(--sp-2);
+  }
+
+  .composer-queue-button > span[aria-hidden="true"] {
+    display: none;
+  }
 }
 
 /* Send — a 32px disc in the neutral inverted fill (near-black on light,

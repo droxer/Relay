@@ -189,8 +189,8 @@
   }
 
   .chat-panel--landing .composer-textarea {
-    min-height: min(96px, calc(var(--vvh, 100dvh) * 0.16));
-    max-height: min(280px, calc(var(--vvh, 100dvh) * 0.32));
+    min-height: min(56px, calc(var(--vvh, 100dvh) * 0.12));
+    max-height: min(220px, calc(var(--vvh, 100dvh) * 0.30));
   }
 
   .mobile-topbar-back {

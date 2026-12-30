@@ -60,6 +60,17 @@
   padding-block: var(--sp-1);
 }
 
+@media (max-width: 820px) {
+  .workflow-slip-answer {
+    gap: var(--sp-1-5);
+    align-items: center;
+  }
+
+  .workflow-slip-answer > textarea {
+    padding-block: var(--sp-1-5);
+  }
+}
+
 /* Task activity scrolls with the record. Each run has its own disclosure. */
 
 .record-workflow-timeline {
@@ -196,7 +207,7 @@
 
 /* A decision error must leave the same controls reachable for the next try. */
 body:has(.workflow-controls > .workflow-slip) {
-  --workflow-slip-height: min(38dvh, 22rem);
+  --workflow-slip-height: min(32dvh, 18rem);
 }
 
 @media (max-height: 450px) {
