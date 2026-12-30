@@ -282,6 +282,38 @@
   }
 }
 
+#task-record-panel > .page-header > .page-header-lead--stacked {
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-2);
+  row-gap: var(--sp-0-5);
+}
+
+#task-record-panel > .page-header .page-header-kicker {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  flex: none;
+  color: var(--ink-3);
+}
+
+#task-record-panel > .page-header .page-header-kicker:has(.record-back)::after {
+  content: "/";
+  color: var(--ink-4);
+}
+
+#task-record-panel > .page-header .page-header-title-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#task-record-panel > .page-header .page-header-toolbar {
+  flex: 1 0 100%;
+}
+
 #task-record-panel .record-band-value .tag-list {
   flex-wrap: wrap;
 }

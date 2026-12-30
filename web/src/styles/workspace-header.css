@@ -39,28 +39,69 @@
 }
 
 .agent-detail-page .workspace-header-mark {
-  width: var(--avatar-lg);
-  height: var(--avatar-lg);
+  width: var(--avatar-sm);
+  height: var(--avatar-sm);
 }
 
-/* Promote the agent record title to the page-title rung so the agent's name
-   clearly leads its profile tabs, properties, and embedded instructions. */
+/* Keep the agent record title aligned with the single-line header rung
+   matching Team and Project workspaces. */
 .agents-detail .page-header-title--record {
-  font: var(--type-page);
-  letter-spacing: var(--type-page-track);
+  font: var(--type-title-content);
+  letter-spacing: var(--type-title-content-track);
 }
 
-/* Stacked workspace header stays compact in the agents detail pane.
+/* Stacked workspace header stays compact.
    When tabs sit inside the header, drop bottom padding so the active tab's
    2px indicator rests flush on the header's bottom hairline instead of
    floating above it. */
 .workspace-page .page-header {
-  padding-block: var(--sp-4);
+  padding-block: var(--sp-1-5);
 }
 
 .workspace-page .page-header:has(.workspace-page-tabs) {
   padding-bottom: 0;
   border-bottom: var(--hairline-soft);
+}
+
+.workspace-page .page-header:has(.workspace-page-tabs) .workspace-page-tab {
+  min-height: var(--control-h-xs);
+}
+
+/* Single-line compact header for Agent & Team detail pages (2–3 tabs). */
+.agent-detail-page > .page-header,
+.team-workspace-page > .page-header {
+  min-height: var(--header-h);
+  padding-block: 0;
+  align-items: stretch;
+}
+
+.agent-detail-page > .page-header > .page-header-lead--stacked,
+.team-workspace-page > .page-header > .page-header-lead--stacked {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.agent-detail-page > .page-header .page-header-toolbar,
+.team-workspace-page > .page-header .page-header-toolbar {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  width: auto;
+  margin-top: 0;
+}
+
+.agent-detail-page > .page-header .workspace-page-tabs,
+.team-workspace-page > .page-header .workspace-page-tabs {
+  height: 100%;
+  align-items: stretch;
+}
+
+.agent-detail-page > .page-header .workspace-page-tab,
+.team-workspace-page > .page-header .workspace-page-tab {
+  min-height: 0;
 }
 
 .workspace-page .page-header-subtitle {
@@ -70,7 +111,7 @@
 .workspace-page .page-header-toolbar {
   width: 100%;
   max-width: 100%;
-  margin-top: var(--sp-1);
+  margin-top: 0;
 }
 
 /* The runtime/computer/status chips that used to crowd this slot now live in
@@ -127,6 +168,11 @@
 @media (max-width: 820px) {
   /* The title lives in the top bar on a phone, so the record's tabs sit
      straight under it — the project page's header, on every record. */
+  .agent-detail-page > .page-header > .page-header-lead--stacked,
+  .team-workspace-page > .page-header > .page-header-lead--stacked {
+    justify-content: flex-start;
+  }
+
   .workspace-page .page-header-toolbar {
     margin-top: 0;
   }
