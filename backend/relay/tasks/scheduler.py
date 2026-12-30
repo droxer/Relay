@@ -19,7 +19,7 @@ from ..agents.routing import (
 from ..automations.service import AutomationService
 from ..collaboration.assignments import assignment_team_snapshot
 from ..collaboration.manifest import compile_assignment_work_graph
-from ..core.daemon_records import ComputerRunCapacityError, ThreadRunActiveError
+from ..core.daemon_records import ComputerNotDispatchableError, ComputerRunCapacityError, ThreadRunActiveError
 from ..core.human_waits import WaitKind, new_question_id, wait_record
 from ..core.ids import new_database_id
 from ..core.models import AgentName
@@ -53,9 +53,7 @@ from ..tasks.scheduled_workflow import (
     dispatch_scheduled_workflow,
     workflow_team_for,
 )
-from ..tasks.workspace import (
-    task_workspace_nodes,
-)
+from ..tasks.workspace import task_workspace_nodes
 from ..teams.dispatch import (
     TEAM_UNAVAILABLE_MESSAGE,
     TeamDispatchError,
@@ -68,6 +66,7 @@ from .claims import dispatch_claim_active
 from .flow import WIP_WAIT_MESSAGE, flow_scope, is_wip
 from .requests import TaskRequestError
 from .run_request import task_run_request
+from .scheduling.admission import record_command_wait
 from .scheduling.candidates import CandidateOutcome, DispatchCandidates
 from .workflow.predefined import resolve_standalone_predefined_assignments, standalone_predefined_for
 
@@ -233,6 +232,9 @@ class TaskScheduler(DispatchCandidates):
             route = None
         if route is None or route.node is None:
             self._ensure_managed_capacity(task)
+            return CandidateOutcome.SKIPPED
+        if not self.registry.is_dispatchable(route.node["id"]):
+            record_command_wait(self.task_store, task)
             return CandidateOutcome.SKIPPED
         claimed = self.task_store.claim_task_for_dispatch(
             task["id"],
@@ -641,6 +643,9 @@ class TaskScheduler(DispatchCandidates):
                 code = dispatch_failure_code(error)
                 if claim_id and code != "dispatch_failed":
                     self.task_store.release_dispatch_claim(task["id"], claim_id)
+                if isinstance(error, ComputerNotDispatchableError):
+                    record_command_wait(self.task_store, task, code=code)
+                    return False
                 if isinstance(error, (ComputerRunCapacityError, ThreadRunActiveError)):
                     record_computer_capacity_wait(self.task_store, task)
                     return False

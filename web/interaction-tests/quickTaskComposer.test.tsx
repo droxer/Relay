@@ -429,6 +429,27 @@ describe("QuickTaskComposer", () => {
     await waitFor(() => expect(onSelectThread).toHaveBeenCalledWith("sess_9"));
   });
 
+  it("queues on a paused project computer even if another computer accepts work", async () => {
+    mocks.createTask.mockResolvedValue({ id: "task_q", number: 11, assignedAgentId: AGENT_A.id });
+    mocks.startTask.mockResolvedValue({
+      task: { id: "task_q", status: "assigned" },
+      dispatch: { state: "queued", code: "node_not_accepting_commands" },
+    });
+    const { onOpenTaskRecord, onSelectThread } = renderComposer({
+      runtimeNodes: [{ ...NODE_A, dispatchable: false }, NODE_B],
+      draftProject: { projectId: PROJECT_1.id, projects: [PROJECT_1], locked: false, onChange: vi.fn() },
+      selectedRuntimeNode: NODE_B,
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "Queue me" } });
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_queue" }));
+    await waitFor(() => expect(onOpenTaskRecord).toHaveBeenCalledWith({ taskId: "task_q" }));
+    expect(mocks.createTask).toHaveBeenCalledTimes(1);
+    expect(mocks.startTask).toHaveBeenCalledTimes(1);
+    expect(mocks.announce).toHaveBeenCalledWith({ tone: "info", message: "recovery.command_wait.body" });
+    expect(onSelectThread).not.toHaveBeenCalled();
+  });
+
   it("clears form and shows warning toast on partial failure (created but start rejected)", async () => {
     mocks.createTask.mockResolvedValue({
       id: "task_10",

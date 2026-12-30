@@ -20,7 +20,8 @@ import { PageHeader } from "../PageHeader";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
 import { useUserAgents } from "../../hooks/useUserAgents";
 import { hrefForRoute, navigateToAppPath, pathForAppState } from "../../lib/appRoute";
-import { computerName, computerId } from "../../lib/createAgent";
+import { taskComputerState } from "../../lib/taskDispatch";
+import { computerName } from "../../lib/createAgent";
 import { labelForExecutor } from "../../lib/agentDisplayNames";
 import type { HomeItem } from "../../lib/homeQueue";
 import { homeProjects, runningNow, type HomeProjectRow, type RunningRow } from "../../lib/homeSummary";
@@ -153,7 +154,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
     !task.assignedTeamId && task.assignedWorkflowId && !predefinedStyle(task.assignedWorkflowId)));
   const ready = useMemo(() => readyCandidates.filter(task => {
     const project = projects.find(p => p.id === task.projectId)!;
-    if (!nodes.some(n => computerId(n) === project.computerId && n.online && !n.stale && !n.retiredAt)) return false;
+    if (taskComputerState(nodes, project.computerId) !== "ready") return false;
     if (task.assignedTeamId) {
       const team = teams.find(t => t.id === task.assignedTeamId);
       return Boolean(team && isTeamRoutable(team) && teamOnComputer(team, agents, project.computerId));

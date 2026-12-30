@@ -419,3 +419,62 @@ def test_completion_and_daemon_failure_on_different_replicas(setup, tmp_path):
     assert result.status_code == 200, result.text
     assert client.get(url).json()["status"] == "done"
     assert app.state.registry.daemon_store.active_run_request_for_task(response.json()["id"]) is None
+
+
+@pytest.mark.parametrize("start", ["manual", "scheduled"])
+@pytest.mark.parametrize("poll_expires", ["before_start", "during_admission"])
+def test_project_task_waits_for_computer_with_stale_poll(setup, monkeypatch, start, poll_expires):
+    app, client, node, agent, project = setup
+    registry = app.state.registry
+    token = f"token_{node['id']}"
+    registry.take_commands(node["id"], token, renew_known_active=False)
+
+    def expire_poll():
+        stale = {**registry.sandboxes[node["id"]], "lastPollAt": "2020-01-01T00:00:00.000Z"}
+        registry.sandboxes[node["id"]] = stale
+        registry.daemon_store.register_node(stale)
+        registry.heartbeat(node["id"], token)
+        assert registry.is_live(node["id"]) and not registry.is_dispatchable(node["id"])
+
+    if poll_expires == "before_start":
+        expire_poll()
+    else:
+        run = app.state.backend.run
+
+        async def expire_before_validation(*args, **kwargs):
+            expire_poll()
+            return await run(*args, **kwargs)
+
+        monkeypatch.setattr(app.state.backend, "run", expire_before_validation)
+
+    created = client.post("/api/v1/tasks", json={
+        "title": "Home task", "projectId": project["id"], "assignedAgentId": agent["id"],
+    })
+    assert created.status_code == 201, created.text
+    task_id = created.json()["id"]
+    if start == "manual":
+        response = client.post(f"/api/v1/tasks/{task_id}/runs", json={
+            "assignments": [{"agentId": agent["id"]}],
+        })
+        assert response.status_code == 202, response.text
+        assert response.json()["dispatch"]["state"] == "queued", response.json()["dispatch"]
+    else:
+        ready = client.patch(f"/api/v1/tasks/{task_id}", json={"status": "assigned"})
+        assert ready.status_code == 200, ready.text
+        assert asyncio.run(app.state.task_scheduler.tick()).dispatched == 0
+    waiting = app.state.task_store.get_task(task_id)
+    assert waiting["status"] == "assigned"
+    assert waiting["dispatchOutcome"]["code"] == "node_not_accepting_commands"
+    assert not waiting.get("dispatchClaim") and not waiting.get("blockerReason")
+    assert not app.state.daemon_store.active_run_request_for_task(task_id)
+    assert asyncio.run(app.state.task_scheduler.tick()).dispatched == 0
+    assert app.state.task_store.get_task(task_id) == waiting
+
+    if poll_expires == "during_admission":
+        monkeypatch.setattr(app.state.backend, "run", run)
+    assert registry.take_commands(node["id"], token) == []
+    assert asyncio.run(app.state.task_scheduler.tick()).dispatched == 1
+    assert asyncio.run(app.state.task_scheduler.tick()).dispatched == 0
+    [command] = registry.take_commands(node["id"], token)
+    assert command["type"] == "run.start"
+    assert command["workspaceSubpath"] == project["workspaceSubpath"]

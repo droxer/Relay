@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -224,6 +224,43 @@ describe('relay update', () => {
       const next = requestUpdatePause(stateDir);
       assert.equal(next.acknowledged(), false);
       next.release();
+    } finally { rmSync(stateDir, { recursive: true, force: true }); }
+  });
+
+  it('holds a live pause without rewriting the receipt on every check', () => {
+    const stateDir = mkdtempSync(join(tmpdir(), 'relay-update-ack-'));
+    try {
+      const pause = requestUpdatePause(stateDir);
+      assert.equal(acknowledgeUpdatePause(stateDir), true);
+      const directory = join(stateDir, 'update-requests');
+      const receipt = join(directory, readdirSync(directory).find(file => file.endsWith('.paused'))!);
+      utimesSync(receipt, 1, 1);
+      assert.equal(acknowledgeUpdatePause(stateDir), true);
+      assert.equal(statSync(receipt).mtimeMs, 1000);
+      rmSync(receipt);
+      assert.equal(acknowledgeUpdatePause(stateDir), true);
+      assert.equal(pause.acknowledged(), true);
+      pause.release();
+    } finally { rmSync(stateDir, { recursive: true, force: true }); }
+  });
+
+  it('keeps polling and permits an update when a live process reuses an abandoned PID', () => {
+    const stateDir = mkdtempSync(join(tmpdir(), 'relay-update-reused-pid-'));
+    try {
+      const directory = join(stateDir, 'update-requests');
+      mkdirSync(directory);
+      const nonce = '00000000-0000-0000-0000-000000000000';
+      const path = join(directory, `${nonce}.json`);
+      writeFileSync(path, JSON.stringify({ pid: process.pid, nonce }));
+      // The request predates this process, but a previous daemon acknowledged it.
+      utimesSync(path, 1, 1);
+      writeFileSync(join(directory, `${nonce}.paused`), nonce);
+      assert.equal(acknowledgeUpdatePause(stateDir), false);
+      const next = requestUpdatePause(stateDir);
+      assert.equal(acknowledgeUpdatePause(stateDir), true);
+      assert.equal(next.acknowledged(), true);
+      next.release();
+      assert.equal(acknowledgeUpdatePause(stateDir), false);
     } finally { rmSync(stateDir, { recursive: true, force: true }); }
   });
 

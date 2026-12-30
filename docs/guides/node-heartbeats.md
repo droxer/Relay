@@ -123,8 +123,17 @@ window. A node that has never polled keeps the benefit of the doubt, because
 its first poll follows registration within a second. A registration never
 clears the observation, so a daemon stuck re-registering after each failed
 poll stays non-dispatchable. Dispatch admission (`list_ready`,
-`_placement_admits_run`, task placement) requires `dispatchable`; the web and
-the notification watcher keep reading `online`.
+`_placement_admits_run`, task placement) requires `dispatchable`. Home uses
+this flag for immediate Task starts. Connection indicators and the notification
+watcher keep reading `online`.
+
+During a local update the daemon pauses command admission between batches and
+continues heartbeats. An abandoned request can outlive its updater and the OS
+can assign its PID to a different process. The daemon and updater ignore a
+request when the process has exited or demonstrably started after the request
+file was written. They use the original request's modification time because a
+pause receipt may be newer. If the process is present and its start time cannot
+be verified, admission stays paused to protect the update.
 
 A `draining` heartbeat pins the poll observation to the epoch, which no
 replica can read as fresh, and is written to the durable row at once. The

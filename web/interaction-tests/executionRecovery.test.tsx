@@ -50,6 +50,22 @@ it.each([
 ])("gives actionable guidance for %s", (code, key) => {
   expect(taskRecoveryGuide(task(code))?.key).toBe(key);
 });
+it.each(["node_not_accepting_commands", "workflow_computer_unavailable", "project_computer_offline", "node_offline"])(
+  "explains %s while queued and clears the notice when running", code => {
+    const waiting = {
+      ...task(undefined, "assigned"),
+      dispatchOutcome: { state: "queued" as const, code, message: "Raw dispatch message" },
+    };
+    const view = render(<TaskRecoveryPanel task={waiting} />);
+    expect(screen.getByText("recovery.command_wait.title")).toBeTruthy();
+    expect(screen.getByText("recovery.command_wait.body")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "recovery.computer" }).getAttribute("href")).toBe("/computers");
+    expect(screen.queryByText("Raw dispatch message")).toBeNull();
+    expect(screen.queryByText("recovery.failure.title")).toBeNull();
+    view.rerender(<TaskRecoveryPanel task={{ ...waiting, status: "running" }} />);
+    expect(view.container.textContent).toBe("");
+  },
+);
 it("does not use old dispatch errors to diagnose human waits or completed work", () => {
   expect(taskRecoveryGuide(task("agent_offline", "waiting_for_human"))?.key).toBe("human");
   expect(taskRecoveryGuide(task("agent_offline", "review"))?.key).toBe("review");

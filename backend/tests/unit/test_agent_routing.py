@@ -1276,6 +1276,20 @@ def test_ready_runtime_wins_on_reprovisioned_computer(tmp_path: Path) -> None:
         assert assignment["daemonNodeId"] == "b"
 
 
+def test_new_assignment_prefers_a_listening_node_on_the_same_computer(tmp_path: Path) -> None:
+    agents = make_agent_store(tmp_path)
+    placements = make_agent_placement_store(tmp_path)
+    agent = agents.create_agent("alice", {"displayName": "Coder", "executorKind": "codex", "defaultRole": "implementer"})
+    placements.create_placement(agent, "a", {"computerId": "device:alice:main"})
+    first = {**node("a", "codex", workspace_id="main"), "userId": "alice", "dispatchable": False}
+    second = {**first, "id": "b", "dispatchable": True}
+    [assignment] = resolve_agent_assignments(
+        [{"agentId": agent["id"]}], user_id="alice", is_admin=False,
+        agent_store=agents, placement_store=placements, daemon_nodes=[first, second],
+    )
+    assert assignment["daemonNodeId"] == "b"
+
+
 @pytest.mark.parametrize("order", [("codex", "pi"), ("pi", "codex")])
 def test_round_selects_a_common_node_in_either_order(tmp_path: Path, order: tuple[str, str]) -> None:
     agents = make_agent_store(tmp_path)

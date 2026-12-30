@@ -3663,6 +3663,10 @@
       "title": "電腦不可用",
       "body": "請開啟“電腦”頁面，重新連線所分配的電腦。電腦就緒後，可重試排隊中的任務。"
     },
+    "command_wait": {
+      "title": "等待電腦接收工作",
+      "body": "電腦恢復接收工作後，任務會自動開始。"
+    },
     "provisioning": {
       "title": "等待電腦配置",
       "body": "請在“電腦”頁面檢視配置進度。如配置出錯，請聯絡管理員處理。"
@@ -5401,6 +5405,7 @@
     "more_active": "更多選項（已調整 {{count}} 項）",
     "create": "建立任務",
     "creating": "正在建立…",
+    "create_and_queue": "建立並排隊",
     "create_and_start": "建立並開始",
     "starting": "正在開始…",
     "view_task": "檢視任務",

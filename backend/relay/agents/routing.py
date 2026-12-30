@@ -5,7 +5,7 @@ from typing import Any
 
 from ..core.project_roles import bot_placement, private_bot
 from ..core.computer_identity import computer_id
-from ..core.daemon_records import ThreadRunActiveError
+from ..core.daemon_records import ComputerNotDispatchableError, ThreadRunActiveError
 from ..core.model_policy import assignment_model_policy
 from ..core.node_readiness import is_live_node
 from ..core.task_attachments import TaskAttachmentClientUpdateRequired
@@ -30,7 +30,7 @@ def dispatch_reason_code(code: str) -> str:
 
 
 def dispatch_failure_code(error: Exception) -> str:
-    if isinstance(error, TaskAttachmentClientUpdateRequired):
+    if isinstance(error, (ComputerNotDispatchableError, TaskAttachmentClientUpdateRequired)):
         return error.code
     if isinstance(error, AgentRoutingError):
         return dispatch_reason_code(error.code)
@@ -303,6 +303,7 @@ def resolve_agent_assignments(
         )
     if resolved:
         chosen = min(selected_node_ids, key=lambda key: (
+            nodes[key].get("dispatchable") is False,
             nodes[key].get("status") == "running",
             sum(int(options[key].get("priority") or 100) for options in placements_by_assignment),
             len(nodes[key].get("activeRuns") or []) - int(nodes[key].get("maxConcurrentRuns") or 1),

@@ -16,7 +16,7 @@ import type { RecordFact } from "../workspace/RecordBand";
 import { RecordLayout } from "../workspace/RecordLayout";
 import { recordBandFacts } from "./recordBandFacts";
 import { TaskRecoveryPanel } from "../ExecutionRecoveryPanel";
-import { taskRecoveryReason } from "../../lib/executionRecovery";
+import { taskRecoveryGuide, taskRecoveryReason } from "../../lib/executionRecovery";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RecordArtifacts } from "./RecordArtifacts";
 import { RecordHistory } from "./RecordHistory";
@@ -335,6 +335,11 @@ export function TaskRecordPage({
           </TabsContent>
         )}
         <TabsContent value="definition">
+          {taskRecoveryGuide(task)?.key === "command_wait" ? (
+            <div className="pb-(--sp-4)">
+              <TaskRecoveryPanel task={task} onOpenThread={onOpenThread} />
+            </div>
+          ) : null}
           <TaskRecordDefinition task={task} variant={variant} />
           {onOpenTask ? (
             <RecordPrerequisites task={task} tasks={tasks} readOnly={readOnly} onOpenTask={onOpenTask}
