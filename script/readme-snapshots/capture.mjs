@@ -29,6 +29,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const WEB_OUT = join(REPO_ROOT, "web/out");
 const VIEWPORT = { width: 1440, height: 900 };
 const PHONE_VIEWPORT = { width: 390, height: 844 };
+const DESKTOP_SHOTS = ["home", "threads"];
 const PHONE_SHOTS = ["home", "threads", "issues"];
 const THEMES = ["dark", "light"];
 const LANGUAGES = [
@@ -177,7 +178,7 @@ async function main() {
   let failed = false;
   try {
     browser = await chromium.launch();
-    const selected = options.only.length > 0 ? options.only : options.mobile ? PHONE_SHOTS : SHOTS.map((shot) => shot.name);
+    const selected = options.only.length > 0 ? options.only : options.mobile ? PHONE_SHOTS : DESKTOP_SHOTS;
     const shots = SHOTS.filter((shot) => selected.includes(shot.name));
     for (const shot of shots) {
       for (const language of LANGUAGES.filter((item) => !options.language || item.code === options.language)) {

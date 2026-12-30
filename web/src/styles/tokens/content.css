@@ -1,7 +1,7 @@
 /* Optical alignment, content typography and embedded previews. Relative
    lengths resolve against the element using them. */
 :root {
-  --landing-hero-inset: clamp(2.625rem, 5vw, 4.75rem);
+  --landing-hero-inset: clamp(2rem, 5vw, 5rem);
   --landing-lede-gap: 1.2857rem;
   --inline-mark-size: 1rem;
   --leading-content: 1.5;

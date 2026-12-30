@@ -75,6 +75,7 @@ Then:
   ```bash
   npm run build -w web
   node script/readme-snapshots/capture.mjs
+  node script/readme-snapshots/capture.mjs --mobile
   ```
 
 - Use a conventional commit message: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `perf:`, or `ci:`.

@@ -120,7 +120,7 @@ const themeScript = `(function(){try{
     var ts=r==="light"?"-light":"";
     var ls=(l==="zh-CN"||l==="zh-TW")?"-"+l:"";
     var phone=matchMedia(${JSON.stringify(OVERLAY_TAKEOVER_QUERY)}).matches;
-    var hb=phone?"/landing/home-mobile"+ts+(l==="en"?"":"-zh-CN"):${JSON.stringify(heroBase)}+ts+ls;
+    var hb=phone?"/landing/home-mobile"+ts+ls:${JSON.stringify(heroBase)}+ts+ls;
     var k=document.createElement("link");
     k.rel="preload";k.as="image";k.href=hb+".webp";
     k.setAttribute("data-relay-hero","");

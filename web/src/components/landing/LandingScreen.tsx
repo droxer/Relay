@@ -12,7 +12,6 @@ import { normalizeLanguage, type Language, type Theme } from "../../lib/appStora
 import { OVERLAY_TAKEOVER_QUERY } from "../../lib/breakpoints";
 import {
   LANDING_LANGUAGES,
-  LANDING_PHOTOS,
   LANDING_PRINCIPLES,
   LANDING_SHOWCASE_SHOT,
   LANDING_STEPS,
@@ -242,56 +241,40 @@ export function LandingScreen({
           </div>
         </section>
 
-        {/* 4. Capabilities: Hardware craft photo + structured capability columns */}
+        {/* 4. Capabilities: Workflow examples */}
         <section className="landing-section" id={WORKFLOWS_ID} tabIndex={-1} aria-labelledby="landing-capabilities-title">
-          <div className="landing-container landing-features-split">
-            <div className="landing-shaped-media">
-              {/* eslint-disable-next-line @next/next/no-img-element -- static export studio hardware photo */}
-              <img
-                src={LANDING_PHOTOS.hardwareMacro.src}
-                srcSet={LANDING_PHOTOS.hardwareMacro.srcSet}
-                sizes={LANDING_PHOTOS.hardwareMacro.sizes}
-                width={LANDING_PHOTOS.hardwareMacro.width}
-                height={LANDING_PHOTOS.hardwareMacro.height}
-                alt={t("landing.bento_photo_alt")}
-                loading="lazy"
-                decoding="async"
-              />
+          <div className="landing-container grid gap-(--sp-4) min-w-0">
+            <div className="landing-section-head">
+              <h2 className="landing-section-title" id="landing-capabilities-title">
+                {t("landing.capabilities_title")}
+              </h2>
+              <p className="landing-section-lede">{t("landing.capabilities_lede")}</p>
             </div>
 
-            <div className="grid gap-(--sp-4) min-w-0">
-              <div className="landing-section-head">
-                <h2 className="landing-section-title" id="landing-capabilities-title">
-                  {t("landing.capabilities_title")}
-                </h2>
-                <p className="landing-section-lede">{t("landing.capabilities_lede")}</p>
-              </div>
+            <div className="landing-cap-grid">
+              {CAPABILITY_CARDS.map((card) => (
+                <article className="landing-cap-card" key={card.id}>
+                  <div className="landing-cap-head flex flex-col gap-(--sp-2)">
+                    <span className="landing-cap-label">{t(card.labelKey)}</span>
+                    <h3 className="landing-cap-title">{t(card.titleKey)}</h3>
+                    <p className="landing-cap-body">{t(card.bodyKey)}</p>
+                  </div>
 
-              <div className="landing-cap-grid">
-                {CAPABILITY_CARDS.map((card) => (
-                  <article className="landing-cap-card" key={card.id}>
-                    <div className="landing-cap-head flex flex-col gap-(--sp-2)">
-                      <span className="landing-cap-label">{t(card.labelKey)}</span>
-                      <h3 className="landing-cap-title">{t(card.titleKey)}</h3>
-                      <p className="landing-cap-body">{t(card.bodyKey)}</p>
-                    </div>
+                  <p className="landing-cap-flow">{t(card.flowKey)}</p>
 
-                    <p className="landing-cap-flow">{t(card.flowKey)}</p>
-
-                    <details className="landing-cap-scenarios">
-                      <summary className="landing-disclosure">{t("landing.cap_scenarios_label")}</summary>
-                      <ul className="landing-cap-list">
-                        {card.scenarios.map((scenario) => (
-                          <li className="landing-cap-scenario flex flex-col gap-(--sp-0-5)" key={scenario.titleKey}>
-                            <strong className="landing-cap-scenario-title">{t(scenario.titleKey)}</strong>
-                            <span className="landing-cap-scenario-body">{t(scenario.bodyKey)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  </article>
-                ))}
-              </div>
+                  <details className="landing-cap-scenarios">
+                    <summary className="landing-disclosure">{t("landing.cap_scenarios_label")}</summary>
+                    <ul className="landing-cap-list">
+                      {card.scenarios.map((scenario) => (
+                        <li className="landing-cap-scenario flex flex-col gap-(--sp-0-5)" key={scenario.titleKey}>
+                          <strong className="landing-cap-scenario-title">{t(scenario.titleKey)}</strong>
+                          <span className="landing-cap-scenario-body">{t(scenario.bodyKey)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -331,31 +314,6 @@ export function LandingScreen({
                 <h2 className="landing-section-title" id="landing-principles-title">
                   {t("landing.principles_title")}
                 </h2>
-                <div className="landing-about-photo">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- static export studio desk photo */}
-                  <img
-                    src={LANDING_PHOTOS.heroDesk.src}
-                    srcSet={LANDING_PHOTOS.heroDesk.srcSet}
-                    sizes={LANDING_PHOTOS.heroDesk.sizes}
-                    width={LANDING_PHOTOS.heroDesk.width}
-                    height={LANDING_PHOTOS.heroDesk.height}
-                    alt={t("landing.bento_photo_alt")}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-              </div>
-
-              <div className="landing-about-right">
-                <dl className="landing-principles-list">
-                  {LANDING_PRINCIPLES.map((item) => (
-                    <div className="landing-principle flex flex-col gap-(--sp-1-5) min-w-0" key={item.titleKey}>
-                      <dt className="landing-principle-title">{t(item.titleKey)}</dt>
-                      <dd className="landing-principle-body">{t(item.bodyKey)}</dd>
-                    </div>
-                  ))}
-                </dl>
-
                 <div className="landing-oss-note">
                   <h2 className="landing-oss-title" id="landing-oss-title">
                     {t("landing.oss_title")}
@@ -368,6 +326,17 @@ export function LandingScreen({
                     </GithubLink>
                   </div>
                 </div>
+              </div>
+
+              <div className="landing-about-right">
+                <dl className="landing-principles-list">
+                  {LANDING_PRINCIPLES.map((item) => (
+                    <div className="landing-principle flex flex-col gap-(--sp-1-5) min-w-0" key={item.titleKey}>
+                      <dt className="landing-principle-title">{t(item.titleKey)}</dt>
+                      <dd className="landing-principle-body">{t(item.bodyKey)}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             </div>
           </div>

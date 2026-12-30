@@ -28,27 +28,9 @@ export const LANDING_INSTALL_COMMANDS: Readonly<Record<LandingInstallPlatform, {
     plus an 800px cut for one-density screens and narrow layouts
     (`cwebp -q 80 -m 6 -resize 800 0 <shot>.webp -o <shot>-800w.webp`).
     The landing showcase and tour also ship zh-TW cuts in both themes. */
-export type LandingShot = "home" | "home-mobile" | "threads" | "projects" | "issues" | "routines" | "teams";
+export type LandingShot = "home" | "home-mobile" | "threads" | "projects" | "issues" | "routines";
 
 export const LANDING_SHOWCASE_SHOT: LandingShot = "home";
-
-/** Editorial studio photographs under public/landing/ (1600w + 800w WebP). */
-export const LANDING_PHOTOS = {
-  heroDesk: {
-    src: "/landing/hero-desk.webp",
-    srcSet: "/landing/hero-desk-800w.webp 800w, /landing/hero-desk.webp 1600w",
-    sizes: "auto, (min-width: 1041px) min(46vw, 37rem), 100vw",
-    width: 1600,
-    height: 900,
-  },
-  hardwareMacro: {
-    src: "/landing/hardware-macro.webp",
-    srcSet: "/landing/hardware-macro-800w.webp 800w, /landing/hardware-macro.webp 1200w",
-    sizes: "auto, (min-width: 1041px) min(40vw, 32rem), 100vw",
-    width: 1200,
-    height: 750,
-  },
-} as const;
 
 /** Intrinsic size of every shot, so the browser reserves the box before the
     image arrives and nothing below it jumps. */
@@ -64,7 +46,7 @@ export const LANDING_SHOT_WIDTHS = [800, LANDING_SHOT_SIZE.width] as const;
 
 /** Only lazy images can use their measured width. The tour fallback follows
     the two-column grid inside the 80rem container until it stacks at 820px. */
-export const LANDING_SHOWCASE_SIZES = "(min-width: 72rem) 72rem, 100vw";
+export const LANDING_SHOWCASE_SIZES = "(min-width: 1041px) min(59vw, 47rem), 100vw";
 export const LANDING_TOUR_SIZES = "auto, (max-width: 820px) 100vw, min(50vw, 40rem)";
 
 export function landingShotSrc(
@@ -74,9 +56,7 @@ export function landingShotSrc(
   width: number = LANDING_SHOT_SIZE.width,
 ): string {
   const themeSuffix = theme === "light" ? "-light" : "";
-  const languageSuffix = language === "zh-TW" && (shot === "teams" || shot === "home-mobile")
-    ? "-zh-CN"
-    : language === "zh-CN" || language === "zh-TW" ? `-${language}` : "";
+  const languageSuffix = language === "zh-CN" || language === "zh-TW" ? `-${language}` : "";
   const widthSuffix = width === LANDING_SHOT_SIZE.width ? "" : `-${width}w`;
   return `/landing/${shot}${themeSuffix}${languageSuffix}${widthSuffix}.webp`;
 }

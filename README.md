@@ -143,6 +143,8 @@ Suppose your Project Bot is named `Atlas` and you enabled your Telegram or Feish
 
 ## Screenshots
 
+Home shows which Tasks are running and which need your review. On your phone, open a Thread to follow a handoff or check Tasks across Projects.
+
 <p align="center">
   <img src="docs/images/relay-home.png" alt="Relay desktop Home with an attention queue and running work" width="960">
 </p>

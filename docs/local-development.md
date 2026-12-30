@@ -536,10 +536,12 @@ such as a run in flight:
 ```bash
 npm run build -w web
 node script/readme-snapshots/capture.mjs
+node script/readme-snapshots/capture.mjs --mobile
 ```
 
 It writes `docs/images/relay-<surface>.png`, plus the `-zh-CN` and `-zh-TW`
-variants of each at 2880×1800. Pass `--only <surface>` to refresh one snapshot,
+variants. The desktop run captures Home and Threads at 2880×1800. The phone
+run captures Home, Threads and Tasks at 780×1688. Pass `--only <surface>` to refresh one snapshot,
 or `--draft --out <dir>` for a quick 1x pass while editing fixtures. The run
 fails if a page throws, renders an error boundary, never reaches its ready
 selector, or requests an API path the fixtures do not answer. It uses the
