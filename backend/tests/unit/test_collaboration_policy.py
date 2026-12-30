@@ -15,6 +15,7 @@ from relay.collaboration.policy import (
     assignment_reports_round_result,
     decide_failure,
     next_work_transition,
+    result_requires_attention,
     validate_round_result,
 )
 from relay.collaboration.work import (
@@ -40,6 +41,20 @@ def _request(**overrides):
         "state": {},
         **overrides,
     }
+
+
+def test_only_direct_tasks_can_discard_a_rejected_result_without_a_wait():
+    direct = _request(currentIndex=0, assignments=[{"assignmentId": "a1"}])
+    assert not result_requires_attention(direct, "run_id_mismatch")
+    assert result_requires_attention(direct, "truncated")
+    for request in (
+        _request(),
+        {**direct, "taskId": None},
+        {**direct, "state": {COLLABORATION_MANIFEST_STATE_KEY: {"teamSnapshot": {"id": "team"}}}},
+        {**direct, "assignments": [{"workflowRunId": "workflow"}]},
+        {**direct, "assignments": [{"awaitApproval": True}]},
+    ):
+        assert result_requires_attention(request, "run_id_mismatch")
 
 
 def test_action_failure_requests_one_explicit_coordinator_repair() -> None:

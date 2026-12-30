@@ -7,6 +7,7 @@ from typing import Any
 from loguru import logger
 
 from ...collaboration.deliberation import discussion_prompt
+from ...collaboration.policy import is_direct_task
 from ...collaboration.models import (
     COLLABORATION_MANIFEST_STATE_KEY,
 )
@@ -126,9 +127,7 @@ class RunPreparationMixin(RegistryState):
         state = _work_item_state(state, assignment)
         if not state.get("automation_report"):
             state = _work_protocol_state(state, sandbox, request_state, assignments, index)
-        # Only ask for the verdict where something reads it back: on a daemon
-        # without the capability the file would sit in the workspace unread,
-        # and the task would wait for a human either way.
+        # Offer a control channel for unfinished work only where the daemon reads it.
         if (
             run_request.get("taskId")
             and self._assignment_reports_round_result(assignments, index)
@@ -136,7 +135,7 @@ class RunPreparationMixin(RegistryState):
         ):
             state = {**state, "round_result_file": ROUND_RESULT_RELATIVE_PATH}
         if state.get("round_result_file"):
-            state = {**state, "optional_completion_report": True}
+            state = {**state, "optional_completion_report": True, "task_decision_only": is_direct_task(run_request)}
         # The member that speaks for the round may suggest what its person asks
         # next, in a thread as in a task. An older daemon never reads the file
         # and its prompt never asks for it, so this needs no capability.

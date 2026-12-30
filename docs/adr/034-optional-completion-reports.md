@@ -66,9 +66,27 @@ with evidence remains an Agent claim. Preserve the following distinctions.
   is a separate user-configured action. Normal Task status transitions still
   release prerequisites and drive notifications and triggers.
 
+## Direct Task decisions
+
+A single Agent executing a Task or Automation occurrence decides when the
+requested work meets its acceptance criteria. Its normal final answer ends
+the work. It writes no completion file. A requested report is a deliverable
+in the requested format. A valid `continue` or `blocked` decision uses the
+existing run-bound control channel independently of optional evidence.
+
+A stale result file previously caused a Wait even when the Agent finished
+successfully and supplied the deliverable. This revises the handling of
+invalid input above for direct Tasks. Discard rejected files, record the
+diagnostic in Task activity and apply the same acceptance policy as for
+an absent file. Never borrow a decision, evidence or project context from
+a different run. A successful turn without usable evidence stays unverified.
+Execution errors, truncated output, checks, human review and required Team
+or Workflow handoffs remain separate. Suggestions have no effect on status.
+
 ## Rollout and history
 
-The server advertises `optional_completion_report` per command. Older daemons
+The server advertises `optional_completion_report` per command and
+`task_decision_only` for direct Tasks. Older daemons
 may still write reports. A new daemon keeps the previous instructions when
 the server omits the flag. New `workflow.step_finished` events carry
 `optionalReport`. Without that marker, replay applies the original report

@@ -120,6 +120,25 @@ def select_handoff_target(
     return min(candidates, key=rank, default=None)
 
 
+def is_direct_task(request: dict[str, Any]) -> bool:
+    """One Agent owns the Task, with no structured Team or Workflow handoff."""
+    assignments = request["assignments"]
+    if not request.get("taskId") or len(assignments) != 1:
+        return False
+    assignment = assignments[0]
+    manifest = (request.get("state") or {}).get(COLLABORATION_MANIFEST_STATE_KEY) or {}
+    return not (
+        manifest.get("teamSnapshot") or manifest.get("projectSetup")
+        or assignment.get("workflowRunId") or assignment.get("consultation")
+        or assignment.get("delegatedByAgentId") or assignment.get("awaitApproval")
+    )
+
+
+def result_requires_attention(request: dict[str, Any], reason: str | None) -> bool:
+    """A rejected optional file has no authority. Truncation concerns execution itself."""
+    return reason is not None and (reason == "truncated" or not is_direct_task(request))
+
+
 def allows_runtime_failure_handoff(run_request: dict[str, Any], session: dict[str, Any]) -> bool:
     assignments = run_request["assignments"]
     manifest = (run_request.get("state") or {}).get(COLLABORATION_MANIFEST_STATE_KEY) or {}

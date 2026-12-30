@@ -28,6 +28,7 @@ from ...collaboration.policy import (
     ROUND_RESULT_STATE_KEY,
     assignment_reports_round_result,
     is_question,
+    result_requires_attention,
     validate_round_result,
 )
 from ...core.human_waits import question_id_for_run, wait_record
@@ -241,8 +242,11 @@ class RunCompletionMixin(RegistryState):
         rejected = state.get(ROUND_RESULT_REJECTED_STATE_KEY)
         if rejected in RESULT_ISSUES:
             self._note_rejected_result(run_request)
-            task_status = "waiting_for_human"
-            outcome = f"Relay could not accept the result because {RESULT_ISSUES[rejected]}."
+            if result_requires_attention(run_request, rejected):
+                task_status = "waiting_for_human"
+                outcome = f"Relay could not accept the result because {RESULT_ISSUES[rejected]}."
+            else:
+                rejected = None
         blockers = completion_blockers(
             run_request["assignments"], state,
             allow_unfinished=isinstance(round_result, dict) and round_result.get("status") == "continue",

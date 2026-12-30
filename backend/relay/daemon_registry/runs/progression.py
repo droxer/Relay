@@ -31,6 +31,7 @@ from ...collaboration.policy import (
     ROUND_RESULT_STATE_KEY,
     without_report_reminder,
     is_question,
+    result_requires_attention,
 )
 from ...core.ids import new_relay_id
 from ...core.task_verification import CHECK_REVISION_FIELD, CHECK_STATE_KEY, RESULT_FIELD, recorded_check_result
@@ -497,11 +498,14 @@ class RunProgressionMixin(RegistryState):
         if effective.round_result:
             next_state = {**next_state, ROUND_RESULT_STATE_KEY: effective.round_result}
         next_state = _with_next_steps(next_state, event, decision.succeeded)
-        if decision.rejected_reason is not None:
+        reason = decision.rejected_reason
+        if reason is not None:
             # The daemon found a verdict file and refused it; say why on the
             # task instead of reporting the verdict as simply missing.
-            next_state = {**next_state, ROUND_RESULT_REJECTED_STATE_KEY: decision.rejected_reason}
-        if decision.succeeded and not turn.already_recorded:
+            if event.get("outputTruncated"):
+                reason = "truncated"
+            next_state = {**next_state, ROUND_RESULT_REJECTED_STATE_KEY: reason}
+        if decision.succeeded and not decision.rejected_reason and not turn.already_recorded:
             self._record_context_suggestions(run_request, event, turn.assignment)
         if decision.uses_work_protocol:
             prior_state = run_request.get("state") or {}
@@ -526,7 +530,7 @@ class RunProgressionMixin(RegistryState):
                 next_state,
                 turn.assignment,
                 effective.work_result,
-                completed=decision.succeeded and decision.rejected_reason is None,
+                completed=decision.succeeded and not result_requires_attention(run_request, reason),
                 answering=intra_answer or direct_answer,
                 requester=requester,
                 question_id=question_id,
