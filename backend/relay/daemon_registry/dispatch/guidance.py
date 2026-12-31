@@ -14,7 +14,10 @@ GUIDANCE = {
 }
 
 
-def question_for(reason: str) -> str:
+def question_for(reason: str, *, retry: bool = False) -> str:
+    if retry:
+        return GUIDANCE[reason] + " Which concrete step will you change, and how will you verify it?"
+
     return GUIDANCE[reason] + " What changed and what remains blocked?"
 
 
@@ -68,6 +71,7 @@ def pending_advice(registry: Any, command: dict[str, Any], task_id: str) -> str 
                     or session.get("ownerUserId") != task["ownerUserId"] or session.get("projectId") != project["id"]
                     or not allowed(registry, task, project, watch["bot"], command.get("logicalAgentId") or "")):
                 return None
-            return next((GUIDANCE[key] for key in GUIDANCE if watch["question"] == question_for(key)), None)
+            return next((GUIDANCE[key] for key in GUIDANCE
+                         if watch["question"] in (question_for(key), question_for(key, retry=True))), None)
     except KeyError:
         return None

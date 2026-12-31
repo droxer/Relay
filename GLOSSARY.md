@@ -651,6 +651,11 @@ Agent’s execution. A progress check, repeated error code or reported
 change of scope can trigger it. The Agent reports the outcome in a
 Milestone. Guidance grants no new permissions.
 
+**Guidance follow-up**:
+An independent execution review of work recorded after Task guidance.
+It checks whether later evidence supports a correction, shows the same
+problem persisting or leaves the outcome uncertain.
+
 **Task recovery**:
 How a private Project Bot responds to a failed Task or Workflow step,
 including work started by the owner. Assisted recovery records guidance
