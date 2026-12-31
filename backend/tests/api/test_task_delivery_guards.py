@@ -83,11 +83,17 @@ def test_workflow_change_after_apply_requires_owner_review(managed_env, plan, sc
     assert task["dispatchOutcome"]["code"] == "task_workflow_review_required"
     assert task["status"] == "blocked" and not task["linkedSessionIds"]
     assert materialize_task_events(task["events"])["reviewedWorkflowVersion"] == wf["version"]
-    review = {"assignedWorkflowId": wf["id"], "reviewedWorkflowVersion": version}
+    comparison = client.get(path + "/workflow-review").json()
+    assert comparison["canConfirm"] and comparison["reviewed"]["workflowSteps"][0]["requiresApproval"]
+    current = comparison["current"]
+    assert current["version"] == version and not current["workflowSteps"][0]["requiresApproval"]
+    review = {"assignedWorkflowId": current["id"], "reviewedWorkflowVersion": current["version"]}
     assert client.patch(path, json=dict(review, reviewedWorkflowVersion=wf["version"])).status_code == 409
     assert client.patch(path, json=dict(review, assignedWorkflowId=str(uuid4()))).status_code == 409
     assert client.patch(path, json=dict(review, reviewedWorkflowVersion=True)).status_code == 400
     assert client.patch(path, json=review).json()["reviewedWorkflowVersion"] == version
+    assert client.get(path).json()["status"] == "blocked"
+    assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
     assert client.post(path + "/runs", json={}).json()["dispatch"]["state"] == "started"
     assert len(app.state.registry.take_commands(node["id"], f"token_{node['id']}")) == 1
 

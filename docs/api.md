@@ -1781,9 +1781,19 @@ live fallback for compatibility.
 A Task created by applying a Project Bot proposal with a reviewed Workflow
 stores the integer `reviewedWorkflowVersion` beside `assignedWorkflowId`.
 Manual and scheduled dispatch block with `task_workflow_review_required`
-when the validated Workflow version changes. No step is dispatched. After
-reviewing the updated Workflow, the signed-in owner sends only these fields
-to `PATCH /api/v1/tasks/{id}`, using the same ID and the version reviewed.
+when the validated Workflow version changes. No step is dispatched.
+
+The signed-in Task owner can call `GET /api/v1/tasks/{id}/workflow-review`.
+The response contains `taskId`, `reviewed`, `current` and `canConfirm`.
+Each definition includes `id`, `name`, `version` and the ordered `workflowSteps`
+with instructions, approvals and checks. The Task selects the exact reviewed
+event even after several edits. Clients cannot choose a historical version.
+If the Task lacks a reviewed assignment, its history is unavailable or the
+Workflow is disabled, the endpoint returns 409. The response uses
+`Cache-Control: no-store` and supports conditional reads with `If-None-Match`.
+
+When `canConfirm` is true, review the changes and send only these fields to
+`PATCH /api/v1/tasks/{id}`, using the ID and version from `current`.
 
 ```json
 {"assignedWorkflowId":"<current Workflow ID>","reviewedWorkflowVersion":2}
