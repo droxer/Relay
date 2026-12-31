@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ...core.task_runs import RUN_TERMINAL_STATUSES
 from ...persistence.reporting.history import history
+from ...persistence.task.protocol import TaskDispatchAssignment
 from ...security.actor import Actor
 from ...tasks.assignment import logical_agent_for_assignment, validate_project_task_assignment
 from ...tasks.deletion import task_has_active_linked_session
@@ -134,11 +135,9 @@ async def _start_task(
 
 
 def _prepare_task_pickup(task_id: str, ctx: AppContext, actor: Actor, body: dict[str, Any]) -> Any:
-    # Check access before taking a write lock. Re-read under the lock so a
-    # concurrent reassignment cannot turn a Workflow into a personal pickup.
-    get_task_for_actor(ctx.task_store, task_id, actor)
-    with task_request_errors(), ctx.registry.dispatch_lock, ctx.task_store.task_write_scope(task_id) as current:
-        ensure_task_project_writable(ctx, current)
+    current = get_task_for_actor(ctx.task_store, task_id, actor)
+    ensure_task_project_writable(ctx, current)
+    with task_request_errors():
         return _pick_up(ctx, actor, current, body)
 
 
@@ -170,24 +169,31 @@ def _pick_up(
     )
     if not logical_agent or not agent_id:
         raise HTTPException(400, "agentId is required to pick up a task.")
-    validate_project_task_assignment(ctx, current, assigned_agent_id=agent_id, assigned_team_id=None)
     agent = logical_agent["executorKind"]
-    try:
-        task = update_task_unless_dispatching(
-            ctx,
-            task_id,
-            {
+    # Agent lookup may race an owner decision. Lock only the final checks
+    # and write, including same-status changes to the execution target.
+    with ctx.registry.dispatch_lock, ctx.task_store.task_write_scope(task_id) as locked:
+        if (locked.get("deletedAt") or locked.get("isRoutine") or locked["status"] != current["status"]
+                or not TaskDispatchAssignment.capture(current).matches(locked)):
+            raise HTTPException(409, "task_not_dispatchable")
+        ensure_task_project_writable(ctx, locked)
+        if ctx.task_store.open_prerequisites_for([task_id]).get(task_id):
+            raise HTTPException(409, "task_prerequisites_open")
+        if task_has_active_linked_session(ctx.session_store, locked):
+            raise HTTPException(409, "task_execution_active")
+        validate_project_task_assignment(ctx, locked, assigned_agent_id=agent_id, assigned_team_id=None)
+        try:
+            task = update_task_unless_dispatching(ctx, task_id, {
                 "assigneeUserId": logical_agent["supervisorUserId"],
                 "status": "assigned",
-                "expectedStatus": current["status"],
-                "expectedExecutionRevision": (current.get("executionOwner") or {}).get("revision", 0),
+                "expectedStatus": locked["status"],
+                "expectedExecutionRevision": (locked.get("executionOwner") or {}).get("revision", 0),
                 "assignedAgent": agent,
                 "assignedAgentId": agent_id,
                 "assignedTeamId": None,
-            },
-        )
-    except ValueError as error:
-        raise HTTPException(409, str(error)) from error
+            })
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
     return task, agent_id, agent
 
 
