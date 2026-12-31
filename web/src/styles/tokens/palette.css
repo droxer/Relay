@@ -2,31 +2,31 @@
 @import "./type-motion.css";
 @import "./content.css";
 
-/* Relay palette — Mineral teal (Cool obsidian dark + Crisp mist-sheet light).
-   Cool obsidian dark surfaces (#101619 canvas, #191f23 panels) and crisp mist
-   light frames (#f5f8f8 frame, #ffffff inset sheets), with restrained charcoal
-   and chalk actions. Signal blue is reserved for live work, clear amber for
-   attention, crimson for failure. Mineral teal echoes the Orbit mark
-   as the focus, selection, and inline-mention signature.
+/* Relay palette — Mineral teal (Soft charcoal dark + Crisp sheet light).
+   Neutral charcoal dark surfaces (#181b1f canvas, #1f2428 panels) and clean
+   framed light sheets (#f7f8f9 frame, #f1f2f4 rail, #ffffff inset sheets),
+   with restrained charcoal and chalk actions. Signal blue is reserved for live
+   work, clear amber for attention, crimson for failure. Mineral teal echoes
+   the Orbit mark as the focus, selection, and inline-mention signature.
    This is the only file allowed to originate a color. */
 
 :root {
-  /* Dark register — Cool obsidian (clean neutral-slate dark, never muddy).
+  /* Dark register — Soft charcoal (low-chroma neutral dark, airy without haze).
      Cards and floating surfaces lift in crisp lightness steps; active navigation
      and focus rings carry the mineral teal signature. */
-  --surface-0: #0f1417; /* cool obsidian canvas */
-  --surface-1: #191f23; /* cards and panels */
-  --surface-2: #22292e; /* fills, search, hover */
-  --surface-3: #2a3236; /* floating surfaces and selected segments */
+  --surface-0: #181b1f; /* soft charcoal canvas */
+  --surface-1: #1f2428; /* cards and panels */
+  --surface-2: #252a2f; /* fills, search, hover */
+  --surface-3: #2b3035; /* floating surfaces and selected segments */
 
   /* Zone surfaces — the three-pane shell (rail → list → canvas) reads as a
      quiet elevation ladder in BOTH registers. Dark: rail sits a subtle step off
-     the canvas so chrome recedes; light: rail and frame share the cool mist
+     the canvas so chrome recedes; light: rail and frame hold a clean neutral
      ground while work sits on crisp white sheets (Framed Sheet). */
-  --surface-rail: #0a0e11;
-  --surface-list: #141a1d;
+  --surface-rail: #14171a;
+  --surface-list: #1b1f23;
   /* Group and lane headers sit one step off the canvas. */
-  --surface-band: #1f262a;
+  --surface-band: #23282d;
 
   /* Ink — every tier that can carry TEXT clears WCAG 1.4.3 (4.5:1) against
      the worst plane it can land on, which is --surface-3, not the canvas.
@@ -49,7 +49,7 @@
   --action-hover: #ffffff;
   --selection-wash-strength: 8%;
   --action-soft: color-mix(in srgb, #f5f9f9 8%, transparent);
-  --on-action: #0f1417;
+  --on-action: #181b1f;
 
   /* UI signature — Mineral teal.
      The shared roles stylesheet lends it to --signature: focus rings, active
@@ -59,8 +59,8 @@
   --mineral: #55d9c3;
   --mineral-hover: #83edda;
   --on-mineral: #081e24;
-  --mineral-selected: #163533;
-  --mineral-soft: #162b2a;
+  --mineral-selected: #1a3836;
+  --mineral-soft: #192d2c;
   --queue-attention: #ffbf62;
   --queue-blocked: #ff8b94;
   --queue-meta: #a9b6bf;
@@ -160,13 +160,13 @@
      a hex that nothing proves still matches the register it mirrors, which is
      the exact drift these tokens exist to prevent. Add a tier when something
      paints it. */
-  --dark-canvas: #0f1417;
-  --dark-surface: #191f23;
+  --dark-canvas: #181b1f;
+  --dark-surface: #1f2428;
   --dark-ink: #f5f9f9;
   --dark-line: color-mix(in srgb, var(--dark-ink) 18%, transparent);
   --dark-action: #f5f9f9;
 
-  --light-canvas: #eef3f4;
+  --light-canvas: #f7f8f9;
   --light-action: #121a1c;
 
   /* Document paper — artifact/file previews assume a white page in every
@@ -182,22 +182,22 @@
 
 }
 
-/* Light register — Framed Sheet: crisp cool-mist L-frame (#f5f8f8), pure
-   white inset work sheets (#ffffff), architectural hairlines, and cool charcoal
-   actions with mineral teal signature marks. */
+/* Light register — Framed Sheet: crisp neutral L-frame (#f1f2f4 rail, #f7f8f9
+   canvas), pure white inset work sheets (#ffffff), architectural hairlines, and
+   cool charcoal actions with mineral teal signature marks. */
 html[data-theme="light"] {
   --field-border-strength: 28%;
-  /* Cool mist frame separates chrome cleanly from crisp white work sheets. */
-  --surface-0: #eef3f4;
+  /* Clean neutral frame separates chrome crisply from pure white work sheets. */
+  --surface-0: #f7f8f9;
   --surface-1: #ffffff;
-  --surface-2: #e5eced; /* recessed cool-mist fill below white sheets */
+  --surface-2: #eceef0; /* recessed neutral fill below white sheets */
   --surface-3: #ffffff; /* top plane */
 
-  /* Framed sheet: sidebar and chrome share the cool mist frame; list sits cleanly between frame and white sheets. */
-  --surface-rail: #ecf1f2;
-  --surface-list: #f6f9f9;
-  /* Group and lane headers sit on a quiet cool mist tint. */
-  --surface-band: #eaf0f1;
+  /* Framed sheet: sidebar anchors the frame; list sits cleanly between rail and white sheets. */
+  --surface-rail: #f1f2f4;
+  --surface-list: #fafafa;
+  /* Group and lane headers sit on a quiet neutral tint. */
+  --surface-band: #f3f4f5;
 
   /* Crisp mineral text (218–222°); every tier clears AA with headroom on recessed fills and 8% selection washes. */
   --ink-1: #121a1c; /* cool deep ink */
@@ -205,8 +205,8 @@ html[data-theme="light"] {
   --ink-3: #3f4a4e; /* secondary — clears AA on selected --surface-2 */
   --ink-4: #4a565a; /* timestamps, meta — clears AA on selected --surface-2 */
 
-  /* Quiet structural hairlines aligned to cool mist; --line-2 mixes from --ink-1 so it stays visible on --surface-2. */
-  --line-1: #d4dcde; /* hairline */
+  /* Quiet structural hairlines aligned to the neutral sheet; --line-2 mixes from --ink-1 so it stays visible on --surface-2. */
+  --line-1: #dddfe2; /* hairline */
   --line-2: color-mix(in srgb, var(--ink-1) 7%, transparent); /* hairline-soft */
 
   /* Restrained charcoal primary action with white ink; selection is a clean 8% neutral wash. */

@@ -8,9 +8,9 @@
   color-scheme: light dark;
   --ink: #121a1c;
   --muted: #3f4a4e;
-  --line: #d4dcde;
+  --line: #dddfe2;
   --accent: #005d58;
-  background: #eef3f4;
+  background: #f7f8f9;
   color: var(--ink);
   font: 100%/1.65 "Bricolage Grotesque", Arial, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
@@ -19,7 +19,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    background: #0f1417;
+    background: #181b1f;
     --ink: #f5f9f9;
     --muted: #c6d0d4;
     --line: color-mix(in srgb, var(--ink) 14%, transparent);
