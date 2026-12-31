@@ -83,6 +83,8 @@ def apply_request(task: dict[str, Any], event: dict[str, Any]) -> None:
 
 def apply_progress(task: dict[str, Any], event: dict[str, Any]) -> None:
     task["milestone"] = {key: event[key] for key in ("agentId", "summary", "revision", "timestamp", "key")}
+    if event.get("signal"):
+        task["milestone"]["signal"] = event["signal"]
 
 
 def checkpoint(conn: Any, before: dict[str, Any], task: dict[str, Any], events: list[dict[str, Any]], seq: int) -> None:
@@ -120,6 +122,8 @@ def checkpoint(conn: Any, before: dict[str, Any], task: dict[str, Any], events: 
     # A result and its final status can arrive in separate commits. A new
     # checkpoint supersedes pending progress before a worker can publish it.
     delay = 60 if phase in ("milestone", "round") else CHECK_SECONDS
+    if phase == "milestone" and (task.get("milestone") or {}).get("signal"):
+        delay = 0
     deadline = time.time() + delay if status in WATCH else None
     if status in ("done", "blocked", "waiting_for_human", "review", "failed"):
         deadline = time.time()

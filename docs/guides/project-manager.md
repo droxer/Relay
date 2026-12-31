@@ -448,8 +448,8 @@ An Agent with Relay MCP can report a milestone at a natural checkpoint.
 For example, it can report that the API contract is ready, three checks
 passed and a deployment decision is pending. The Project Bot can ask for
 status, evidence or blockers. The Agent picks up the question on its next
-progress check. A quiet Agent may never check in. Relay keeps tracking
-execution and never interrupts the run to force an answer.
+progress check. A quiet Agent may never check in. Relay never stops a run
+to force an answer.
 
 After 15 minutes without a meaningful change, Relay checks the existing
 execution and Computer. A live run gets a request for progress. A lost
@@ -457,6 +457,28 @@ execution gets a recovery recommendation. Waiting for capacity, prerequisites
 or approval is tracked separately. The bot can identify dependent Tasks
 that are ready for normal scheduling. Backlog Tasks still need assignment,
 and required approvals remain with the owner.
+
+### Proactive guidance
+
+In Assisted and Autonomous modes a private Project Bot can advise the
+assigned individual Agent while a Task is running. A confirmed live run
+without a milestone for 15 minutes gets a progress check. Three consecutive
+milestones with the same error code prompt a change of approach. When the
+Agent flags work outside the Task goal, the Bot asks it to narrow the change.
+These checks use structured reports. They cannot spot an unreported change
+of direction by reading the Agent's workspace or logs.
+
+Codex and Pi can receive a live reminder on Computers with live messages.
+The Agent can also read the advice through Relay MCP or when it resumes
+within the same execution. Delivery does not prove the issue was resolved.
+Check Task history for the suggestion, any live delivery receipt and the
+Agent's response. The Agent can decline unsafe advice.
+
+Guidance has a five-minute cooldown and a limit of three suggestions per
+execution. Two consecutive unresolved or declined suggestions trigger an
+in-app decision notice. The Agent keeps its assignment and approval rules.
+Notify only keeps ordinary status checks. Teams, Workflows, Tasks with a
+verification check and Automations do not receive proactive guidance.
 
 ## Task recovery
 

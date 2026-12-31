@@ -4,13 +4,19 @@ from typing import Any
 from jsonschema import ValidationError, validate
 
 from ..automations.reporting import clean
+from ..daemon_registry.dispatch.guidance import allowed
 from ..persistence.engine import store_transaction
 from ..persistence.events import relay_task_event
 from ..persistence.reporting.supervision import current
 from ..tasks.execution import request_execution_owner
+from ..tasks.supervision.guidance import activity
+from ..tasks.supervision.policy import signal
 from .access import active_command, scoped_project
 from .catalog import PROGRESS_INPUT
 from .errors import McpError
+
+
+REPORT_FIELDS = ("errorCode", "scopeDrift", "guidanceOutcome")
 
 
 def progress_available(ctx: Any, grant: dict[str, Any], project: dict[str, Any]) -> bool:
@@ -55,24 +61,45 @@ def progress(ctx: Any, grant: dict[str, Any], args: dict[str, Any]) -> dict[str,
             if (not watch or owner != task.get("executionOwner") or task["status"] not in ("assigned", "running")
                     or run.get("status") != "running"):
                 raise McpError(409, "Task is not actively supervised.")
+            request = next((e for e in reversed(task["events"]) if e["type"] == "task.progress_requested"), None)
+            guidance = request if (request and watch["question"] == request["question"] and request.get("guidance")
+                                   and request["revision"] == owner["revision"]
+                                   and request["subscriptionId"] == watch["subscription"]) else None
+            if guidance and (guidance["agentId"] != grant["agentId"]
+                             or not allowed(ctx.registry, task, project, watch["bot"], grant["agentId"])):
+                watch = {**watch, "question": None}
+                guidance = None
             if not summary:
-                return {"taskId": task["id"], "question": watch["question"], "phase": watch["phase"],
+                return {**({"guidance": guidance["guidance"]} if guidance else {}),
+                        "taskId": task["id"], "question": watch["question"], "phase": watch["phase"],
                         "revision": watch["revision"], "sequence": watch["sequence"]}
             key = f'{command["runId"]}:{args["milestoneId"]}'
             milestones = [e for e in task["events"] if e["type"] == "task.progress" and e["revision"] == owner["revision"]]
+            metadata: dict[str, Any] = {field: args[field] for field in REPORT_FIELDS if field in args}
             for event in milestones:
                 if event["key"] == key:
-                    if event["summary"] != summary or event.get("questionSequence") != args.get("questionSequence"):
+                    if (event["summary"] != summary or event.get("questionSequence") != args.get("questionSequence")
+                            or any(event.get(k) != args.get(k) for k in REPORT_FIELDS)):
                         raise McpError(409, "Milestone ID already used.")
                     return {"recorded": True, "duplicate": True}
             if args.get("questionSequence") != (watch["sequence"] if watch["question"] else None):
                 raise McpError(409, "Read the latest question and include its sequence as questionSequence when answering.")
+            if args.get("guidanceOutcome") and not guidance:
+                raise McpError(409, "No matching Project Bot guidance.")
             if len(milestones) >= 50:
                 raise McpError(409, "Milestone limit reached for this execution.")
             active_command(ctx, command_id)
-            ctx.task_store.append_event(task["id"], relay_task_event("task.progress", task["id"], {
+            report = relay_task_event("task.progress", task["id"], {
+                **metadata,
                 "agentId": grant["agentId"], "summary": summary, "revision": owner["revision"], "key": key,
                 "recipientId": watch["bot"], "subscriptionId": watch["subscription"],
                 **({"question": watch["question"], "questionSequence": watch["sequence"]} if watch["question"] else {}),
-            }), execution_owner=owner)
+            })
+            if reason := signal(milestones, report):
+                report["signal"] = reason
+            events = [report]
+            if guidance:
+                outcome = args.get("guidanceOutcome", "answered")
+                events.append(activity(task["id"], guidance, outcome, f"Agent · Project Bot guidance ({outcome}): {summary}"))
+            ctx.task_store.append_events(task["id"], events, execution_owner=owner)
             return {"recorded": True, "duplicate": False, "question": watch["question"]}

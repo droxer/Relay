@@ -72,6 +72,9 @@ PROGRESS_INPUT = {
     "properties": {
         "summary": {"type": "string", "minLength": 1, "maxLength": 500},
         "questionSequence": {"type": "integer", "minimum": 1},
+        "errorCode": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+        "scopeDrift": {"type": "boolean"},
+        "guidanceOutcome": {"enum": ["resolved", "unresolved", "declined"]},
         "milestoneId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
     },
     "oneOf": [{"required": ["summary", "milestoneId"]}, {"maxProperties": 0}],
@@ -258,6 +261,8 @@ def tool_definitions(operations: Collection[str] | None = None) -> list[Tool]:
             tools.append(Tool(
                 name=name, description="Read the supervising Project Bot's question with no arguments. "
                 "Report progress on your own Task with summary and a stable milestoneId. "
+                "Use errorCode for a recurring failure, scopeDrift for a departure from the goal. "
+                "For guidance, report guidanceOutcome (resolved, unresolved or declined). "
                 "When answering, pass the sequence you read as questionSequence. Never include secrets.",
                 inputSchema=PROGRESS_INPUT, annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False),
             ))

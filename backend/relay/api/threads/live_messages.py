@@ -11,6 +11,7 @@ from typing import Any
 
 from ...collaboration.live_queue import record_delivered, record_unknown_delivery, release_live_message
 from ...daemon_registry.records import CommandEventMismatchError
+from ...tasks.supervision.guidance import settle_guidance
 from ..deps import AppContext
 
 FALLBACK_REASON = "Send queued message first."
@@ -51,6 +52,9 @@ def settle_live_message(ctx: AppContext, sandbox_id: str, event: dict[str, Any])
         except (PermissionError, ValueError) as error:
             raise CommandEventMismatchError(str(error)) from error
         if not completed or not thread_exists:
+            return False
+        if command.get("_guidanceTaskId"):
+            settle_guidance(ctx, command, event["outcome"])
             return False
         if event["outcome"] == "delivered":
             record_delivered(ctx.session_store, thread_id, command, event["delivery"])
