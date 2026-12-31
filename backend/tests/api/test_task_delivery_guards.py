@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from automation_helpers import WEEKLY_TRIGGERS
+from relay.core.ids import now_iso
 from relay.persistence.task.reducer import materialize_task_events
 from task_setup import mark_task_ready
 import test_manager_workflow_proposals as proposals
@@ -119,7 +120,7 @@ def test_required_artifact_blocks_acceptance_and_dependent_until_recorded(task_d
     h = task_daemon
     h.fault("omit-completion-report")
     fields = {"projectId": h.project["id"], "assignedAgentId": h.agent["id"]}
-    source = h.post("/tasks", dict(fields, title="Export", requiredArtifactPaths=["out/results.csv"]), 201)
+    source = h.post("/tasks", dict(fields, title="Export", requiredArtifactPaths=["output/results.csv"]), 201)
     dependent = h.post("/tasks", dict(fields, title="Use export"), 201)
     path = "/api/v1/tasks/" + source["id"]
     assert h.client.put(f"/api/v1/tasks/{dependent['id']}/prerequisites", json={
@@ -136,18 +137,18 @@ def test_required_artifact_blocks_acceptance_and_dependent_until_recorded(task_d
 
     def record(relative, run_id):
         store.index_workspace_artifact(sid, {
-            "id": str(uuid4()), "agentRunId": run_id, "kind": "workspace_file",
+            "id": str(uuid4()), "createdAt": now_iso(), "agentRunId": run_id, "kind": "workspace_file",
             "workspaceRelativePath": relative, "path": "/workspace/" + relative, "title": "results.csv",
         }, b"data")
 
     run_id = session["agentRuns"][0]["id"]
     record("other/results.csv", run_id)
-    record("out/results.csv", str(uuid4()))
+    record("output/results.csv", str(uuid4()))
     missing = h.client.get(path + "/review").json()
-    assert not missing["canAccept"] and missing["missingArtifactPaths"] == ["out/results.csv"]
+    assert not missing["canAccept"] and missing["missingArtifactPaths"] == ["output/results.csv"]
     stale = {"status": "done", "reviewRevision": missing["revision"]}
     assert h.client.patch(path, json=stale).status_code == 409
-    record("out/results.csv", run_id)
+    record("output/results.csv", run_id)
     current = h.client.get(path + "/review").json()
     assert current["canAccept"] and current["missingArtifactPaths"] == []
     assert h.client.patch(path, json=stale).status_code == 409

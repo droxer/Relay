@@ -297,7 +297,7 @@ def apply_proposal(ctx: Any, actor: Actor, project: dict[str, Any], proposal_id:
                     task = create_task(ctx, actor, TaskCreateRequest(
                         body={**fields, "projectId": current["id"], "status": "backlog"}, reader=reader,
                         title=fields["title"].strip(), owner=actor["userId"], assignee=actor["userId"], project=current,
-                        source_discussion=source,
+                        source_discussion=source, reviewed_workflow_version=op.get("workflowVersion"),
                         project_session_fields=lambda _p: {},
                     ))
                     # Applying a plan remains an owner action. The proposing bot

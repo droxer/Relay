@@ -83,6 +83,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
         "routineTriggerKind",
         "routineTriggerSummary",
         "verificationCheck",
+        "requiredArtifactPaths",
     ):
         if payload.get(field):
             created_payload[field] = payload[field]
@@ -101,14 +102,13 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
             ("assignedAgentId", "agentId"),
             ("assignedTeamId", "teamId"),
             ("assignedWorkflowId", "workflowId"),
+            ("reviewedWorkflowVersion", "reviewedWorkflowVersion"),
         ):
             if payload.get(field):
                 assignment[event_field] = payload[field]
         events.extend(task_assignment_events(task_id, assignment))
     if payload.get("status") and payload["status"] != "backlog":
-        events.append(
-            relay_task_event("task.status", task_id, {"status": payload["status"]})
-        )
+        events.append(relay_task_event("task.status", task_id, {"status": payload["status"]}))
     return events
 
 
@@ -123,18 +123,17 @@ def task_assignment_events(
         message = f"Assigned to team {assignment['teamId']}."
         activity_payload: dict[str, Any] = {}
     elif assignment.get("workflowId"):
-        assigned = relay_task_event('task.assigned', task_id, {'workflowId': assignment['workflowId']})
+        details = {"workflowId": assignment["workflowId"]}
+        if "reviewedWorkflowVersion" in assignment:
+            details["reviewedWorkflowVersion"] = assignment["reviewedWorkflowVersion"]
+        assigned = relay_task_event("task.assigned", task_id, details)
         message = f"Assigned to workflow {assignment['workflowId']}."
         activity_payload = {}
     elif assignment.get("agent"):
         assigned_payload = {"agent": assignment["agent"]}
         if assignment.get("agentId"):
             assigned_payload["agentId"] = assignment["agentId"]
-        assigned = relay_task_event(
-            "task.assigned",
-            task_id,
-            assigned_payload,
-        )
+        assigned = relay_task_event("task.assigned", task_id, assigned_payload)
         message = (
             f"Assigned to logical agent {assignment['agentId']}."
             if assignment.get("agentId")
@@ -234,6 +233,8 @@ def task_update_events(
                                    **({"workflowId": payload["assignedWorkflowId"]} if payload.get("assignedWorkflowId") else {})}
         elif payload.get("assignedWorkflowId"):
             resolved_assignment = {"workflowId": payload["assignedWorkflowId"]}
+            if "reviewedWorkflowVersion" in payload:
+                resolved_assignment["reviewedWorkflowVersion"] = payload["reviewedWorkflowVersion"]
         elif agent_id:
             agent = payload.get("assignedAgent")
             if not agent:
@@ -315,21 +316,7 @@ def routine_occurrence_events(
                     if routine.get("collaborationStyle")
                     else {}
                 ),
-                **(
-                    {"ownerUserId": routine["ownerUserId"]}
-                    if routine.get("ownerUserId")
-                    else {}
-                ),
-                **(
-                    {"assigneeUserId": routine["assigneeUserId"]}
-                    if routine.get("assigneeUserId")
-                    else {}
-                ),
-                **(
-                    {"projectId": routine["projectId"]}
-                    if routine.get("projectId")
-                    else {}
-                ),
+                **{key: routine[key] for key in ("ownerUserId", "assigneeUserId", "projectId") if routine.get(key)},
             },
         )
     ]
@@ -341,6 +328,7 @@ def routine_occurrence_events(
                 {
                     **({"agent": agent} if agent else {}),
                     **({"workflowId": routine["assignedWorkflowId"]} if routine.get("assignedWorkflowId") else {}),
+                    **({"reviewedWorkflowVersion": routine["reviewedWorkflowVersion"]} if routine.get("reviewedWorkflowVersion") else {}),
                     **(
                         {"agentId": routine["assignedAgentId"]}
                         if routine.get("assignedAgentId")

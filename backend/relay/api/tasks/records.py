@@ -197,7 +197,7 @@ def create_task_for_actor(
         raise HTTPException(400, "title is required.")
     body = request_body.as_dict()
     owner = owner_user_id_for_create(actor, body)
-    if CHECK_FIELD in body:
+    if CHECK_FIELD in body or "requiredArtifactPaths" in body:
         require_task_verification_owner(request, ctx.auth_store, owner)
     assignee = assignee_user_id_for_task(actor, body, owner)
     project_id = request_body.project_id or None
@@ -281,7 +281,8 @@ def update_task(
     # The services judge the PATCH by which fields it names, so they read the
     # body as sent; absent and null stay distinct.
     body = _request_body.as_dict()
-    if CHECK_FIELD in body or current.get(CHECK_FIELD) and body.get("status") == "done":
+    if ("reviewedWorkflowVersion" in body or CHECK_FIELD in body
+            or (current.get(CHECK_FIELD) or current.get("requiredArtifactPaths")) and body.get("status") == "done"):
         require_task_verification_owner(request, ctx.auth_store, current["ownerUserId"])
     move_project = project_move_target(ctx, current, _request_body)
     requested_assignee = (

@@ -37,7 +37,8 @@ def checked_review(
     Legacy PATCH callers remain supported. Review clients send the revision
     they displayed, never a freshly fetched revision at the moment of Accept.
     """
-    if "reviewRevision" not in body and not (task.get(CHECK_FIELD) and body.get("status") == "done"):
+    required = task.get(CHECK_FIELD) or task.get("requiredArtifactPaths")
+    if "reviewRevision" not in body and not (required and body.get("status") == "done"):
         yield
         return
     if "reviewRevision" not in body:
@@ -54,6 +55,8 @@ def checked_review(
             raise TaskRequestError(409, "task_review_changed")
         if current.get(CHECK_FIELD) and brief["verification"] != "passed":
             raise TaskRequestError(409, "task_verification_pass_required")
+        if brief.get("missingArtifactPaths"):
+            raise TaskRequestError(409, "task_required_artifacts_missing")
         if not brief["canAccept"]:
             raise TaskRequestError(409, "task_review_changed")
         yield

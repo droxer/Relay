@@ -7,6 +7,7 @@ from typing import Any
 
 from loguru import logger
 
+from ..execution.task_artifacts import required_artifact_paths
 from ..core.validation import task_priority, task_status
 from ..core.task_verification import CHECK_FIELD, check_definition
 from ..sessions.controller import SessionController
@@ -57,6 +58,7 @@ class TaskCreateRequest:
     # Set by the credential handler even when the grant has no Agent identity.
     delegated: bool = False
     source_discussion: dict[str, Any] | None = None
+    reviewed_workflow_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class _Plan:
     routine: dict[str, Any]
     creates_thread: bool
     verification_check: dict[str, str] | None
+    artifact_paths: list[str]
 
 
 def create_task(ctx: Any, actor: Actor, request: TaskCreateRequest) -> dict[str, Any]:
@@ -188,7 +191,12 @@ def _plan_creation(
                 or acceptance_policy == "automatic" or assignment.agent_id or assignment.team_id
                 or body.get("assignedWorkflowId") != "preset:build_review"):
             raise TaskRequestError(409, "task_verification_requires_project_build_review")
-    return _Plan(acceptance_policy, collaboration_style, routine, creates_thread, check)
+    paths = required_artifact_paths(body)
+    if paths:
+        if routine.get("isRoutine") or acceptance_policy == "automatic":
+            raise TaskRequestError(409, "task_artifacts_require_human_review")
+        acceptance_policy = "human"
+    return _Plan(acceptance_policy, collaboration_style, routine, creates_thread, check, paths)
 
 
 def _create_record(
@@ -215,20 +223,14 @@ def _create_record(
             "dueDate": request.reader.date(body, "dueDate"),
             "status": "backlog",
             **({"acceptancePolicy": plan.acceptance_policy} if plan.acceptance_policy else {}),
+            **({"requiredArtifactPaths": plan.artifact_paths} if plan.artifact_paths else {}),
             **({CHECK_FIELD: plan.verification_check} if plan.verification_check else {}),
             **({"permissionMode": permission_mode} if permission_mode else {}),
-            **(
-                {"collaborationStyle": plan.collaboration_style}
-                if plan.collaboration_style
-                else {}
-            ),
-            **(
-                {"assignedAgent": agent, "assignedAgentId": assignment.agent_id}
-                if agent and assignment.agent_id
-                else {}
-            ),
+            **({"collaborationStyle": plan.collaboration_style} if plan.collaboration_style else {}),
+            **({"assignedAgent": agent, "assignedAgentId": assignment.agent_id} if agent and assignment.agent_id else {}),
             **({"assignedTeamId": assignment.team_id} if assignment.team_id else {}),
             **({"assignedWorkflowId": body["assignedWorkflowId"]} if body.get("assignedWorkflowId") else {}),
+            **({"reviewedWorkflowVersion": request.reviewed_workflow_version} if request.reviewed_workflow_version else {}),
             **({"externalSource": request.external_source} if request.external_source else {}),
             **({"sourceDiscussion": request.source_discussion} if request.source_discussion else {}),
             **plan.routine,

@@ -192,6 +192,7 @@ class _TaskFields(RequestSchema):
 class TaskCreateBody(_TaskFields):
     """``POST /tasks``."""
 
+    required_artifact_paths: CheckedStrList = Field(None, alias="requiredArtifactPaths")
     task_goal: TrimmedStr = Field(None, alias="taskGoal")
     owner_user_id: TrimmedStr = Field(None, alias="ownerUserId")
     user_id: TrimmedStr = Field(None, alias="userId")
@@ -207,6 +208,7 @@ class TaskCreateBody(_TaskFields):
 class TaskPatchBody(_TaskFields):
     """``PATCH /tasks/{id}``: only the fields it names change."""
 
+    reviewed_workflow_version: Any = Field(None, alias="reviewedWorkflowVersion")
     action: TrimmedStr = None
     blocker_reason: TrimmedStr = Field(None, alias="blockerReason")
     review_revision: CheckedStr = Field(None, alias="reviewRevision")

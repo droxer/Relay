@@ -66,7 +66,7 @@ try {
   if (status === "chat") {
     await field.fill("Keep my draft");
     const summary = page.getByRole("button", { name: "Summarize discussion", exact: true });
-    await page.route("**/messages?view=compact", route => route.fulfill({ status: 409, json: { detail: "Discussion changed" } }), { times: 1 });
+    await page.route(url => url.pathname.endsWith("/messages") && url.searchParams.get("view") === "compact", route => route.fulfill({ status: 409, json: { detail: "Discussion changed" } }), { times: 1 });
     await summary.click();
     const retry = page.getByRole("button", { name: "Retry summary" });
     await expect(retry).toBeVisible();

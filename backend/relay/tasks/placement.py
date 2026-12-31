@@ -11,17 +11,14 @@ from ..core.computer_identity import computer_id
 from ..daemon_registry.scheduling import node_accepts_run
 from ..persistence.agent.placements import create_node_placement
 from ..core.validation import valid_agent
-from ..teams.dispatch import (
-    task_execution_user_id,
-)
+from ..teams.dispatch import task_execution_user_id
 
 
 def task_goal_text(task: dict[str, Any]) -> str:
-    return (
-        f"{task['title']}\n\n{task['description']}"
-        if task.get("description")
-        else task["title"]
-    )
+    goal = "\n\n".join(filter(None, (task["title"], task.get("description"))))
+    if paths := task.get("requiredArtifactPaths"):
+        goal += "\n\nRequired workspace files (relative paths):\n" + "\n".join(f"- {path}" for path in paths)
+    return goal
 
 
 def materialize_legacy_agent_assignment(

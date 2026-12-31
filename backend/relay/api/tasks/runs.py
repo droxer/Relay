@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from ...core.task_runs import RUN_TERMINAL_STATUSES
 from ...persistence.reporting.history import history
 from ...security.actor import Actor
-from ...tasks.assignment import logical_agent_for_assignment
+from ...tasks.assignment import logical_agent_for_assignment, validate_project_task_assignment
 from ...tasks.deletion import task_has_active_linked_session
 from ...tasks.dispatch import start_task_on_ready_node
 from ...tasks.dispatch_outcome import DispatchResult
@@ -134,9 +134,11 @@ async def _start_task(
 
 
 def _prepare_task_pickup(task_id: str, ctx: AppContext, actor: Actor, body: dict[str, Any]) -> Any:
-    current = get_task_for_actor(ctx.task_store, task_id, actor)
-    ensure_task_project_writable(ctx, current)
-    with task_request_errors():
+    # Check access before taking a write lock. Re-read under the lock so a
+    # concurrent reassignment cannot turn a Workflow into a personal pickup.
+    get_task_for_actor(ctx.task_store, task_id, actor)
+    with task_request_errors(), ctx.registry.dispatch_lock, ctx.task_store.task_write_scope(task_id) as current:
+        ensure_task_project_writable(ctx, current)
         return _pick_up(ctx, actor, current, body)
 
 
@@ -151,6 +153,10 @@ def _pick_up(
         raise HTTPException(409, "task_prerequisites_open")
     if task_has_active_linked_session(ctx.session_store, current):
         raise HTTPException(409, "task_execution_active")
+    if current.get("isRoutine"):
+        raise HTTPException(409, "automation_pickup_forbidden")
+    if current.get("assignedWorkflowId"):
+        raise HTTPException(409, "workflow_task_requires_workflow_start")
     if current.get("assignedTeamId"):
         raise HTTPException(409, "team_task_requires_team_start")
     agent_id = string_field(body, "agentId") or string_field(body, "assignedAgentId")
@@ -164,6 +170,7 @@ def _pick_up(
     )
     if not logical_agent or not agent_id:
         raise HTTPException(400, "agentId is required to pick up a task.")
+    validate_project_task_assignment(ctx, current, assigned_agent_id=agent_id, assigned_team_id=None)
     agent = logical_agent["executorKind"]
     try:
         task = update_task_unless_dispatching(

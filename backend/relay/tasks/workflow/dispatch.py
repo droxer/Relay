@@ -60,6 +60,10 @@ def dispatch_task_workflow(
             team = validate_task_workflow(ctx, task) or team
             if team is None:
                 raise ValueError("workflow_definition_required")
+            # Compare the exact snapshot about to be compiled, not a separate
+            # preflight read. Edits after compilation cannot change this run.
+            if task.get("reviewedWorkflowVersion") and task["reviewedWorkflowVersion"] != team.get("version"):
+                raise TaskRequestError(409, "task_workflow_review_required")
             project = ctx.project_store.get_project(task['projectId']) if task.get('projectId') else None
             if task.get('projectId') and not project:
                 raise ValueError('project_not_found')
@@ -121,6 +125,8 @@ def dispatch_task_workflow(
         if isinstance(error, TaskAttachmentClientUpdateRequired):
             return _record_pending_failure(ctx, source, error.code, message=str(error))
         code = error.detail if isinstance(error, TaskRequestError) else str(error)
+        if code == "task_workflow_review_required":
+            return _record_pending_failure(ctx, source, code, message="Review the updated Workflow before starting this Task.")
         return _record_pending_failure(ctx, source, code)
 
 

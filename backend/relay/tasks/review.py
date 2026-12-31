@@ -9,6 +9,7 @@ from typing import Any
 from ..collaboration.conversation.bot_routing import task_advice_turns
 from ..core.workspace_artifacts import artifact_index_item, is_thread_record_artifact
 from ..core.task_verification import CHECK_FIELD, CHECK_REVISION_FIELD, RESULT_FIELD
+from ..execution.task_artifacts import evidence_gaps, required_artifact_review
 from .flow import task_acceptance_policy
 
 _HUMAN_DECISION_KINDS = frozenset({"approve", "reject", "cancel", "mark_done", "handoff", "rerun", "answer"})
@@ -155,7 +156,10 @@ def build_review_brief(
     ) if not present]
     if reports and any(not report["evidence"] for report in reports):
         missing.append("evidence")
-    missing_evidence = _missing_evidence(reports, session is not None, expected_outputs, artifacts)
+    missing_evidence = evidence_gaps(reports, session is not None, expected_outputs, artifacts)
+    delivery = required_artifact_review(task, reports, artifacts)
+    if delivery.get("missingArtifactPaths") and {"kind": "expected_artifacts"} not in missing_evidence:
+        missing_evidence.append({"kind": "expected_artifacts"})
     brief = {
         "taskId": task["id"], "status": task["status"],
         "goal": task["title"], "description": task.get("description") or "",
@@ -171,7 +175,8 @@ def build_review_brief(
         "verification": verification,
         **({CHECK_FIELD: check} if check else {}),
         **({RESULT_FIELD: result} if result else {}),
-        "canAccept": (session is not None and (not round_id or manifest is not None)
+        **delivery,
+        "canAccept": (not delivery.get("missingArtifactPaths") and session is not None and (not round_id or manifest is not None)
                       and (not workflow_id or workflow is not None)
                       and task["status"] == "review" and not task.get("deletedAt")
                       and not task.get("isRoutine") and (not check or verification == "passed")),
@@ -388,27 +393,6 @@ def _acceptance_state(task: dict[str, Any], events: list[dict[str, Any]]) -> dic
         if review_revision:
             accepted["reviewRevision"] = review_revision
     return accepted
-
-
-def _missing_evidence(
-    reports: list[dict[str, Any]], has_session: bool, expected_outputs: list[str], artifacts: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    gaps: list[dict[str, Any]] = []
-    if has_session and not reports:
-        gaps.append({"kind": "no_reports"})
-    for report in reports:
-        # Keep the factual absence in "missing". Only gaps that need a
-        # decision should prompt the owner or Project Bot to request evidence.
-        clean = (
-            report["status"] == "completed" and report["exitCode"] == 0
-            and report["workStatus"] in (None, "done")
-            and not report["outputTruncated"] and not report["findings"]
-        )
-        if not clean and not report["evidence"]:
-            gaps.append({"kind": "report_evidence", "runId": report["runId"], "agentId": report.get("agentId")})
-    if expected_outputs and not artifacts:
-        gaps.append({"kind": "expected_artifacts"})
-    return gaps
 
 
 def _previous_rounds(
