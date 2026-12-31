@@ -16,15 +16,13 @@ const { listTaskEvents } = vi.hoisted(() => ({
 }));
 vi.mock("../src/api", () => ({ listTaskEvents }));
 
-function renderHistory(currentUserId?: string) {
+function renderHistory(currentUserId?: string, live = false) {
   const view = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RecordHistory taskId="task_1" currentUserId={currentUserId} />
+      <RecordHistory taskId="task_1" currentUserId={currentUserId} live={live} />
     </QueryClientProvider>,
   );
-  const details = view.container.querySelector("details")!;
-  expect(details.open).toBe(false);
-  fireEvent.click(details.querySelector("summary")!);
+  expect(view.container.querySelector("details, summary")).toBeNull();
 }
 
 it("renders each day as an ordered list, newest day and line first, with machine-readable times", async () => {
@@ -59,8 +57,10 @@ it("says a status move the way the thread does, with who made it and why", async
       { id: "s3", taskId: "task_1", type: "task.status", timestamp: "2026-06-03T09:20:00.000Z", status: "running", actorUserId: "u-1" },
     ],
   } as never);
-  renderHistory("u-1");
+  renderHistory("u-1", true);
   const items = within(await screen.findByRole("list")).getAllByRole("listitem");
+  expect(screen.getByText("backlog.history_live")).toBeTruthy();
+  expect(items.map(item => item.hasAttribute("data-active"))).toEqual([true, false, false]);
   // A resume is not a fresh start, and the reader's own move says so.
   expect(items[0]!.textContent).toContain("thread.lifecycle.resumed");
   expect(items[0]!.textContent).toContain("thread.lifecycle.by_you");
@@ -89,20 +89,40 @@ it("loads older Activity on demand and uses the earlier status to label a resume
   await screen.findByText("thread.lifecycle.resumed");
   expect(screen.getAllByRole("listitem").map((row) => row.getAttribute("data-status"))).toEqual(["review", "running"]);
   fireEvent.click(screen.getByRole("button", { name: "list.pagination_next" }));
+  expect(screen.getByText("thread.lifecycle.resumed")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "list.pagination_next" }).hasAttribute("disabled")).toBe(true);
   await screen.findByText("backlog.history.created", { selector: ".record-timeline-label" });
   expect(listTaskEvents).toHaveBeenLastCalledWith("task_1", { view: "activity", before: 12 }, expect.any(AbortSignal));
   fireEvent.click(screen.getByRole("button", { name: "list.pagination_previous" }));
   await screen.findByText("thread.lifecycle.resumed");
 });
 
-it("summarizes the latest entry and count without opening the timeline", async () => {
-  const view = render(
-    <QueryClientProvider client={new QueryClient()}>
-      <RecordHistory taskId="task_1" />
-    </QueryClientProvider>,
-  );
-  const summary = view.container.querySelector("summary")!;
-  expect(await within(summary).findByText("2")).toBeTruthy();
-  expect(summary.querySelector("time")?.dateTime).toBe("2026-06-02T09:00:00.000Z");
-  expect(summary.closest("details")?.open).toBe(false);
+it("shows the count above expanded history without repeating the latest event", async () => {
+  renderHistory();
+  const timeline = screen.getByRole("region", { name: "backlog.history_title" });
+  expect(await within(timeline).findByText("2")).toBeTruthy();
+  expect(timeline.querySelectorAll("time")).toHaveLength(2);
+  expect(screen.queryByText("backlog.history_live")).toBeNull();
+});
+
+it("retries failed history in place and shows the live empty state", async () => {
+  listTaskEvents.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ events: [] });
+  renderHistory(undefined, true);
+  await screen.findByRole("alert");
+  expect(screen.queryByText("backlog.history_live")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "workspace.retry" }));
+  await screen.findByText("backlog.history_empty_live");
+});
+
+it("keeps rejection reasons intact on a secondary marker", async () => {
+  const message = "Offline\n" + "x".repeat(200);
+  listTaskEvents.mockResolvedValueOnce({ events: [{
+    id: "e", taskId: "task_1", type: "task.dispatch_outcome", timestamp: "2026-06-01T09:00:00.000Z",
+    outcome: { state: "rejected", message },
+  }] } as never);
+  renderHistory();
+  const item = await screen.findByRole("listitem");
+  expect(item.getAttribute("data-kind")).toBe("dispatch_rejected");
+  expect(item.querySelector(".record-timeline-dot")).toBeTruthy();
+  expect(item.querySelector(".record-timeline-detail")?.textContent).toBe(message);
 });

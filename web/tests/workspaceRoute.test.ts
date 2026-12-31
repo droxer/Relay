@@ -70,7 +70,7 @@ test('global shape corrections stay on global routes and preserve query state', 
   );
   assert.deepEqual(
     resolve('/automations/wrong/runs/r1', { search: '?tab=activity', tasks: [projectRun] }),
-    { destination: '/automations/a1/runs/r1?tab=activity', pending: true },
+    { destination: '/automations/a1/runs/r1', pending: true },
   );
   assert.deepEqual(
     resolve('/tasks/a1', { search: '?tab=workspace&q=nightly', tasks: [computerRoutine] }),

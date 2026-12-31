@@ -137,6 +137,7 @@ it("gives a run its own title and a breadcrumb back to its routine", async () =>
   // The occurrence carries the routine's title, so the date is what tells the
   // two records apart.
   expect(await screen.findByRole("heading", { name: "record.run_of" })).toBeTruthy();
+  expect(screen.getByRole("tabpanel", { name: "record.tab_activity" })).toBeTruthy();
   const back = screen.getByRole("link", { name: "Daily standup digest" });
   expect(back.getAttribute("href")).toBe("/automations/R-42");
 
@@ -197,7 +198,7 @@ it("links a project task result to Threads and opens the same conversation on cl
   window.history.replaceState({}, "", "/backlog/T-2270");
   const onOpenThread = vi.fn();
   renderRecord({ taskId: "T-2270", onOpenThread });
-  fireEvent.click(await screen.findByRole("tab", { name: "record.tab_activity" }));
+  expect(await screen.findByRole("tabpanel", { name: "record.tab_activity" })).toBeTruthy();
   const link = await screen.findByRole("link", { name: "backlog.open_thread" });
   expect(link.getAttribute("href")).toBe("/threads/s-1");
   await userEvent.setup().click(link);
@@ -248,7 +249,7 @@ it.each([
 
 
 it("keeps settings and provenance in the sidebar outside the definition", async () => {
-  window.history.replaceState({}, "", "/automations/R-42");
+  window.history.replaceState({}, "", "/projects/p?task=R-42&recordTab=definition");
   getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, tags: ["daily"], creatorDisplayName: "Owner" });
   renderRecord({ tabSearchKey: "recordTab" });
   await screen.findByText("daily");

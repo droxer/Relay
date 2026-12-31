@@ -299,3 +299,25 @@ test("a blocked task loads recovery styles without visiting a Thread", { tag: "@
   await expect(panel).toHaveCSS("display", "grid");
   await expect(panel).toHaveCSS("border-top-style", "solid");
 });
+
+test("task timeline opens directly and wraps long blockers on legacy Activity links", async ({ page }) => {
+  await serve(page, "light", "blocked");
+  const reason = "Waiting for approval\n" + "x".repeat(180);
+  await page.route(`**/tasks/${task.id}/events*`, route => route.fulfill({ json: {
+    events: [...taskEvents.slice(0, 2), { id: "blocked", type: "task.status", taskId: task.id, timestamp: at(55), status: "blocked", reason }],
+  } }));
+  const path = `/tasks/${task.id}`;
+  await page.goto(`${path}?tab=activity`);
+  const timeline = page.getByRole("region", { name: "Task timeline" });
+  await expect(timeline.getByRole("listitem")).toHaveCount(3);
+  await expect(page).toHaveURL(path);
+  const detail = timeline.locator(".record-timeline-detail");
+  await expect(detail).toBeVisible();
+  await expect(detail).toHaveText(reason);
+  await expect(detail).toHaveCSS("border-left-width", "2px");
+  expect(await timeline.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole("tab", { name: "Definition", exact: true }).click();
+  await expect(page).toHaveURL(`${path}?tab=definition`);
+  await page.goBack();
+  await expect(timeline).toBeVisible();
+});

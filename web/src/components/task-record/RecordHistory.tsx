@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ListSkeleton } from "../ListSkeleton";
 import { ActionPrompt, ICON } from "../icons";
@@ -61,8 +61,7 @@ export function RecordHistory({
   linkedSessionIds?: readonly string[];
 }) {
   const { t, i18n } = useTranslation();
-  const [paging, setPaging] = useState<{ taskId: string; cursors: number[] }>({ taskId, cursors: [] });
-  const cursors = paging.taskId === taskId ? paging.cursors : [];
+  const [cursors, setCursors] = useState<number[]>([]);
   const before = cursors.at(-1);
 
   /* Cached, and polled while the task is actually running. The timeline used
@@ -72,6 +71,7 @@ export function RecordHistory({
     queryKey: before === undefined ? ["task-activity", taskId] : ["task-activity", taskId, before],
     queryFn: ({ signal }) => listTaskEvents(taskId, { view: "activity", before }, signal),
     // See RecordRuns: a tab switch must not refire this on every keystroke.
+    placeholderData: keepPreviousData,
     staleTime: before === undefined ? RELAY_POLL_INTERVALS_MS.tasks : Infinity,
     refetchInterval: live && before === undefined ? RELAY_POLL_INTERVALS_MS.tasks : false,
   });
@@ -81,26 +81,20 @@ export function RecordHistory({
   const older = page?.nextBefore;
   const threadLinkIds = threadLinkEntryIds(entries, linkedSessionIds);
   const renderedDays = new Set<string>();
-  const latest = entries.find(entry => entry.kind === "status") ?? entries[0];
+  const latestStatus = entries.find(entry => entry.kind === "status");
+  const updating = live && before === undefined && !eventsQuery.isError;
   const paged = before !== undefined || older != null;
 
-  if (eventsQuery.isError) {
-    return <RecordFailure message={t("backlog.history_error")} onRetry={() => void eventsQuery.refetch()} />;
-  }
-
   return (
-    <details key={taskId} className="record-timeline">
-      <summary>
-        <span>{t("backlog.history_title")}</span>
+    <section className="record-timeline" aria-labelledby={`timeline-${taskId}`}>
+      <div className="record-timeline-header">
+        <h3 id={`timeline-${taskId}`}>{t("backlog.history_title")}</h3>
         {page ? <span className="tnum">{paged ? t("backlog.history_page_count", { count: entries.length }) : entries.length}</span> : null}
-        {latest ? (
-          <>
-            <span className="truncate">{historyEntryLabel(latest, t, names, currentUserId)}</span>
-            <time className="tnum" dateTime={latest.timestamp}>{historyClock(latest.timestamp, i18n.language)}</time>
-          </>
-        ) : null}
-      </summary>
-      {!page ? (
+        {updating ? <span className="record-timeline-live">{t("backlog.history_live")}</span> : null}
+      </div>
+      {eventsQuery.isError ? (
+        <RecordFailure message={t("backlog.history_error")} onRetry={() => void eventsQuery.refetch()} />
+      ) : !page ? (
         <ListSkeleton compact rows={4} label={t("backlog.history_loading")} />
       ) : entries.length === 0 ? (
         <p className="record-panel-note body-hint">{t(live ? "backlog.history_empty_live" : "backlog.history_empty")}</p>
@@ -121,6 +115,7 @@ export function RecordHistory({
                     <HistoryLine
                       key={entry.id}
                       entry={entry}
+                      active={updating && !eventsQuery.isPlaceholderData && entry === latestStatus && entry.status === "running"}
                       sessionId={threadLinkIds.has(entry.id) ? entry.sessionId : undefined}
                       names={names}
                       currentUserId={currentUserId}
@@ -135,22 +130,23 @@ export function RecordHistory({
       )}
       {paged ? (
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={before === undefined}
-            onClick={() => setPaging({ taskId, cursors: cursors.slice(0, -1) })}>
+          <Button variant="outline" size="sm" disabled={eventsQuery.isPlaceholderData || before === undefined}
+            onClick={() => setCursors(cursors.slice(0, -1))}>
             {t("list.pagination_previous")}
           </Button>
-          <Button variant="outline" size="sm" disabled={older == null}
-            onClick={() => { if (older != null) setPaging({ taskId, cursors: [...cursors, older] }); }}>
+          <Button variant="outline" size="sm" disabled={eventsQuery.isPlaceholderData || older == null}
+            onClick={() => { if (older != null) setCursors([...cursors, older]); }}>
             {t("list.pagination_next")}
           </Button>
         </div>
       ) : null}
-    </details>
+    </section>
   );
 }
 
-function HistoryLine({ entry, sessionId, names, currentUserId, onOpenThread }: {
+function HistoryLine({ entry, active, sessionId, names, currentUserId, onOpenThread }: {
   entry: TaskHistoryEntry;
+  active: boolean;
   /** Set on the one line that carries its thread's link. */
   sessionId?: string;
   names?: HistoryNameResolver;
@@ -163,7 +159,7 @@ function HistoryLine({ entry, sessionId, names, currentUserId, onOpenThread }: {
   const detail = historyEntryDetail(entry);
 
   return (
-    <li className="record-timeline-entry" data-kind={status ? "status" : "event"} data-status={status}>
+    <li className="record-timeline-entry" data-kind={entry.kind} data-status={status} data-active={active || undefined}>
       <span className="record-timeline-marker" aria-hidden="true">
         {status ? <TaskStatusIcon status={status} className="record-timeline-icon" /> : <span className="record-timeline-dot" />}
       </span>

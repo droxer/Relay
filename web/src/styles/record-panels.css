@@ -3,25 +3,48 @@
 /* ── Run history timeline ─────────────────────────────────────────── */
 
 .record-timeline {
+  max-width: 44rem;
   margin-top: var(--sp-2);
   min-width: 0;
 }
 
-.record-timeline > summary {
+.record-timeline-header,
+.record-timeline-live {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  cursor: pointer;
-  white-space: nowrap;
   color: var(--ink-3);
   font: var(--type-meta);
-  padding-block: var(--sp-2);
-  list-style: none;
 }
 
-.record-timeline > summary::-webkit-details-marker { display: none; }
-.record-timeline > summary::before { content: "▸"; }
-.record-timeline[open] > summary::before { content: "▾"; }
+.record-timeline-header {
+  flex-wrap: wrap;
+  padding-block: var(--sp-2) var(--sp-3);
+}
+
+.record-timeline-header h3 {
+  margin: 0;
+  color: var(--ink-1);
+  font: var(--type-body);
+}
+
+.record-timeline-live {
+  margin-inline-start: auto;
+}
+
+.record-timeline-live::before {
+  content: "";
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+  border-radius: var(--r-full);
+  background: var(--live);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .record-timeline-live::before {
+    animation: breathe var(--t-pulse) var(--ease-breathe) infinite;
+  }
+}
 
 /* Days, newest first. The list keeps a reading measure so a line's time
    stays beside its words instead of adrift at the far edge of a wide
@@ -29,7 +52,6 @@
 .record-timeline-days {
   display: grid;
   gap: var(--sp-5);
-  max-width: 44rem;
 }
 
 /* The day is said once, here; the lines under it carry only clock time. */
@@ -78,13 +100,13 @@
   height: 1lh;
 }
 
-.record-timeline-icon {
+.record-timeline-marker .record-timeline-icon {
   width: 14px;
   height: 14px;
 }
 
 /* A past move is over: the running glyph does not breathe here. */
-.record-timeline-icon .task-status-fill {
+.record-timeline-entry:not([data-active]) .record-timeline-icon .task-status-fill {
   animation: none;
 }
 
@@ -123,6 +145,25 @@
 }
 
 /* Why the line happened: the agent's question, a blocker, a queue note. */
+
+.record-timeline-detail {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.record-timeline-entry[data-kind="dispatch_rejected"] .record-timeline-dot {
+  background: var(--err);
+}
+
+.record-timeline-entry:is([data-status="blocked"], [data-kind="dispatch_rejected"], [data-status="waiting_for_human"]) .record-timeline-detail {
+  border-inline-start: 2px solid var(--err);
+  padding-inline-start: var(--sp-2);
+}
+
+.record-timeline-entry[data-status="waiting_for_human"] .record-timeline-detail {
+  border-inline-start-color: var(--warn);
+}
 
 .record-timeline-thread {
   display: inline-flex;

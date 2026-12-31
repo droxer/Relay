@@ -197,7 +197,7 @@ test("uses a compact Home Task list and full Project counts", async ({ page }) =
   await expect(focus).toContainText("Add retry budget to webhook sender");
   expect(scopes).toEqual(["home"]);
   await focus.getByRole("button", { name: "Review task" }).click();
-  await expect(page).toHaveURL(/t-retry\?tab=activity$/);
+  await expect(page).toHaveURL(/t-retry$/);
   await expect(page.getByRole("tab", { name: "Activity", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".task-review")).toContainText("Add retry budget to webhook sender");
 });

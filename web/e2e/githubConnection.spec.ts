@@ -26,6 +26,7 @@ for (const mobile of [false, true]) {
     await page.goto("/projects/project?tab=tasks");
     await expect(page.locator(".github-issue-ref").first()).toHaveText("#342");
     await page.getByText(issue.title, { exact: true }).first().click();
+    await page.getByRole("tab", { name: "Definition", exact: true }).click();
     const source = page.locator(".github-issue-source");
     await expect(source.getByRole("link")).toHaveAttribute("href", issue.externalSource.url);
     await expect(source).toContainText("GitHub · Read only");

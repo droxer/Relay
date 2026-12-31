@@ -205,7 +205,6 @@
 @media (max-width: 820px), (pointer: coarse) {
   .agent-activity-header,
   .collaboration-node summary,
-  .record-timeline > summary,
   .record-workflow-details > summary {
     min-height: var(--touch-target);
   }
