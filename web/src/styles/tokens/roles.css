@@ -175,12 +175,12 @@ html[data-theme="light"] {
     /* On dark overlays (--surface-3), higher ink washes lift the background toward
        mid-grey. Cap the washes at 16%/20% and lift --ink-2/--ink-3/--ink-4 so every
        tier keeps its ladder order and stays >= 4.5:1 on both rest and hover fills. */
-    --control-fill: color-mix(in srgb, var(--ink-1) 16%, transparent);
-    --control-fill-active: color-mix(in srgb, var(--ink-1) 19%, transparent);
-    --control-fill-hover: color-mix(in srgb, var(--ink-1) 22%, transparent);
-    --ink-2: color-mix(in srgb, var(--dark-ink) 97%, var(--dark-surface));
-    --ink-3: color-mix(in srgb, var(--dark-ink) 94%, var(--dark-surface));
-    --ink-4: color-mix(in srgb, var(--dark-ink) 90%, var(--dark-surface));
+    --control-fill: color-mix(in srgb, var(--ink-1) 12%, transparent);
+    --control-fill-active: color-mix(in srgb, var(--ink-1) 15%, transparent);
+    --control-fill-hover: color-mix(in srgb, var(--ink-1) 18%, transparent);
+    --ink-2: color-mix(in srgb, var(--dark-ink) 99%, var(--dark-surface));
+    --ink-3: color-mix(in srgb, var(--dark-ink) 97%, var(--dark-surface));
+    --ink-4: color-mix(in srgb, var(--dark-ink) 94%, var(--dark-surface));
     --line-1: color-mix(in srgb, var(--dark-ink) 44%, var(--dark-surface));
     --line-2: color-mix(in srgb, var(--dark-ink) 32%, var(--dark-surface));
     --focus-w: 3px;

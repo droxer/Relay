@@ -302,13 +302,13 @@ for (const theme of ["dark", "light"] as const) {
     await expect(focus.getByRole("heading", { name: "Next action" })).toHaveClass(/sr-only/);
     await expect(focus.locator(".home-item-actions button")).toBeVisible();
     const primaryAction = theme === "light" ? "rgb(18, 26, 28)" : "rgb(245, 249, 249)";
-    const navAction = theme === "light" ? "rgb(0, 108, 98)" : "rgb(85, 217, 195)";
+    const navAction = theme === "light" ? "rgb(0, 108, 98)" : "rgb(106, 227, 208)";
     await expect(focus.locator(".home-item-actions button")).toHaveCSS("background-color", primaryAction);
     await expect(page.locator('.sidenav-btn[data-nav="home"]')).toHaveCSS("color", navAction);
     await expect(focus.locator(".home-item-kind")).toHaveCSS("color",
-      theme === "light" ? "rgb(153, 80, 0)" : "rgb(255, 191, 98)");
+      theme === "light" ? "rgb(153, 80, 0)" : "rgb(255, 212, 138)");
     await expect(queue(page).locator('[data-kind="blocked"] .home-item-kind')).toHaveCSS("color",
-      theme === "light" ? "rgb(181, 37, 61)" : "rgb(255, 139, 148)");
+      theme === "light" ? "rgb(181, 37, 61)" : "rgb(255, 201, 205)");
     await expect(queue(page).locator(".home-item-title").filter({hasText:"Migrate billing tables"})).toHaveCount(1);
     await expect(page.getByRole("region", {name:"Upcoming"})).toContainText("Review the release checklist");
     await expect(queue(page).locator(".home-item-title").first()).toContainText("Migrate billing tables");
@@ -330,7 +330,7 @@ for (const theme of ["dark", "light"] as const) {
     expect(tops).toHaveLength(2);
     expect(tops[0]).toBe(tops[1]);
     await expect(page.locator(".home-page")).toHaveCSS("background-color",
-      theme === "light" ? "rgb(255, 255, 255)" : "rgb(24, 27, 31)");
+      theme === "light" ? "rgb(255, 255, 255)" : "rgb(46, 50, 54)");
     await expect(queue(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(queue(page)).toHaveCSS("border-top-width", "0px");
     await expect(page.getByRole("tab", { name: "Work" })).toHaveAttribute("aria-selected", "true");

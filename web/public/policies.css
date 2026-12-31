@@ -19,11 +19,11 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    background: #181b1f;
+    background: #2e3236;
     --ink: #f5f9f9;
-    --muted: #c6d0d4;
+    --muted: #d7dfe3;
     --line: color-mix(in srgb, var(--ink) 14%, transparent);
-    --accent: #57e0cc;
+    --accent: #6ee8d6;
   }
 }
 body { margin: auto; max-width: 43rem; padding: 0 6vw 3rem; }

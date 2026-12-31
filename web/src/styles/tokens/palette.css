@@ -2,40 +2,39 @@
 @import "./type-motion.css";
 @import "./content.css";
 
-/* Relay palette — Mineral teal (Soft charcoal dark + Crisp sheet light).
-   Neutral charcoal dark surfaces (#181b1f canvas, #1f2428 panels) and clean
-   framed light sheets (#f7f8f9 frame, #f1f2f4 rail, #ffffff inset sheets),
-   with restrained charcoal and chalk actions. Signal blue is reserved for live
-   work, clear amber for attention, crimson for failure. Mineral teal echoes
-   the Orbit mark as the focus, selection, and inline-mention signature.
+/* Relay palette — Mineral teal (Soft ash dark + Crisp sheet light).
+   Airy neutral ash dark surfaces (#2e3236 canvas, #363a40 panels, #23262a rail)
+   and clean framed light sheets (#f7f8f9 frame, #f1f2f4 rail, #ffffff inset
+   sheets), with restrained charcoal and chalk actions. Signal blue is reserved
+   for live work, clear amber for attention, crimson for failure. Mineral teal
+   echoes the Orbit mark as the focus, selection, and inline-mention signature.
    This is the only file allowed to originate a color. */
 
 :root {
-  /* Dark register — Soft charcoal (low-chroma neutral dark, airy without haze).
-     Cards and floating surfaces lift in crisp lightness steps; active navigation
-     and focus rings carry the mineral teal signature. */
-  --surface-0: #181b1f; /* soft charcoal canvas */
-  --surface-1: #1f2428; /* cards and panels */
-  --surface-2: #252a2f; /* fills, search, hover */
-  --surface-3: #2b3035; /* floating surfaces and selected segments */
+  /* Dark register — Soft ash (comfortable daylight-friendly neutral dark).
+     Elevation rises rail < list < canvas < panels < floating surfaces so the
+     reading area stays open instead of sinking darker than the list beside it. */
+  --surface-0: #2e3236; /* soft ash canvas */
+  --surface-1: #363a40; /* cards and panels */
+  --surface-2: #3b4046; /* fills, search, hover */
+  --surface-3: #41464d; /* floating surfaces and selected segments */
 
   /* Zone surfaces — the three-pane shell (rail → list → canvas) reads as a
-     quiet elevation ladder in BOTH registers. Dark: rail sits a subtle step off
-     the canvas so chrome recedes; light: rail and frame hold a clean neutral
-     ground while work sits on crisp white sheets (Framed Sheet). */
-  --surface-rail: #14171a;
-  --surface-list: #1b1f23;
+     quiet elevation ladder in BOTH registers. Dark: rail recedes, list sits
+     between rail and canvas, and canvas is the cleanest reading plane. */
+  --surface-rail: #23262a;
+  --surface-list: #282c31;
   /* Group and lane headers sit one step off the canvas. */
-  --surface-band: #23282d;
+  --surface-band: #33373c;
 
   /* Ink — every tier that can carry TEXT clears WCAG 1.4.3 (4.5:1) against
      the worst plane it can land on, which is --surface-3, not the canvas.
-     Aligned to cool obsidian (224–229°) with restrained chroma so secondary
-     labels never drift blue-slate away from headings and panels. */
+     Aligned to neutral ash with restrained chroma so secondary labels never
+     drift blue-slate away from headings and panels. */
   --ink-1: #f5f9f9; /* headings, emphasis */
-  --ink-2: #dce4e7; /* body */
-  --ink-3: #c6d0d4; /* secondary labels — clears AA even on hovered control fills */
-  --ink-4: #b6c1c6; /* timestamps, meta, disabled — clears AA on hovered and selected surfaces */
+  --ink-2: #e5eaed; /* body */
+  --ink-3: #d7dfe3; /* secondary labels — clears AA even on hovered control fills */
+  --ink-4: #cdd5da; /* timestamps, meta, disabled — clears AA on hovered and selected surfaces */
 
   /* Quiet architectural hairlines that separate dark planes cleanly.
      Both tiers mix from --ink-1 so soft rules stay visible on --surface-2 too. */
@@ -49,21 +48,21 @@
   --action-hover: #ffffff;
   --selection-wash-strength: 8%;
   --action-soft: color-mix(in srgb, #f5f9f9 8%, transparent);
-  --on-action: #181b1f;
+  --on-action: #2e3236;
 
   /* UI signature — Mineral teal.
      The shared roles stylesheet lends it to --signature: focus rings, active
      selection markers, workflow selection and inline mentions. */
-  --brand-lead: #57e0cc;
+  --brand-lead: #6ee8d6;
   /* Home actions and selected navigation on the sheet and rail. */
-  --mineral: #55d9c3;
-  --mineral-hover: #83edda;
+  --mineral: #6ae3d0;
+  --mineral-hover: #98f2e3;
   --on-mineral: #081e24;
-  --mineral-selected: #1a3836;
-  --mineral-soft: #192d2c;
-  --queue-attention: #ffbf62;
-  --queue-blocked: #ff8b94;
-  --queue-meta: #a9b6bf;
+  --mineral-selected: #264a47;
+  --mineral-soft: #28403f;
+  --queue-attention: #ffd48a;
+  --queue-blocked: #ffc9cd;
+  --queue-meta: #cdd5da;
 
   /* Deep mineral teal for an inverted --action plate (chalk in dark, charcoal
      in light): mirrors the opposite register's --brand-lead. */
@@ -71,24 +70,24 @@
 
   /* Status ink retains green, amber and crimson meanings. Every tone clears
      the small-text contrast floor on all content and navigation planes. */
-  --ok: #72e890;   /* success — leaf green, widened off Mineral Teal */
-  --warn: #f5cf63; /* warning — clear amber gold */
+  --ok: #8eefaa;   /* success — leaf green, widened off Mineral Teal */
+  --warn: #f9df86; /* warning — clear amber gold */
   /* Ink for the warning BADGE — text on its own tint. */
-  --warn-badge: #f5cf63;
-  --err: #ff9ea6;  /* critical — lifted coral-red pinned at AA on selected --surface-3 badges */
+  --warn-badge: #f9df86;
+  --err: #ffd0d4;  /* critical — lifted coral-red pinned at AA on selected --surface-3 badges */
   /* Dark ink on the lifted critical fill. */
   --on-err: #1a0c10;
 
   /* Live — work an agent is doing RIGHT NOW. Signal blue is the one hue that
      says "an agent is working". */
-  --live: #82beff; /* signal blue — never purple */
+  --live: #bfdfff; /* signal blue — never purple */
 
   /* Status MARKS — the same four meanings painted as an AREA: chart bars,
      donut arcs, progress segments and the legend swatches beside them. */
-  --ok-mark: #36bd63;
-  --err-mark: #ef4d5c;
-  --warn-mark: #d9a021;
-  --live-mark: #4c8ef7;
+  --ok-mark: #55d980;
+  --err-mark: #ff8792;
+  --warn-mark: #e0ae32;
+  --live-mark: #7cb0fb;
   /* Strength of --tone-tint washes in roles.css. */
   --tone-tint-strength: 15%;
 
@@ -106,11 +105,11 @@
      with comments left on --ink-3 so they recede. Every value clears AA
      (4.5:1) as small text on the worst plane a fence lands on: --surface-2
      (the fence fill) and --surface-3 (drawers, the artifact viewer). */
-  --code-keyword: #ec9f7a;      /* keywords, built-ins, types */
-  --code-string: #b6d18a;       /* strings, regexps, quotes */
-  --code-number: #efc986;       /* numbers, literals, symbols */
-  --code-declaration: #96bff2;  /* function/class titles, sections */
-  --code-attribute: #78ded4;    /* attributes, properties, tags, variables */
+  --code-keyword: #f8c6ad;      /* keywords, built-ins, types */
+  --code-string: #c4dc9c;       /* strings, regexps, quotes */
+  --code-number: #f5d7a0;       /* numbers, literals, symbols */
+  --code-declaration: #b5d4f9;  /* function/class titles, sections */
+  --code-attribute: #90e6dc;    /* attributes, properties, tags, variables */
 
   /* Tag tones — the second place hue carries identity rather than meaning.
      A Tag (GLOSSARY.md) is filed under one of eight tones, picked by hashing
@@ -126,14 +125,14 @@
      their places — picked to maximise the smallest OKLab distance to every
      other tone and to the status hues, and set paler than their neighbours
      (teal, rose) so lightness separates them where hue is close. */
-  --tag-1: #f0a06c; /* apricot — warm accent, clear of Mineral Teal */
-  --tag-2: #80a8f5; /* cobalt — distinct blue, clear of --brand-lead */
-  --tag-3: #b0cf70; /* moss */
-  --tag-4: #cc9c46; /* ochre — pulled deeper off --warn */
-  --tag-5: #d48470; /* clay — separated from apricot */
-  --tag-6: #df80aa; /* rose — cooler pink, clear of --err */
-  --tag-7: #f59ec4; /* blush — cooler pink, distinct from --err; no purple tone */
-  --tag-8: #6ec0e2; /* sky */
+  --tag-1: #f5b68c; /* apricot — warm accent, clear of Mineral Teal */
+  --tag-2: #a6c3f9; /* cobalt — distinct blue, clear of --brand-lead */
+  --tag-3: #bed986; /* moss */
+  --tag-4: #e2bd72; /* ochre — pulled deeper off --warn */
+  --tag-5: #eaada0; /* clay — separated from apricot */
+  --tag-6: #f0a9c8; /* rose — cooler pink, clear of --err */
+  --tag-7: #f8b4d2; /* blush — cooler pink, distinct from --err; no purple tone */
+  --tag-8: #8ad0eb; /* sky */
 
 
   /* "Two hues" is a claim about MEANING, not pigment, and the distinction
@@ -160,8 +159,8 @@
      a hex that nothing proves still matches the register it mirrors, which is
      the exact drift these tokens exist to prevent. Add a tier when something
      paints it. */
-  --dark-canvas: #181b1f;
-  --dark-surface: #1f2428;
+  --dark-canvas: #2e3236;
+  --dark-surface: #363a40;
   --dark-ink: #f5f9f9;
   --dark-line: color-mix(in srgb, var(--dark-ink) 18%, transparent);
   --dark-action: #f5f9f9;
