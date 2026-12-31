@@ -40,6 +40,7 @@ import { MentionPopup } from "./MentionPopup";
 import { CommandInput } from "@/components/ui/command";
 import { ThreadRuntimeReadout, ThreadRuntimeSelect } from "./ThreadRuntimeSelect";
 import { ThreadProjectSelect, type DraftProjectSelection } from "./ThreadProjectSelect";
+import { useSkillMenu } from "./useSkillMenu";
 import { Textarea } from "@/components/ui/textarea";
 import { resolveThreadMessageAddress } from "../../lib/messageRouting";
 import type { QueueAddress } from "../../lib/threadQueue";
@@ -113,6 +114,7 @@ type ComposerProps = {
   initializingThread: boolean;
   /** A project room owns its Computer and roster, so neither is editable here. */
   projectName?: string;
+  projectId?: string;
   draftProject?: DraftProjectSelection;
   /** The project's roster as one target: the round runs every member. */
   projectRoom?: ProjectRoomOption | null;
@@ -167,7 +169,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   workflowControls,
   draftKey, setupUserId, sessionId, requesterId, taskId, canEditConnections = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked,
   teams, activeTeamId, onTeamPicked, activeAgentDisplayName, workingAgentName, showWorkingLine = false, selectedUser,
-  initializingThread, contextPending = false, projectName, draftProject, projectRoom = null,
+  initializingThread, contextPending = false, projectName, projectId, draftProject, projectRoom = null,
   projectRoomSelected = false, onProjectRoomPicked, readOnly = false,
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
   running: runActive, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
@@ -331,6 +333,8 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   // runtime — the very bypass the mention comment below was added to close.
   const recipients = addressedLogicalAgentId ? recipientsInDraft
     : roomSelected && projectRoom ? projectRoom.agentIds : targetTeam?.memberAgentIds ?? [activeLogicalAgentId];
+  const skills = useSkillMenu(composerText, setComposerText, textareaRef, recipients,
+    projectId ?? draftProject?.projectId ?? undefined, false, parsed.mentions.at(-1)?.end);
   const recipientAgents = logicalAgents.filter(agent => recipients?.includes(agent.id));
   const runtimes = recipientAgents.map(agent => agent.executorKind);
   const needsAdapter = runtimes.some(runtime => !["codex", "claude"].includes(runtime));
@@ -624,6 +628,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
               />
             </Suspense>
           ) : null}
+          {skills.menu && <div className="mention-popup">{skills.menu}</div>}
           <MentionPopup taskState={mentions.taskOpen ? references?.state : undefined} matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
@@ -649,6 +654,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                 flight still announces as the plain multi-line field it is. */}
             <CommandInput
               render={<Textarea ref={textareaRef} rows={1} /> as never}
+              {...skills.aria}
               type={undefined}
               className="composer-textarea"
               aria-label={!selectedUser ? t("composer.aria_label_no_user")
@@ -664,11 +670,12 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
               value={composerText}
               onChange={(e) => {
                 setComposerText(e.target.value);
+                skills.setCaret(e.target.selectionStart);
                 mentions.onCaretChange(e.target.selectionStart ?? e.target.value.length);
               }}
-              onSelect={(e) => mentions.onCaretChange(e.currentTarget.selectionStart ?? 0)}
+              onSelect={(e) => { skills.setCaret(e.currentTarget.selectionStart); mentions.onCaretChange(e.currentTarget.selectionStart ?? 0); }}
               onFocus={mentions.focus}
-              onBlur={mentions.blur}
+              onBlur={() => { skills.setCaret(null); mentions.blur(); }}
               onKeyDown={(e) => {
                 // Enter confirms IME composition without sending or picking.
                 if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) {
@@ -678,6 +685,12 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                 // Shift+Enter always keeps the textarea's native newline.
                 if (e.key === "Enter" && e.shiftKey) {
                   e.preventBaseUIHandler();
+                  return;
+                }
+                if (!e.metaKey && !e.ctrlKey && skills.handleKey(e.key)) {
+                  e.preventDefault();
+                  e.preventBaseUIHandler();
+                  e.stopPropagation();
                   return;
                 }
                 // The popup gets first refusal on navigation keys.

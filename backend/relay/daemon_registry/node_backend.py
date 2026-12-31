@@ -77,7 +77,7 @@ class ServerDaemonNodeBackend(
         )
 
     def _resolve_logical_skill_bundle(
-        self, agent_id: str, project_id: str | None = None
+        self, agent_id: str, project_id: str | None = None, requested: set[str] | None = None
     ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
         if self.agent_store is None or self.skill_store is None:
             return None, []
@@ -95,7 +95,7 @@ class ServerDaemonNodeBackend(
                 "project_store": self.project_store,
             },
         )()
-        return resolve_bundle(context, agent, project_id=project_id)
+        return resolve_bundle(context, agent, project_id=project_id, requested=requested)
 
     def provision(self, payload: dict[str, Any]) -> dict[str, Any]:
         requested_sandbox_id = payload.get("sandboxId")

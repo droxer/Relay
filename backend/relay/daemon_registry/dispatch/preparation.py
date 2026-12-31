@@ -20,6 +20,7 @@ from ...core.daemon_capabilities import (
 )
 from ...core.models import AGENT_ROLE_LEVELS, ROLE_SDLC_STAGE
 from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
+from ...skills.rules import skill_commands
 from ...core.workspace_layout import workspace_artifacts_dir
 from ...sessions.bridge import compute_prior_agent_bridge, run_marker
 from ...sessions.conversation import compute_conversation_history, compute_conversation_since
@@ -38,6 +39,7 @@ from ..state import RegistryState
 from .run_start import (
     _delivery_command_fields,
     _run_start_command,
+    _required_skill_refusal,
     _skill_command_fields,
 )
 from .run_state import (
@@ -184,7 +186,13 @@ class RunPreparationMixin(RegistryState):
             task_yolo=task_yolo,
         )
         if not state.get("automation_report"):
-            command = self._with_skill_bundle(command, sandbox, session_snapshot.get("projectId"))
+            requested = set()
+            if manifest.get("source") != "task":
+                names = (item.get("agentDisplayName") for item in run_request["assignments"])
+                requested.update(skill_commands(run_request["taskGoal"], names))
+            if run_request.get("taskId") and workspace_task and not workspace_task.get("externalSource"):
+                requested.update(skill_commands(workspace_task.get("description") or ""))
+            command = self._with_skill_bundle(command, sandbox, session_snapshot.get("projectId"), requested)
         elif run_request.get("parentRequestId") and manifest.get("deliberation"):
             command["discussionOpening"] = True
         if self.connection_grant_resolver and not state.get("automation_report"):
@@ -342,12 +350,18 @@ class RunPreparationMixin(RegistryState):
         }
 
     def _with_skill_bundle(
-        self, command: dict[str, Any], sandbox: dict[str, Any], project_id: str | None
+        self, command: dict[str, Any], sandbox: dict[str, Any], project_id: str | None,
+        requested: set[str],
     ) -> dict[str, Any]:
         logical_agent_id = command.get("logicalAgentId")
         if not (logical_agent_id and self.logical_skill_bundle_resolver):
+            if requested:
+                raise _required_skill_refusal({"slug": min(requested)}, "agent-unavailable")
             return command
-        skill_bundle, resolution_skips = self.logical_skill_bundle_resolver(logical_agent_id, project_id)
+        skill_bundle, resolution_skips = self.logical_skill_bundle_resolver(logical_agent_id, project_id, requested)
+        missing = requested - {item["slug"] for item in (skill_bundle or {}).get("skills", [])}
+        if missing:
+            raise _required_skill_refusal({"slug": min(missing)}, "not-assigned-or-unavailable")
         return {
             **command,
             **_skill_command_fields(skill_bundle, resolution_skips, sandbox),

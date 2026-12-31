@@ -55,6 +55,7 @@ vi.mock("../src/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/api")>();
   return {
     ...actual,
+    invocableSkills: async () => ({ skills: [{ slug: "team/review", description: "Check changes" }] }),
     listDaemonNodes: (...args: unknown[]) => mocks.listDaemonNodes(...args),
   };
 });
@@ -347,6 +348,22 @@ describe("QuickTaskComposer", () => {
     fireEvent.keyDown(titleInput, { key: "Enter", metaKey: true });
     fireEvent.keyDown(titleInput, { key: "Enter", ctrlKey: true });
     expect(mocks.createTask).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected slash skill in the saved task description", async () => {
+    mocks.createTask.mockResolvedValue({ id: "task_1", number: 12, title: "Review" });
+    renderComposer();
+    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "Review" } });
+    const field = screen.getByRole("textbox", { name: "quick_task.description_label" });
+    await userEvent.type(field, "/rev");
+    await screen.findByText("team/review");
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(mocks.createTask).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      description: "/team/review ",
+    })));
   });
 
   it("moves focus to description on Enter in title and submits on Cmd/Ctrl+Enter", async () => {

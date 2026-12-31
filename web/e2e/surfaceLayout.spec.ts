@@ -1443,7 +1443,17 @@ for (const [language, seniorBadge, seniorFull, seniorRole, juniorBadge, juniorRo
     await option.press("Enter");
     await expect(picker.locator('[data-role-level="senior"]')).toHaveText(seniorBadge);
     await expect(picker.locator(".agent-role-meta-name")).toHaveText(seniorRole);
-    await page.locator(".composer-textarea").pressSequentially("@");
+    await page.route("**/api/v1/agents/ada/invocable-skills*", route => route.fulfill({
+      json: { skills: [{ slug: "team/review", description: "Review changes" }] },
+    }));
+    const draft = page.locator(".composer-textarea");
+    await draft.pressSequentially("/rev");
+    const skill = page.getByRole("option").filter({ hasText: "team/review" });
+    await expect(skill).toBeInViewport();
+    await skill.tap();
+    await expect(draft).toHaveValue("/team/review ");
+    await draft.fill("");
+    await draft.pressSequentially("@");
     const mentionOption = page.locator(".mention-popup").getByRole("option").filter({ hasText: seniorRole });
     await expect(mentionOption).toBeVisible();
     await expect(mentionOption.locator('[data-role-level="senior"]')).toHaveText(seniorBadge);

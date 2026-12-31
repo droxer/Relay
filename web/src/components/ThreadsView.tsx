@@ -1268,6 +1268,7 @@ export function ThreadsView({
               selectedUser={selectedUser}
               initializingThread={initializingThread}
               contextPending={threadsLoading || projectLoading || taskContextPending}
+              projectId={activeProjectId ?? undefined}
               projectName={projectName}
               draftProject={draftProject}
               projectRoom={projectRoom}

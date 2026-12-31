@@ -44,7 +44,7 @@ class RegistryState:
     runtime_handoff_candidates: Callable[[dict[str, Any], str, str | None], list[dict[str, Any]]] | None
     connection_grant_resolver: Callable[[dict[str, Any], dict[str, Any]], list[dict[str, Any]]] | None
     logical_skill_bundle_resolver: (
-        Callable[[str, str | None], tuple[dict[str, Any] | None, list[dict[str, Any]]]] | None
+        Callable[[str, str | None, set[str]], tuple[dict[str, Any] | None, list[dict[str, Any]]]] | None
     )
     _logged_capacity_waits: set[tuple[str, int]]
     _recovery_lock: Lock

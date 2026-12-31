@@ -1517,6 +1517,7 @@ The retired `org` visibility is migrated to `public` by `20261112_0124`;
 
 | Method and path under `/api/v1` | Request / result |
 | :- | :- |
+| `GET /agents/{agent_id}/invocable-skills?project_id={id}` | Available catalog skills for the caller's Agent, including explicit assignments. Returns `{skills: [{slug, description}]}`. Project scope is optional. |
 | `GET /agent-skill-options?agent_id={id}` | Visible rules by Skill ID for the caller's Agent. Omit the ID for creation. Only editable default rules expose an assignment ID. |
 | `PUT /agents/{agent_id}/skills/{skill_id}` | Ensure an optional, stable, implicit Agent assignment. Conflicting rules return 409. |
 | `DELETE /agents/{agent_id}/skills/{skill_id}/{assignment_id}` | Remove the caller's matching default assignment. Advanced rules are protected. |
@@ -1572,6 +1573,15 @@ omitted to use the manifest name; a supplied name must match it.
 Source directory selectors preserve Unicode and punctuation such as `+` and
 `@` across discovery, explicit import, and re-import. Absolute paths, traversal,
 backslashes, control characters, and invalid Unicode surrogates are rejected.
+
+Start a Thread message (after any leading Agent mentions) or a Task description
+with one or more whitespace-separated skill slugs, e.g. `/team/review /check Inspect the diff`.
+These skills are required for the round or for each execution of that Task.
+Every recipient must have access. This preserves revision pins and does not
+modify assignments. Missing or revoked skills block delivery. A queued message
+requiring skills starts a new round even when sent immediately. Imported GitHub
+issue bodies do not request skills. Quote a literal leading path in backticks
+to keep it out of the command prefix.
 
 Grants resolve at dispatch time. Revocation takes effect on the next run;
 running commands keep their captured manifests. Generic agent creation and

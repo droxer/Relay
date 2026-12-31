@@ -79,6 +79,7 @@ def effective_assignments(
     agent: dict[str, Any],
     *,
     project_id: str | None = None,
+    include_explicit: bool = False,
 ) -> list[dict[str, Any]]:
     user_id = agent.get("supervisorUserId")
     agent_id = agent.get("id")
@@ -88,7 +89,7 @@ def effective_assignments(
     if project_id and _agent_is_project_member(ctx, project_id, agent_id):
         targets.append(("project", project_id))
     assignments = ctx.skill_store.list_assignments(targets=targets)
-    return automatic_assignments(assignments)
+    return _winning_assignments(assignments) if include_explicit else automatic_assignments(assignments)
 
 
 def _targets(ctx: Any, user_id: str, agent_id: str | None) -> list[tuple[str, str]]:

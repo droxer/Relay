@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Iterable
 from typing import Any
 
 import yaml
@@ -208,3 +209,27 @@ def _manifest_sha256(files: list[dict[str, Any]]) -> str:
         digest.update(hashlib.sha256(item["content"]).hexdigest().encode())
         digest.update(b"\n")
     return digest.hexdigest()
+
+
+def skill_commands(text: str, names: Iterable[str] = ()) -> set[str]:
+    """Read the command prefix after any leading Agent addresses."""
+    text = text.lstrip()
+    if text.startswith("@"):
+        addresses = sorted({"@" + name.lower() for name in names if name}, key=len, reverse=True)
+        while text.startswith("@"):
+            address = next((a for a in addresses if text[:len(a)].lower() == a
+                            and text[len(a):len(a) + 1].isspace()), None)
+            if not address:
+                return set()
+            text = text[len(address):].lstrip()
+    if not text.startswith("/"):
+        return set()
+    requested = set()
+    for token in text.split():
+        if not token.startswith("/") or len(token) > 513:
+            break
+        *parents, name = token[1:].split("/")
+        if not _SKILL_NAME.fullmatch(name) or not all(_PART.fullmatch(part) for part in parents):
+            break
+        requested.add(token[1:])
+    return requested

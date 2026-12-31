@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useSkillMenu } from "./useSkillMenu";
 import { Textarea } from "@/components/ui/textarea";
 import { useDialogs } from "@/components/ui/DialogProvider";
 import { RequiredFilesField } from "../task-board/RequiredFilesField";
@@ -319,6 +320,8 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       () => activeWorkflowQuery.data?.workflows.find((workflow) => workflow.id === draft.assignedWorkflowId),
       [activeWorkflowQuery.data?.workflows, draft.assignedWorkflowId],
     );
+    const skills = useSkillMenu(draft.description, description => updateDraft({ description }), descriptionRef,
+      selectedWorkflow?.stepAgentIds ?? [draft.assignedAgentId || null], effectiveProject?.id, true);
     const selectedWorkflowOption = useMemo(
       () => workflowChoices.find((workflow) => workflow.id === draft.assignedWorkflowId),
       [workflowChoices, draft.assignedWorkflowId],
@@ -815,6 +818,10 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
 
             <Textarea
               ref={descriptionRef}
+              {...skills.aria}
+              onSelect={event => skills.setCaret(event.currentTarget.selectionStart)}
+              onBlur={() => skills.setCaret(null)}
+              onKeyDown={skills.handleTaskKey}
               name="quick-task-description"
               className="quick-task-description"
               rows={2}
@@ -824,11 +831,13 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
               placeholder={t("quick_task.description_placeholder")}
               value={draft.description}
               onChange={(event) => {
+                skills.setCaret(event.target.selectionStart);
                 updateDraft({ description: event.target.value });
                 if (saveErrorKey) setSaveErrorKey(null);
               }}
             />
 
+            {skills.menu}
             {hasAttachmentsOrDrafts ? (
               <div className="quick-task-chips">
                 {draft.attachments.length > 0 || uploads.length > 0 ? (

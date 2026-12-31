@@ -962,3 +962,62 @@ def test_profile_skills_protect_advanced_and_inherited(client):
     assert client.post(f"{url}/grants", json={"agentIds": [agent["id"]]}).is_success
     assert client.get(options).json()["options"][skill["id"]]["source"] == "legacy"
     assert client.put(path).status_code == 409
+
+
+def test_slash_skills_for_one_run_only(client):
+    agent, node = create_agent(client)
+    agent_id = agent["id"]
+    for name, mode in [("review", "optional"), ("check", "suggested"), ("extra", "suggested")]:
+        skill = publish(client, name=name)
+        assert client.post(f"/api/v1/skills/{skill['id']}/assignments", json={
+            "targetType": "agent", "targetId": agent_id, "mode": mode,
+            "invocation": "implicit" if mode == "optional" else "explicit",
+        }).is_success
+    url = f"/api/v1/agents/{agent_id}/invocable-skills"
+    assert [s["slug"] for s in client.get(url).json()["skills"]] == ["check", "extra", "review"]
+    client.app.state.registry.update_status(node["id"], {"maxConcurrentRuns": 2})
+    for text, expected in [
+        ("/review /check /review please", {"review": "required", "check": "required"}),
+        ("Explain /check", {"review": "optional"}),
+    ]:
+        response = client.post("/api/v1/agent-runs", json={"taskGoal": text, "assignments": [{"agentId": agent_id}]})
+        assert response.status_code == 202, response.text
+        commands = client.app.state.registry.take_commands(node["id"], "skill-token-alice")
+        command = next(item for item in commands if item["type"] == "run.start" and item["taskGoal"] == text)
+        assert {s["slug"]: s["assignmentMode"] for s in command["skills"]["skills"]} == expected
+    login(client, "bob")
+    assert client.get(url).status_code == 404
+
+
+def test_task_description_requires_assigned_skill(client):
+    agent, node = create_agent(client)
+    client.app.state.registry.update_status(node["id"], {"capabilities": [*node["capabilities"], "task-workspaces"]})
+    skill = publish(client)
+    assert client.put(f"/api/v1/agents/{agent['id']}/skills/{skill['id']}").is_success
+    response = client.post("/api/v1/tasks/runs", json={
+        "title": "Check changes", "description": "/review inspect the diff",
+        "computerId": agent["computerId"], "assignedAgentId": agent["id"],
+    })
+    assert response.status_code == 202, response.text
+    commands = client.app.state.registry.take_commands(node["id"], "skill-token-alice")
+    assert commands, response.text
+    assert commands[0]["skills"]["skills"][0]["assignmentMode"] == "required"
+
+
+@pytest.mark.parametrize("assigned", [True, False])
+def test_slash_skill_after_mention_cannot_bypass_grants(client, assigned):
+    agent, node = create_agent(client, name="Code Reviewer")
+    response = client.post("/api/v1/skills", json={**bundle(), "namespace": "team"})
+    skill = response.json()
+    if assigned:
+        assert client.put(f"/api/v1/agents/{agent['id']}/skills/{skill['id']}").is_success
+    result = client.post("/api/v1/agent-runs", json={
+        "taskGoal": "@Code Reviewer /team/review Please check",
+        "assignments": [{"agentId": agent["id"]}],
+    })
+    commands = client.app.state.registry.take_commands(node["id"], "skill-token-alice")
+    if assigned:
+        assert commands[0]["skills"]["skills"][0]["assignmentMode"] == "required"
+    else:
+        assert not commands
+        assert "required_skill_unavailable" in result.text, result.text
