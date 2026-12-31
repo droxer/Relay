@@ -197,6 +197,9 @@ class RunPreparationMixin(RegistryState):
                 if reason:
                     raise _DeliveryRefused(reason)
                 command["connections"] = connection_grants
+        if (index > 0 and run_request.get("taskId") and workspace_task and workspace_task.get("supervision")
+                and not state.get("automation_report") and assignment.get("agentId") == workspace_task.get("assignedAgentId")):
+            command["_resumeGuidanceTaskId"] = run_request["taskId"]
         follow_up = run_follow_up(request_state, assignment, state)
         return {
             **command,
