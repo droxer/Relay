@@ -10,14 +10,11 @@
 
 /* Scrim and positioner are separate elements under the Dialog primitive; the
    layout half of this rule lives on `.command-viewport`. */
-.command-backdrop {
+.command-backdrop,
+.command-backdrop[data-ending-style] {
   z-index: var(--z-dialog);
   /* Command palette opens dozens of times an hour: appear in place with no
      fade lag. */
-  animation: none;
-}
-
-.command-backdrop[data-ending-style] {
   animation: none;
 }
 
@@ -26,14 +23,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  /* Top-anchored like Linear: the palette sits in the upper visual field so
-     the page behind it stays legible as context. */
-  padding: 18vh var(--sp-4) var(--sp-4);
+  max-height: var(--vvh, 100dvh);
+  padding: min(18vh, 14%) var(--sp-4) var(--sp-4);
 }
 
 .command-menu {
-  --focus-outline: var(--stroke-w) solid var(--link);
-  --focus-offset: 0px;
   width: min(560px, 100%);
   display: flex;
   flex-direction: column;
@@ -87,7 +81,7 @@
 .command-list {
   margin: 0;
   padding: var(--sp-2);
-  max-height: min(50vh, 420px);
+  max-height: min(50%, 420px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }

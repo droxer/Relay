@@ -50,7 +50,7 @@ export function LandingInstallCommand() {
 
         <div className="landing-install-row">
           <span className="landing-install-prompt" aria-hidden="true">{active.prompt}</span>
-          <code className="landing-install-code">{active.command}</code>
+          <code className="landing-install-code" tabIndex={0}>{active.command}</code>
           <button
             type="button"
             className="landing-install-copy"

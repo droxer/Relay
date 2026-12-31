@@ -17,7 +17,7 @@ import type { CurrentUser, RelayTaskListItem, StartTaskResponse } from "../../ty
  *  record a row opens, never from Home. Snooze resolves true when it landed. */
 export interface HomeActions {
   startTask: (task: RelayTaskListItem) => Promise<StartTaskResponse>;
-  snooze: (item: HomeItem) => Promise<boolean>;
+  snooze: (item: HomeItem, onUndo?: () => void) => Promise<boolean>;
 }
 
 export function useHomeActions(setUser: (user: CurrentUser) => void): HomeActions {
@@ -27,28 +27,34 @@ export function useHomeActions(setUser: (user: CurrentUser) => void): HomeAction
   const queryClient = useQueryClient();
   const startTaskMutation = useStartTaskMutation();
 
-  const attempt = useCallback(async (run: () => Promise<unknown>, done: string, failed: string): Promise<boolean> => {
+  const unsnooze = useCallback(async (item: HomeItem, onUndo?: () => void) => {
     try {
-      await run();
-      announce(done);
+      const { user } = await updateUserPreferences({ homeSnoozes: { unsnooze: [item.key] } });
+      setUser(user);
+      onUndo?.();
+      void queryClient.invalidateQueries({ queryKey: HOME_TASKS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
+    } catch (error) {
+      reportMutationError("Home: unsnooze", error, t("home.errors.snooze"));
+    }
+  }, [queryClient, reportMutationError, setUser, t]);
+
+  const snooze = useCallback<HomeActions["snooze"]>(async (item, onUndo) => {
+    try {
+      const { user } = await updateUserPreferences({ homeSnoozes: { snooze: [{ key: item.key, stamp: item.stamp }] } });
+      setUser(user);
+      void queryClient.invalidateQueries({ queryKey: HOME_TASKS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
+      announce({
+        message: t("home.done.snoozed"),
+        action: { label: t("queue.undo"), onClick: () => void unsnooze(item, onUndo) },
+      });
       return true;
     } catch (error) {
-      reportMutationError(`Home: ${failed}`, error, t(failed));
+      reportMutationError("Home: home.errors.snooze", error, t("home.errors.snooze"));
       return false;
     }
-  }, [announce, reportMutationError, t]);
-
-  const snooze = useCallback<HomeActions["snooze"]>((item) =>
-    attempt(
-      async () => {
-        const { user } = await updateUserPreferences({ homeSnoozes: { snooze: [{ key: item.key, stamp: item.stamp }] } });
-        setUser(user);
-        void queryClient.invalidateQueries({ queryKey: HOME_TASKS_QUERY_KEY });
-        void queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
-      },
-      t("home.done.snoozed"),
-      "home.errors.snooze",
-    ), [attempt, queryClient, setUser, t]);
+  }, [announce, queryClient, reportMutationError, setUser, t, unsnooze]);
 
   const startTask = useCallback<HomeActions["startTask"]>((task) =>
     startTaskMutation.mutateAsync(taskStartMutationInput(task)), [startTaskMutation]);

@@ -317,9 +317,14 @@ function PermissionQuestion({ question, picked, other, custom, instant, busy, fi
       <p id={id} className="awaiting-input-quote" aria-live="polite">{question.text}</p>
       <div className="answer-actions">
         {question.options.length ? (
-          <ul className="awaiting-input-choices" data-layout={choiceLayout(question.options)} aria-label={t("permission.options_label")}>
+          <ul
+            className="awaiting-input-choices"
+            data-layout={choiceLayout(question.options)}
+            role={question.multiSelect ? undefined : "radiogroup"}
+            aria-label={t("permission.options_label")}
+          >
             {question.options.map((option, index) => (
-              <li key={option.label}>
+              <li key={option.label} role={question.multiSelect ? undefined : "none"}>
                 <button
                   type="button"
                   className="awaiting-input-choice"
@@ -330,6 +335,15 @@ function PermissionQuestion({ question, picked, other, custom, instant, busy, fi
                   data-shortcut={index < 9 || undefined}
                   disabled={busy}
                   onClick={() => pick(option.label)}
+                  onKeyDown={!question.multiSelect ? (event) => {
+                    if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(event.key)) return;
+                    event.preventDefault();
+                    const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+                    const nextIndex = (index + delta + question.options.length) % question.options.length;
+                    const buttons = group.current?.querySelectorAll<HTMLButtonElement>('button[role="radio"]');
+                    buttons?.[nextIndex]?.focus();
+                    if (!instant) pick(question.options[nextIndex].label);
+                  } : undefined}
                 >
                   {index < 9 ? <kbd className="awaiting-input-choice-key" aria-hidden="true">{index + 1}</kbd> : null}
                   <span className="awaiting-input-choice-label">

@@ -78,7 +78,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "markdown":
       return (
         <svg {...svgProps}>
-          <rect x="2" y="4.5" width="20" height="15" rx="2.5" fill="#334155" />
+          <rect x="2" y="4.5" width="20" height="15" rx="2.5" fill="#64748B" />
           <path
             d="M5.2 15.5v-7h1.9l2.1 2.7 2.1-2.7h1.9v7h-1.8v-4.2l-2.2 2.7-2.2-2.7v4.2H5.2Zm11.7 0-2.6-3h1.7V8.5h1.8v4h1.7l-2.6 3Z"
             fill="#FFFFFF"
@@ -326,7 +326,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
       return (
         <svg {...svgProps}>
           <path d="M2.5 4h4l5.5 9.5L17.5 4h4L12 20.5 2.5 4Z" fill="#41B883" />
-          <path d="M6.5 4h3.2L12 8l2.3-4h3.2L12 13.5 6.5 4Z" fill="#35495E" />
+          <path d="M6.5 4h3.2L12 8l2.3-4h3.2L12 13.5 6.5 4Z" fill="#4E6A85" />
         </svg>
       );
 
@@ -351,9 +351,9 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
         <svg {...svgProps}>
           <path d="M4.5 8.5c2.2-2.2 12.8-2.2 15 0" fill="none" stroke="#F37626" strokeWidth="2.3" strokeLinecap="round" />
           <path d="M4.5 15.5c2.2 2.2 12.8 2.2 15 0" fill="none" stroke="#F37626" strokeWidth="2.3" strokeLinecap="round" />
-          <circle cx="18.2" cy="5.5" r="1.7" fill="#6E6E6E" />
-          <circle cx="6.2" cy="18.8" r="1.4" fill="#6E6E6E" />
-          <circle cx="17.8" cy="19.2" r="1.1" fill="#6E6E6E" />
+          <circle cx="18.2" cy="5.5" r="1.7" fill="#94A3B8" />
+          <circle cx="6.2" cy="18.8" r="1.4" fill="#94A3B8" />
+          <circle cx="17.8" cy="19.2" r="1.1" fill="#94A3B8" />
         </svg>
       );
 
@@ -414,7 +414,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "font":
       return (
         <svg {...svgProps}>
-          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#475569" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#64748B" />
           <path d="M6 16.5 9.2 7.5h1.9l3.2 9h-1.8l-.7-2.2H8.5l-.7 2.2H6Zm3-3.7h2.3L10.15 9.5 9 12.8Zm6.4 3.8c-1.1 0-1.8-.7-1.8-1.7 0-1.1.8-1.7 2.2-1.8l1.2-.1v-.4c0-.6-.4-1-1.1-1-.6 0-1 .3-1.1.8h-1.5c.1-1.2 1.1-2 2.7-2 1.7 0 2.6.8 2.6 2.2v3.9h-1.5v-.8c-.4.6-1 .9-1.7.9Zm.4-1.2c.7 0 1.2-.5 1.2-1.1v-.4l-1 .1c-.6.1-.9.3-.9.7 0 .4.3.7.7.7Z" fill="#FFFFFF" />
         </svg>
       );
@@ -431,7 +431,7 @@ function renderFormatSvg(id: FileFormatIconId, size: number) {
     case "diff":
       return (
         <svg {...svgProps}>
-          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#475569" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#64748B" />
           <path d="M8.5 7.5v4.5M6.25 9.75h4.5" stroke="#4ADE80" strokeWidth="1.9" strokeLinecap="round" />
           <path d="M13.25 14.75h4.5" stroke="#F87171" strokeWidth="1.9" strokeLinecap="round" />
         </svg>

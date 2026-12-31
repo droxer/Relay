@@ -228,7 +228,7 @@ tr[data-selected="true"] {
   position: fixed;
   left: 50%;
   bottom: max(var(--safe-bottom), var(--sp-5));
-  z-index: var(--z-float);
+  z-index: calc(var(--z-drawer) - 1);
   transform: translateX(-50%);
   display: flex;
   align-items: center;

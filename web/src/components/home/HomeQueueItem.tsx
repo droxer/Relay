@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentType } from "react";
+import { useId, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,12 +40,15 @@ export interface HomeQueueItemProps {
   primary?: boolean;
   /** Called once the row's snooze landed, so it can leave the list. */
   onResolved: () => void;
+  /** Called if the person undoes a snooze from the toast. */
+  onRestored?: () => void;
 }
 
 /** One "Up next" row: what it is, why it wants the person, and a way to the
  *  thread or record where it is settled. Only snoozing happens in place. */
-export function HomeQueueItem({ item, actions, agentName, projectName, since, href, onOpen, onResolved, primary = false }: HomeQueueItemProps) {
+export function HomeQueueItem({ item, actions, agentName, projectName, since, href, onOpen, onResolved, onRestored, primary = false }: HomeQueueItemProps) {
   const { t } = useTranslation();
+  const titleId = useId();
   const [busy, setBusy] = useState(false);
   const run = async (action: () => Promise<boolean>) => {
     setBusy(true);
@@ -65,7 +68,7 @@ export function HomeQueueItem({ item, actions, agentName, projectName, since, hr
     <li className="home-item" data-kind={item.kind} data-tone={tone} aria-busy={busy || undefined}>
       <span className="home-item-glyph" aria-hidden="true"><Icon size={ICON.sm} /></span>
       <div className="home-item-body">
-        <a className="home-item-title" href={href} title={title} onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); onOpen(); } }}>
+        <a id={titleId} className="home-item-title" href={href} title={title} onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); onOpen(); } }}>
           {ref ? <span className="home-item-ref">{ref}</span> : null}
           {homeItemSummary(title)}
         </a>
@@ -94,9 +97,10 @@ export function HomeQueueItem({ item, actions, agentName, projectName, since, hr
           size="dense"
           className="home-snooze"
           disabled={busy}
-          onClick={() => void run(() => actions.snooze(item))}
-          title={t("home.snooze_hint")}
+          onClick={() => void run(() => actions.snooze(item, onRestored))}
+          tooltip={t("home.snooze_hint")}
           aria-label={t("home.snooze")}
+          aria-describedby={titleId}
         >
           <ActionSnooze size={ICON.sm} aria-hidden="true" />
           <span className="home-snooze-label">{t("home.snooze")}</span>

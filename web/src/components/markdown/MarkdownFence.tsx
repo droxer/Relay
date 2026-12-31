@@ -81,7 +81,7 @@ export function MarkdownFence({ code, language }: { code: string; language: stri
   // fences stay plain while streaming to bound parser work; settled fences
   // receive one full highlight.
   const fence = (
-    <pre className="agent-code code">
+    <pre className="agent-code code" tabIndex={0}>
       <FenceBody code={code} language={language} live={live} />
     </pre>
   );

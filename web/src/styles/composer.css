@@ -87,6 +87,12 @@
   text-align: start;
 }
 
+.chat-agent-select .agent-identity-copy:not(:has(.agent-role-meta-name)) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1-5);
+}
+
 .chat-agent-select .agent-role-label {
   flex-wrap: nowrap;
   min-width: 0;

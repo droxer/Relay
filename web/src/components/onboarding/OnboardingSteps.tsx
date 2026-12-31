@@ -232,7 +232,7 @@ export function ExploreStep({
         {progress.openCards.map((card) => (
           <li key={card} className="onboarding-card">
             <div className="onboarding-card-copy">
-              <h4>{t(`onboarding.explore.${card}_title`)}</h4>
+              <h3>{t(`onboarding.explore.${card}_title`)}</h3>
               <p>{t(`onboarding.explore.${card}_body`)}</p>
             </div>
             <div className="onboarding-card-actions">

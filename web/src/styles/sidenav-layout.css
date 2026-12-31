@@ -32,7 +32,7 @@
 
 .sidenav-brand-row {
   width: 100%;
-  height: var(--header-h);
+  min-height: var(--header-h);
   gap: var(--sp-1);
 }
 
@@ -204,9 +204,14 @@
 
 @media (pointer: coarse) {
   .sidenav-panel:not([data-expanded="true"]) {
-    padding-inline: var(--sp-1-5);
+    padding-inline: var(--sp-1);
   }
 
+  .sidenav-brand-row {
+    min-height: var(--touch-target);
+  }
+
+  .sidenav-panel:not([data-expanded="true"]) .sidenav-btn,
   .sidenav-panel:not([data-expanded="true"]) .sidenav-search,
   .sidenav-panel[data-expanded="true"] .sidenav-header-btn {
     width: var(--touch-target);

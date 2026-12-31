@@ -282,7 +282,8 @@ it("prompts for missing evidence and requires confirmation before accepting with
   expect(screen.getByText("task_review.missing_evidence_report")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "thread.lifecycle.accept" }));
   expect(mutateAsync).not.toHaveBeenCalled();
-  await screen.findByRole("alertdialog");
+  await screen.findByRole("region", { name: "task_review.missing_evidence_title" });
+  expect(screen.queryByRole("button", { name: "thread.lifecycle.accept" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "task_review.accept_anyway" }));
   await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({
     taskId: "task", input: { status: "done", reviewRevision: brief.revision },

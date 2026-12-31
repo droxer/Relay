@@ -268,7 +268,7 @@ button.onboarding-starter {
 
 .onboarding-card-copy { min-width: 0; }
 
-.onboarding-card-copy h4 {
+.onboarding-card-copy h3 {
   margin: 0;
   font: var(--type-label-strong);
   letter-spacing: var(--type-label-strong-track);

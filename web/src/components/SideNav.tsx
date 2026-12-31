@@ -29,6 +29,7 @@ import { countBadgeText } from "../lib/countBadge";
 import { commandShortcutLabel } from "../lib/shortcuts";
 import { isAtTabRoot, scrollPanesToTop } from "../lib/tabReselect";
 import { Button } from "@/components/ui/button";
+import { useOptionalDialogs } from "@/components/ui/DialogProvider";
 import { ResizeHandle } from "@/components/ui/ResizeHandle";
 import { MobileMoreSheet, type MoreSheetGroup, type MoreSheetRoute } from "./MobileMoreSheet";
 import type { AppRoute } from "../lib/viewTypes";
@@ -106,6 +107,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
   homeNeedsYou?: number;
 }) {
   const { t } = useTranslation();
+  const dialogs = useOptionalDialogs();
   const route = threadOpen && workspaceRoute ? "main" : workspaceRoute;
   const [navTooltip, setNavTooltip] = useState<{ text: string; x: number; y: number; side: "right" | "bottom" } | null>(null);
   const tooltipSuppressRef = useRef<HTMLElement | null>(null);
@@ -171,6 +173,20 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
   const homeBadge = countBadgeText(homeNeedsYou);
 
   const isOnboarding = onboarding !== null && onboarding.done < onboarding.total;
+
+  async function handleLogoutClick() {
+    hideNavTooltip();
+    if (moreOpen) onMoreOpenChange(false);
+    if (dialogs) {
+      const confirmed = await dialogs.confirm({
+        title: t("nav.logout"),
+        confirmLabel: t("nav.logout"),
+        cancelLabel: t("dialog.cancel"),
+      });
+      if (!confirmed) return;
+    }
+    onLogout();
+  }
 
   return (
     <aside
@@ -556,10 +572,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
           className="sidenav-btn"
           data-nav="logout"
           aria-label={t("nav.logout")}
-          onClick={() => {
-            hideNavTooltip();
-            onLogout();
-          }}
+          onClick={() => void handleLogoutClick()}
           onMouseEnter={(e) => showNavTooltip(t("nav.logout"), e.currentTarget, true)}
           onMouseLeave={hideNavTooltip}
           onFocus={(e) => showNavTooltip(t("nav.logout"), e.currentTarget, true)}
@@ -594,7 +607,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
         onSearch={onOpenCommandMenu}
         onboarding={onboarding}
         onOpenOnboarding={onOpenOnboarding}
-        onLogout={onLogout}
+        onLogout={() => void handleLogoutClick()}
       />
       {navTooltip ? createPortal(
         <div

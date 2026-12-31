@@ -301,9 +301,10 @@ for (const theme of ["dark", "light"] as const) {
     const focus = queue(page).locator(".home-focus");
     await expect(focus.getByRole("heading", { name: "Next action" })).toHaveClass(/sr-only/);
     await expect(focus.locator(".home-item-actions button")).toBeVisible();
-    const action = theme === "light" ? "rgb(0, 108, 98)" : "rgb(85, 217, 195)";
-    await expect(focus.locator(".home-item-actions button")).toHaveCSS("background-color", action);
-    await expect(page.locator('.sidenav-btn[data-nav="home"]')).toHaveCSS("color", action);
+    const primaryAction = theme === "light" ? "rgb(18, 26, 28)" : "rgb(245, 249, 249)";
+    const navAction = theme === "light" ? "rgb(0, 108, 98)" : "rgb(85, 217, 195)";
+    await expect(focus.locator(".home-item-actions button")).toHaveCSS("background-color", primaryAction);
+    await expect(page.locator('.sidenav-btn[data-nav="home"]')).toHaveCSS("color", navAction);
     await expect(focus.locator(".home-item-kind")).toHaveCSS("color",
       theme === "light" ? "rgb(153, 80, 0)" : "rgb(255, 191, 98)");
     await expect(queue(page).locator('[data-kind="blocked"] .home-item-kind')).toHaveCSS("color",

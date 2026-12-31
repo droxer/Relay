@@ -17,8 +17,9 @@
   margin: 0;
   padding: var(--sp-4);
   gap: var(--sp-2);
+  border: var(--hairline);
   border-radius: var(--r-3);
-  background: var(--mineral-soft);
+  background: var(--surface-1);
 }
 
 .home-focus .home-item-title {
@@ -27,9 +28,6 @@
 }
 
 .home-focus .home-item-actions {
-  --primary: var(--mineral);
-  --primary-foreground: var(--on-mineral);
-  --action-hover: var(--mineral-hover);
   margin-top: var(--sp-3);
 }
 
@@ -87,7 +85,7 @@
 }
 
 .home-band .home-item:is(:hover, :focus-within) {
-  background: color-mix(in srgb, var(--mineral) 6%, var(--surface-sheet));
+  background: var(--row-hover);
 }
 
 .home-item[aria-busy="true"] {

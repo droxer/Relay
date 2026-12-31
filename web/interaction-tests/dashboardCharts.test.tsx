@@ -43,14 +43,25 @@ describe("StackedBarChart", () => {
     expect(labels).toEqual(["0", "2", "4", "6", "8"]);
   });
 
-  it("shows a day's breakdown on hover, top of the stack first", () => {
+  it("shows a day's breakdown on hover, focus, and click, top of the stack first", () => {
     const { container } = renderChart();
     expect(container.querySelector(".adm-chart-tip")).toBeNull();
-    fireEvent.mouseEnter(container.querySelectorAll(".adm-chart-hit span")[0]);
+    const firstColumn = container.querySelectorAll(".adm-chart-hit button")[0];
+    fireEvent.mouseEnter(firstColumn);
     const tip = container.querySelector(".adm-chart-tip");
     expect(tip?.querySelector(".adm-chart-tip-title")?.textContent).toBe("Oct 1 · 8");
     expect([...tip!.querySelectorAll(".adm-chart-tip-row")].map((row) => row.textContent)).toEqual(["Completed6", "Failed1", "Open1"]);
     fireEvent.mouseLeave(container.querySelector(".adm-chart-plot")!);
+    expect(container.querySelector(".adm-chart-tip")).toBeNull();
+    fireEvent.focus(firstColumn);
+    expect(container.querySelector(".adm-chart-tip-title")?.textContent).toBe("Oct 1 · 8");
+    fireEvent.blur(firstColumn);
+    expect(container.querySelector(".adm-chart-tip")).toBeNull();
+    fireEvent.click(firstColumn);
+    expect(container.querySelector(".adm-chart-tip-title")?.textContent).toBe("Oct 1 · 8");
+    fireEvent.mouseLeave(container.querySelector(".adm-chart-plot")!);
+    expect(container.querySelector(".adm-chart-tip-title")?.textContent).toBe("Oct 1 · 8");
+    fireEvent.click(firstColumn);
     expect(container.querySelector(".adm-chart-tip")).toBeNull();
   });
 });

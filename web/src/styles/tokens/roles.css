@@ -150,14 +150,11 @@ html[data-theme="light"] {
      default rather than a token step above it. --ink-1 flips with the theme,
      so this lightens on dark and darkens on light; the dark hover strength
      is capped below to preserve label contrast. */
-  :root {
+  html[data-theme="light"] {
     --control-fill: color-mix(in srgb, var(--ink-1) 18%, transparent);
     --control-fill-active: color-mix(in srgb, var(--ink-1) 23%, transparent);
     --control-fill-hover: color-mix(in srgb, var(--ink-1) 28%, transparent);
-    --skeleton-fill: color-mix(in srgb, var(--ink-1) 18%, transparent);
-  }
-
-  html[data-theme="light"] {
+    --skeleton-fill: var(--control-fill);
     --field-border-strength: 50%;
     --control-track: var(--ink-4);
     --ink-2: var(--ink-1);
@@ -172,6 +169,7 @@ html[data-theme="light"] {
   }
 
   html[data-theme="dark"] {
+    --skeleton-fill: color-mix(in srgb, var(--ink-1) 18%, transparent);
     --field-border-strength: 44%;
     --control-track: var(--ink-4);
     /* On dark overlays (--surface-3), higher ink washes lift the background toward

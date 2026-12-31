@@ -21,6 +21,13 @@
   color: var(--ink-1);
 }
 
+@media (pointer: coarse) {
+  .adm-fleet-chip {
+    min-width: var(--touch-target);
+    padding-inline: var(--sp-3);
+  }
+}
+
 /* A filter chip's "on" state is the neutral control fill — the same answer
    the task status chips and the view toggle give — never the selection wash,
    which marks a chosen RECORD, not an applied filter. */
@@ -96,7 +103,7 @@
 
 .adm-node-history-row {
   display: grid;
-  grid-template-columns: auto minmax(150px, 1.2fr) minmax(150px, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--sp-4);
   min-width: 0;
@@ -149,6 +156,12 @@
 
 /* Meta truncates so a long user id can't wrap and break row rhythm.
    The delete button's danger ink comes from the destructive Button variant. */
+.adm-node-history-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .adm-node-history-error {
   margin: var(--sp-3) 0 0;

@@ -163,7 +163,7 @@
   --dark-canvas: #0f1417;
   --dark-surface: #191f23;
   --dark-ink: #f5f9f9;
-  --dark-line: color-mix(in srgb, var(--ink-1) 18%, transparent);
+  --dark-line: color-mix(in srgb, var(--dark-ink) 18%, transparent);
   --dark-action: #f5f9f9;
 
   --light-canvas: #eef3f4;
@@ -283,6 +283,9 @@ html:lang(zh-TW) {
   --track-title: 0;
   --track-body: 0;
   --track-body-sm: 0;
+  --leading-banner: 1.25;
+  --leading-headline: 1.3;
+  --leading-display: 1.3;
   --leading-normal: 1.7;
   --leading-transcript: 1.78;
   --leading-loose: 1.8;
