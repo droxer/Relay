@@ -160,7 +160,7 @@ type ComposerProps = {
   queue?: ReactNode;
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
-  workflowControls?: { cancel?: ReactNode; prompt?: ReactNode };
+  workflowControls?: { prompt?: ReactNode };
 };
 
 export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function Composer({
@@ -556,19 +556,11 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
 
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); triggerSend(); }}>
-      {workflowControls ? (
+      {workflowControls?.prompt ? (
         <div className="workflow-controls mx-auto flex w-full flex-col items-end gap-(--sp-2)">
-          {onPermissionModeChange || workflowControls.cancel ? (
-            <div className="inline-cluster">
-              {onPermissionModeChange ? (
-                <ComposerPermissionMode mode={permissionMode} pending={permissionModePending} onChange={onPermissionModeChange} />
-              ) : null}
-              {workflowControls.cancel}
-            </div>
-          ) : null}
           {workflowControls.prompt}
         </div>
-      ) : running && showWorkingLine && !prompt && !hasUnconfirmedSend ? (
+      ) : !workflowControls && running && showWorkingLine && !prompt && !hasUnconfirmedSend ? (
         <div className="composer-working-line" aria-live="off">
           <div className="composer-working-inner">
             <StateMark tone="live" />
@@ -774,7 +766,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                 onRoomPicked={pickRoom}
                 running={running}
               />
-              {!workflowControls && !groupNames && (permissionMode || reserveThreadControls) ? (
+              {!groupNames && (permissionMode || reserveThreadControls) ? (
                 <ComposerPermissionMode
                   mode={permissionMode}
                   pending={permissionModePending}

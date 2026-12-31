@@ -2,7 +2,7 @@
 
 import "../../styles/features/workflow.css";
 
-import { Fragment, useCallback, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptResult, WorkflowRun } from "relay-core";
 import {
@@ -201,7 +201,7 @@ export function WorkflowRunSummary({
   );
 }
 
-export function WorkflowProgress({ run, agentName, agentImage, canSendNextStep, onSendNextStep, onOpenActionStep }: RunViewProps) {
+export function WorkflowProgress({ run, agentName, agentImage, canSendNextStep, onSendNextStep, onOpenActionStep, cancelAction }: RunViewProps & { cancelAction?: ReactNode }) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -273,10 +273,13 @@ export function WorkflowProgress({ run, agentName, agentImage, canSendNextStep, 
           if (stepId && onOpenActionStep) onOpenActionStep(stepId);
         }}
       >
-        <DialogTrigger className="workflow-progress-open" render={<Button type="button" variant="outline" size="sm" />}>
-          <span className="workflow-progress-open-label">{t("workflow.view_run_details")}</span>
-          <DisclosureChevron size={ICON.md} aria-hidden="true" />
-        </DialogTrigger>
+        <div className="workflow-progress-actions">
+          {cancelAction}
+          <DialogTrigger className="workflow-progress-open" render={<Button type="button" variant="outline" size="sm" />}>
+            <span className="workflow-progress-open-label">{t("workflow.view_run_details")}</span>
+            <DisclosureChevron size={ICON.md} aria-hidden="true" />
+          </DialogTrigger>
+        </div>
         <DialogPortal>
           <DialogBackdrop className="dialog-backdrop" />
           <DialogViewport className="dialog-viewport workflow-run-viewport">
