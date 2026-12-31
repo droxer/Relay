@@ -154,3 +154,24 @@ def test_required_artifact_blocks_acceptance_and_dependent_until_recorded(task_d
     assert h.client.patch(path, json=stale).status_code == 409
     assert h.client.patch(path, json={"status": "done", "reviewRevision": current["revision"]}).status_code == 200
     assert asyncio.run(h.scheduler().tick()).dispatched == 1
+
+
+def test_pickup_rechecks_assignment_after_agent_lookup(project_context, monkeypatch):
+    from relay.api.tasks import runs
+
+    app, client, node, project, lead, worker = project_context
+    task = client.post("/api/v1/tasks", json={"title": "Reassigned", "projectId": project["id"]}).json()
+    path = f"/api/v1/tasks/{task['id']}"
+    mark_task_ready(client, task)
+    resolve = runs.logical_agent_for_assignment
+
+    def assign_during_lookup(*args, **kwargs):
+        changed = client.put(path + "/assignment", json={"agentId": lead["id"]})
+        assert changed.status_code == 200
+        return resolve(*args, **kwargs)
+
+    monkeypatch.setattr(runs, "logical_agent_for_assignment", assign_during_lookup)
+    picked = client.post(path + "/pickups", json={"agentId": worker["id"]})
+    assert picked.status_code == 409
+    assert client.get(path).json()["assignedAgentId"] == lead["id"]
+    assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
