@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ChoiceGroup } from "@/components/ui/choice-group";
+import { useSkillMenu } from "../composer/useSkillMenu";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentTeam, UserAgent, ProjectListItem, RoutineTrigger, TaskPriority } from "../../types";
 import { TASK_PRIORITIES } from "../../lib/backlog";
@@ -369,6 +370,9 @@ export function TaskDrawer({
   const selectedTeam = teamOptions.find((team) => team.id === form.assignedTeamId);
   const selectedWorkflow = activeWorkflowQuery.data?.workflows.find(workflow => workflow.id === form.assignedWorkflowId);
   const participants = selectedWorkflow?.stepAgentIds ?? selectedTeam?.memberAgentIds;
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const skills = useSkillMenu(form.description, description => updateBase({ description }), descriptionRef,
+    participants ?? [form.assignedAgentId || null], form.projectId ?? undefined, true);
   const access = useWorkAccess(form, project?.computerId ?? form.computerId ?? selectedAgent?.computerId ?? selectedTeam?.computerId,
     selectedAgent ? [selectedAgent] : logicalAgents.filter(agent => participants?.includes(agent.id)));
   /* Both Project and standalone work run with one Agent or one Workflow.
@@ -592,14 +596,25 @@ export function TaskDrawer({
               />
             </Field>
             {!form.id ? schedule : null}
-            <Field label={t("backlog.description")} optional={t("admin.v2.optional")}>
+            <Field label={t("backlog.description")} optional={t("admin.v2.optional")}
+              wrapper="div" htmlFor={`${fieldPrefix}-description`}>
               <Textarea
+                id={`${fieldPrefix}-description`}
                 name={`${fieldPrefix}-description`}
                 autoComplete="off"
                 value={form.description}
                 rows={creatingTask ? 2 : 3}
-                onChange={(event) => updateBase({ description: event.target.value })}
+                ref={descriptionRef}
+                {...skills.aria}
+                onChange={(event) => {
+                  skills.setCaret(event.target.selectionStart);
+                  updateBase({ description: event.target.value });
+                }}
+                onSelect={event => skills.setCaret(event.currentTarget.selectionStart)}
+                onBlur={() => skills.setCaret(null)}
+                onKeyDown={skills.handleTaskKey}
               />
+              {skills.menu}
             </Field>
           </>
         )}

@@ -21,23 +21,29 @@ class AgentSkillResolution:
 
 
 def resolve_bundle(
-    ctx: Any, agent: dict[str, Any], *, project_id: str | None = None,
+    ctx: Any, agent: dict[str, Any], *, project_id: str | None = None, requested: set[str] | None = None,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
-    result = resolve_agent_skills(ctx, agent, project_id=project_id)
+    result = resolve_agent_skills(ctx, agent, project_id=project_id, requested=requested)
     return result.bundle, result.skipped
 
 
 def resolve_agent_skills(
     ctx: Any, agent: dict[str, Any], *, project_id: str | None = None, include_files: bool = True,
+    requested: set[str] | None = None, include_explicit: bool = False,
 ) -> AgentSkillResolution:
     store = ctx.skill_store
     policy = agent.get("skillPolicy") or {}
-    scoped = effective_assignments(ctx, agent, project_id=project_id) if hasattr(store, "list_assignments") else []
+    scoped = effective_assignments(
+        ctx, agent, project_id=project_id, include_explicit=include_explicit or bool(requested),
+    ) if hasattr(store, "list_assignments") else []
     if not (isinstance(policy, dict) and "version" in policy) and not scoped:
         return AgentSkillResolution(None, [], [], {})
 
     grants = {
-        item["skillId"]: {"skillId": item["skillId"], "pin": item["pin"], "assignmentMode": item["mode"]}
+        item["skillId"]: {
+            "pin": item["pin"], "assignmentMode": item["mode"],
+            "explicit": item["invocation"] == "explicit",
+        }
         for item in scoped
     }
     grants.update((item["skillId"], {**item, "assignmentMode": "optional"}) for item in read_grants(agent))
@@ -53,6 +59,10 @@ def resolve_agent_skills(
     eligible = []
     for skill_id, grant in grants.items():
         skill = skills.get(skill_id)
+        if requested and skill and skill.get("slug") in requested:
+            grant = {**grant, "assignmentMode": "required"}
+        elif requested and grant.get("explicit"):
+            continue
         if not skill:
             skipped.append(
                 _skipped(

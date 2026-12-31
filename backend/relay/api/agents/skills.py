@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
+from ...core.project_roles import private_bot
 from ...skills.rules import (
     MAX_FILE_BYTES,
     MAX_FILES,
@@ -20,6 +21,7 @@ from ...skills.rules import (
 from ...skills import assignments as skill_assignments
 from ...skills import git_import as skill_import
 from ...skills import grants as skill_grants
+from ...skills.bundle import resolve_agent_skills
 from ...skills.publication import publish_repository
 from ..deps import AppContextDep
 from ..actors import request_actor
@@ -548,6 +550,22 @@ def revoke_skill(
     except skill_grants.SkillGrantError as error:
         raise grant_error(error) from error
     return Response(status_code=204)
+
+
+@router.get("/agents/{agent_id}/invocable-skills")
+def invocable_skills(agent_id: str, request: Request, ctx: AppContextDep, project_id: str | None = None):
+    user_id = request_actor(request, ctx.auth_store)["userId"]
+    project = ctx.project_store.get_project(project_id) if project_id else None
+    if project_id and (not project or project.get("ownerUserId") != user_id):
+        raise HTTPException(404, "project-not-found")
+    agent = ctx.agent_store.get_agent(agent_id) or private_bot(project, agent_id)
+    if not agent or agent.get("deletedAt") or agent.get("supervisorUserId") != user_id:
+        raise HTTPException(404, "agent-not-found")
+    result = resolve_agent_skills(ctx, agent, project_id=project_id, include_files=False, include_explicit=True)
+    return {"skills": [
+        {"slug": item["slug"], "description": result.skills[item["skillId"]].get("description", "")}
+        for item in (result.bundle or {}).get("skills", [])
+    ]}
 
 
 @router.get("/agent-skill-options")

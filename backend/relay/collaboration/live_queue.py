@@ -17,6 +17,7 @@ from typing import Any
 from loguru import logger
 
 from ..core.daemon_capabilities import DAEMON_CAPABILITY_LIVE_MESSAGES, has_capability
+from ..skills.rules import skill_commands
 from ..core.ids import new_database_id
 from ..persistence.events import relay_event
 from .queue import _save_queue, queue_state
@@ -31,11 +32,7 @@ def _closed(session: dict[str, Any]) -> bool:
 
 
 def live_target(ctx: Any, session: dict[str, Any], message: dict[str, Any]) -> dict[str, Any] | None:
-    """The one running run this message can be handed to, or None.
-
-    A message addressed to a team, or to agents other than the one working,
-    is a new round, not a word to the running agent.
-    """
+    """Changing recipients or requiring a new skill bundle needs a fresh round."""
     if message.get("addressTeamId"):
         return None
     runs = ctx.registry.daemon_store.list_active_runs(session_ids={session["id"]})
@@ -44,6 +41,10 @@ def live_target(ctx: Any, session: dict[str, Any], message: dict[str, Any]) -> d
     run = runs[0]
     addressed = message.get("addressAgentIds") or []
     if addressed and (len(addressed) != 1 or addressed[0] != run.get("logicalAgentId")):
+        return None
+    text = message.get("text", "")
+    agent = ctx.agent_store.get_agent(addressed[0]) if addressed and text.lstrip().startswith("@") else None
+    if skill_commands(text, [agent["displayName"]] if agent else []):
         return None
     if not has_capability(ctx.registry.get(run["nodeId"]), DAEMON_CAPABILITY_LIVE_MESSAGES):
         return None

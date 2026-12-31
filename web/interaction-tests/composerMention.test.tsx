@@ -413,3 +413,44 @@ it("sends now to the selected agent while Enter still queues", async () => {
   expect(onQueue).toHaveBeenCalledTimes(1);
   expect(onSendNow).toHaveBeenCalledTimes(1);
 });
+
+it("selects multiple required skills without sending and lets Escape dismiss the list", async () => {
+  const api = await import("../src/api");
+  const load = vi.spyOn(api, "invocableSkills").mockResolvedValue({ skills: [
+    { slug: "check", description: "Check" }, { slug: "team/review", description: "Review" },
+  ] });
+  try {
+    const onSend = vi.fn();
+    const { field } = setup({ onSend });
+    const user = userEvent.setup();
+    await user.type(field, "/");
+    await screen.findByText("team/review");
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(field.value).toBe("/");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(field.value).toBe("/team/review ");
+    await user.keyboard("/ch");
+    await user.click(await screen.findByText("check"));
+    expect(field.value).toBe("/team/review /check ");
+    await user.keyboard("/zzz");
+    await screen.findByText("composer.skill_empty");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("composer.skill_empty")).toBeNull();
+    expect(onSend).not.toHaveBeenCalled();
+  } finally { load.mockRestore(); }
+});
+
+it("offers only skills shared by the addressed agents", async () => {
+  const api = await import("../src/api");
+  const load = vi.spyOn(api, "invocableSkills").mockImplementation(async agent => ({
+    skills: (agent === "a1" ? ["review", "check"] : ["review"]).map(slug => ({ slug, description: "" })),
+  }));
+  try {
+    const { field } = setup();
+    fireEvent.change(field, { target: { value: "@Ada @Alan /" } });
+    await screen.findByText("review");
+    expect(mentionRows()).toEqual(["review"]);
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(field.value).toBe("@Ada @Alan /review ");
+  } finally { load.mockRestore(); }
+});

@@ -52,3 +52,12 @@ export function changeAgentSkill(agentId: string, skillId: string, removeId: str
     ? apiJson(`${path}/${encodeURIComponent(removeId)}`, { method: "DELETE" })
     : apiJson(path, { method: "PUT" });
 }
+
+export interface InvocableSkill { slug: string; description: string }
+
+export function invocableSkills(agentId: string, projectId: string | undefined, signal: AbortSignal) {
+  const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+  return apiJson<{ skills: InvocableSkill[] }>(
+    `/agents/${encodeURIComponent(agentId)}/invocable-skills${query}`, { signal },
+  );
+}

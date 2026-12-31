@@ -125,7 +125,7 @@ class DaemonNodeRegistry(
         self.runtime_handoff_candidates: Callable[[dict[str, Any], str, str | None], list[dict[str, Any]]] | None = None
         self.logical_skill_bundle_resolver: (
             Callable[
-                [str, str | None],
+                [str, str | None, set[str]],
                 tuple[dict[str, Any] | None, list[dict[str, Any]]],
             ]
             | None
