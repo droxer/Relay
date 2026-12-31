@@ -1,6 +1,5 @@
 "use client";
 
-import "../../styles/features/task-review-dialog.css";
 import "../../styles/features/task-review.css";
 
 
