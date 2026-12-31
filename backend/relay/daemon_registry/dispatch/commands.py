@@ -17,6 +17,7 @@ from ...core.report_cleanup import REPORT_CLEANUP
 from .. import config
 from ..records import daemon_command_payload
 from ..state import RegistryState
+from .guidance import pending_advice
 
 
 TERMINAL_STATUSES = ("completed", "failed", "cancelled")
@@ -170,6 +171,13 @@ class CommandQueueMixin(RegistryState):
     ) -> bool:
         """Whether a leased command may go to the daemon; settles it otherwise."""
         command = record["command"]
+        if task_id := command.get("_guidanceTaskId"):
+            advice = pending_advice(self, command, task_id)
+            if not advice:
+                self.daemon_store.retire_command(command["id"], "Project Bot checkpoint no longer current.")
+                return False
+            command["text"] = f"Project Bot advice: {advice} {command['text']}"
+            return True
         if command["type"] == REPORT_CLEANUP:
             if (not sandbox or command["actorUserId"] != sandbox.get("userId")
                     or not has_capability(sandbox, DAEMON_CAPABILITY_REPORT_CLEANUP)
@@ -244,6 +252,11 @@ class CommandQueueMixin(RegistryState):
         except KeyError:
             status = None
         if run_request_is_live(run_request, command) and session_is_live(status):
+            if task_id := command.get("_resumeGuidanceTaskId"):
+                if advice := pending_advice(self, command, task_id):
+                    goal = f"{command['taskGoal']}\nProject Bot advice: {advice} Verify independently. No new permissions."
+                    command["taskGoal"] = goal
+                    command["state"] = {**command["state"], "task_goal": goal}
             return True
         self._suppress_run_delivery(sandbox_id, record, run_request, status)
         return False

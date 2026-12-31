@@ -639,6 +639,12 @@ or proposed when applied. It can request a milestone from the active Agent, revi
 results and identify affected dependents. The subscription belongs to
 the current bot within one Project and grants no execution authority.
 
+**Task guidance**:
+A bounded suggestion from a private Project Bot during an individual
+Agent’s execution. A progress check, repeated error code or reported
+change of scope can trigger it. The Agent reports the outcome in a
+Milestone. Guidance grants no new permissions.
+
 **Task recovery**:
 How a private Project Bot responds to a failed Task or Workflow step,
 including work started by the owner. Assisted recovery records guidance

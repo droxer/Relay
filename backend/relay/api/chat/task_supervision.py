@@ -13,6 +13,7 @@ from ...persistence.notification.store import insert_notification_rows
 from ...persistence.reporting.outbox import enqueue, notice_only, task_update_enabled, task_update_kind
 from ...persistence.reporting.supervision import CHECK_SECONDS, WATCH, current
 from ...persistence.tables.reports import supervision as inbox
+from ...tasks.supervision.guidance import guide
 from ...tasks.review import task_review
 
 QUESTION = "What milestone have you reached, what evidence supports it, and what is blocking the next step?"
@@ -184,6 +185,11 @@ def reconcile(ctx: Any) -> None:
                     conn.execute(update(inbox).where(fence).values(due=now + CHECK_SECONDS))
                 continue
             phase, advice, question = assess(ctx, task, watch)
+            reason = (task.get("milestone") or {}).get("signal") if watch["phase"] == "milestone" else None
+            if phase == "awaiting_progress" and not watch["question"]:
+                reason = "stalled"
+            if reason and project.get("taskRecoveryMode") != "notify" and guide(ctx, dict(row), reason):
+                continue
             if notice_only(project, task_update_kind(task) or phase) or (
                 phase in ("offline", "unconfirmed") and notice_only(project, "delayed")
             ):

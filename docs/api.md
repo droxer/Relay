@@ -2776,6 +2776,12 @@ advice. The Task record retains milestone history in its events.
   to 50 milestones per execution. Both ID fields accept 1–64 ASCII
   letters, digits, underscores or hyphens. Omit credentials, links and logs.
   The Project Bot receives the latest milestone even with Task updates off.
+  Optional milestone fields include a stable, non-sensitive `errorCode`
+  (same format as `milestoneId`) and boolean `scopeDrift`. When the read
+  returns `guidance` (`stalled`, `repeated_error`, `scope_drift` or
+  `unresolved`), include `guidanceOutcome` (`resolved`, `unresolved` or
+  `declined`) with the answer. A summary alone records an answer without
+  asserting resolution. Reusing an ID with changed metadata fails.
 
 `relay_stop_task` accepts `taskId`, optional `projectId` and optional `reason`.
 It keeps the Task and its assignment and asks the daemon to stop any active
