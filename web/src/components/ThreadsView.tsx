@@ -1091,6 +1091,7 @@ export function ThreadsView({
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
                         waitingForAnswer={msg.kind === "agent" && waiting?.kind === "question" && waiting.run?.id === msg.runId}
                         runIdentity={msg.kind === "agent" ? runsById.get(msg.runId) : undefined}
+                        automationRun={automationOpening !== null || activeSession?.taskActivity?.origin?.kind === "routine"}
                         automationOpening={msg.id === `${activeSessionId}:goal` ? automationOpening : null}
                         slotLabel={msg.kind === "agent" && runSlots.get(msg.runId) ? `collab_style.turn_${runSlots.get(msg.runId)}` : undefined}
                         styleFallback={msg.kind === "agent" && fallbackRuns.has(msg.runId)}

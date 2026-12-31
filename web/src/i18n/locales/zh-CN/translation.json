@@ -2888,6 +2888,8 @@
     "running_command": "运行命令中",
     "using_tool": "调用工具中",
     "denied_count": "{{count}} 项已拒绝",
+    "findings": "发现",
+    "recommendations": "建议",
     "original_reasoning": "思考过程",
     "reasoning_steps_other": "{{count}} 步",
     "command_expand_other": "显示其余 {{count}} 行",

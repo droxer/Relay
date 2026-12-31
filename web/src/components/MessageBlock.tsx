@@ -241,6 +241,7 @@ type MessageBlockProps = {
   styleFallback?: boolean;
   message: DerivedMessage;
   author?: CurrentUser;
+  automationRun?: boolean;
   /** Set on an automation run's opening turn: it draws as the automation's
    * card instead of a message the user typed. */
   automationOpening?: AutomationOpeningParts | null;
@@ -287,6 +288,7 @@ export const MessageBlock = memo(function MessageBlock({
   styleFallback,
   message,
   author,
+  automationRun,
   automationOpening,
   sessionId,
   grouped = false,
@@ -442,6 +444,7 @@ export const MessageBlock = memo(function MessageBlock({
           <MarkdownFileLinks.Provider value={fileLinks}>
             {submission ?? <AgentStream
               agent={message.agent}
+              automationRun={automationRun}
               stdout={message.stdout}
               stderr={message.stderr}
               streaming={message.streaming}

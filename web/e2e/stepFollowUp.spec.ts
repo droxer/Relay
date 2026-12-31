@@ -208,3 +208,28 @@ test("a suggested follow-up preserves the Project Bot discussion recipient", asy
     addressAgentIds: ["@project-bot"],
   });
 });
+
+test("Automation reports stay readable across steps before the task list loads", async ({ page }) => {
+  const thread = fixture("completed");
+  const events = thread.events.map(event => {
+    if (event.type !== "agent.output") return event;
+    const text = JSON.stringify({
+      notify: true, summary: `${event.runId} report`, severity: "info",
+      findings: ["Release unverified"], recommendations: ["Check deployment"],
+    });
+    return { ...event, text: JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text }] } }) + "\n" };
+  });
+  await serve(page, {
+    ...thread, events,
+    taskActivity: { origin: { kind: "routine", taskId: "daily", ref: "#540", title: "Daily", status: "done" } },
+  });
+  await page.goto("/threads/followup");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const turns = page.locator(".msg-agent .agent-stream");
+    await expect(turns.getByText("Findings", { exact: true })).toHaveCount(2);
+    await expect(turns.getByText("Recommendations", { exact: true })).toHaveCount(2);
+    await expect(turns.getByText("verify report", { exact: true })).toBeVisible();
+    await expect(turns.getByText(/"notify"/)).toHaveCount(0);
+  }
+});
