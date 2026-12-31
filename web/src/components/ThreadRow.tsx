@@ -277,7 +277,7 @@ export const ThreadRow = memo(function ThreadRow({
           deleteEnabled={deleteEnabled}
         />
       )}
-      {menuActions && !compact ? (
+      {menuActions ? (
         <span className="conversation-row-actions">
           <DropdownMenu>
             <DropdownMenuTrigger

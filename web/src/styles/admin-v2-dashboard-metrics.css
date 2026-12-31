@@ -106,7 +106,8 @@
 .adm-dash-tile--conversations { --tile-key: var(--series-2); }
 .adm-dash-tile--tasks { --tile-key: var(--ok-mark); }
 .adm-dash-tile--projects { --tile-key: var(--series-1); }
-.adm-dash-tile--nodes { --tile-key: var(--live); }
+.adm-dash-tile--nodes { --tile-key: var(--series-1); }
+.adm-dash-tile--agents { --tile-key: var(--series-rest); }
 .adm-dash-tile--tokens { --tile-key: var(--series-1); }
 
 /* Keyed on the slot itself. A class*= match also caught --toned, so a

@@ -1,1 +1,15 @@
 @import "../backlog-list.css" layer(relay);
+
+@layer relay-overrides {
+  @media (pointer: coarse) {
+    .task-table .backlog-row-title {
+      min-height: 0;
+    }
+
+    @media (max-width: 820px) {
+      .task-table .task-col-ref a {
+        min-height: 0;
+      }
+    }
+  }
+}

@@ -68,9 +68,9 @@
      basis fills the line, so the meta cells after it wrap to line two. */
   .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-mark {
     position: absolute;
-    /* Centred on the 20px title line: (20px − the 14px status icon) / 2. The
-       20px is the title's rendered line box, not a token. */
-    top: calc(var(--sp-3) + (20px - var(--icon-sm)) / 2);
+    /* Centred on the title's first line box so CJK leading and 200% font
+       scaling keep the icon aligned with the first line of text. */
+    top: calc(var(--sp-3) + (var(--fs-2) * var(--leading-normal) - var(--icon-sm)) / 2);
     left: var(--sp-4);
     width: auto;
     line-height: var(--leading-icon);
@@ -78,7 +78,7 @@
 
   /* Automation symbols use the 16px rung; task status glyphs use 14px. */
   .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].task-col-mark:has(.routine-state-icon) {
-    top: calc(var(--sp-3) + (20px - var(--icon-md)) / 2);
+    top: calc(var(--sp-3) + (var(--fs-2) * var(--leading-normal) - var(--icon-md)) / 2);
   }
 
   .task-table .task-col-title {
@@ -166,7 +166,7 @@
      onto a third. The label stays for screen readers (and the title tooltip). */
   .task-table > tbody > tr:not(.issues-band) > td[data-slot="table-cell"].issue-col-status {
     position: absolute;
-    top: calc(var(--sp-3) + (20px - var(--icon-sm)) / 2);
+    top: calc(var(--sp-3) + (var(--fs-2) * var(--leading-normal) - var(--icon-sm)) / 2);
     left: var(--sp-4);
     margin: 0;
     line-height: var(--leading-icon);
@@ -226,7 +226,6 @@
      so the title itself drops the 44px floor a11y.css gives every link —
      a one-line title in a 44px box left a blank band under it. */
   .task-table .task-col-title .backlog-row-title {
-    min-height: 0;
     padding-block: 0;
   }
 
@@ -246,7 +245,6 @@
      as a link it took the 44px touch floor (a11y.css) and stretched the meta
      line into a blank band under the title. */
   .task-table .task-col-ref a {
-    min-height: 0;
     pointer-events: none;
   }
 

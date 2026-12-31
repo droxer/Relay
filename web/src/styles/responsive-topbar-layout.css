@@ -101,11 +101,11 @@
   }
 
   .thread-panel-resize,
-  .list-rail-resize {
-    display: none;
-  }
-
-  .sidenav-resize {
+  .list-rail-resize,
+  .sidenav-resize,
+  .mobile-topbar-lead:empty,
+  .messenger-shell[data-mobile-view="chat"] .chat-header,
+  .mobile-topbar-heading:has(> .mobile-topbar-title-slot:not(:empty)) > .mobile-topbar-title {
     display: none;
   }
 
@@ -114,6 +114,10 @@
      track only then. */
   /* Toasts must leave the phone's persistent navigation reachable. Modal
      feedback can use the viewport edge because its tab bar is inert. */
+  [data-slot="toast-viewport"] {
+    bottom: max(var(--sp-4), var(--safe-bottom));
+  }
+
   body:has(.messenger-shell:not([data-mobile-chat])):not(:has([data-slot="dialog-content"])) [data-slot="toast-viewport"] {
     bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--sp-4));
   }
@@ -129,7 +133,7 @@
     padding: var(--safe-top) max(var(--safe-right), var(--sp-1)) 0 max(var(--safe-left), var(--sp-4));
     border-bottom: var(--hairline-soft);
     background: var(--surface-sheet);
-    z-index: var(--z-drawer);
+    z-index: calc(var(--z-drawer) - 10);
     /* Keep the persistent header on its own compositing layer: mobile Safari
        can soften its text and glyphs while the adjacent pane scrolls. */
     transform: translateZ(0);
@@ -147,26 +151,8 @@
     align-items: center;
   }
 
-  .mobile-topbar-heading {
-    grid-column: 2;
-  }
-
-  .mobile-topbar-tools {
-    grid-column: 3;
-  }
-
-  .mobile-topbar-lead:empty {
-    display: none;
-  }
-
   .mobile-topbar:has(> .mobile-topbar-lead:not(:empty)) {
     padding-left: max(var(--safe-left), var(--sp-1));
-  }
-
-  /* Open conversation: the top bar replaces the in-panel .chat-header, which
-     reclaims ~64px of transcript. */
-  .messenger-shell[data-mobile-view="chat"] .chat-header {
-    display: none;
   }
 
   /* The mobile topbar replaces the in-panel chat header, so .chat-header is
@@ -201,6 +187,7 @@
   }
 
   .mobile-topbar-heading {
+    grid-column: 2;
     grid-row: 1;
     display: flex;
     align-items: center;
@@ -227,11 +214,8 @@
     display: contents;
   }
 
-  .mobile-topbar-heading:has(> .mobile-topbar-title-slot:not(:empty)) > .mobile-topbar-title {
-    display: none;
-  }
-
   .mobile-topbar-tools {
+    grid-column: 3;
     display: inline-flex;
     align-items: center;
     gap: 0;

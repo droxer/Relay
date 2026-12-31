@@ -193,8 +193,8 @@
   font: var(--type-body-sm);
   letter-spacing: var(--type-body-sm-track);
   color: var(--ink-3);
-  /* CJK labels can break at any character; keep each label one line. */
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .adm-emp-limit-value {
@@ -204,6 +204,7 @@
   flex-wrap: wrap;
   gap: var(--sp-1) var(--sp-2);
   margin: 0;
+  margin-inline-start: auto;
   min-width: 0;
   font: var(--type-label);
   letter-spacing: var(--type-label-track);

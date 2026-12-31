@@ -58,7 +58,7 @@
    view behind a scrollbar-less overflow (Assignee read "Platforn", Actions sat
    on the window edge). `max-width: 0` drops that min-content floor and
    `width: 100%` hands the track every pixel the fixed columns leave. */
-.task-col-title { width: 100%; max-width: 0; }
+.task-col-title { width: 100%; max-width: 0; overflow: hidden; }
 
 /* The hoisted column header travels with the scroll so it keeps naming the
    row under the reader's eye. `th`, not the row: sticky positioning on <tr>
@@ -140,7 +140,7 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
   min-width: 7ch;
 }
 
-.backlog-row-lead-main > .tag-list { min-width: min-content; }
+.backlog-row-lead-main > .tag-list { min-width: 0; }
 
 /* Keep the clipping frame tall enough for the shared touch chip drawing,
    regardless of when this route's stylesheet loads. */
@@ -160,6 +160,12 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
   container: task-table / inline-size;
 }
 
+@container task-table (max-width: 900px) {
+  .task-table .backlog-row-lead-main > .tag-list {
+    display: none;
+  }
+}
+
 @container task-table (max-width: 768px) {
   .task-table .task-col-due,
   .task-table .task-col-priority {
@@ -168,8 +174,7 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
 }
 
 @container task-table (max-width: 640px) {
-  .task-table .task-col-assignee,
-  .task-table .backlog-row-lead-main > .tag-list {
+  .task-table .task-col-assignee {
     display: none;
   }
 }
@@ -252,6 +257,13 @@ tr[data-slot="table-row"]:not([data-selected="true"]):hover {
 .task-ref-link {
   position: relative;
   color: inherit;
+}
+
+.backlog-task .task-ref-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--chip-h);
+  min-height: var(--chip-h);
 }
 
 /* The ref is a 12px figure, so the link itself is ~13×15px — under the 24px

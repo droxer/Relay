@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ActionRemove, ICON, NavMore, NavNotifications } from "../icons";
 import { StateMark } from "../StateMark";
 import { Button } from "@/components/ui/button";
+import { useOptionalDialogs } from "@/components/ui/DialogProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { NotificationsController } from "../../hooks/useNotifications";
@@ -53,6 +54,7 @@ export function NotificationBell({
   triggerProps,
 }: NotificationBellProps) {
   const { t, i18n } = useTranslation();
+  const dialogs = useOptionalDialogs();
   const [open, setOpen] = useState(false);
   // The panel's clock: read when it opens, so a row's "3m ago" holds still
   // while the person reads it.
@@ -125,8 +127,20 @@ export function NotificationBell({
                 </Button>
               )} />
               <DropdownMenuContent align="end">
-                <DropdownMenuItem danger onClick={event => {
-                  if (event.detail === 0) settingsLink.current?.focus();
+                <DropdownMenuItem danger onClick={async event => {
+                  const viaKeyboard = event.detail === 0;
+                  if (dialogs) {
+                    setOpen(false);
+                    const confirmed = await dialogs.confirm({
+                      title: t("notifications.clear_all"),
+                      confirmLabel: t("notifications.clear_all"),
+                      cancelLabel: t("dialog.cancel"),
+                      tone: "danger",
+                    });
+                    if (!confirmed) return;
+                  } else if (viaKeyboard) {
+                    settingsLink.current?.focus();
+                  }
                   controller.clearAll();
                 }}>{t("notifications.clear_all")}</DropdownMenuItem>
               </DropdownMenuContent>

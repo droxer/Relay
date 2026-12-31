@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { OVERLAY_TAKEOVER_QUERY } from "@/lib/breakpoints";
 import { Breadcrumb, type BreadcrumbItem } from "./Breadcrumb";
 import { MobileTopbarActions, useMobileTopbarTitle } from "./MobileTopbarSlot";
 
@@ -50,8 +52,9 @@ export function PageHeader({
   layout?: "inline" | "stacked";
 }) {
   const stacked = layout === "stacked";
+  const isPhone = useMediaQuery(OVERLAY_TAKEOVER_QUERY);
   const barTitle = useMobileTopbarTitle(topbarTitle ?? "", topbarTitle !== undefined);
-  const TitleTag = barTitle && titleAs === "h1" ? "span" : titleAs;
+  const TitleTag = (barTitle || (isPhone && titleVariant !== "display")) && titleAs === "h1" ? "span" : titleAs;
 
   return (
     <header

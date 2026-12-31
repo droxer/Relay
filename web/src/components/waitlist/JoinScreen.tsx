@@ -68,7 +68,18 @@ export function JoinScreen({ onAuthenticated }: JoinScreenProps) {
           </p>
         </>
       ) : lookupError ? (
-        <p className="login-error" role="alert">{publicRequestError(lookupError, t)}</p>
+        <>
+          <p className="login-error" role="alert">{publicRequestError(lookupError, t)}</p>
+          <Button
+            type="button"
+            className="login-submit w-full"
+            size="lg"
+            loading={inviteQuery.isFetching}
+            onClick={() => void inviteQuery.refetch()}
+          >
+            {t("password_reset.retry_lookup")}
+          </Button>
+        </>
       ) : inviteQuery.data ? (
         <JoinForm
           token={token ?? ""}

@@ -92,6 +92,10 @@
   }
   .landing-language-select option { background: var(--ld-surface); color: var(--ld-ink); }
 
+  @media (pointer: coarse) {
+    .landing-language-picker { height: var(--touch-target); }
+  }
+
   @media (max-width: 360px) {
     .landing-language-picker { width: var(--touch-target); height: var(--touch-target); justify-content: center; }
     .landing-language-icon { position: static; }

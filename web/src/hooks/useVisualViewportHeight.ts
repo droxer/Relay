@@ -11,19 +11,28 @@ export function useVisualViewportHeight(active: boolean): number | null {
   const [height, setHeight] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!active || typeof window === "undefined") return;
+    if (!active || typeof window === "undefined") {
+      if (typeof document !== "undefined") {
+        document.documentElement.style.removeProperty("--vvh");
+      }
+      return;
+    }
     const vv = window.visualViewport;
     if (!vv) return;
 
+    const root = document.documentElement;
     const sync = () => {
       const keyboardOpen = window.innerHeight - vv.height > KEYBOARD_THRESHOLD_PX;
       if (keyboardOpen) {
-        setHeight(Math.round(vv.height));
+        const next = Math.round(vv.height);
+        setHeight(next);
+        root.style.setProperty("--vvh", `${next}px`);
         if (vv.offsetTop > 0) {
           window.scrollTo(0, 0);
         }
       } else {
         setHeight(null);
+        root.style.removeProperty("--vvh");
       }
     };
 
@@ -33,6 +42,7 @@ export function useVisualViewportHeight(active: boolean): number | null {
     return () => {
       vv.removeEventListener("resize", sync);
       vv.removeEventListener("scroll", sync);
+      root.style.removeProperty("--vvh");
     };
   }, [active]);
 

@@ -757,9 +757,12 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
                 onClick={async () => {
                   setBusy(true);
                   setReimporting(true);
+                  setError(null);
                   try {
                     await reimportSkill(skill.id);
                     await refresh();
+                  } catch (err) {
+                    setError(errorText(err));
                   } finally {
                     setBusy(false);
                     setReimporting(false);
@@ -842,7 +845,7 @@ export function SkillsPage({ currentUser, skillId, onSelectSkill }: {
         <PageHeader
           title={t("skills.title")}
           count={skills.length ? t("skills.count", { count: skills.length }) : undefined}
-          titleAs="h2"
+          titleAs="h1"
           titleVariant="title"
           topbarActions={phone && selectedId ? "inactive" : true}
           actions={headerActions}

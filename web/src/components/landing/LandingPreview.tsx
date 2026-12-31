@@ -56,7 +56,7 @@ export function LandingPreview() {
                 </div>
                 <div className="landing-install-row">
                   <span className="landing-install-prompt" aria-hidden="true">{LANDING_INSTALL_COMMANDS.unix.prompt}</span>
-                  <code className="landing-install-code">{LANDING_INSTALL_COMMANDS.unix.command}</code>
+                  <code className="landing-install-code" tabIndex={0}>{LANDING_INSTALL_COMMANDS.unix.command}</code>
                 </div>
               </div>
             </div>

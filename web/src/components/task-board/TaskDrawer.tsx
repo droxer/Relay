@@ -335,9 +335,12 @@ export function TaskDrawer({
       focusTarget?.focus();
       return;
     }
-    if (access.warning || !validConnectionGrants(form.connectionGrants)) return;
-    if (attachmentsUploading) return;
-    if (workflowIssue || (form.assignedAgentId && !selectedAgent)) return;
+    if (access.warning || !validConnectionGrants(form.connectionGrants) || attachmentsUploading || workflowIssue || (form.assignedAgentId && !selectedAgent)) {
+      const alert = event.currentTarget.querySelector<HTMLElement>('[role="alert"], [aria-invalid="true"]');
+      alert?.scrollIntoView?.({ block: "nearest" });
+      alert?.focus();
+      return;
+    }
     onSubmit(event);
   }
 
@@ -623,14 +626,14 @@ export function TaskDrawer({
         ) : null}
         {showAssignment ? assignmentField : null}
         {creatingTask && form.assignedWorkflowId && !form.assignedTeamId ? (
-          activeWorkflowQuery.isError ? <div role="alert">
+          activeWorkflowQuery.isError ? <div role="alert" tabIndex={-1}>
             <p>{t("workflow.load_failed")}</p>
             <Button type="button" variant="ghost" size="dense" onClick={() => void activeWorkflowQuery.refetch()}>{t("workspace.retry")}</Button>
           </div> : selectedWorkflowIssue && !activeWorkflowQuery.isPending ? (
-            <p role="alert" className="text-destructive">{t(`workflow.${selectedWorkflowIssue}`)}</p>
+            <p role="alert" tabIndex={-1} className="text-destructive">{t(`workflow.${selectedWorkflowIssue}`)}</p>
           ) : null
         ) : null}
-        {(form.assignedAgentId && !selectedAgent) || (form.assignedTeamId && !selectedTeam) ? <p role="alert" className="text-destructive">{t("backlog.assignment_reselect")}</p> : null}
+        {(form.assignedAgentId && !selectedAgent) || (form.assignedTeamId && !selectedTeam) ? <p role="alert" tabIndex={-1} className="text-destructive">{t("backlog.assignment_reselect")}</p> : null}
         {/* Directly under the assignment that reveals it: picking a team
             below must not insert a field above where the reader is working. */}
         {selectedTeam ? <Field label={t("workflow.select_workflow")} wrapper="div">
@@ -639,7 +642,7 @@ export function TaskDrawer({
             value={form.assignedWorkflowId || (form.collaborationStyle ? `preset:${form.collaborationStyle}` : null)}
             onChange={workflowId => onChange({ ...form, assignedWorkflowId: workflowId ?? "", collaborationStyle: null })} />
         </Field> : null}
-        {access.warning && <p role="alert" className="text-destructive">{t(access.warning)}</p>}
+        {access.warning && <p role="alert" tabIndex={-1} className="text-destructive">{t(access.warning)}</p>}
         {(selectedWorkflow?.requiresParallelComputer || selectedWorkflow?.requiresVerificationComputer) && <WorkflowComputerCompatibility
           identity={project?.computerId ?? form.computerId} parallel={selectedWorkflow.requiresParallelComputer}
           verification={selectedWorkflow.requiresVerificationComputer} />}

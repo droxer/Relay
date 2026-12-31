@@ -89,12 +89,19 @@
   display: flex;
 }
 
-.adm-chart-hit span {
+.adm-chart-hit .adm-chart-col {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   border-radius: var(--r-2);
 }
 
-.adm-chart-hit span[data-active] {
+.adm-chart-hit .adm-chart-col[data-active] {
   background: var(--row-hover);
 }
 

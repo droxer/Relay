@@ -15,8 +15,7 @@
   .adm-drawer {
     width: 100%;
     max-width: 100%;
-    height: 100%;
-    height: 100dvh;
+    height: var(--vvh, 100dvh);
     border-top: var(--hairline);
     /* Travel stays at the default pane tier (--rise); the system has
        exactly two rise distances and full-viewport drawers take the pane
@@ -55,14 +54,16 @@
   }
 
   .adm-drawer-body {
-    padding: var(--sp-4);
-    padding-right: max(var(--safe-right), var(--sp-4));
-    padding-bottom: max(var(--safe-bottom), var(--sp-4));
-    padding-left: max(var(--safe-left), var(--sp-4));
+    padding:
+      var(--sp-4)
+      max(var(--safe-right), var(--sp-4))
+      max(var(--safe-bottom), var(--sp-4))
+      max(var(--safe-left), var(--sp-4));
     -webkit-overflow-scrolling: touch;
   }
 
-  .adm-drawer-footer {
+  .adm-drawer-footer,
+  .adm-form-actions {
     flex-wrap: wrap;
     justify-content: stretch;
     gap: var(--sp-3);
@@ -79,13 +80,17 @@
   }
 
   .adm-drawer-footer [data-slot="button"],
-  .adm-drawer-footer button {
+  .adm-drawer-footer button,
+  .adm-form-actions [data-slot="button"],
+  .adm-form-actions button {
     flex: 1 1 calc(50% - var(--sp-3));
     min-height: var(--touch-target);
   }
 
   .adm-drawer-footer [data-slot="button"]:last-child:nth-child(odd),
-  .adm-drawer-footer button:last-child:nth-child(odd) {
+  .adm-drawer-footer button:last-child:nth-child(odd),
+  .adm-form-actions [data-slot="button"]:last-child:nth-child(odd),
+  .adm-form-actions button:last-child:nth-child(odd) {
     flex-basis: 100%;
   }
 
@@ -94,31 +99,12 @@
   }
 
   .adm-form-actions {
-    flex-wrap: wrap;
-    justify-content: stretch;
-    gap: var(--sp-3);
     bottom: calc(-1 * var(--sp-4));
     /* Full-bleed + inner padding track the body's safe-area inline padding so
        landscape notches neither clip the buttons nor break the bar's bleed. */
     margin-right: calc(-1 * max(var(--safe-right), var(--sp-4)));
     margin-bottom: calc(-1 * var(--sp-4));
     margin-left: calc(-1 * max(var(--safe-left), var(--sp-4)));
-    padding:
-      var(--sp-4)
-      max(var(--safe-right), var(--sp-4))
-      max(var(--safe-bottom), var(--sp-4))
-      max(var(--safe-left), var(--sp-4));
-  }
-
-  .adm-form-actions [data-slot="button"],
-  .adm-form-actions button {
-    flex: 1 1 calc(50% - var(--sp-3));
-    min-height: var(--touch-target);
-  }
-
-  .adm-form-actions [data-slot="button"]:last-child:nth-child(odd),
-  .adm-form-actions button:last-child:nth-child(odd) {
-    flex-basis: 100%;
   }
 
   .overlay-close {
@@ -139,6 +125,7 @@
 
   .dialog-viewport {
     align-items: flex-end;
+    max-height: var(--vvh, 100dvh);
     padding:
       max(var(--safe-top), var(--sp-3))
       var(--sp-3)
@@ -147,8 +134,7 @@
 
   .dialog-modal {
     width: 100%;
-    padding: var(--sp-4);
-    padding-bottom: max(var(--safe-bottom), var(--sp-4));
+    padding: var(--sp-4) var(--sp-4) max(var(--safe-bottom), var(--sp-4));
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     /* Shared rise: accepts the full 0→1 fade (sheet-in's .72 opacity floor dropped). */
     animation: rise var(--t-fast) var(--ease-sheet) both;
@@ -164,7 +150,6 @@
   }
 
   .dialog-input {
-    min-height: var(--touch-target);
     height: var(--touch-target);
     font-size: var(--fs-2);
   }

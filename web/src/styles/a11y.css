@@ -64,8 +64,12 @@
   }
 
   button[data-help],
+  [role="tab"],
   [data-slot="button"],
-  [data-slot="link-button"] {
+  [data-slot="link-button"],
+  .sec-nav-btn,
+  .backlog-display-trigger,
+  .backlog-filter-chips button {
     min-width: var(--touch-target);
   }
 
@@ -91,15 +95,14 @@
   [data-slot="toast-close"],
   .landing-theme-toggle,
   .profile-image-picker-remove,
-  .sidenav-btn,
   .adm-placement-remove,
   .view-toggle-btn,
   .chat-header [data-variant="icon"],
   .send-button,
   .overlay-close,
   .record-band-copy,
-  .adm-chat-rows button,
-  .awaiting-input-superseded-dismiss {
+  .awaiting-input-superseded-dismiss,
+  .md-fence-copy {
     width: var(--touch-target);
     height: var(--touch-target);
   }
@@ -117,21 +120,6 @@
     padding-inline: var(--sp-3);
   }
 
-  .sec-nav-btn,
-  .backlog-display-trigger,
-  .backlog-filter-chips button {
-    min-width: var(--touch-target);
-  }
-
-  .adm-fleet-chip {
-    min-width: var(--touch-target);
-    padding-inline: var(--sp-3);
-  }
-
-  .md-fence-copy {
-    opacity: 1;
-  }
-
   /* ── Deliberate exceptions ──────────────────────────────────────────────
      Everything below stays UNDER the 44px floor on purpose. Each one still
      clears WCAG 2.5.8 (24px), which is the actual conformance minimum; 44px
@@ -140,13 +128,11 @@
      is not a reason, and neither is "the layout broke": a layout that cannot
      hold a 44px control on touch is the thing to fix. */
 
-  /* The code-fence copy button sits in the fence header bar with room to
-     spare, so on touch it takes the full 44px square target. */
+  /* Pinned visible as glyph-only on touch so the label never paints across code. */
   .md-fence-copy {
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
-    width: var(--touch-target);
-    height: var(--touch-target);
+    opacity: 1;
+    justify-content: center;
+    padding: 0;
   }
 
   /* A row's tags are words in its meta line, and each one doubles as a
@@ -159,16 +145,10 @@
     height: var(--chip-h);
   }
 
-  /* The project lead's name sits on its role line, like a member tile's
-     head. The 44px link floor pushed the role a whole line down and left the
-     name floating over the gap; the name already spans the line's full width,
-     so it drops to the 24px target floor (--chip-h) and keeps its ellipsis. */
-  .project-manager-line-text > .project-manager-line-name {
-    min-height: var(--chip-h);
-  }
-
-  /* Inline workflow dependency links live inside a running sentence; a 44px
-     min-height tears the line apart vertically. Keep the 24px WCAG 2.5.8 floor. */
+  /* The project lead's name spans the line's full width and inline workflow
+     dependency links sit inside running sentences; both drop to the 24px
+     WCAG 2.5.8 target floor (--chip-h) instead of tearing their lines apart. */
+  .project-manager-line-text > .project-manager-line-name,
   .workflow-dependency-link {
     min-height: var(--chip-h);
   }
@@ -195,54 +175,24 @@
     min-height: var(--control-h-xs);
   }
 
-  /* The search field is not the target — its frame is, and the frame holds
-     the 44px floor (above). A 44px field inside that frame's 43px interior
-     spilled out past its hairline border. The selector restates the floor
-     rule's :not() chain only to outrank it; the rule it answers is at the top
-     of this block. */
+  /* Switch tracks rely on their 44px ::after hit area; search inputs sit
+     inside framed 44px wrappers. Both opt out of the input/control min-height
+     floor (the search selectors restate the floor's :not() chain to outrank it). */
+  [data-slot="switch"],
   .backlog-filter-search-wrap .backlog-filter-search:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   .project-discussions-toolbar > .list-filter-search input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: 0;
   }
 
-  /* The copy control's fixed square cannot hold its word, and on touch it is
-     pinned visible over the snippet — so the label painted across the first
-     line of code. The glyph alone carries it; aria-label keeps the name. */
-  .md-fence-copy {
-    justify-content: center;
-    padding: 0;
-  }
-
   .md-fence-copy-label {
     display: none;
   }
-}
 
-/* OS “increase contrast” token overrides live with the tokens, in
-   roles.css — the focus ring's high-contrast variant included. */
-
-/* The switch's pseudo-element supplies a 44px hit target around its compact
-   36×20px drawing. Growing the track itself distorts the thumb geometry. */
-@media (pointer: coarse) {
-  [data-slot="switch"] {
-    min-height: 0;
-  }
-}
-
-/* Same idea for the 16px checkbox and radio: their ::after already reaches
-   44px tall, but only 24px wide, so a thumb landing beside the box missed it
-   in every task table's select column. Widen the pseudo-element on touch —
-   the 16px drawing, and the column it sits in, stay as they are. */
-@media (pointer: coarse) {
   [data-slot="checkbox"]::after,
   [data-slot="radio-group-item"]::after {
     inset-inline: -14px;
   }
 
-  /* In a table the cell has to hold that area too: the select column hugged
-     its 16px box, so the widened hit area ran under the scroller's clipped
-     edge on one side and under the title link on the other. A 44px column
-     with the box centred keeps every pixel of it tappable. */
   td:has(> [data-slot="checkbox"]),
   th:has(> [data-slot="checkbox"]) {
     width: var(--touch-target);

@@ -221,15 +221,15 @@ a.home-brief-status[data-tone="warn"] {
 }
 
 .home-link {
-  color: var(--mineral);
+  color: var(--link);
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .home-link:hover {
-  color: var(--mineral-hover);
-  text-decoration: underline;
+  color: var(--link-hover);
 }
 
 .home-list > li + li {

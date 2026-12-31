@@ -761,8 +761,10 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
               ) : null}
             </div>
             {/* Keep one element mounted across Send and Stop so focus survives.
-                Group chat labels both actions beside the recipient list. */}
-            {!workflowControls && <Button variant="default"
+                Group chat labels both actions beside the recipient list. When a
+                docked prompt or immediate Send now owns the primary action, Stop
+                steps down to outline so the view keeps one primary plate. */}
+            {!workflowControls && <Button variant={running && (Boolean(prompt) || (canQueue && !groupChat)) ? "outline" : "default"}
               type={running ? "button" : "submit"}
               data-mention-send={!running && !groupNames && action ? action.kind : undefined}
               className={running

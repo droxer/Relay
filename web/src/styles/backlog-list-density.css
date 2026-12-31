@@ -64,7 +64,6 @@
    the text is centred inside it instead. */
 @media (pointer: coarse) {
   .task-table .backlog-row-title {
-    min-height: 0;
     padding-block: calc((var(--touch-target) - var(--sp-5)) / 2);
   }
 }

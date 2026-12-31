@@ -137,12 +137,3 @@ button.inline-field[aria-expanded="true"] {
   padding: var(--sp-1);
   border-top: var(--hairline);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  /* Pulse rings live on pseudos now — hide them outright under reduced
-     motion (animation: none alone would leave the ring at full opacity). */
-  .state-mark[data-shape="live"]::after {
-    animation: none;
-    opacity: 0;
-  }
-}
