@@ -4,7 +4,9 @@ import { expect, it, vi } from "vitest";
 import type { WorkflowRun } from "relay-core";
 import { workflowNeedsOwner } from "../src/lib/workflowRuns";
 import { WorkflowSlip } from "../src/components/composer/WorkflowSlip";
-import { WorkflowRunLedger, WorkflowRunSummary } from "../src/components/workflow/WorkflowProgress";
+import { WorkflowProgress, WorkflowRunLedger, WorkflowRunSummary } from "../src/components/workflow/WorkflowProgress";
+
+vi.unmock("@/components/ui/dialog");
 
 // Floating popups do not open under jsdom; render them inline instead.
 vi.mock("@/components/ui/dropdown-menu", () => ({
@@ -400,4 +402,24 @@ it("shows the latest review findings and distinguishes rework from a review-only
   await waitFor(() => expect(decide).toHaveBeenCalledWith("rework", binding, "design"));
   fireEvent.click(screen.getByText("workflow.recheck"));
   await waitFor(() => expect(decide).toHaveBeenCalledWith("retry", binding));
+});
+
+it("confirms cancellation in the progress band and disables it until the decision settles", async () => {
+  const active = run({ status: "ready" });
+  const decision = Promise.withResolvers<void>();
+  const decide = vi.fn(() => decision.promise);
+  render(<WorkflowProgress run={active} agentName={id => id}
+    cancelAction={<WorkflowSlip run={active} decide={decide} />} />);
+  const band = screen.getByRole("region", { name: "workflow.timeline_title" });
+  const cancel = within(band).getByRole("button", { name: "workflow.cancel_run" });
+  fireEvent.click(cancel);
+  await waitFor(() => expect(cancel).toHaveProperty("disabled", true));
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ tone: "danger" }));
+  fireEvent.click(cancel);
+  expect(decide).toHaveBeenCalledExactlyOnceWith("cancel", {
+    workflowRunId: "run-1", workflowStepId: "deploy", workflowAttempt: 1,
+    assignmentId: "deploy-a1", expectedRevision: 4,
+  });
+  decision.reject(new Error("Conflict"));
+  await waitFor(() => expect(cancel).toHaveProperty("disabled", false));
 });

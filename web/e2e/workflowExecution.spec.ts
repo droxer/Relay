@@ -230,7 +230,7 @@ for (const parallel of [false, true]) {
     await expect(draft).toHaveValue("");
     await expect(page.locator(".message-queue")).toContainText("Review the release");
     await expect(page.locator(".message-queue").getByRole("button", { name: /Send queued message/ })).toHaveCount(0);
-    await expect(page.locator(".workflow-controls").getByRole("button", { name: parallel ? "Cancel run" : /^Approve/ })).toBeInViewport();
+    await expect(page.locator(parallel ? ".workflow-progress-actions" : ".workflow-controls").getByRole("button", { name: parallel ? "Cancel run" : /^Approve/ })).toBeInViewport();
     expect(actions).toEqual(["enqueue"]);
   });
 }
@@ -426,6 +426,28 @@ test("a task's workflow run keeps a full-size thread link", async ({ page }) => 
 
 test.describe("on a phone held in the hand", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("summary and cancel have separate touch targets during a run", async ({ page }) => {
+    await fixture(page, "en", { parallel: true });
+    await page.goto("/threads/release-2");
+    const band = page.locator(".workflow-progress");
+    const cancel = band.getByRole("button", { name: "Cancel run" });
+    await expect(cancel).toBeVisible();
+    expect((await band.boundingBox())!.height).toBeLessThanOrEqual(100);
+    const target = (await cancel.boundingBox())!;
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    const open = (await band.locator(".workflow-progress-open").boundingBox())!;
+    expect(open.x + open.width).toBeLessThanOrEqual(target.x);
+    await cancel.tap();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    const summary = (await band.locator(".workflow-run-summary").boundingBox())!;
+    await page.touchscreen.tap(summary.x + summary.width / 2, summary.y + summary.height / 2);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  });
 
   test("the workflow band opens its run as a pulled sheet", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -662,18 +684,29 @@ for (const queued of [false, true]) {
       if (/\/(workflow-decisions|cancellations)$/.test(new URL(req.url()).pathname)) requests.push(req.url());
     });
     await page.goto("/threads/release-2");
-    const controls = page.locator(".workflow-controls");
+    await expect(page.locator(".workflow-controls, .composer-working-line")).toHaveCount(0);
+    const controls = page.locator(".composer-targets");
     await expect(controls.getByRole("combobox", { name: "Tool permissions" })).toBeEnabled();
     if (queued) {
       await expect(page.locator(".queued-run")).toBeVisible();
       await expect(page.locator(".queued-run button")).toHaveCount(0);
     }
-    const cancel = controls.getByRole("button", { name: "Cancel run" });
+    const band = page.locator(".workflow-progress");
+    const actions = band.locator(".workflow-progress-actions");
+    const cancel = actions.getByRole("button", { name: "Cancel run" });
+    await expect(actions.getByRole("button")).toHaveText(["Cancel run", "View run details"]);
+    await expect(cancel).toBeInViewport();
+    const summary = (await band.locator(".workflow-run-summary").boundingBox())!;
+    const buttons = (await actions.boundingBox())!;
+    if (queued) expect(buttons.y).toBeGreaterThanOrEqual(summary.y + summary.height);
+    else expect(buttons.x).toBeGreaterThanOrEqual(summary.x + summary.width);
+    expect(buttons.x + buttons.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     await cancel.click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(cancel).toBeFocused();
     expect(requests).toHaveLength(0);
-    await cancel.click();
+    await cancel.press("Enter");
     const request = page.waitForRequest(req => req.url().endsWith("/workflow-decisions"));
     await page.getByRole("alertdialog").getByRole("button", { name: "Cancel run" }).click();
     const step = queued ? 18 : 0;
@@ -684,3 +717,11 @@ for (const queued of [false, true]) {
     expect(requests).toHaveLength(1);
   });
 }
+
+test("a non-owner can inspect a running workflow but cannot cancel or change permissions", async ({ page }) => {
+  await fixture(page, "en", { parallel: true, userId: "bob" });
+  await page.goto("/threads/release-2");
+  await expect(page.getByRole("button", { name: "View run details" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel run" })).toHaveCount(0);
+  await expect(page.locator(".composer-targets").getByRole("combobox", { name: "Tool permissions" })).toBeDisabled();
+});

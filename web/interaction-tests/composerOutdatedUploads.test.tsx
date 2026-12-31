@@ -172,3 +172,20 @@ it.each([true, false])("queues text throughout an open Workflow with running=%s"
   fireEvent.keyDown(draft, { key: "Enter" });
   await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
 });
+
+it("keeps permissions in the footer as a Workflow prompt appears", () => {
+  const props = {
+    running: true, showWorkingLine: true, discussionProgress: <span>Discussion</span>,
+    permissionMode: "yolo" as const, onPermissionModeChange: vi.fn(),
+  };
+  const { container, rerender } = setup({ ...props, workflowControls: {} });
+  const mode = screen.getByRole("combobox", { name: "composer.permission_mode" });
+  expect(mode.closest(".composer-targets")).toBeTruthy();
+  expect(container.querySelector(".workflow-controls, .composer-working-line")).toBeNull();
+  expect(screen.queryByText("Discussion")).toBeNull();
+  rerender(composer({ ...props, permissionModePending: true, workflowControls: { prompt: <span>Review</span> } }));
+  expect(container.querySelector(".workflow-controls")?.textContent).toBe("Review");
+  expect(mode.closest(".composer-targets")).toBeTruthy();
+  expect(mode.getAttribute("aria-busy")).toBe("true");
+  expect(mode).toHaveProperty("disabled", true);
+});

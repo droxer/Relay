@@ -998,6 +998,7 @@ export function ThreadsView({
             <Suspense fallback={null}>
               <WorkflowProgress
                 key={workflowRun.workflowRunId}
+                cancelAction={workflowRun.status === "ready" ? workflowAction : null}
                 run={workflowRun}
                 agentName={(agentId) => logicalAgentNames[agentId] ?? t("project.member_unavailable")}
                 agentImage={(agentId) => logicalAgentImages[agentId]}
@@ -1223,7 +1224,6 @@ export function ThreadsView({
             <Composer
               key={currentUser.userId ?? currentUser.username}
               workflowControls={workflowActive ? {
-                cancel: workflowRun.status === "ready" ? workflowAction : null,
                 prompt: permissionPrompt ?? (workflowOwnerWait ? workflowAction : null),
               } : undefined}
               draftKey={threadDraftKey(currentUser, activeSession?.id)}

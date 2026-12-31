@@ -23,6 +23,14 @@
     flex: none;
   }
 
+  .chat-banners > .workflow-progress:has(.workflow-progress-cancel) {
+    flex-wrap: wrap;
+  }
+
+  .chat-banners > .workflow-progress:has(.workflow-progress-cancel) > .workflow-run-summary {
+    flex-basis: 100%;
+  }
+
   .chat-banners > .workflow-progress .workflow-run-step {
     flex-wrap: nowrap;
   }
@@ -56,6 +64,13 @@
   flex: 1 1 17rem;
 }
 
+.workflow-progress-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-inline-start: auto;
+}
+
 /* The segmented meter and the row chevron belong to the phone band, where
    the band itself is the control (mobile-native.css). */
 .workflow-progress-meter,
@@ -87,6 +102,30 @@
 
 .workflow-run-step {
   align-items: center;
+}
+
+@media (max-width: 820px) and (pointer: coarse) {
+  .workflow-progress:has(.workflow-progress-cancel) .workflow-run-overview {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+  }
+
+  .workflow-progress:has(.workflow-progress-cancel) .workflow-run-metrics {
+    grid-column: 1 / -1;
+  }
+
+  .workflow-progress:has(.workflow-progress-cancel) :is(.workflow-run-metrics, .workflow-run-step) {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .workflow-progress:has(.workflow-progress-cancel) :is(.workflow-run-name, .workflow-run-count, .workflow-run-step > span) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .workflow-run-eyebrow {

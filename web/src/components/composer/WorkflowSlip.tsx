@@ -149,7 +149,8 @@ export function WorkflowSlip({
 
   if (liveRun.status === "ready") {
     return (
-      <Button type="button" variant="outline" size="dense" disabled={pending !== null} onClick={() => void cancelRun()}>
+      <Button type="button" className="workflow-progress-cancel" variant="ghost" size="sm" danger
+        disabled={pending !== null} onClick={() => void cancelRun()}>
         {t("workflow.cancel_run")}
       </Button>
     );
