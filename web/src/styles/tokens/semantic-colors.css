@@ -143,9 +143,9 @@
      6% rest / 10% active / 13% hover on dark (5% / 8% / 11% on light).
      Mixing toward --ink-1 keeps the resting control and hover step
      perceptible on every plane while reading as a flat, low-chrome control. */
-  --control-fill: color-mix(in srgb, var(--ink-1) 8%, transparent);
-  --control-fill-active: color-mix(in srgb, var(--ink-1) 11%, transparent);
-  --control-fill-hover: color-mix(in srgb, var(--ink-1) 14%, transparent);
+  --control-fill: color-mix(in srgb, var(--ink-1) 6%, transparent);
+  --control-fill-active: color-mix(in srgb, var(--ink-1) 9%, transparent);
+  --control-fill-hover: color-mix(in srgb, var(--ink-1) 12%, transparent);
 
   /* Text fields sitting on a --surface-3 overlay (drawer, dialog, modal):
      flush with the overlay plane in both registers (--surface-3 on dark,
