@@ -213,3 +213,49 @@ test("the Project stays locked during the first send and an unconfirmed retry", 
   expect(runs).toHaveLength(4);
   for (const input of runs) expect(input).toMatchObject({ projectId: "launch", idempotencyKey: runs[0].idempotencyKey });
 });
+
+for (const width of [390, 1280]) {
+  test(`project task references survive sending and reopening at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    const runs = await serve(page);
+    const task = { id: "target", number: 42, projectId: launch.id, title: "Verify login", status: "running",
+      description: "Keep the phone number", linkedSessionIds: [], createdAt: stamp, updatedAt: stamp };
+    await page.route("**/tasks?*projectId=launch*scope=issues*", route => route.fulfill({ json: { tasks: [
+      { ...task, id: "long", number: 420, title: "A very long task name ".repeat(6) },
+      task, { ...task, id: "other", projectId: "disabled", title: "Wrong project" },
+      { ...task, id: "routine", number: 12, isRoutine: true },
+    ] } }));
+    await page.goto("/projects/launch/new");
+    const { composer, send } = chat(page);
+    const field = composer.locator("textarea");
+    await field.fill("Discuss ");
+    await composer.getByRole("button", { name: "Reference a project task" }).click();
+    const rows = composer.locator(".mention-option");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.last()).toContainText("Verify login");
+    await expect(rows.first()).toBeInViewport({ ratio: 1 });
+    await composer.locator(".mention-popup").evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+    await page.screenshot({ path: testInfo.outputPath("references.png") });
+    await field.pressSequentially("42");
+    await expect(rows.first()).toContainText("Verify login");
+    await field.press("Enter");
+    await expect(field).toHaveValue("Discuss #42 Verify login ");
+    await expect(composer.locator(".composer-task-token")).toHaveText("#42 Verify login");
+    await field.pressSequentially("and #long");
+    await expect(rows).toHaveCount(1);
+    await rows.first().click();
+    await expect(field).toHaveValue(/and #420 A very long/);
+    await send.click();
+    await expect(page).toHaveURL(/threads\/created-chat$/);
+    expect(runs[0].taskGoal).toContain("#42 Verify login");
+    expect(runs[0]).not.toHaveProperty("taskId");
+    await page.reload();
+    const refs = page.locator(".transcript .msg-task-reference");
+    await expect(refs).toHaveCount(2);
+    await refs.first().click();
+    await expect(page.getByRole("dialog")).toContainText(task.description);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/threads\/created-chat$/);
+  });
+}

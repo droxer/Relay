@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { mentionSegments, type ParsedMention } from "../../lib/mentions";
+import type { ParsedMention } from "../../lib/mentions";
 
 /**
  * The `@Name` pills the composer draws behind its textarea.
@@ -13,24 +13,24 @@ import { mentionSegments, type ParsedMention } from "../../lib/mentions";
 export const MentionHighlight = forwardRef<HTMLDivElement, {
   text: string;
   mentions: readonly ParsedMention[];
-}>(function MentionHighlight({ text, mentions }, ref) {
+  tasks: readonly { start: number; end: number }[];
+}>(function MentionHighlight({ text, mentions, tasks }, ref) {
+  const tokens = [...mentions, ...tasks].sort((a, b) => a.start - b.start);
+  let cursor = 0;
+  const runs = [];
+  for (const token of tokens) {
+    if (token.start < cursor) continue;
+    runs.push(text.slice(cursor, token.start));
+    runs.push(<span key={token.start}
+      className={"eligible" in token ? "composer-mention-token" : "composer-task-token"}
+      data-eligible={"eligible" in token && token.eligible || undefined}>
+      {text.slice(token.start, token.end)}
+    </span>);
+    cursor = token.end;
+  }
   return (
     <div ref={ref} className="composer-highlight" aria-hidden="true">
-      {mentionSegments(text, mentions).map((segment, index) => (
-        segment.mention ? (
-          <span
-            key={index}
-            className="composer-mention-token"
-            data-eligible={segment.eligible || undefined}
-          >
-            {segment.text}
-          </span>
-        ) : (
-          // A trailing newline needs a glyph after it or the mirror ends one
-          // line short of the textarea and the pills drift upward.
-          <span key={index}>{segment.text}</span>
-        )
-      ))}
+      {runs}{text.slice(cursor)}
       {text.endsWith("\n") ? "​" : null}
     </div>
   );

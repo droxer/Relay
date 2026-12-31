@@ -4,11 +4,13 @@ import {
   applyMention,
   type MentionCandidate,
 } from "../lib/mentions";
+import { taskMatches, taskQuery, type TaskIndex } from "../lib/projectTaskReferences";
 import { useKeyChange } from "./useKeyChange";
 
 type MentionAutocomplete = {
   /** Rows to render; empty means the popup is closed. */
   matches: MentionCandidate[];
+  taskOpen: boolean;
   /** Track the caret so the open `@…` fragment can be found. */
   onCaretChange: (caret: number) => void;
   /** Hide the list while the draft is not focused, without retiring the
@@ -34,8 +36,9 @@ type MentionAutocomplete = {
  * shows and splices an accepted name back through `setText`. Keeping the text
  * in one place is what lets the plain textarea survive untouched.
  */
-export function useMentionAutocomplete({ text, candidates, setText, textareaRef }: {
+export function useMentionAutocomplete({ text, candidates, tasks, setText, textareaRef }: {
   text: string;
+  tasks?: TaskIndex;
   candidates: readonly MentionCandidate[];
   setText: (text: string) => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -54,7 +57,8 @@ export function useMentionAutocomplete({ text, candidates, setText, textareaRef 
   // would never come back.
   const [blurred, setBlurred] = useState(false);
 
-  const open = useMemo(() => activeMentionQuery(text, caret), [text, caret]);
+  const open = useMemo(() => (tasks && taskQuery(text, caret)) ?? activeMentionQuery(text, caret), [text, caret, tasks]);
+  const isTask = Boolean(open && "task" in open);
   // Typing further into a dismissed fragment keeps it dismissed — Escape means
   // "I know this name". Deleting back out of it, or opening a different one,
   // does not.
@@ -63,11 +67,12 @@ export function useMentionAutocomplete({ text, candidates, setText, textareaRef 
   );
   const matches = useMemo(() => {
     if (!open || blurred || suppressed || acceptedText === text) return [];
+    if (isTask && tasks) return taskMatches(tasks, open.query);
     const needle = open.query.trim().toLowerCase();
     return candidates.filter(
       (candidate) => !needle || candidate.displayName.toLowerCase().includes(needle),
     );
-  }, [acceptedText, blurred, candidates, open, suppressed, text]);
+  }, [acceptedText, blurred, candidates, open, suppressed, text, tasks, isTask]);
 
   // A dismissal outlives only its own fragment. Once the caret is no longer in
   // one, the next `@` starts clean wherever it is typed.
@@ -85,7 +90,10 @@ export function useMentionAutocomplete({ text, candidates, setText, textareaRef 
   const pick = useCallback(
     (candidate: MentionCandidate) => {
       if (!open || !candidate.eligible) return;
-      const applied = applyMention(text, open.start, caret, candidate.displayName);
+      const applied = candidate.task ? {
+        text: text.slice(0, open.start) + candidate.displayName + " " + text.slice(caret),
+        caret: open.start + candidate.displayName.length + 1,
+      } : applyMention(text, open.start, caret, candidate.displayName);
       setText(applied.text);
       setDismissed(null);
       // A completed name still reads as an open `@…` fragment, so the popup
@@ -106,9 +114,10 @@ export function useMentionAutocomplete({ text, candidates, setText, textareaRef 
     [caret, open, setText, text, textareaRef],
   );
 
+  const taskOpen = isTask && !blurred && !suppressed && acceptedText !== text;
   const handleKey = useCallback(
     (key: string) => {
-      if (matches.length === 0) return false;
+      if (matches.length === 0 && !taskOpen) return false;
       /* Tab accepts, because the Combobox binds Enter but not Tab, and a
          half-typed `@Ad` completing on Tab is the habit this composer was
          built around. It accepts the FIRST match rather than a tracked
@@ -130,11 +139,11 @@ export function useMentionAutocomplete({ text, candidates, setText, textareaRef 
       }
       return false;
     },
-    [close, matches, pick],
+    [close, matches, pick, taskOpen],
   );
 
   return {
-    matches,
+    matches, taskOpen,
     onCaretChange: setCaret,
     blur,
     focus,

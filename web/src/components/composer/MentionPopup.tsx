@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { MentionCandidate } from "../../lib/mentions";
+import { taskRef } from "../../lib/taskRef";
+import { TaskStatusIcon } from "../TaskStatusIcon";
 import { AgentRoleMeta } from "../RoleLevelBadge";
 import { IdentityMark } from "../IdentityMark";
 import { ProfileImage } from "../ProfileImage";
@@ -33,19 +35,22 @@ const MENTION_LIST_ID = "composer-mention-list";
  * an absence to puzzle over.
  */
 export function MentionPopup({
+  taskState,
   matches,
   onPick,
   children,
 }: {
+  taskState?: "loading" | "error" | "ready";
   matches: readonly MentionCandidate[];
   onPick: (candidate: MentionCandidate) => void;
   /** The composer textarea, rendered through `Combobox.Input`. */
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
+  const visible = matches.length > 0 || Boolean(taskState);
   return (
     <Command<MentionCandidate | null>
-      open={matches.length > 0}
+      open={visible}
       items={matches as MentionCandidate[]}
       value={null}
       onValueChange={(candidate) => {
@@ -54,12 +59,20 @@ export function MentionPopup({
       itemToStringLabel={(candidate) => candidate?.displayName ?? ""}
     >
       {children}
-      {matches.length > 0 ? (
+      {visible ? (
         <CommandList
           id={MENTION_LIST_ID}
           className="mention-popup"
-          aria-label={t("composer.mention_list")}
+          data-tasks={taskState || undefined}
+          aria-label={t(taskState ? "composer.reference_task" : "composer.mention_list")}
         >
+          {taskState && <div className="meta-text flex items-center justify-between gap-2 px-2 py-1">
+            {t("composer.reference_task")}
+            <span>{t("composer.reference_hint")}</span>
+          </div>}
+          {taskState && !matches.length && <div className="meta-text flex items-center justify-between gap-2 px-2 py-1" role="status">
+            {t(`composer.reference_${taskState}`)}
+          </div>}
           {matches.map((candidate) => (
               <CommandItem
                 key={`${candidate.id}:${candidate.displayName}`}
@@ -67,21 +80,28 @@ export function MentionPopup({
                 disabled={!candidate.eligible}
                 className="mention-option"
               >
-                <ProfileImage
-                  src={candidate.profileImageUrl}
-                  alt=""
-                  fallback={<IdentityMark kind="agent" />}
-                  className="mention-option-mark"
-                />
-                <span className="agent-identity-copy">
-                  <span className="roster-trigger-name" translate="no">{candidate.displayName}</span>
-                  <AgentRoleMeta identity={candidate} />
-                </span>
-                {candidate.reason ? (
-                  <span className="mention-option-reason">
-                    {t(`composer.mention_reason.${candidate.reason}`)}
+                {candidate.task ? <>
+                  <TaskStatusIcon status={candidate.task.status} />
+                  <code translate="no">{taskRef(candidate.task)}</code>
+                  <span className="truncate">{candidate.task.title}</span>
+                  <small className="meta-text ms-auto whitespace-nowrap">{t(`backlog.statuses.${candidate.task.status}`)}</small>
+                </> : <>
+                  <ProfileImage
+                    src={candidate.profileImageUrl}
+                    alt=""
+                    fallback={<IdentityMark kind="agent" />}
+                    className="mention-option-mark"
+                  />
+                  <span className="agent-identity-copy">
+                    <span className="roster-trigger-name" translate="no">{candidate.displayName}</span>
+                    <AgentRoleMeta identity={candidate} />
                   </span>
-                ) : null}
+                  {candidate.reason ? (
+                    <span className="mention-option-reason">
+                      {t(`composer.mention_reason.${candidate.reason}`)}
+                    </span>
+                  ) : null}
+                </>}
               </CommandItem>
             ))}
         </CommandList>

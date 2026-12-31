@@ -1,9 +1,10 @@
-import type { UserAgent } from "../types.js";
+import type { RelayTaskListItem, UserAgent } from "../types.js";
 import { isUserAgentRoutable } from "./agentDisplayNames.ts";
 import type { AgentRoleIdentity } from "./agentRoleLabel.ts";
 
 /** An agent that may be addressed from this thread's composer. */
 export type MentionCandidate = AgentRoleIdentity & {
+  task?: RelayTaskListItem;
   id: string;
   displayName: string;
   profileImageUrl?: string | null;
