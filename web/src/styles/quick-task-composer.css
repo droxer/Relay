@@ -386,7 +386,7 @@
   color: var(--ink-2);
 }
 .quick-task-summary strong { flex: none; color: var(--signature); }
-.quick-task-summary-arrow { margin-left: auto; font: var(--type-title); }
+.quick-task-summary-arrow { margin-left: auto; font: var(--type-title); letter-spacing: var(--type-title-track); }
 .quick-task-picker .inline-field--assignee {
   max-width: 100%;
   min-height: var(--touch-target);
@@ -416,7 +416,7 @@
 }
 .quick-task-sheet .quick-task-plan-actions { padding-top: var(--sp-3); }
 .quick-task-sheet .quick-task-plan-actions button { min-height: var(--touch-target); }
-@media (min-width: 821px) {
+@media (width > 820px) {
   .dialog-modal.quick-task-sheet { width: min(510px, 100%); }
 }
 
@@ -426,6 +426,6 @@
   .quick-task-footer .quick-task-actions { margin-left: auto; }
   .quick-task-footer .quick-task-tool-btn { width: var(--touch-target); }
 }
-@media (max-width: 370px) {
+@media (max-width: 480px) {
   .quick-task-footer { flex-wrap: wrap; }
 }
