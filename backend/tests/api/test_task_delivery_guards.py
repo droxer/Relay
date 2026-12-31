@@ -235,3 +235,36 @@ def test_required_artifacts_are_bound_to_latest_successful_attempt():
     thread["agentRuns"][1].update(status="completed", exitCode=0)
     thread["artifacts"].pop()
     assert not build_review_brief(task, thread)["canAccept"]
+
+
+@pytest.mark.integration
+def test_explicit_changes_bind_only_the_reviewed_delivery_to_the_next_round(task_daemon):
+    h = task_daemon
+    agent = h.agent["id"]
+    task = h.post("/tasks", {
+        "title": "Export", "projectId": h.project["id"], "assignedAgentId": agent,
+        "requiredArtifactPaths": ["output/results.csv"],
+    }, 201)
+    path = "/tasks/" + task["id"]
+    sid = h.post(path + "/runs", {}, 202)["session"]["id"]
+    h.settled(sid, 1)
+    review = "/api/v1" + path + "/review"
+    original = h.client.get(review).json()
+    endpoint = f"/api/v1/threads/{sid}/messages"
+    message = {"text": "Fix the export", "addressAgentIds": [agent], "intent": "accomplish",
+               "reviewRevision": original["revision"], "userMessageId": "evt_" + str(uuid4())}
+    assert h.client.post(endpoint, json=dict(message, reviewRevision="b" * 64)).status_code == 409
+    assert h.client.post(endpoint, json=dict(message, intent="discuss")).status_code == 400
+    assert original["reworkAgentId"] == agent
+    assert h.client.post(endpoint, json=message).status_code == 202
+    session = h.settled(sid, 2)
+    assert session["collaborationRounds"][-1]["workScope"] == {"kind": "task", "taskId": task["id"]}
+    fresh = h.client.get(review).json()
+    assert fresh["roundId"] != original["roundId"]
+    assert fresh["reports"][0]["runId"] == session["agentRuns"][-1]["id"]
+    assert h.client.post(endpoint, json=message).status_code == 202
+    assert h.client.post(endpoint, json=dict(message, userMessageId="evt_" + str(uuid4()))).status_code == 409
+    h.follow_up(sid, "Explain the format")
+    session = h.settled(sid, 3)
+    assert session["collaborationRounds"][-1]["workScope"] == {"kind": "thread"}
+    assert h.client.get(review).json()["roundId"] == fresh["roundId"]
