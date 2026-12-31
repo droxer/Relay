@@ -10,7 +10,7 @@ export function isOlderTaskRevision(incoming: TaskRevision, current: TaskRevisio
 }
 
 /** Convert a full mutation response to the compact shape owned by the list cache. */
-export function taskSummaryFromTask(task: RelayTask): RelayTaskSummary {
+export function taskSummaryFromTask(task: RelayTask): RelayTaskSummary & Pick<RelayTask, "reviewedWorkflowVersion"> {
   const { events, activity, ...fields } = task;
   return {
     ...fields,
@@ -19,6 +19,8 @@ export function taskSummaryFromTask(task: RelayTask): RelayTaskSummary {
     assignedAgentId: task.assignedAgentId,
     assignedTeamId: task.assignedTeamId,
     assignedWorkflowId: task.assignedWorkflowId,
+    // A new assignment must also clear the previous version in a merged record.
+    reviewedWorkflowVersion: task.reviewedWorkflowVersion,
     eventCount: events.length,
     activityCount: activity.length,
     ...(activity.length > 0 ? { lastActivity: activity.at(-1) } : {}),

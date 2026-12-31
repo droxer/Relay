@@ -17,7 +17,7 @@ import { canRunAutomationNow } from "../../lib/routine.ts";
 export type RecordAction = "run" | "retry" | "resume" | "cancel" | "done" | "delete" | "triage";
 
 export function recordActions(
-  task: Pick<RelayTaskListItem, "status" | "isRoutine" | "routineState" | "routinePauseReason" | "assignedAgentId" | "assignedTeamId" | "projectId" | "sourceRoutineId" | "dispatchOutcome" | "attention" | "verificationCheck">,
+  task: Pick<RelayTaskListItem, "status" | "isRoutine" | "routineState" | "routinePauseReason" | "assignedAgentId" | "assignedTeamId" | "projectId" | "sourceRoutineId" | "dispatchOutcome" | "attention" | "verificationCheck" | "requiredArtifactPaths">,
   /** Set when the task belongs to a project that is closed for work. */
   options?: { readOnly?: boolean; canCancel?: boolean; automationRunning?: boolean },
 ): readonly RecordAction[] {
@@ -26,7 +26,8 @@ export function recordActions(
   if (options?.readOnly) return [];
   const assigned = Boolean(task.assignedAgentId || task.assignedTeamId || task.projectId);
   const canCancel = options?.canCancel ?? task.status === "running";
-  if (canCancel) return task.isRoutine || task.verificationCheck ? ["cancel"] : ["cancel", "done"];
+  const reviewRequired = task.verificationCheck || task.requiredArtifactPaths?.length;
+  if (canCancel) return task.isRoutine || reviewRequired ? ["cancel"] : ["cancel", "done"];
   // Run now works on a paused automation too; only a rate-limit pause refuses it.
   if (task.isRoutine) return canRunAutomationNow(task, options?.automationRunning) ? ["run"] : [];
   if (task.status === "done") return [];
@@ -40,7 +41,7 @@ export function recordActions(
       || (task.dispatchOutcome?.state === "queued" && task.dispatchOutcome.code === "task_wip_limit");
     if (task.status === "blocked" || (task.status === "assigned" && !automatic)) actions.push("retry");
   }
-  if (!task.verificationCheck || task.status === "review") actions.push("done");
+  if (!reviewRequired || task.status === "review") actions.push("done");
   return actions;
 }
 

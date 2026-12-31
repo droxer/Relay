@@ -107,6 +107,13 @@ export const taskGuard: ResponseGuard<RelayTask> = (value) => {
 
 export const taskReviewGuard: ResponseGuard<TaskReview> = (value) => {
   const body = expectRecord(value, ROOT);
+  if (body.requiredArtifactPaths !== undefined || body.missingArtifactPaths !== undefined) {
+    for (const key of ["requiredArtifactPaths", "missingArtifactPaths"]) {
+      if (!expectArray(body, key, ROOT).every(path => typeof path === "string")) {
+        throw new ResponseShapeIssue(key, "an array of paths", describeValue(body[key]));
+      }
+    }
+  }
   expectStrings(body, ["taskId", "revision", "goal", "description", "status"], ROOT);
   if (typeof body.canAccept !== "boolean" || !/^[a-f0-9]{64}$/.test(body.revision as string)) {
     throw new ResponseShapeIssue(ROOT, "a revision-bound task review", describeValue(value));
@@ -132,4 +139,27 @@ export const connectionProvidersGuard: ResponseGuard<{ providers: ConnectionProv
   const body = expectRecord(value, ROOT);
   expectArray(body, "providers", ROOT);
   return body as unknown as { providers: ConnectionProvider[] };
+};
+
+export const taskWorkflowReviewGuard: ResponseGuard<import("../types.ts").TaskWorkflowReview> = value => {
+  const body = expectRecord(value, ROOT);
+  expectStrings(body, ["taskId"], ROOT);
+  if (typeof body.canConfirm !== "boolean") throw new ResponseShapeIssue("canConfirm", "a boolean", describeValue(body.canConfirm));
+  for (const key of ["reviewed", "current"]) {
+    const definition = expectRecord(body[key], key);
+    expectStrings(definition, ["id", "name"], key);
+    if (!Number.isSafeInteger(definition.version) || Number(definition.version) < 1) {
+      throw new ResponseShapeIssue(key, "a versioned Workflow", describeValue(definition.version));
+    }
+    const steps = expectArray(definition, "workflowSteps", key);
+    if (!steps.length) throw new ResponseShapeIssue(key, "a Workflow with steps", "empty");
+    checkEach(steps, key, (item, path) => {
+      const step = expectRecord(item, path);
+      expectStrings(step, ["id", "name", "agentId", "instructions"], path);
+      if (typeof step.requiresApproval !== "boolean") {
+        throw new ResponseShapeIssue(path, "a step with an approval policy", describeValue(step.requiresApproval));
+      }
+    });
+  }
+  return body as unknown as import("../types.ts").TaskWorkflowReview;
 };

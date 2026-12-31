@@ -44,6 +44,7 @@ export type TaskBoardFormBase = {
 
 export type BacklogTaskFormState = TaskBoardFormBase & {
   variant: "backlog";
+  requiredFiles?: string;
   status: TaskStatus;
   dueDate: string;
   attachments?: TaskAttachment[];
@@ -152,7 +153,7 @@ export function taskBoardFormsEqual(a: TaskBoardFormState, b: TaskBoardFormState
     return false;
   }
   if (a.variant === "backlog" && b.variant === "backlog") {
-    return a.status === b.status && a.dueDate === b.dueDate && attachmentsEqual(a.attachments, b.attachments);
+    return (a.requiredFiles ?? "") === (b.requiredFiles ?? "") && a.status === b.status && a.dueDate === b.dueDate && attachmentsEqual(a.attachments, b.attachments);
   }
   if (a.variant === "routine" && b.variant === "routine") {
     return JSON.stringify(a.routineReporting) === JSON.stringify(b.routineReporting) && triggersEqual(a.routineTriggers, b.routineTriggers) && a.routineState === b.routineState;

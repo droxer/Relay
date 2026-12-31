@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RecordArtifacts } from "./RecordArtifacts";
 import { RecordHistory } from "./RecordHistory";
 import { RecordResultLine } from "./RecordResultLine";
+import { WorkflowReviewPanel } from "./WorkflowReviewPanel";
 import { TaskReviewPanel } from "./TaskReviewPanel";
 import { TaskWorkflowTimeline } from "./TaskWorkflowTimeline";
 import { issueNeedsProject } from "../../lib/issueQueues";
@@ -125,11 +126,14 @@ export function TaskRecordPage({
   const revision = `${task.status}:${task.updatedAt}`;
   const variant = recordVariant(task);
   const tabs = recordTabs(variant);
-  const fallbackTab = defaultRecordTab(variant);
+  const workflowHold = Boolean(!task.isRoutine && task.assignedWorkflowId && task.reviewedWorkflowVersion
+    && task.status === "blocked" && task.dispatchOutcome?.code === "task_workflow_review_required");
+  const deliveryReview = Boolean(task.requiredArtifactPaths?.length && (task.status === "review" || task.status === "done"));
+  const fallbackTab = workflowHold || deliveryReview ? "activity" : defaultRecordTab(variant);
   const [tab, setTab] = useUrlSearchState<RecordTab>(
     tabSearchKey,
     fallbackTab,
-    (value) => parseRecordTab(value, variant),
+    (value) => value ? parseRecordTab(value, variant) : fallbackTab,
     (value) => (value === fallbackTab ? null : value),
     "push",
   );
@@ -249,6 +253,8 @@ export function TaskRecordPage({
       canCancel={Boolean(executionThreadId)}
       automationRunning={runningRoutineIds.has(task.id)}
       onRun={onRun}
+      onReviewWorkflow={workflowHold ? () => setTab("activity") : undefined}
+      reviewingWorkflow={workflowHold && tab === "activity"}
       onCancel={onCancel}
       onDone={onDone}
       onEdit={onEdit}
@@ -322,10 +328,16 @@ export function TaskRecordPage({
           </TabsContent>
         ) : (
           <TabsContent value="activity">
-            {/* Review evidence lives on Activity (the default landing tab) so
+            {!task.isRoutine && task.reviewedWorkflowVersion && task.assignedWorkflowId &&
+              (workflowHold || ["backlog", "assigned", "queued"].includes(task.status)) && <WorkflowReviewPanel
+                key={`${task.id}:${task.assignedWorkflowId}:${task.reviewedWorkflowVersion}:${task.status}:${workflowHold}`}
+                taskId={task.id} workflowId={task.assignedWorkflowId} blocked={workflowHold}
+                readOnly={readOnly} busy={busyAction !== null} onRun={onRun}
+                agentName={id => historyNames.agentName?.(id) ?? id} />}
+            {/* Review evidence lives on Activity so
                 switching to Definition or Files isn't buried beneath it. */}
-            {!task.isRoutine && (task.status === "review" || (task.verificationCheck && (task.status === "waiting_for_human" || task.status === "done"))) ? <TaskReviewPanel
-              key={task.id}
+            {!task.isRoutine && (deliveryReview || task.status === "review" || (task.verificationCheck && (task.status === "waiting_for_human" || task.status === "done"))) ? <TaskReviewPanel
+              key={`${task.id}:${task.status}`}
               taskId={task.id}
               readOnly={readOnly || task.status !== "review"}
               onOpenThread={onOpenThread}
@@ -333,7 +345,7 @@ export function TaskRecordPage({
             /> : null}
             {/* Why a run is stuck, and what to do about it, before the trace
                 of how it got there. */}
-            {task.status !== "review" && task.attention?.code !== "workflow_blocked" ? <TaskRecoveryPanel task={task} onOpenThread={onOpenThread} /> : null}
+            {!workflowHold && task.status !== "review" && task.attention?.code !== "workflow_blocked" ? <TaskRecoveryPanel task={task} onOpenThread={onOpenThread} /> : null}
             <RecordResultLine taskId={task.id} revision={revision} hideReason={Boolean(taskRecoveryReason(task))} onOpenThread={onOpenThread} />
             <TaskWorkflowTimeline taskId={task.id} currentUserId={currentUser.userId} sessionIds={task.linkedSessionIds ?? []} agentName={id => historyNames.agentName?.(id) ?? id} agentImage={id => logicalAgents.find(agent => agent.id === id)?.profileImageUrl} onOpenThread={onOpenThread} />
             <RecordHistory taskId={task.id} revision={revision} live={task.status === "running"} names={historyNames} currentUserId={currentUser.userId} onOpenThread={onOpenThread} linkedSessionIds={task.linkedSessionIds} />

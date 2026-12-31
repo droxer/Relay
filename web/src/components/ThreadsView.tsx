@@ -651,7 +651,7 @@ export function ThreadsView({
   )?.workScope;
   // The thread decision closes the active round's Task. A wait can also name
   // this thread from a different Task, whose reply is routed by questionId.
-  const waitingRequiresVerification = tasks.some((task) => task.id === waiting?.task?.id && task.verificationCheck);
+  const waitingRequiresVerification = tasks.some((task) => task.id === waiting?.task?.id && (task.verificationCheck || task.requiredArtifactPaths?.length));
   const canMarkWaitingTaskDone = !waitingRequiresVerification && (!followUpWait
     || (activeWorkScope?.kind === "task" && activeWorkScope.taskId === waiting?.task?.id));
   // What the person writes mid-run waits for the next round; a started

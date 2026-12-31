@@ -3,6 +3,8 @@
 import "../../styles/features/form-options.css";
 import "../../styles/features/task-drawer.css";
 
+import { RequiredFilesField } from "./RequiredFilesField";
+import { parseRequiredFiles } from "../../lib/taskDelivery";
 import { TriggerKindField, EventTriggerFields } from "./AutomationTriggerFields";
 import { AutomationPauseBanner } from "./AutomationPauseBanner";
 import { ScheduleFields } from "./ScheduleFields";
@@ -283,7 +285,8 @@ export function TaskDrawer({
     setMoreOpen(Boolean(form.id));
   });
   const automation = form.variant === "routine";
-  const acceptancePolicy = form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY;
+  const delivery = parseRequiredFiles(form.variant === "backlog" ? form.requiredFiles : undefined);
+  const acceptancePolicy = delivery.paths.length ? "human" : form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY;
   const permissionLabel = t(form.permissionMode === "yolo" ? "backlog.permission_yolo" : "backlog.permission_ask");
   const settingsSummary = creatingTask ? permissionLabel : [
     t(`backlog.acceptance_${acceptancePolicy}`),
@@ -336,7 +339,7 @@ export function TaskDrawer({
       return;
     }
     if (access.warning || !validConnectionGrants(form.connectionGrants)) return;
-    if (attachmentsUploading) return;
+    if (attachmentsUploading || delivery.error) return;
     if (workflowIssue || (form.assignedAgentId && !selectedAgent)) return;
     onSubmit(event);
   }
@@ -541,13 +544,13 @@ export function TaskDrawer({
       width={creatingTask ? "form" : "task"}
       onClosed={onClosed}
       layer={layer}
-      footerNotice={saveError ? <Alert variant="boxed">{saveError}</Alert> : undefined}
+      footerNotice={saveError || (delivery.error && !moreOpen) ? <Alert variant="boxed">{saveError || t(delivery.error!, { line: delivery.line })}</Alert> : undefined}
       footer={
         <>
           <Button type="button" variant="ghost" size="cta" onClick={onClose} disabled={busy}>
             {t("dialog.cancel")}
           </Button>
-          <Button type="submit" form={formId} variant="default" size="cta" loading={saving} disabled={deleting || attachmentsUploading || Boolean(workflowIssue)}>
+          <Button type="submit" form={formId} variant="default" size="cta" loading={saving} disabled={deleting || attachmentsUploading || Boolean(workflowIssue || delivery.error)}>
             {saving ? t("admin.saving") : submitLabel}
           </Button>
           {creatingTask ? null : (
@@ -677,10 +680,10 @@ export function TaskDrawer({
                 name={`${fieldPrefix}-acceptance`}
                 aria-labelledby={acceptanceLabelId}
                 value={acceptancePolicy}
-                disabled={Boolean(form.startedAt)}
+                disabled={Boolean(form.startedAt || (form.id && delivery.paths.length))}
                 onValueChange={(acceptancePolicy) => onChange({ ...form, acceptancePolicy })}
                 options={[
-                  { value: "automatic", label: t("backlog.acceptance_automatic") },
+                  { value: "automatic", label: t("backlog.acceptance_automatic"), disabled: Boolean(delivery.paths.length) },
                   { value: "human", label: t("backlog.acceptance_human") },
                 ]}
               />
@@ -695,6 +698,9 @@ export function TaskDrawer({
               />
             </Field>
           </div>
+          {form.variant === "backlog" && <RequiredFilesField value={form.requiredFiles}
+            disabled={busy} saved={Boolean(form.id)}
+            onChange={requiredFiles => onChange({ ...form, requiredFiles })} />}
           <Field
             label={t("backlog.permission_mode")}
             labelId={permissionLabelId}

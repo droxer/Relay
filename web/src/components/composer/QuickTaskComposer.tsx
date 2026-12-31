@@ -29,6 +29,8 @@ import { Field } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { useDialogs } from "@/components/ui/DialogProvider";
+import { RequiredFilesField } from "../task-board/RequiredFilesField";
+import { parseRequiredFiles } from "../../lib/taskDelivery";
 import { RelayApiError } from "../../api-client/client";
 import { validConnectionGrants } from "../../api-client/connections";
 import { createAndStartTask, uploadTaskAttachment } from "../../api-client/tasks";
@@ -137,6 +139,7 @@ const TaskTagsField = lazy(() => import("../task-board/TaskTagsField").then((m) 
 function createSaveErrorKey(error: unknown): string {
   if (error instanceof RelayApiError) {
     const code = error.code ?? error.message;
+    if (code === "task_artifact_paths_invalid") return "task_delivery.scope";
     if (code === "connection_grants_changed") return "connections.changed";
     if (code === "connection_trigger_grant_required") return "connections.trigger_required";
     if (code === "connection_client_update_required") return "composer.connections_client_outdated";
@@ -462,7 +465,8 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     ]);
     const queueOnStart = taskComputerState(runtimeNodes, effectiveProject?.computerId ?? derivedComputerId) === "paused";
     const hasCompleteScope = Boolean(effectiveProject || derivedComputerId);
-    const canSubmit = !busy
+    const delivery = parseRequiredFiles(draft.requiredFiles);
+    const canSubmit = !busy && !delivery.error
       && !contextPending
       && !attachmentsUploading
       && !workflowValidationBlocked
@@ -598,7 +602,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     };
 
     const submitTask = async (mode: "create" | "start") => {
-      if (busy || contextPending || workflowValidationBlocked) return;
+      if (busy || contextPending || workflowValidationBlocked || delivery.error) return;
       if (!draft.title.trim()) {
         setTitleError(t("quick_task.title_required"));
         titleInputRef.current?.focus();
@@ -626,7 +630,8 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         ...(draft.description ? { description: draft.description } : {}),
         priority: draft.priority,
         tags: draft.tags,
-        acceptancePolicy: draft.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
+        acceptancePolicy: delivery.paths.length ? "human" : draft.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
+        ...(delivery.paths.length ? { requiredArtifactPaths: delivery.paths } : {}),
         permissionMode: draft.permissionMode ?? "yolo",
         dueDate: draft.dueDate,
         ...(draft.attachments.length ? { attachmentIds: draft.attachments.map((item) => item.id) } : {}),
@@ -970,6 +975,9 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
               </p>
             ) : null}
 
+            {!moreOpen && delivery.error && <p role="alert" className="quick-task-notice quick-task-notice--error">
+              {t(delivery.error, { line: delivery.line })}
+            </p>}
             {saveErrorKey ? (
               <p id={formErrorId} className="quick-task-notice quick-task-notice--error" role="alert">
                 {t(saveErrorKey)}
@@ -1204,16 +1212,18 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                         <ChoiceGroup<AcceptancePolicy>
                           name="quick-task-acceptance"
                           aria-labelledby={acceptanceLabelId}
-                          value={draft.acceptancePolicy}
+                          value={delivery.paths.length ? "human" : draft.acceptancePolicy}
                           disabled={busy}
                           onValueChange={(acceptancePolicy) => updateDraft({ acceptancePolicy })}
                           options={[
-                            { value: "automatic", label: t("backlog.acceptance_automatic") },
+                            { value: "automatic", label: t("backlog.acceptance_automatic"), disabled: Boolean(delivery.paths.length) },
                             { value: "human", label: t("backlog.acceptance_human") },
                           ]}
                         />
                       </Field>
 
+                      <RequiredFilesField value={draft.requiredFiles} disabled={busy}
+                        onChange={requiredFiles => { setSaveErrorKey(null); updateDraft({ requiredFiles }); }} />
                       <Suspense fallback={null}>
                         <TaskTagsField
                           name="quick-task-tags"

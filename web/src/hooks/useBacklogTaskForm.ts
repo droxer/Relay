@@ -7,6 +7,7 @@ import { useUpdateTaskMutation, useCreateTaskMutation, useDeleteTaskMutation } f
 import { useUnsavedChangesGuard } from "./useUnsavedChangesGuard";
 import { explicitTaskWorkflowId, RETIRED_WORKFLOW_ID } from "../lib/workflowSelection";
 import { assignmentComputerId } from "../lib/taskAssignment";
+import { parseRequiredFiles } from "../lib/taskDelivery";
 import { attachmentsEqual } from "../lib/taskAttachments";
 import {
   NEW_TASK_ACCEPTANCE_POLICY,
@@ -88,6 +89,7 @@ export function useBacklogTaskForm({
       tags: task.tags ?? [],
       attachments: task.attachments ?? [],
       status: task.status,
+      requiredFiles: task.requiredArtifactPaths?.join("\n"),
       acceptancePolicy: taskAcceptancePolicy(task),
       permissionMode: task.permissionMode ?? "ask",
       collaborationStyle: null,
@@ -135,6 +137,8 @@ export function useBacklogTaskForm({
     /* A project change rides the same PATCH as the assignment. Assigning an
        Agent or Team to a standalone task (no project, no computer yet) binds
        it to that assignee's Computer in the same request. */
+    const delivery = parseRequiredFiles(form.requiredFiles);
+    if (!form.id && delivery.error) return;
     const movesIntoProject = Boolean(form.id && form.projectId && form.projectId !== formBaseline?.projectId);
     const hasAssignment = Boolean(form.assignedAgentId || form.assignedTeamId || form.assignedWorkflowId);
     const derivedComputerId = !form.projectId && !form.computerId && !form.sourceRoutineId && hasAssignment
@@ -162,7 +166,7 @@ export function useBacklogTaskForm({
         priority: form.priority,
         tags: form.tags,
         ...(form.id && form.status !== formBaseline?.status ? { status: form.status } : {}),
-        acceptancePolicy: form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
+        acceptancePolicy: delivery.paths.length ? "human" : form.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
         ...(form.permissionMode !== formBaseline?.permissionMode ? { permissionMode: form.permissionMode } : {}),
         dueDate: form.dueDate,
         /* Unassigned intake sends no assignment on create. Clearing is still
@@ -182,7 +186,8 @@ export function useBacklogTaskForm({
           delete input.tags;
         }
         await updateTaskMutation.mutateAsync({ taskId: form.id, input });
-      } else await createTaskMutation.mutateAsync({ ...payload, ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
+      } else await createTaskMutation.mutateAsync({ ...payload,
+        ...(delivery.paths.length ? { requiredArtifactPaths: delivery.paths } : {}), ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
       dismiss();
     } catch {
       // The mutation reports the save error beside the submit control.

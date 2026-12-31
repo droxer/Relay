@@ -39,6 +39,10 @@ export function TaskRecordDefinition({ task, variant }: {
           <p className="record-empty">{t("record.no_description")}</p>
         )}
       </section>
+      {task.requiredArtifactPaths?.length ? <section className="record-definition-doc grid gap-2">
+        <h3 className="record-section-title section-caption">{t("task_delivery.files")}</h3>
+        {task.requiredArtifactPaths.map(path => <code key={path} className="code wrap-anywhere">{path}</code>)}
+      </section> : null}
       {attachments.length > 0 ? (
         <section className="record-definition-attachments" aria-label={t("backlog.attachments")}>
           <h3 className="record-section-title section-caption">{t("backlog.attachments")}</h3>

@@ -15,6 +15,7 @@ import { artifactRawHref, formatArtifactDate } from "../../lib/artifactPreview";
 import { pathForAppState } from "../../lib/appRoute";
 import type { TaskReview } from "../../types";
 import { RequestChanges } from "../composer/AnswerChoices";
+import { DeliveryChecklist } from "./DeliveryChecklist";
 import { Button } from "../ui/button";
 
 function verificationTone(verification: TaskReview["verification"]): string {
@@ -116,7 +117,7 @@ export function TaskReviewPanel({
     onBriefChange?.(brief);
   }, [brief, onBriefChange]);
 
-  const missingEvidence = brief
+  const gaps = brief
     ? (brief.missingEvidence ?? [
         ...(brief.reports.filter((report) => !report.evidence.length).map((report) => ({
           kind: "report_evidence" as const,
@@ -127,6 +128,8 @@ export function TaskReviewPanel({
         ...(brief.sessionId && !brief.reports.length ? [{ kind: "no_reports" as const }] : []),
       ])
     : [];
+  const missingFiles = Boolean(brief?.missingArtifactPaths?.length);
+  const missingEvidence = missingFiles ? gaps.filter(gap => gap.kind !== "expected_artifacts") : gaps;
   const needsEvidenceConfirm = Boolean(
     brief?.canAccept
     && missingEvidence.some((gap) => gap.kind === "report_evidence" || gap.kind === "no_reports"),
@@ -140,7 +143,7 @@ export function TaskReviewPanel({
     }
   };
   const accept = async (confirmed = false) => {
-    if (!brief?.canAccept || busy || decisionError || query.isFetching) return;
+    if (!brief?.canAccept || missingFiles || busy || decisionError || query.isError || query.isFetching) return;
     if (needsEvidenceConfirm && !confirmed) {
       setConfirmingRevision(brief.revision);
       return;
@@ -151,7 +154,7 @@ export function TaskReviewPanel({
       await updateTaskMutation.mutateAsync({ taskId, input: { status: "done", reviewRevision: brief.revision } });
       onAccepted?.();
     } catch (error) {
-      setDecisionError(error instanceof RelayApiError && error.code === "task_review_changed"
+      setDecisionError(error instanceof RelayApiError && ["task_review_changed", "task_required_artifacts_missing"].includes(error.code ?? "")
         ? "task_review.changed" : "task_review.accept_failed");
     } finally {
       setBusy(false);
@@ -163,9 +166,9 @@ export function TaskReviewPanel({
   const requestChanges = onRequestChanges ?? (onOpenThread && reviewThreadId ? () => onOpenThread(reviewThreadId) : undefined);
   const errorTone = decisionError === "task_review.changed" ? "tone-warn" : "tone-bad";
   const actionSize = compact ? "dense" : inDialog ? "default" : "sm";
-  const acceptDisabled = !brief?.canAccept || busy || query.isFetching || query.isError || Boolean(decisionError);
+  const acceptDisabled = !brief?.canAccept || missingFiles || busy || query.isFetching || query.isError || Boolean(decisionError);
   const showAcceptHint = Boolean(brief && !readOnly && !brief.canAccept && !decisionError && !query.isError);
-  const acceptHint = reviewThreadId ? "task_review.cannot_accept" : "task_review.thread_missing";
+  const acceptHint = missingFiles ? "task_delivery.require_all" : reviewThreadId ? "task_review.cannot_accept" : "task_review.thread_missing";
   const unresolvedItems = brief?.unresolvedItems ?? [];
   const decisions = brief?.decisions ?? [];
   const expectedOutputs = brief?.expectedOutputs ?? [];
@@ -227,6 +230,8 @@ export function TaskReviewPanel({
         </p>
       ) : null}
 
+      {brief.requiredArtifactPaths?.length ? <DeliveryChecklist brief={brief}
+        busy={busy || query.isFetching} refresh={query.isError || decisionError ? undefined : refresh} /> : null}
       {missingEvidence.length > 0 ? (
         <div className="task-review-notice tone-warn task-review-evidence-alert" role="status">
           <strong>{t("task_review.missing_evidence_title")}</strong>

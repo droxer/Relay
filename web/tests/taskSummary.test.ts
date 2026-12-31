@@ -34,6 +34,8 @@ describe("task summary projection", () => {
 
     const summary = taskSummaryFromTask(task);
 
+    const reassigned = { reviewedWorkflowVersion: 3, ...summary };
+    assert.equal(reassigned.reviewedWorkflowVersion, undefined);
     assert.equal(summary.eventCount, 1);
     assert.equal(summary.activityCount, 1);
     assert.equal("events" in summary, false);

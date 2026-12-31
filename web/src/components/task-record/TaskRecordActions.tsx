@@ -23,6 +23,8 @@ export function TaskRecordActions({
   canCancel,
   automationRunning,
   onRun,
+  onReviewWorkflow,
+  reviewingWorkflow,
   onCancel,
   onDone,
   onEdit,
@@ -38,6 +40,8 @@ export function TaskRecordActions({
   canCancel?: boolean;
   automationRunning?: boolean;
   onRun: () => void;
+  onReviewWorkflow?: () => void;
+  reviewingWorkflow?: boolean;
   onCancel: () => void;
   onDone: () => void;
   onEdit: () => void;
@@ -47,17 +51,21 @@ export function TaskRecordActions({
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery(PHONE_QUERY);
-  const actions = recordActions(task, { readOnly, canCancel, automationRunning });
+  const actions = recordActions(task, { readOnly, canCancel, automationRunning })
+    .filter(action => action !== "retry" || !onReviewWorkflow);
   // One action at a time: every button reads the same lock the record holds.
   const busy = busyAction !== null;
   const compact = phone && readingFile;
-  const manualDoneInMenu = compact || task.status === "review";
+  const manualDoneInMenu = compact || task.status === "review" || Boolean(onReviewWorkflow);
   /* Editing and deleting change the room too, so they go with the rest. An
      archived project keeps its records readable and nothing more. */
   if (readOnly) return null;
 
   return (
     <>
+      {onReviewWorkflow && !reviewingWorkflow && <Button type="button" size="dense" disabled={busy} onClick={onReviewWorkflow}>
+        {t("task_delivery.review_workflow")}
+      </Button>}
       {actions.includes("run") && !compact ? (
         <Button type="button" variant="default" size="dense" disabled={busy} loading={busyAction === "run"} onClick={onRun}>
           <ActionStart size={ICON.sm} />

@@ -22,7 +22,7 @@ import type { TaskWorkflowStage } from "../lib/taskFlow.ts";
 import type { RoutineListState } from "../lib/routine.ts";
 import { isoToday } from "../lib/backlog.ts";
 import { relayApiEndpoint } from "../lib/apiOrigin.ts";
-import { taskGuard, tasksGuard, taskReviewGuard } from "./responseShape.ts";
+import { taskGuard, tasksGuard, taskReviewGuard, taskWorkflowReviewGuard } from "./responseShape.ts";
 
 /** Owned by the personal-space hook, never shared across Accounts. */
 export type TaskListCache = { projectId?: string; scope?: TaskListScope; threadId?: string; computerId?: string; etag?: string; data?: TasksResponse };
@@ -120,6 +120,10 @@ export function getTask(taskId: string, signal?: AbortSignal, view?: "record", c
   const path = `/tasks/${encodeURIComponent(taskId)}`;
   if (view === "record") return privateConditionalJson<RelayTaskListItem>(`${path}?view=record`, signal, cache, taskGuard);
   return apiJson(path, { signal, guard: taskGuard });
+}
+
+export function getTaskWorkflowReview(taskId: string, signal?: AbortSignal) {
+  return apiJson(`/tasks/${encodeURIComponent(taskId)}/workflow-review`, { signal, guard: taskWorkflowReviewGuard });
 }
 
 export function getTaskReview(taskId: string, signal?: AbortSignal): Promise<TaskReview> {

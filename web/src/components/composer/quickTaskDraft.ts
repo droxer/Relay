@@ -11,6 +11,7 @@ export type QuickTaskDraft = {
   dueDate: string;
   permissionMode: TaskPermissionMode;
   acceptancePolicy: AcceptancePolicy;
+  requiredFiles?: string;
   tags: string[];
   attachments: TaskAttachment[];
   connectionGrants: ConnectionGrant[] | undefined;
@@ -47,11 +48,12 @@ export function quickTaskDraftKey(user: { userId?: string; username?: string }):
   return `quick-task:${user.userId ?? user.username ?? "anon"}`;
 }
 
-export function quickTaskMoreCount(draft: Pick<QuickTaskDraft, "dueDate" | "permissionMode" | "acceptancePolicy" | "tags">): number {
+export function quickTaskMoreCount(draft: Pick<QuickTaskDraft, "dueDate" | "permissionMode" | "acceptancePolicy" | "requiredFiles" | "tags">): number {
   let count = 0;
   if (draft.dueDate) count += 1;
   if (draft.permissionMode !== "yolo") count += 1;
   if (draft.acceptancePolicy !== NEW_TASK_ACCEPTANCE_POLICY) count += 1;
+  if (draft.requiredFiles?.trim()) count += 1;
   if (draft.tags.length > 0) count += 1;
   return count;
 }

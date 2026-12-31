@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { RelayApiError } from "../src/api";
 import { TaskRecordView } from "../src/components/task-record/TaskRecordView";
 
 const { getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, updateTask, resumeAutomation, cancelRun } = vi.hoisted(() => ({
@@ -275,7 +276,7 @@ it("omits an empty tags row from the properties", async () => {
   expect(document.querySelector(".record-layout-aside")?.textContent).not.toContain("tags.none");
 });
 
-it("compares the reviewed workflow and waits for a separate start after confirmation", async () => {
+function blockedWorkflow() {
   const task = { ...ROUTINE, isRoutine: false, assignedAgentId: undefined, assignedWorkflowId: "wf",
     projectId: "project", reviewedWorkflowVersion: 1, status: "blocked",
     dispatchOutcome: { state: "rejected", code: "task_workflow_review_required" } };
@@ -284,15 +285,45 @@ it("compares the reviewed workflow and waits for a separate start after confirma
   const current = { ...reviewed, version: 3, workflowSteps: [{ ...step, agentId: "new", requiresApproval: false }] };
   getTask.mockResolvedValue(task);
   getTaskWorkflowReview.mockResolvedValue({ taskId: task.id, reviewed, current, canConfirm: true });
+  return { task, reviewed, current };
+}
+
+it("compares the reviewed workflow and waits for a separate start after confirmation", async () => {
+  const { task } = blockedWorkflow();
   updateTask.mockResolvedValueOnce({ ...task, reviewedWorkflowVersion: 3 });
   renderRecord({ tasks: [task] });
   await screen.findByText("task_delivery.approval_removed");
+  expect(screen.queryByRole("button", { name: "decision.mark_done" })).toBeNull();
   expect(screen.getByText("old")).toBeTruthy();
-  expect(screen.getByText("new")).toBeTruthy();
+  expect(screen.getByText("new", { selector: "strong" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "task_delivery.confirm" }));
   await screen.findByRole("button", { name: "task_delivery.start" });
   expect(updateTask).toHaveBeenCalledWith({ taskId: task.id, input: { assignedWorkflowId: "wf", reviewedWorkflowVersion: 3 } });
   expect(startTask).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "task_delivery.start" }));
   await waitFor(() => expect(startTask).toHaveBeenCalledTimes(1));
+});
+
+it("requires a fresh comparison after a conflict and submits only the version shown", async () => {
+  const { task, reviewed, current } = blockedWorkflow();
+  updateTask.mockRejectedValueOnce(new RelayApiError("Workflow changed", 409))
+    .mockResolvedValueOnce({ ...task, reviewedWorkflowVersion: 4 });
+  renderRecord({ tasks: [task] });
+  fireEvent.click(await screen.findByRole("button", { name: "task_delivery.later" }));
+  expect(updateTask).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.review_workflow" }));
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.confirm" }));
+  await screen.findByText("task_delivery.stale");
+  expect(screen.queryByRole("button", { name: "task_delivery.confirm" })).toBeNull();
+  const replacement = { ...current.workflowSteps[0], id: "deploy", name: "Deploy" };
+  getTaskWorkflowReview.mockResolvedValue({ taskId: task.id, reviewed,
+    current: { ...current, version: 4, workflowSteps: [replacement] }, canConfirm: true });
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.refresh" }));
+  await screen.findByText("task_delivery.added");
+  expect(screen.getByText("task_delivery.removed")).toBeTruthy();
+  expect(screen.getByText("task_delivery.approval_removed")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.confirm" }));
+  await screen.findByRole("button", { name: "task_delivery.start" });
+  expect(updateTask).toHaveBeenLastCalledWith({ taskId: task.id, input: { assignedWorkflowId: "wf", reviewedWorkflowVersion: 4 } });
+  expect(startTask).not.toHaveBeenCalled();
 });
