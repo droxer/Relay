@@ -32,6 +32,7 @@ export async function measureCss(page: Page, route: keyof typeof limitsKiB) {
     if (route === "home" || route === "composer") inactive.push(".sec-shell{");
     if (route === "composer") {
       inactive.push(".project-manager-line{", ".manager-proposal{", ".workspace-skeleton{");
+      inactive.push(".task-review-dialog-body{", ".task-review-foot-buttons{");
       inactive.push(".attachment-marker{", ".msg-agent.grouped:before{", ".msg-turn-foot{", ".agent-stream{", ".run-receipt{", ".next-steps{", ".direct-delegation{", ".queued-run{", ".recovery-panel{");
     }
     if (route === "home" || route === "settings") {

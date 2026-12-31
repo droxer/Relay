@@ -546,7 +546,7 @@ PATCH  /api/v1/threads/{id}                         { title } or { archived: tru
 POST   /api/v1/threads/{id}/cancellations
 GET    /api/v1/threads/{id}/queue                  durable follow-up queue
 POST   /api/v1/threads/{id}/queue                  { action, id?, text?, revision?, addressAgentIds?, addressTeamId? }
-POST   /api/v1/threads/{id}/messages               { text, intent, addressAgentIds?, addressTeamId?, style?, userMessageId?, idempotencyKey? }
+POST   /api/v1/threads/{id}/messages               { text, intent, reviewRevision?, addressAgentIds?, addressTeamId?, style?, userMessageId?, idempotencyKey? }
 POST   /api/v1/threads/{id}/recoveries             { kind, targetAgentId, mode, note?, idempotencyKey?, resume? }
 PUT    /api/v1/tasks/{id}/assignment
 POST   /api/v1/tasks/{id}/runs
@@ -1769,12 +1769,84 @@ revision tracks Task changes and the recorded work shown in the review. Thread
 activity outside that work leaves the revision stable. The accepted revision
 is retained on the `task.updated` event. Invalid revisions and combining
 conditional acceptance with other edits answer 400. Clients can omit
-`reviewRevision` only for Tasks without a required check. The task review
+`reviewRevision` only for Tasks without a required check or required Artifacts. The task review
 controls always supply it.
+
+For a personal Task with required Artifacts, the review may include
+`reworkAgentId`. When the owner chooses Request changes, the next personal
+`accomplish` message to that Agent in the reviewed Thread can carry the
+displayed `reviewRevision`. The server checks the owner, active Task round,
+revision and recipient before reserving another round for the same Task.
+A superseded review returns `409 task_review_changed`. Use the same message
+ID to retry a delivery. Ordinary messages have no review binding. Team,
+Workflow and required verification runs keep their own execution rules.
+The new round must deliver every required file again.
+
 Review output links add `?snapshot=1` to the Thread artifact read route. A
 missing snapshot answers `404 artifact_snapshot_unavailable`; this mode never
 falls back to current workspace bytes. Reads without it keep their existing
 live fallback for compatibility.
+
+#### Reviewed Workflow assignments
+
+A Task created by applying a Project Bot proposal with a reviewed Workflow
+stores the integer `reviewedWorkflowVersion` beside `assignedWorkflowId`.
+Manual and scheduled dispatch block with `task_workflow_review_required`
+when the validated Workflow version changes. No step is dispatched.
+
+The signed-in Task owner can call `GET /api/v1/tasks/{id}/workflow-review`.
+The response contains `taskId`, `reviewed`, `current` and `canConfirm`.
+Each definition includes `id`, `name`, `version` and the ordered `workflowSteps`
+with instructions, approvals and checks. The Task selects the exact reviewed
+event even after several edits. Clients cannot choose a historical version.
+If the Task lacks a reviewed assignment, its history is unavailable or the
+Workflow is disabled, the endpoint returns 409. The response uses
+`Cache-Control: no-store` and supports conditional reads with `If-None-Match`.
+
+When `canConfirm` is true, review the changes and send only these fields to
+`PATCH /api/v1/tasks/{id}`, using the ID and version from `current`.
+
+```json
+{"assignedWorkflowId":"<current Workflow ID>","reviewedWorkflowVersion":2}
+```
+
+A stale version or a different assignment returns 409. Confirmation keeps
+the current Task status. Explicitly start a blocked Task again. Changing
+the assignment clears the prior confirmation. Ordinary assignments without
+a reviewed version retain their existing behavior.
+
+`POST /api/v1/tasks/{id}/pickups` accepts an eligible personal Agent.
+An Automation definition returns 409 `automation_pickup_forbidden`.
+A Workflow assignment returns 409 `workflow_task_requires_workflow_start`.
+Use the runs endpoint for these starts. Invalid Project membership returns
+400 `project_agent_not_member`. These refusals leave the Task unchanged.
+
+#### Required Task artifacts
+
+The signed-in owner can include the following field on an ordinary Task
+in `POST /api/v1/tasks` or `POST /api/v1/tasks/runs`.
+
+```json
+{"requiredArtifactPaths":["output/results.csv","artifacts/summary.md"]}
+```
+
+Use 1–20 distinct workspace-relative paths in the Computer's deliverable
+scope, with forward slashes and at most 512 characters each. The list is
+fixed at creation. Automation definitions and explicit automatic acceptance
+are incompatible. The Task uses human acceptance and includes the paths
+in its execution goal.
+
+`GET /api/v1/tasks/{id}/review` returns `requiredArtifactPaths` and
+`missingArtifactPaths` for these Tasks. Only indexed workspace files from
+successful current attempts count. Workflow retries and review loops replace
+the attempt for each repeated step. Files from earlier attempts remain in
+history. A parallel branch's private copy cannot satisfy a required path.
+Write the integrated result in a sequential step in the shared Workspace.
+Indexing can finish after the Agent exits. Refresh and check the returned
+files. The owner must supply the
+displayed `reviewRevision` for both Task acceptance and Thread `mark_done`.
+Missing files block acceptance with 409 `task_required_artifacts_missing`.
+Matching a path does not verify file contents or guarantee snapshot retention.
 
 #### Required checks for Build → Review
 

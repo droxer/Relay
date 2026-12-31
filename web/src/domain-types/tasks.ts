@@ -23,12 +23,14 @@ import type { WorkspaceFileEntry } from "./workspace.ts";
 
 export type { TaskAttachment };
 export type RelayTask = CoreTask & {
+  requiredArtifactPaths?: string[];
+  reviewedWorkflowVersion?: number;
   attachments?: TaskAttachment[];
   hasCompletedOccurrence?: boolean;
   verificationCheck?: TaskVerificationCheck;
   supervision?: { botAgentId: string; projectId: string; phase?: string };
 };
-export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "attachments" | "hasCompletedOccurrence" | "verificationCheck" | "supervision">;
+export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "requiredArtifactPaths" | "reviewedWorkflowVersion" | "attachments" | "hasCompletedOccurrence" | "verificationCheck" | "supervision">;
 
 export type TaskLiveStatus =
   | "ok"
@@ -174,6 +176,7 @@ export type TaskRunAssignment = Omit<RunInput["assignments"][number], "agent"> &
 };
 
 export interface TaskMutationInput {
+  reviewedWorkflowVersion?: number;
   /** Associates legacy standalone work once; cannot move an existing workspace. */
   computerId?: string;
   expectedGrantIds?: string[];
@@ -286,6 +289,9 @@ export interface TaskReviewArtifact extends ArtifactIndexItem {
 }
 
 export interface TaskReview {
+  reworkAgentId?: string;
+  requiredArtifactPaths?: string[];
+  missingArtifactPaths?: string[];
   sourceDiscussion?: { threadId: string; roundId: string; topic: string; timestamp: string };
   taskId: string;
   revision: string;
@@ -313,6 +319,7 @@ export interface TaskReview {
 }
 
 export interface CreateTaskInput extends TaskMutationInput {
+  requiredArtifactPaths?: string[];
   title: string;
   /** Omitted for Computer-scoped work or a legacy unplaced issue. */
   projectId?: string;
@@ -326,4 +333,18 @@ export interface StartTaskResponse {
     code?: string;
     message?: string;
   };
+}
+
+export interface ReviewedWorkflow {
+  id: string;
+  name: string;
+  version: number;
+  workflowSteps: import("./agents.ts").WorkflowStep[];
+}
+
+export interface TaskWorkflowReview {
+  taskId: string;
+  reviewed: ReviewedWorkflow;
+  current: ReviewedWorkflow;
+  canConfirm: boolean;
 }

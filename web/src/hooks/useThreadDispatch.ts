@@ -12,6 +12,7 @@ import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { chooseSendAction, sendThreadSessionId, suppressActiveSessionDuringPendingSend } from "../lib/sendAction";
 import { canCancelThreadRun, threadCancelNodeId } from "../lib/threadRunning";
 import { recordedMessage, resolveThreadMessageAddress, threadMessageInput, threadMessageOperationKey, threadRoundTeam } from "../lib/messageRouting";
+import { takeTaskChanges } from "../lib/taskReviewReply";
 import { formatDispatchError } from "../lib/agentReadiness";
 import { defaultWorkflowId } from "../lib/workflowSelection";
 import { rerunAssignmentForSession } from "../lib/workflow";
@@ -261,7 +262,10 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     // Echo the turn immediately. For a continued session we mint the message id
     // here and hand it to the backend so the persisted event reconciles by id.
     const delegateAgentId = mentionAction?.kind === "delegate" ? mentionAction.targetId : undefined;
-    const messageOperationKey = threadMessageOperationKey({
+    const reviewRevision = sessionId ? takeTaskChanges(sessionId, messageAddress.addressAgentIds,
+      intent === "accomplish" && !questionId && !mentionAction && !addressedTeamId && !roundTeam.teamId && !queuedMessageId,
+    ) : undefined;
+    const operation = threadMessageOperationKey({
       delegateAgentId,
       sessionId: sessionId ?? JSON.stringify([sendKey, pendingTeam?.id, requestedStyle, activeProject?.id, selectedThreadNodeId, connectionGrants ?? []]),
       attachmentIds,
@@ -273,6 +277,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       questionId,
       approve,
     });
+    const messageOperationKey = reviewRevision ? JSON.stringify([operation, reviewRevision]) : operation;
     const retainedMessageId = messageOperationIdsRef.current.get(messageOperationKey);
     const userMessageId = queuedMessageId ?? retainedMessageId ?? `evt_${crypto.randomUUID()}`;
     const message: PendingDirectMessage = sessionId
@@ -285,7 +290,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           workflowId: !mentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
           questionId,
           approve,
-        }), ...(continuing && discussionBot(previous) ? { confirmedDiscussionAgentIds: continuing } : {}),
+        }), ...(reviewRevision ? { reviewRevision } : {}), ...(continuing && discussionBot(previous) ? { confirmedDiscussionAgentIds: continuing } : {}),
         ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
       : { kind: "create", id: userMessageId, text: raw, input: {
           taskGoal: goal,

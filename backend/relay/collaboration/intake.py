@@ -41,6 +41,7 @@ class _PreparedRound:
     project_setup: dict[str, Any] | None = None
     task_id: str | None = None
     question_id: str | None = None
+    review_revision: str | None = None
     approve: bool = False
     attachment_ids: tuple[str, ...] = ()
     connection_grants: list[dict[str, Any]] | None = None
@@ -95,6 +96,8 @@ def _request_fingerprint(intent: _PreparedRound) -> str:
     # still match a retry of the same request.
     if payload.get("style") is None:
         payload.pop("style", None)
+    if payload.get("review_revision") is None:
+        payload.pop("review_revision", None)
     if payload.get("question_id") is None:
         payload.pop("question_id", None)
     if not payload.get("approve"):
@@ -185,6 +188,7 @@ def _prepare_message(intent: MessageIntent) -> _PreparedRound:
         address={**address, **({"deliberation": intent.deliberation} if intent.deliberation else {})},
         style=intent.style,
         question_id=intent.question_id,
+        review_revision=intent.review_revision,
         approve=intent.approve,
     )
 

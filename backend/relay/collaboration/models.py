@@ -62,6 +62,8 @@ class MessageIntent:
     deliberation: dict[str, Any] | None = None
     delegate_agent_id: str | None = None
     confirmed_discussion_ids: Any = None
+    # Explicit feedback from Task Review is scoped to the reviewed work.
+    review_revision: str | None = None
 
 
 @dataclass(frozen=True)

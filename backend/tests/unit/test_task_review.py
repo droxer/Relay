@@ -211,3 +211,51 @@ def test_review_separates_agent_completion_from_owner_acceptance():
         "acceptedAt": "2026-12-02T00:01:00Z",
         "reviewRevision": "a" * 64,
     }
+
+
+def test_workflow_rework_replaces_the_step_attempt_but_preserves_unrepeated_steps():
+    task, _ = records()
+    task.update(reviewWorkflowRunId="flow", requiredArtifactPaths=["output/spec.md", "output/build.csv"])
+    attempts = [
+        {"workflowStepId": step, "assignmentId": key, "runId": key, "status": "succeeded"}
+        for step, key in [("spec", "initial"), ("build", "draft"), ("check", "revise"),
+                          ("build", "final"), ("check", "pass")]
+    ]
+    workflow = {"workflowRunId": "flow", "attemptResults": attempts,
+                "assignments": [attempts[i] for i in (0, 3, 4)]}
+    thread = {
+        "id": "thread", "workflowRuns": [workflow],
+        "agentRuns": [{"id": row["runId"], "assignmentId": row["assignmentId"],
+                       "status": "completed", "exitCode": 0} for row in attempts],
+        "artifacts": [
+            {"id": key, "agentRunId": key, "kind": "workspace_file", "workspaceRelativePath": path}
+            for key, path in zip(("initial", "draft"), task["requiredArtifactPaths"], strict=True)
+        ],
+    }
+    brief = build_review_brief(task, thread)
+    assert brief["missingArtifactPaths"] == ["output/build.csv"] and not brief["canAccept"]
+    assert {r["runId"] for r in brief["reports"]} == {"initial", "final", "pass"}
+    assert {r["runId"] for r in brief["supersededReports"]} == {"draft", "revise"}
+    assert {a["id"]: a["isLatestAttempt"] for a in brief["artifacts"]} == {"initial": True, "draft": False}
+    thread["artifacts"].append(dict(thread["artifacts"][1], id="fresh", agentRunId="final"))
+    updated = build_review_brief(task, thread)
+    assert updated["canAccept"] and updated["revision"] != brief["revision"]
+
+
+def test_workflow_delivery_requires_current_shared_workspace_success():
+    task, thread = records()
+    task.update(reviewWorkflowRunId="flow", requiredArtifactPaths=["output/result.csv"])
+    thread["artifacts"][0]["workspaceRelativePath"] = "output/result.csv"
+    thread.pop("collaborationRounds")
+    step = {"workflowStepId": "produce", "assignmentId": "build"}
+    result = {**step, "runId": "run", "status": "succeeded"}
+    thread["workflowRuns"] = [{"workflowRunId": "flow", "assignments": [step], "attemptResults": [result]}]
+    assert build_review_brief(task, thread)["canAccept"]
+    step["workflowReadOnly"] = True
+    assert not build_review_brief(task, thread)["canAccept"]
+    step["workflowReadOnly"] = False
+    result["status"] = "blocked"
+    assert not build_review_brief(task, thread)["canAccept"]
+    result["status"] = "succeeded"
+    step["assignmentId"] = "replacement"
+    assert not build_review_brief(task, thread)["canAccept"]

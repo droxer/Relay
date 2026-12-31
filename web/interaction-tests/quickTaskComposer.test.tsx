@@ -826,3 +826,19 @@ describe("QuickTaskComposer", () => {
     })));
   });
 });
+
+it("enforces delivery validation in quick create and sends normalized paths", async () => {
+  mocks.createTask.mockResolvedValue({ id: "task_42", title: "Export" });
+  renderComposer();
+  fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "Export" } });
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.add" }));
+  const paths = screen.getByRole("textbox", { name: "task_delivery.files" });
+  const create = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+  fireEvent.change(paths, { target: { value: "../export.csv" } });
+  expect(create.disabled).toBe(true);
+  fireEvent.change(paths, { target: { value: " output/report.csv \n\nartifacts/log.md" } });
+  fireEvent.click(create);
+  await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+    requiredArtifactPaths: ["output/report.csv", "artifacts/log.md"], acceptancePolicy: "human",
+  })));
+});

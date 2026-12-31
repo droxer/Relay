@@ -250,6 +250,11 @@ Incompatible selections are refused rather than replaced with another process.
 _Avoid_: Collaboration style (a compatibility name for a Predefined Workflow),
 Workflow Team (a legacy representation combining roster and process)
 
+**Reviewed Workflow version**:
+The version the owner confirmed for a Task when applying a Project Bot
+proposal or reviewing a later edit. Relay checks it again when starting the
+Workflow Run. An explicit change of assignment removes that confirmation.
+
 **Workflow Run**:
 One execution of a Workflow, recorded in a Thread. Project execution uses a
 Project Thread with an optional Team. Standalone execution uses its Task's
@@ -564,6 +569,12 @@ target the versions recorded for the review.
 An opted-in Execute and review Project Task also shows the Daemon Node's required
 check result for an exact Git commit and owner-selected check definition. The
 owner accepts that candidate using the current review revision after it passes.
+
+**Required Artifact**:
+A workspace file the Task owner names by relative path at creation. Task
+Review checks that a successful current attempt has an indexed Artifact for
+each required path. The owner reviews the content and accepts the recorded
+revision. Requiring a file does not change the meaning of a Prerequisite.
 
 **Image Attachment**:
 A private PNG, JPEG, or WebP upload referenced by a Thread's opening message

@@ -71,6 +71,8 @@ def materialize_task_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         task["tags"] = list(created["tags"])
     if created.get("externalSource"):
         task["externalSource"] = dict(created["externalSource"])
+    if created.get("requiredArtifactPaths"):
+        task["requiredArtifactPaths"] = list(created["requiredArtifactPaths"])
     if created.get(CHECK_FIELD):
         task[CHECK_FIELD] = dict(created[CHECK_FIELD])
         task[CHECK_REVISION_FIELD] = created["id"]
@@ -142,6 +144,7 @@ def _apply_task_project_set(task: dict[str, Any], event: dict[str, Any]) -> None
 
 
 def _apply_task_assigned(task: dict[str, Any], event: dict[str, Any]) -> None:
+    task.pop("reviewedWorkflowVersion", None)
     if event.get("teamId"):
         task["assignedTeamId"] = event["teamId"]
         task.pop("assignedWorkflowId", None)
@@ -151,7 +154,9 @@ def _apply_task_assigned(task: dict[str, Any], event: dict[str, Any]) -> None:
         task.pop("assignedAgentId", None)
         return
     if event.get('workflowId'):
-        task['assignedWorkflowId'] = event['workflowId']
+        task["assignedWorkflowId"] = event["workflowId"]
+        if "reviewedWorkflowVersion" in event:
+            task["reviewedWorkflowVersion"] = event["reviewedWorkflowVersion"]
         task.pop('assignedTeamId', None)
         task.pop('assignedAgent', None)
         task.pop('assignedAgentId', None)
@@ -170,6 +175,7 @@ def _apply_task_unassigned(task: dict[str, Any], _event: dict[str, Any]) -> None
     task.pop("assignedAgentId", None)
     task.pop("assignedTeamId", None)
     task.pop("assignedWorkflowId", None)
+    task.pop("reviewedWorkflowVersion", None)
 
 
 def _apply_task_dispatch_claimed(task: dict[str, Any], event: dict[str, Any]) -> None:

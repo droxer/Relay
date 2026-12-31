@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import * as api from "../src/api";
+import { discardTaskChanges, takeTaskChanges } from "../src/lib/taskReviewReply";
 import { useInlineTaskEdits } from "../src/hooks/useInlineTaskEdits";
 import type { RelayTaskListItem } from "../src/types";
 import { DialogProvider } from "../src/components/ui/DialogProvider";
@@ -288,4 +289,44 @@ it("prompts for missing evidence and requires confirmation before accepting with
   await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({
     taskId: "task", input: { status: "done", reviewRevision: brief.revision },
   }));
+});
+
+it("allows explicit refresh of missing files and accepts only the refreshed review", async () => {
+  const paths = ["output/a.csv", "output/b.csv"];
+  const old = { ...brief.artifacts[0], workspaceRelativePath: paths[0], isLatestAttempt: false };
+  const data = { ...brief, requiredArtifactPaths: paths, missingArtifactPaths: [paths[1]], canAccept: false,
+    artifacts: [old, { ...old, id: "new", isLatestAttempt: true }] };
+  const read = vi.spyOn(api, "getTaskReview").mockResolvedValue(data as Awaited<ReturnType<typeof api.getTaskReview>>);
+  show();
+  expect((await screen.findByRole("link", { name: paths[0] })).getAttribute("href")).toContain("new?snapshot=1");
+  expect(screen.getByText(paths[1])).toBeTruthy();
+  const accept = () => screen.getByRole("button", { name: "thread.lifecycle.accept" }) as HTMLButtonElement;
+  expect(accept().disabled).toBe(true);
+  read.mockResolvedValue({ ...data, canAccept: true, missingArtifactPaths: [], revision: "b".repeat(64) } as Awaited<ReturnType<typeof api.getTaskReview>>);
+  fireEvent.click(screen.getByRole("button", { name: "task_review.refresh" }));
+  await waitFor(() => expect(accept().disabled).toBe(false));
+  fireEvent.click(accept());
+  await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ taskId: "task", input: { status: "done", reviewRevision: "b".repeat(64) } }));
+});
+
+it("binds just one explicit change request to the reviewed agent and thread", async () => {
+  const data = { ...brief, reworkAgentId: "agent", requiredArtifactPaths: ["output/a.csv"],
+    missingArtifactPaths: ["output/a.csv"], canAccept: false };
+  vi.spyOn(api, "getTaskReview").mockResolvedValue(data as Awaited<ReturnType<typeof api.getTaskReview>>);
+  show();
+  const button = await screen.findByRole("button", { name: "thread.lifecycle.request_changes" });
+  const take = () => takeTaskChanges("thread", ["agent"], true);
+  expect(take()).toBeUndefined();
+  fireEvent.click(button);
+  expect(takeTaskChanges("other", ["agent"], true)).toBeUndefined();
+  expect(take()).toBe(brief.revision);
+  expect(take()).toBeUndefined();
+  fireEvent.click(button);
+  expect(takeTaskChanges("thread", ["other"], true)).toBeUndefined();
+  expect(take()).toBeUndefined();
+  fireEvent.click(button);
+  expect(takeTaskChanges("thread", ["agent"], false)).toBeUndefined();
+  fireEvent.click(button);
+  discardTaskChanges("thread");
+  expect(take()).toBeUndefined();
 });

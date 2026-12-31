@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..tasks.review import task_review
 from .errors import CollaborationError
 from .intake import _PreparedRound
 from .state import ConductorState
@@ -64,6 +65,23 @@ class TaskScopeMixin(ConductorState):
                     "workScope": {"kind": "task", "taskId": task["id"]},
                 }
         return None, {}
+
+    def _reviewed_delivery(
+        self, session: dict[str, Any] | None, intent: _PreparedRound, actor_id: str
+    ) -> dict[str, Any]:
+        if not session or intent.purpose != "accomplish" or intent.source != "message":
+            raise CollaborationError("task_review_changed")
+        scope = self._recovery_work_scope(session)
+        if scope["kind"] != "task":
+            raise CollaborationError("task_review_changed")
+        task = self.ctx.task_store.get_task(scope["taskId"])
+        if task.get("ownerUserId") != actor_id:
+            raise CollaborationError("task_review_owner_required", status=403)
+        brief = task_review(self.ctx, task)
+        if (brief["sessionId"] != session["id"] or brief["revision"] != intent.review_revision
+                or not brief.get("reworkAgentId") or intent.address.get("agentIds") != [brief["reworkAgentId"]]):
+            raise CollaborationError("task_review_changed")
+        return task
 
     def _assert_current_question(
         self, session: dict[str, Any] | None, question_id: str

@@ -33,6 +33,17 @@ class DatabaseWorkflowStore:
             row = conn.execute(statement).one_or_none()
         return {**deepcopy(row.snapshot), 'version': row.event_version} if row else None
 
+    def get_workflow_version(self, workflow_id: str, version: int) -> dict[str, Any] | None:
+        """Workflow versions count events, whose sequence starts at zero."""
+        if type(version) is not int or version < 1 or names_no_uuid_row(self.engine, workflow_id):
+            return None
+        with store_transaction(self.engine) as conn:
+            payload = conn.scalar(select(events.c.payload).where(
+                events.c.workflow_id == workflow_id, events.c.sequence == version - 1,
+            ))
+        definition = (payload or {}).get('workflow')
+        return {**definition, 'version': version} if definition else None
+
     def list_workflows(self, owner: str | None = None, *, project_id: str | None = None,
                        team_id: str | None = None, owner_team_id: str | None = None, project_only: bool = False,
                        standalone_only: bool = False,

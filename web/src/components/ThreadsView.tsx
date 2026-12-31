@@ -7,6 +7,7 @@ import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./Delib
 
 import "../styles/features/thread.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
+import { discardTaskChanges } from "../lib/taskReviewReply";
 import { useTranslation } from "react-i18next";
 import {
   ActionRoute,
@@ -653,7 +654,7 @@ export function ThreadsView({
   )?.workScope;
   // The thread decision closes the active round's Task. A wait can also name
   // this thread from a different Task, whose reply is routed by questionId.
-  const waitingRequiresVerification = tasks.some((task) => task.id === waiting?.task?.id && task.verificationCheck);
+  const waitingRequiresVerification = tasks.some((task) => task.id === waiting?.task?.id && (task.verificationCheck || task.requiredArtifactPaths?.length));
   const canMarkWaitingTaskDone = !waitingRequiresVerification && (!followUpWait
     || (activeWorkScope?.kind === "task" && activeWorkScope.taskId === waiting?.task?.id));
   // What the person writes mid-run waits for the next round; a started
@@ -739,6 +740,10 @@ export function ThreadsView({
       {t(actionTask.status === "review" ? "task_review.title" : "thread.lifecycle.unblock")}
     </Button>
   ) : null;
+  const replySessionId = activeSession?.id;
+  useEffect(() => {
+    if (replySessionId) return () => discardTaskChanges(replySessionId);
+  }, [replySessionId]);
   const sendAnswering = useCallback<typeof onSend>(
     (style, intent, options) => onSend(
       style,

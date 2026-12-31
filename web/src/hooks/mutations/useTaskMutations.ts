@@ -38,6 +38,7 @@ export function useCreateTaskMutation({ onTaskSaveError }: { onTaskSaveError?: (
   function taskSaveError(context: string, error: unknown, key = "errors.save_task") {
     if (error instanceof RelayApiError) {
       const code = error.code ?? error.message;
+      if (code === "task_artifact_paths_invalid") key = "task_delivery.scope";
       if (code === "connection_grants_changed") key = "connections.changed";
       if (code === "connection_trigger_grant_required") key = "connections.trigger_required";
       if (code === "connection_client_update_required") key = "composer.connections_client_outdated";
@@ -259,10 +260,14 @@ export function useStartTaskMutation() {
     onSuccess: async (result, { taskId }) => {
       if (result.session) cacheSession(queryClient, result.session);
       await publishTaskState(queryClient, result.task, taskId);
+      if (result.dispatch.code === "task_workflow_review_required") {
+        void queryClient.invalidateQueries({ queryKey: ["task-workflow-review", taskId] });
+      }
       void invalidateNodes(queryClient);
       announce({
         message:
           (waitingForCommands(result.dispatch) ? t("recovery.command_wait.body")
+            : result.dispatch.code === "task_workflow_review_required" ? t("task_delivery.review_workflow")
             : result.dispatch.code === "task_wip_limit" ? t("backlog.wip_wait") : result.dispatch.message) ??
           (result.dispatch.state === "rejected"
             ? t("backlog.toast_start_rejected")

@@ -51,6 +51,13 @@ plausible, you can choose one or leave the Task unassigned. If a Workflow
 changed while you were reviewing it, review its latest steps and select it
 again. An unavailable Workflow cannot be applied.
 
+A Task created from this review keeps the confirmed Workflow version. If the
+definition changes before a manual or scheduled start, the Task blocks before
+any step runs. Inspect the updated steps and approvals. The signed-in owner
+can [confirm the new version through the API](../api.md#reviewed-workflow-assignments)
+and start the blocked Task again. Changing the assignment explicitly removes
+the earlier confirmation.
+
 If this Thread has earlier completed group discussions led by the bot,
 choose a source discussion to attach to the new Tasks. The selector shows
 up to 20 recent rounds. Leaving it empty keeps the Tasks independent of

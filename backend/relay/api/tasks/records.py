@@ -13,6 +13,7 @@ from ...core.task_verification import CHECK_FIELD
 from ...persistence.reporting.supervision import WATCH, record_phase
 from ...security.home_snoozes import normalize_home_snoozes
 from ...tasks.review import task_review
+from ...tasks.workflow.review import task_workflow_review
 from ...security.actor import Actor
 from ...tasks.assignment import (
     logical_agent_for_assignment,
@@ -197,7 +198,7 @@ def create_task_for_actor(
         raise HTTPException(400, "title is required.")
     body = request_body.as_dict()
     owner = owner_user_id_for_create(actor, body)
-    if CHECK_FIELD in body:
+    if CHECK_FIELD in body or "requiredArtifactPaths" in body:
         require_task_verification_owner(request, ctx.auth_store, owner)
     assignee = assignee_user_id_for_task(actor, body, owner)
     project_id = request_body.project_id or None
@@ -281,7 +282,8 @@ def update_task(
     # The services judge the PATCH by which fields it names, so they read the
     # body as sent; absent and null stay distinct.
     body = _request_body.as_dict()
-    if CHECK_FIELD in body or current.get(CHECK_FIELD) and body.get("status") == "done":
+    if ("reviewedWorkflowVersion" in body or CHECK_FIELD in body
+            or (current.get(CHECK_FIELD) or current.get("requiredArtifactPaths")) and body.get("status") == "done"):
         require_task_verification_owner(request, ctx.auth_store, current["ownerUserId"])
     move_project = project_move_target(ctx, current, _request_body)
     requested_assignee = (
@@ -336,6 +338,15 @@ def review_task(task_id: str, request: Request, ctx: AppContextDep) -> dict[str,
         if source["messageId"] in topics:
             brief["sourceDiscussion"] = {**source, "topic": topics[source["messageId"]]}
     return brief
+
+
+@router.get("/tasks/{task_id}/workflow-review")
+def review_task_workflow(task_id: str, request: Request, ctx: AppContextDep) -> Response:
+    actor = request_actor(request, ctx.auth_store)
+    task = get_task_for_actor(ctx.task_store, task_id, actor, record_view=True)
+    require_task_verification_owner(request, ctx.auth_store, task["ownerUserId"])
+    with task_request_errors():
+        return private_conditional_json(request, task_workflow_review(ctx, task))
 
 
 @router.get("/tasks/{task_id}/workflow-history")

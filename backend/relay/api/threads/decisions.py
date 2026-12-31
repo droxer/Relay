@@ -160,7 +160,7 @@ def _record_decision(
         )
         if kind == "mark_done" and task_id:
             task = ctx.task_store.get_task(task_id)
-            if task.get(CHECK_FIELD):
+            if task.get(CHECK_FIELD) or task.get("requiredArtifactPaths"):
                 require_task_verification_owner(request, ctx.auth_store, task["ownerUserId"])
                 ensure_task_project_writable(ctx, task)
                 patch = {"status": "done", **({"reviewRevision": body["reviewRevision"]}

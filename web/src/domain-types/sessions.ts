@@ -103,6 +103,7 @@ export interface DeliberationConfig {
 }
 
 export interface ThreadMessageInput {
+  reviewRevision?: string;
   confirmedDiscussionAgentIds?: string[];
   deliberation?: DeliberationConfig | { summaryOfRoundId: string };
   delegateAgentId?: string;

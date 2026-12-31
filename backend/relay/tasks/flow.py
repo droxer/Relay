@@ -117,7 +117,7 @@ def apply_flow_status(task: dict[str, Any], event: dict[str, Any]) -> None:
 
 
 def task_acceptance_policy(task: dict[str, Any]) -> str:
-    if task.get(CHECK_FIELD):
+    if task.get(CHECK_FIELD) or task.get("requiredArtifactPaths"):
         return "human"
     return task.get("acceptancePolicy", LEGACY_ACCEPTANCE_POLICY)
 

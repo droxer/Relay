@@ -192,6 +192,7 @@ class _TaskFields(RequestSchema):
 class TaskCreateBody(_TaskFields):
     """``POST /tasks``."""
 
+    required_artifact_paths: CheckedStrList = Field(None, alias="requiredArtifactPaths")
     task_goal: TrimmedStr = Field(None, alias="taskGoal")
     owner_user_id: TrimmedStr = Field(None, alias="ownerUserId")
     user_id: TrimmedStr = Field(None, alias="userId")
@@ -207,6 +208,7 @@ class TaskCreateBody(_TaskFields):
 class TaskPatchBody(_TaskFields):
     """``PATCH /tasks/{id}``: only the fields it names change."""
 
+    reviewed_workflow_version: Any = Field(None, alias="reviewedWorkflowVersion")
     action: TrimmedStr = None
     blocker_reason: TrimmedStr = Field(None, alias="blockerReason")
     review_revision: CheckedStr = Field(None, alias="reviewRevision")
@@ -259,6 +261,7 @@ class ThreadMessageBody(RequestSchema):
         WithJsonSchema({"anyOf": [{"enum": sorted(MESSAGE_PURPOSES)}, {"type": "null"}]}),
     ] = None
     question_id: CheckedStr = Field(None, alias="questionId")
+    review_revision: CheckedStr = Field(None, alias="reviewRevision")
     # Answering an approval wait (ADR-023): true approves the held step; any
     # other answer asks for changes.
     approve: Annotated[Any, WithJsonSchema({"type": "boolean"})] = None
@@ -280,6 +283,13 @@ class ThreadMessageBody(RequestSchema):
             raise HTTPException(400, "text is required.")
         if self.purpose() not in MESSAGE_PURPOSES:
             raise HTTPException(400, "intent must be accomplish, discuss, or review.")
+        if self.review_revision is not None and (
+            not isinstance(self.review_revision, str) or len(self.review_revision) != 64
+            or any(char not in "0123456789abcdef" for char in self.review_revision)
+            or self.purpose() != "accomplish" or self.question_id or self.approve or self.delegate_agent_id
+            or self.address_team_id or self.style or self.workflow_id or self.deliberation is not None
+        ):
+            raise HTTPException(400, "Invalid Task review reply.")
         question_id = self.question_id
         if question_id is not None and (not isinstance(question_id, str) or not question_id):
             raise HTTPException(400, "questionId must be a question id.")
