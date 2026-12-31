@@ -81,13 +81,13 @@ it('keeps a run in its correct Automation workspace', () => {
 });
 
 
-it('preserves an explicitly addressed older Thread while its detail loads', () => {
+it('preserves the task file scope when an older Thread finishes loading', () => {
   const location = parseAppPath('/tasks/t/threads/older');
   const { result, rerender } = renderHook(({ sessions }) => useWorkspaceRoute({ ...inputs, sessions, location }), { initialProps: { sessions: [] as RelaySession[] } });
   expect(navigate).not.toHaveBeenCalled();
   expect(result.current).toBe(false);
   rerender({ sessions: [{ ...session, id: 'older' }] });
-  expect(navigate).toHaveBeenCalledWith('/projects/p/threads/older', { replace: true });
+  expect(navigate).toHaveBeenCalledWith('/projects/p/threads/older?fileTask=t', { replace: true });
 });
 
 it.each(['/tasks/missing', '/automations/missing', '/automations/missing/runs/missing-run'])(
