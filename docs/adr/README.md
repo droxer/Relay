@@ -36,3 +36,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-032](032-project-bot-execution.md) | Project Bot participation during Task execution |
 | [ADR-033](033-workflow-step-retries.md) | Bounded Workflow step retries and private snapshot lifetime |
 | [ADR-034](034-optional-completion-reports.md) | Optional completion reports and explicit work requirements |
+| [ADR-035](035-task-delivery-requirements.md) | Reviewed Workflow assignments and required Task artifacts |

@@ -175,3 +175,57 @@ def test_pickup_rechecks_assignment_after_agent_lookup(project_context, monkeypa
     assert picked.status_code == 409
     assert client.get(path).json()["assignedAgentId"] == lead["id"]
     assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
+
+
+def test_personal_pickup_starts_once(project_context):
+    app, client, node, project, _, worker = project_context
+    task = client.post("/api/v1/tasks", json={"title": "Available", "projectId": project["id"]}).json()
+    path = f"/api/v1/tasks/{task['id']}/pickups"
+    candidate = {"agentId": worker["id"]}
+    assert client.post(path, json=candidate).json()["dispatch"]["state"] == "started"
+    assert client.post(path, json=candidate).status_code == 409
+    command, = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+    assert command["logicalAgentId"] == worker["id"]
+
+
+def test_artifact_requirement_cannot_be_silently_downgraded(project_context):
+    app, client, _, project, lead, _ = project_context
+    fields = {"title": "Deliver", "projectId": project["id"], "assignedAgentId": lead["id"],
+              "requiredArtifactPaths": ["output/result.csv", "artifacts/summary.md"]}
+    automatic = {"acceptancePolicy": "automatic"}
+    routine = {"isRoutine": True, "routineState": "active", "routineTriggers": WEEKLY_TRIGGERS}
+    for extra in (automatic, routine):
+        assert client.post("/api/v1/tasks", json={**fields, **extra}).status_code == 409
+    task = client.post("/api/v1/tasks", json=fields).json()
+    assert task["acceptancePolicy"] == "human"
+    path = f"/api/v1/tasks/{task['id']}"
+    for extra in (automatic, routine, {"requiredArtifactPaths": []}, {"status": "done"}):
+        assert client.patch(path, json=extra).status_code == 409
+    saved = app.state.task_store.get_task(task["id"])
+    assert materialize_task_events(saved["events"])["requiredArtifactPaths"] == fields["requiredArtifactPaths"]
+    assert client.get(path + "/review").json()["missingArtifactPaths"] == fields["requiredArtifactPaths"]
+
+
+def test_required_artifacts_are_bound_to_latest_successful_attempt():
+    from relay.tasks.review import build_review_brief
+
+    task = {"id": "task", "title": "Deliver", "status": "review", "reviewRoundId": "current",
+            "requiredArtifactPaths": ["output/result.csv"]}
+    thread = {
+        "id": "thread", "collaborationRounds": [{
+            "roundId": "current", "workScope": {"kind": "task", "taskId": "task"},
+            "assignments": [{"assignmentId": "build"}],
+        }],
+        "agentRuns": [
+            {"id": "first", "assignmentId": "build", "status": "completed", "exitCode": 0},
+            {"id": "second", "assignmentId": "build", "status": "failed", "exitCode": 1},
+        ],
+        "artifacts": [
+            {"kind": "workspace_file", "agentRunId": key, "workspaceRelativePath": "output/result.csv", "id": key}
+            for key in ("first", "second")
+        ],
+    }
+    assert not build_review_brief(task, thread)["canAccept"]
+    thread["agentRuns"][1].update(status="completed", exitCode=0)
+    thread["artifacts"].pop()
+    assert not build_review_brief(task, thread)["canAccept"]

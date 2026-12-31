@@ -40,6 +40,16 @@ setup proposals and Tasks with a required Git check require owner review.
 A Task's policy can change before work starts. An Automation's policy can change
 for future runs. Existing records keep their saved policy.
 
+For a Task that must produce specific files, the owner can provide
+[`requiredArtifactPaths` at creation](../api.md#required-task-artifacts).
+This option requires human review. Allow time for the Computer to report its
+files. Refresh Task Review after indexing, inspect the files and accept that
+revision. If a required file is absent, request rework. A filename in the
+description alone leaves the normal acceptance policy in effect.
+
+Use a Task status change to Done to trigger work that must follow acceptance.
+A run-completed trigger can fire while the Task is still in Review.
+
 Blocking requires `blockerReason` (1–2000 characters). Status events record the
 actor, and projections retain the reason, responsible actor, blocking timestamp,
 and prior status. `PATCH {"action":"unblock"}` restores the recorded state.
