@@ -1827,8 +1827,12 @@ in its execution goal.
 
 `GET /api/v1/tasks/{id}/review` returns `requiredArtifactPaths` and
 `missingArtifactPaths` for these Tasks. Only indexed workspace files from
-successful current attempts count. Indexing can finish after the Agent
-exits. Refresh and check the returned files. The owner must supply the
+successful current attempts count. Workflow retries and review loops replace
+the attempt for each repeated step. Files from earlier attempts remain in
+history. A parallel branch's private copy cannot satisfy a required path.
+Write the integrated result in a sequential step in the shared Workspace.
+Indexing can finish after the Agent exits. Refresh and check the returned
+files. The owner must supply the
 displayed `reviewRevision` for both Task acceptance and Thread `mark_done`.
 Missing files block acceptance with 409 `task_required_artifacts_missing`.
 Matching a path does not verify file contents or guarantee snapshot retention.

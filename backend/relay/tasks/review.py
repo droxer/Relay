@@ -93,14 +93,16 @@ def build_review_brief(
     workflow_id = task.get("reviewWorkflowRunId")
     workflow = next((item for item in source.get("workflowRuns") or []
                      if workflow_id and item["workflowRunId"] == workflow_id), None)
-    workflow_run_ids = {item.get("runId") for item in (workflow or {}).get("attemptResults", [])}
+    workflow_steps = {item.get("runId"): item.get("workflowStepId") for item in (workflow or {}).get("attemptResults", [])}
     legacy = not rounds and not workflow_id
     all_runs = source.get("agentRuns", [])
     runs = [run for run in all_runs
-            if run.get("assignmentId") in assignments or run["id"] in workflow_run_ids or legacy]
+            if run.get("assignmentId") in assignments or run["id"] in workflow_steps or legacy]
     grouped: dict[str, list[dict[str, Any]]] = {}
     for run in runs:
-        key = run.get("assignmentId") or run["id"]
+        # A Workflow retry or review loop issues a new assignment for the same
+        # frozen step. Keep its earlier evidence in the superseded attempts.
+        key = workflow_steps.get(run["id"]) or run.get("assignmentId") or run["id"]
         grouped.setdefault(key, []).append(run)
     latest: dict[str, dict[str, Any]] = {key: group[-1] for key, group in grouped.items()}
     latest_run_ids = {run["id"] for run in latest.values()}
@@ -157,7 +159,7 @@ def build_review_brief(
     if reports and any(not report["evidence"] for report in reports):
         missing.append("evidence")
     missing_evidence = evidence_gaps(reports, session is not None, expected_outputs, artifacts)
-    delivery = required_artifact_review(task, reports, artifacts)
+    delivery = required_artifact_review(task, reports, artifacts, workflow=workflow)
     if delivery.get("missingArtifactPaths") and {"kind": "expected_artifacts"} not in missing_evidence:
         missing_evidence.append({"kind": "expected_artifacts"})
     brief = {

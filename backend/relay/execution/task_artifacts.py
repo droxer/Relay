@@ -26,12 +26,21 @@ def required_artifact_paths(body: dict[str, Any]) -> list[str]:
 
 def required_artifact_review(
     task: dict[str, Any], reports: list[dict[str, Any]], artifacts: list[dict[str, Any]],
+    *, workflow: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Only credit files indexed for successful current attempts, never filenames in prose."""
     paths = task.get("requiredArtifactPaths")
     if not paths:
         return {}
     successful = {r["runId"] for r in reports if r["status"] == "completed" and r["exitCode"] == 0}
+    if workflow:
+        # The ledger owns attempt identity. A process can exit cleanly while
+        # failing a step, or write only to a private parallel snapshot.
+        current = {a["assignmentId"] for a in workflow.get("assignments", []) if not a.get("workflowReadOnly")}
+        successful.intersection_update(
+            result.get("runId") for result in workflow.get("attemptResults", [])
+            if result.get("assignmentId") in current and result.get("status") == "succeeded"
+        )
     delivered = {
         artifact.get("workspaceRelativePath") for artifact in artifacts
         if is_workspace_artifact(artifact) and artifact.get("agentRunId") in successful

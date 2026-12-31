@@ -240,3 +240,22 @@ def test_workflow_rework_replaces_the_step_attempt_but_preserves_unrepeated_step
     thread["artifacts"].append(dict(thread["artifacts"][1], id="fresh", agentRunId="final"))
     updated = build_review_brief(task, thread)
     assert updated["canAccept"] and updated["revision"] != brief["revision"]
+
+
+def test_workflow_delivery_requires_current_shared_workspace_success():
+    task, thread = records()
+    task.update(reviewWorkflowRunId="flow", requiredArtifactPaths=["output/result.csv"])
+    thread["artifacts"][0]["workspaceRelativePath"] = "output/result.csv"
+    thread.pop("collaborationRounds")
+    step = {"workflowStepId": "produce", "assignmentId": "build"}
+    result = {**step, "runId": "run", "status": "succeeded"}
+    thread["workflowRuns"] = [{"workflowRunId": "flow", "assignments": [step], "attemptResults": [result]}]
+    assert build_review_brief(task, thread)["canAccept"]
+    step["workflowReadOnly"] = True
+    assert not build_review_brief(task, thread)["canAccept"]
+    step["workflowReadOnly"] = False
+    result["status"] = "blocked"
+    assert not build_review_brief(task, thread)["canAccept"]
+    result["status"] = "succeeded"
+    step["assignmentId"] = "replacement"
+    assert not build_review_brief(task, thread)["canAccept"]
