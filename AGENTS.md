@@ -8,6 +8,10 @@ unloaded.
 
 ## Required disciplines
 
+- **Follow [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) for every feature.**
+  Read it before planning or implementing changes and apply it during review.
+- **Follow [UI-DESIGN.md](UI-DESIGN.md) for every user-facing feature.** Read it
+  before proposing a design and use its checklist during review.
 - **Preview every UI change before implementation.** Show the user a
   [design preview](docs/agents/web/ui.md#design-preview) and wait for
   approval before editing the product UI.

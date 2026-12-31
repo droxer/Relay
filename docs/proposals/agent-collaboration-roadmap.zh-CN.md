@@ -8,7 +8,7 @@
 
 | 产品 | 谁分工 | 如何交接、收敛 | 对 Relay 的启发 |
 | --- | --- | --- | --- |
-| [Relay](../guides/project-manager.md) | Project Bot 主持讨论并拟定提案，所有者确认负责人或 Workflow | Task 记录前置关系，Workflow 执行预设步骤，审阅时核对报告和证据 | 在应用前看清选择理由，保留独立启动和人工审批 |
+| [Relay](../guides/project-bot.md) | Project Bot 主持讨论并拟定提案，所有者确认负责人或 Workflow | Task 记录前置关系，Workflow 执行预设步骤，审阅时核对报告和证据 | 在应用前看清选择理由，保留独立启动和人工审批 |
 | [Raft](https://docs.raft.build/build-your-agent-team/) | 各 Agent 按长期负责的领域判断该由谁接手 | 在共享频道通过提及、讨论串和任务互相提问与转交 | 保留讨论来源，减少用户重复转述决定 |
 | [Multica](https://multica.ai/docs/squads) | Squad 先唤醒 Leader，由它按成员职责决定委派 | Leader 在 Issue 评论中提及成员并记录分派原因，成员按需接手 | 简单工作交给单个 Agent，复杂工作解释为何推荐一条流程 |
 | [Manus](https://manus.im/features/wide-research) | Wide Research 把可独立研究的对象拆给各自的 Agent | 每项使用独立上下文，汇总成一份交付物 | 先对互不依赖的检查做并行对照，核对遗漏和整合成本 |

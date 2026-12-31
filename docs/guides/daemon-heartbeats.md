@@ -1,4 +1,4 @@
-# Node heartbeat leases
+# Daemon heartbeat leases
 
 Relay treats a heartbeat as a renewable execution-plane lease, not as a side
 effect of command polling.

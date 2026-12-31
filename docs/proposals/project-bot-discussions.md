@@ -1,6 +1,6 @@
 # Project Bot coordination in discussions
 
-**Status — Partially implemented.** [Bot-led group messages](../guides/project-manager.md#ask-the-bot-to-lead-a-discussion)
+**Status — Partially implemented.** [Bot-led group messages](../guides/project-bot.md#ask-the-bot-to-lead-a-discussion)
 support automatic framing, follow-ups and closing. The [API](../api.md)
 supports inviting everyone and confirming large rosters. The web composer
 shortcut and confirmation remain proposed. Use explicit leading mentions to invite Agents.
@@ -84,7 +84,7 @@ explain the gap and stop.
   Recheck eligibility at dispatch. Never substitute another Agent silently.
 - The bot's opening, follow-ups and closing are tool-free discussion turns.
   Agent replies cannot authorize work. A later owner request can use the
-  [existing Project Bot tools and proposal review](../guides/project-manager.md).
+  [existing Project Bot tools and proposal review](../guides/project-bot.md).
   The bot never takes an execution assignment.
 - Pause holds the next turn. A queued owner message takes priority over
   follow-ups and closing. If it supersedes the question, retain the prior

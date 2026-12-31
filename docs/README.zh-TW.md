@@ -8,8 +8,8 @@
 | --- | --- |
 | 開始使用 | [帳號與首次使用](guides/accounts.md)、[安裝應用程式](guides/pwa.md) |
 | 組織及執行工作 | [任務](guides/task-lifecycle.md)、[自動化](guides/automations.md)、[團隊與工作流程](guides/team-workflows.md) |
-| 設定智慧體 | [智慧體模型](guides/agents.md)、[已發佈技能](guides/skills.md)、[專案機器人與 Relay MCP](guides/project-manager.md) |
-| 專案機器人與頻道 | [專案機器人簡介](../README.zh-TW.md#專案機器人)、[頻道說明與範例](../README.zh-TW.md#頻道)、[飛書與 Telegram 接入指南](guides/chat-integrations.md) |
+| 設定智慧體 | [智慧體模型](guides/agents.md)、[已發佈技能](guides/skills.md)、[專案機器人與 Relay MCP](guides/project-bot.md) |
+| 專案機器人與頻道 | [傳送訊息給專案機器人](guides/chat-integrations.md#messaging-a-project-bot)、[飛書與 Telegram 接入指南](guides/chat-integrations.md) |
 | 連接外部服務 | [連線](guides/connections.md)、[匯入 GitHub Issue](guides/github-connection.md) |
 
 ## 部署與維運
@@ -18,16 +18,17 @@
 | --- | --- |
 | 託管部署 | [Cloudflare 與 Railway 部署架構](guides/deployment-cloudflare.md#deployment-architecture)、[部署指令碼](../deploy/README.md)、[Vercel 替代方案](guides/deployment.md) |
 | 後端與資料庫 | [維運與升級](guides/backend-operations.md)、[資料庫遷移](../backend/migrations/README.md)、[背景工作](guides/background-jobs.md) |
-| 電腦 | [常駐程式參考](../packages/relay-daemon/README.md)、[心跳租約與回報復原](guides/node-heartbeats.md) |
+| 電腦 | [常駐程式參考](../packages/relay-daemon/README.md)、[心跳租約與回報復原](guides/daemon-heartbeats.md) |
 | 頻道 | [啟用頻道與後端設定](guides/chat-integrations.md#enable-channels) |
 
 ## 開發與貢獻
 
 - [本機開發](local-development.md)涵蓋環境設定、疑難排解與測試。
 - [API 參考](api.md)涵蓋瀏覽器路由與 HTTP 契約。
-- [程式碼導覽](CODEX-NAVIGATION-GUIDE.md)列出實作與測試入口。
+- [程式碼導覽](code-navigation.md)列出實作與測試入口。
 - [領域術語](../GLOSSARY.md)與[智慧體指引](../AGENTS.md)說明共用詞彙及儲存庫規則。
-- [設計系統](design-system.md)、[字型](guides/typography.md)、[產品標籤](guides/product-copy.md)與[品牌資源](../assets/brand/README.md)涵蓋介面設計。
+- [技術設計](../TECHNICAL-DESIGN.md)與[介面設計](../UI-DESIGN.md)規範功能開發與審查。
+- [設計系統](design-system.md)、[字型](design-system.md#typography)、[產品標籤](guides/product-copy.md)與[品牌資源](../assets/brand/README.md)涵蓋介面設計。
 
 詳細指南以英文為準。
 

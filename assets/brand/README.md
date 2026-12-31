@@ -2,7 +2,7 @@
 
 These are the repository-facing logo assets. The living color and typography
 contract is maintained in [`docs/design-system.md`](../../docs/design-system.md);
-do not duplicate its token table here.
+use the shared tokens for interface colors and type.
 
 ## The mark
 

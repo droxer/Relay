@@ -8,8 +8,8 @@
 | --- | --- |
 | 开始使用 | [账号与首次使用](guides/accounts.md)、[安装应用](guides/pwa.md) |
 | 组织和执行工作 | [任务](guides/task-lifecycle.md)、[自动化](guides/automations.md)、[团队与工作流](guides/team-workflows.md) |
-| 配置智能体 | [智能体模型](guides/agents.md)、[已发布技能](guides/skills.md)、[项目机器人与 Relay MCP](guides/project-manager.md) |
-| 项目机器人与频道 | [项目机器人简介](../README.zh-CN.md#项目机器人)、[频道说明与示例](../README.zh-CN.md#频道)、[飞书与 Telegram 接入指南](guides/chat-integrations.md) |
+| 配置智能体 | [智能体模型](guides/agents.md)、[已发布技能](guides/skills.md)、[项目机器人与 Relay MCP](guides/project-bot.md) |
+| 项目机器人与频道 | [给项目机器人发消息](guides/chat-integrations.md#messaging-a-project-bot)、[飞书与 Telegram 接入指南](guides/chat-integrations.md) |
 | 连接外部服务 | [连接](guides/connections.md)、[导入 GitHub Issue](guides/github-connection.md) |
 
 ## 部署与运维
@@ -18,16 +18,17 @@
 | --- | --- |
 | 托管部署 | [Cloudflare 与 Railway 部署架构](guides/deployment-cloudflare.md#deployment-architecture)、[部署脚本](../deploy/README.md)、[Vercel 替代方案](guides/deployment.md) |
 | 后端和数据库 | [运维与升级](guides/backend-operations.md)、[数据库迁移](../backend/migrations/README.md)、[后台任务](guides/background-jobs.md) |
-| 计算机 | [守护进程参考](../packages/relay-daemon/README.md)、[心跳租约与报告恢复](guides/node-heartbeats.md) |
+| 计算机 | [守护进程参考](../packages/relay-daemon/README.md)、[心跳租约与报告恢复](guides/daemon-heartbeats.md) |
 | 频道 | [启用频道与后端配置](guides/chat-integrations.md#enable-channels) |
 
 ## 开发与贡献
 
 - [本地开发](local-development.md)涵盖环境搭建、故障排查和测试。
 - [API 参考](api.md)涵盖浏览器路由和 HTTP 契约。
-- [代码导航](CODEX-NAVIGATION-GUIDE.md)列出实现和测试入口。
+- [代码导航](code-navigation.md)列出实现和测试入口。
 - [领域术语](../GLOSSARY.md)与[智能体指引](../AGENTS.md)说明共享用语和仓库规则。
-- [设计系统](design-system.md)、[字体](guides/typography.md)、[产品标签](guides/product-copy.md)与[品牌资源](../assets/brand/README.md)涵盖界面设计。
+- [技术设计](../TECHNICAL-DESIGN.md)与[界面设计](../UI-DESIGN.md)规定功能开发和评审的标准。
+- [设计系统](design-system.md)、[字体](design-system.md#typography)、[产品标签](guides/product-copy.md)与[品牌资源](../assets/brand/README.md)涵盖界面设计。
 
 详细指南以英文为准。
 

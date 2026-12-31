@@ -12,7 +12,7 @@ saved collaboration policy, and any required user decisions.
 
 Sections 1–4 describe the implementation baseline. Section 5 records approved
 design requirements with implementation work remaining. See the
-[code navigation guide](CODEX-NAVIGATION-GUIDE.md) for source ownership,
+[code navigation guide](code-navigation.md) for source ownership,
 the [API reference](api.md) for public contracts, and
 [ADR-028](adr/028-runtime-and-collaboration-boundaries.md) for the decision.
 
@@ -87,7 +87,7 @@ If Relay has exit evidence but failed to save the outcome,
 recovery can retry finalization of that result. These paths preserve the
 distinction between command delivery, a live process, and accepted work.
 See [ADR-010](adr/010-leased-agent-node-delivery.md) and the
-[heartbeat and recovery guide](guides/node-heartbeats.md).
+[heartbeat and recovery guide](guides/daemon-heartbeats.md).
 
 If a Computer is permanently lost, Relay retains the original Thread binding
 and the history and results it already recorded. Starting a Thread on another
@@ -227,7 +227,7 @@ The catalog reflects the grant and the live Project roster. Project Agents see
 Project read tools and Task create, update, and delete. The backend binds the
 latter two to creation provenance. A Project Bot run can manage all Project
 Tasks and stage Task proposals. Apply requires the owner's browser session
-and normal domain validation. See the [tool catalog and capability rules](guides/project-manager.md#mcp-tools).
+and normal domain validation. See the [tool catalog and capability rules](guides/project-bot.md#mcp-tools).
 
 ### 4.3 Credentials and transport guarantees
 
@@ -257,7 +257,7 @@ HTTP. Errors hide credentials and internal exception details.
 Native processes still share the owner's OS account; run-scoped tool requests do
 not provide host filesystem isolation. Use a sandbox for that boundary.
 See the [API contract](api.md#relay-mcp-bearer-token-api),
-[runtime installation and token lifecycle](guides/project-manager.md#local-agent-runtimes),
+[runtime installation and token lifecycle](guides/project-bot.md#local-agent-runtimes),
 and [Service Connections](guides/connections.md) for their separate Grant model.
 
 ## 5. Approved design requirements
@@ -275,5 +275,5 @@ FastAPI, PostgreSQL, and the existing Daemon command protocol are the
 orchestration baseline. Revisit an additional orchestration engine or a new
 deployment dependency when a concrete requirement calls for it. See
 [Daemon reliability and scaling](proposals/daemon-runtime-scaling.md) and the
-[Agent-First Runtime proposal](proposals/agent-first-runtime-design.md) for
+[Agent-First Runtime proposal](proposals/agent-runtime.md) for
 related rollout work.

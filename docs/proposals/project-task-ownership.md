@@ -209,7 +209,7 @@ membership/binding events requires a compatible replay reader.
 
 ## Implementation and verification
 
-Primary surfaces are `backend/relay/api/task_routes.py`, project catalog/helpers,
+Primary surfaces are `backend/relay/api/tasks/`, project catalog/helpers,
 project and task stores, scheduler/dispatch/workspace services, Alembic migrations,
 shared TypeScript task contracts/replay, web forms/creation intents, task views,
 and API documentation. Audit chat and import producers rather than assuming the

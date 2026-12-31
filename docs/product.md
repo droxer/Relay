@@ -179,7 +179,7 @@ This document defines Relay's product direction: target users, market thesis, po
 
 See [System architecture](system-architecture.md) for the current system boundaries
 and approved design requirements.
-For current implementation ownership, see [code navigation](CODEX-NAVIGATION-GUIDE.md).
+For current implementation ownership, see [code navigation](code-navigation.md).
 
 ---
 
