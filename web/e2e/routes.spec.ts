@@ -522,7 +522,7 @@ test("discussion selection uses the row and keeps the toolbar compact", async ({
   const checkbox = row.getByRole("checkbox");
   if (isMobile) {
     await expect(checkbox).toHaveCount(0);
-    await expect(row.locator(".discussion-row-actions")).toHaveCount(0);
+    await expect(row.locator(".discussion-row-actions")).toBeVisible();
     const main = row.locator(".discussion-row-main");
     await main.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, button: 0 });
     const sheet = page.getByRole("dialog");

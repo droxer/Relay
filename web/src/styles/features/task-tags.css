@@ -1,1 +1,9 @@
 @import "../task-tags.css" layer(relay);
+
+@layer relay-overrides {
+  @media (pointer: coarse) {
+    .tag-offer {
+      min-height: 0;
+    }
+  }
+}

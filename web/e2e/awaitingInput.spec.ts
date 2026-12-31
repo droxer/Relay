@@ -433,7 +433,7 @@ test("a narrow runtime prompt submits all answers only on the final question", a
   await prompt.getByRole("checkbox", { name: "预发布" }).click();
   await prompt.screenshot({ path: info.outputPath("multi-select-zh.png") });
   await prompt.getByRole("button", { name: "下一题" }).click();
-  await expect(prompt.getByRole("list")).toHaveAttribute("data-layout", "rows");
+  await expect(prompt.getByRole("radiogroup")).toHaveAttribute("data-layout", "rows");
   await prompt.getByRole("radio", { name: "平台团队", exact: true }).click();
   await expect(prompt.getByRole("button", { name: "提交" })).toBeInViewport({ ratio: 0.99 });
   await prompt.screenshot({ path: info.outputPath("descriptions-zh.png") });

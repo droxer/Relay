@@ -196,11 +196,12 @@ export function TaskRecordView({
     }
   }
 
+  const MissingHeading = drawer ? "h3" : "h1";
   let body: ReactNode;
   if (notFound || (!task && !isPending)) {
     body = (
       <section className="record-missing" role="status" tabIndex={-1}>
-        <h1>{t("record.not_found_title")}</h1>
+        <MissingHeading>{t("record.not_found_title")}</MissingHeading>
         <p>{error ?? t("record.not_found_body")}</p>
       </section>
     );
@@ -211,7 +212,7 @@ export function TaskRecordView({
   } else if (runId && task.sourceRoutineId !== taskId) {
     body = (
       <section className="record-missing" role="status" tabIndex={-1}>
-        <h1>{t("record.not_found_title")}</h1>
+        <MissingHeading>{t("record.not_found_title")}</MissingHeading>
         <p>{t("record.run_not_of_routine")}</p>
       </section>
     );

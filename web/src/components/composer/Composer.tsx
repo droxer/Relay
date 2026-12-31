@@ -1,7 +1,7 @@
 import "../../styles/features/message-images.css";
 import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
-import { lazy, Suspense, forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { discussionBot, OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
 import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
@@ -30,6 +30,8 @@ import { ComposerContextLine } from "./ComposerContext";
 import { useComposer } from "../../hooks/useComposer";
 import { StateMark } from "../StateMark";
 import type { ThreadMessageRetry } from "../../hooks/usePendingThreadMessage";
+import { ProjectTaskReferences } from "../markdown/context";
+import { taskRanges } from "../../lib/projectTaskReferences";
 import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
 import { parseMentions, replaceAddressRun, type MentionCandidate } from "../../lib/mentions";
 import { MentionHighlight } from "./MentionHighlight";
@@ -255,7 +257,14 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     && (requester.delegationAgentIds == null || requester.delegationAgentIds.includes(singleTarget));
   const highlightRef = useRef<HTMLDivElement | null>(null);
   const [composing, setComposing] = useState(false);
+  const references = useContext(ProjectTaskReferences);
+  const hasHash = composerText.includes("#");
+  useEffect(() => {
+    if (hasHash) references?.request();
+  }, [hasHash, references]);
+  const taskTokens = references && hasHash ? taskRanges(composerText, references.index) : [];
   const mentions = useMentionAutocomplete({
+    tasks: references?.index,
     text: composerText,
     candidates: mentionCandidates,
     setText: setComposerText,
@@ -623,11 +632,11 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
               />
             </Suspense>
           ) : null}
-          <MentionPopup matches={mentions.matches} onPick={mentions.pick}>
+          <MentionPopup taskState={mentions.taskOpen ? references?.state : undefined} matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
-          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={parsed.mentions.length > 0 && !composing ? true : undefined}>
-            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} />
+          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={(parsed.mentions.length > 0 || taskTokens.length > 0) && !composing ? true : undefined}>
+            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} tasks={taskTokens} />
             {/* The shared Textarea, with the composer's own geometry on top:
                 this field is one of two grid-stacked layers (the other is the
                 mention mirror) and the two must break text identically, so the
@@ -684,6 +693,12 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                   e.preventDefault();
                   return;
                 }
+                // Do not send an unfinished reference while its candidates are loading.
+                if (e.key === "Enter" && mentions.taskOpen && references?.state === "loading" && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault();
+                  e.preventBaseUIHandler();
+                  return;
+                }
                 // An open mention accepts Enter before the message is sent.
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey || mentions.matches.length === 0)) {
                   e.preventDefault();
@@ -730,6 +745,21 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                 uploadUnavailableReason={uploadUnavailableReason}
                 running={running}
               />}
+              {references && !readOnly && <Button type="button" variant="ghost" size="icon-xs"
+                aria-label={t("composer.reference_task")} title={t("composer.reference_task")}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => {
+                  const field = textareaRef.current;
+                  if (!field) return;
+                  const start = field.selectionStart;
+                  const prefix = composerText.slice(0, start);
+                  const insert = /[\w/#]$/.test(prefix) ? " #" : "#";
+                  const next = start + insert.length;
+                  setComposerText(prefix + insert + composerText.slice(field.selectionEnd));
+                  mentions.onCaretChange(next);
+                  field.focus();
+                  requestAnimationFrame(() => field.setSelectionRange(next, next));
+                }}>#</Button>}
               <AgentSelect
                 groupNames={groupNames}
                 logicalAgents={logicalAgents}
@@ -761,8 +791,10 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
               ) : null}
             </div>
             {/* Keep one element mounted across Send and Stop so focus survives.
-                Group chat labels both actions beside the recipient list. */}
-            {!workflowControls && <Button variant="default"
+                Group chat labels both actions beside the recipient list. When a
+                docked prompt or immediate Send now owns the primary action, Stop
+                steps down to outline so the view keeps one primary plate. */}
+            {!workflowControls && <Button variant={running && (Boolean(prompt) || (canQueue && !groupChat)) ? "outline" : "default"}
               type={running ? "button" : "submit"}
               data-mention-send={!running && !groupNames && action ? action.kind : undefined}
               className={running

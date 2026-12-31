@@ -279,7 +279,7 @@ export const ProjectDiscussionRow = memo(function ProjectDiscussionRow({
           deleteEnabled={deleteEnabled}
         />
       )}
-      {discussionSelection?.selecting || press.compact ? null : (
+      {discussionSelection?.selecting ? null : (
         <span className="discussion-row-actions">
           {(onRename || onClose || onSetDiscussionPin) ? (
             <DropdownMenu>

@@ -4,7 +4,7 @@ import "../../styles/features/task-review-dialog.css";
 import "../../styles/features/task-review.css";
 
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DetailSkeleton } from "../DetailSkeleton";
@@ -515,11 +515,28 @@ export function TaskReviewPanel({
     </div>
   ) : null;
 
+  const acceptButtonRef = useRef<HTMLButtonElement>(null);
+  const dismissConfirm = () => {
+    setConfirmingRevision(null);
+    requestAnimationFrame(() => acceptButtonRef.current?.focus());
+  };
+
   const confirmBanner = confirmingMissing && brief && !readOnly ? (
-    <div className="task-review-error task-review-confirm tone-warn" role="alertdialog" aria-label={t("task_review.missing_evidence_title")}>
+    <div
+      className="task-review-error task-review-confirm tone-warn"
+      role="region"
+      aria-live="polite"
+      aria-label={t("task_review.missing_evidence_title")}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !busy) {
+          event.stopPropagation();
+          dismissConfirm();
+        }
+      }}
+    >
       <span className="task-review-error-text">{t("task_review.missing_evidence_confirm")}</span>
       <div className="task-review-foot-buttons">
-        <Button type="button" size="dense" variant="ghost" disabled={busy} onClick={() => setConfirmingRevision(null)}>
+        <Button type="button" size="dense" variant="ghost" disabled={busy} autoFocus onClick={dismissConfirm}>
           {t("dialog.cancel")}
         </Button>
         {requestChanges ? (
@@ -571,8 +588,9 @@ export function TaskReviewPanel({
                 {t("thread.lifecycle.request_changes")}
               </Button>
             ) : null}
-            {brief && !readOnly ? (
+            {brief && !readOnly && !confirmingMissing ? (
               <Button
+                ref={acceptButtonRef}
                 type="button"
                 size={actionSize}
                 variant={deferPrimary ? "outline" : "default"}
@@ -607,17 +625,20 @@ export function TaskReviewPanel({
           <Button type="button" size={actionSize} variant="outline" disabled={busy || query.isFetching} onClick={onRunAgain}>{t("record.run_now")}</Button>
         ) : null}
         {requestChanges ? <RequestChanges label={t("thread.lifecycle.request_changes")} busy={busy || !brief.sessionId} onReply={requestChanges} onPrefill={onPrefill} /> : null}
-        <Button
-          type="button"
-          size={actionSize}
-          variant={deferPrimary ? "outline" : "default"}
-          disabled={acceptDisabled}
-          loading={busy}
-          aria-describedby={showAcceptHint ? acceptHintId : undefined}
-          onClick={() => void accept()}
-        >
-          {t("thread.lifecycle.accept")}
-        </Button>
+        {!confirmingMissing ? (
+          <Button
+            ref={acceptButtonRef}
+            type="button"
+            size={actionSize}
+            variant={deferPrimary ? "outline" : "default"}
+            disabled={acceptDisabled}
+            loading={busy}
+            aria-describedby={showAcceptHint ? acceptHintId : undefined}
+            onClick={() => void accept()}
+          >
+            {t("thread.lifecycle.accept")}
+          </Button>
+        ) : null}
       </div> : null}
     </section>
   );

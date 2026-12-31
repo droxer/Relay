@@ -483,11 +483,12 @@ it("moves the Discussions create action into the mobile top bar as the shared ba
     fireEvent.click(topbarPlus);
     expect(onNewThread).toHaveBeenCalledWith("p");
 
-    // Entering selection mode hides the topbar create action; cancelling restores it.
+    // Entering selection mode hides the topbar create action and row menu; cancelling restores them.
     expect(within(toolbar).queryByRole("button", { name: "project.discussions_select" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "thread.more_actions" })).toBeNull();
+    expect(screen.getByRole("button", { name: "thread.more_actions" })).toBeTruthy();
     fireEvent.contextMenu(document.querySelector(".discussion-row-main")!);
     fireEvent.click(await screen.findByRole("button", { name: "project.discussions_select" }));
+    expect(screen.queryByRole("button", { name: "thread.more_actions" })).toBeNull();
     expect(within(slot).queryByRole("button", { name: "project.discussions_new" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "backlog.clear_selection" }));
     expect(within(slot).getByRole("button", { name: "project.discussions_new" })).toBeTruthy();

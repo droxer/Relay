@@ -832,6 +832,11 @@
     "project_computer_group": "此电脑上",
     "project_room": "整个团队",
     "send_shortcut": "{{shortcut}} 发送",
+    "reference_task": "引用项目任务",
+    "reference_hint": "输入标题或编号搜索",
+    "reference_loading": "正在加载任务…",
+    "reference_error": "无法加载任务",
+    "reference_ready": "没有匹配的任务",
     "mention_list": "可提及的智能体",
     "mention_blocked": "发送前请移除不可用的智能体提及",
     "mention_reason": {

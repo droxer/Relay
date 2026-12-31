@@ -26,7 +26,8 @@ function thread() {
   const onRename = vi.fn();
   render(<ThreadRow item={{ session }} tone="run" selected={false} now={Date.now()}
     onSelect={onSelect} onRename={onRename} onClose={vi.fn()} />);
-  return { row: screen.getByRole("button"), onSelect, onRename };
+  expect(screen.getByRole("button", { name: "thread.more_actions" })).toBeTruthy();
+  return { row: screen.getByRole("button", { name: /Conversation/ }), onSelect, onRename };
 }
 
 const start = { button: 0, clientX: 10, clientY: 10, pointerId: 1, isPrimary: true };
@@ -69,7 +70,8 @@ it("supports keyboard actions and disables pending discussion pins", () => {
   const pin = vi.fn();
   render(<ProjectDiscussionRow item={{ session, runCount: 0, artifactCount: 0 }} tone="run"
     now={Date.now()} onSelect={vi.fn()} onSetDiscussionPin={pin} discussionPinPending />);
-  fireEvent.keyDown(screen.getByRole("button"), { key: "F10", shiftKey: true });
+  expect(screen.getByRole("button", { name: "thread.more_actions" })).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("button", { name: /Conversation/ }), { key: "F10", shiftKey: true });
   const button = screen.getByText("project.discussions_pin");
   expect(button.hasAttribute("disabled")).toBe(true);
   fireEvent.click(button);
@@ -84,7 +86,7 @@ it("forwards unpin and deletion with the correct discussion identity", () => {
   const pinned = { ...session, status: "completed" as const, discussionPinned: true };
   render(<ProjectDiscussionRow item={{ session: pinned, runCount: 1, artifactCount: 0 }} tone="idle"
     now={Date.now()} onSelect={vi.fn()} onSetDiscussionPin={onSetDiscussionPin} onClose={onClose} />);
-  const row = screen.getByRole("button");
+  const row = screen.getByRole("button", { name: /Conversation/ });
   expect(fireEvent.contextMenu(row)).toBe(false);
   fireEvent.click(screen.getByText("project.discussions_unpin"));
   expect(onSetDiscussionPin).toHaveBeenCalledWith("s", false);

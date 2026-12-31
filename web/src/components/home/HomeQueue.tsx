@@ -48,6 +48,11 @@ export function HomeQueue({ items, runningPanel, readyFocus, actions, agentName,
       href={hrefFor(item)}
       onOpen={() => onOpen(item)}
       onResolved={() => setResolved(current => new Set([...current, `${item.key}@${item.stamp}`]))}
+      onRestored={() => setResolved(current => {
+        const next = new Set(current);
+        next.delete(`${item.key}@${item.stamp}`);
+        return next;
+      })}
     />
   );
   const action = focus ? (

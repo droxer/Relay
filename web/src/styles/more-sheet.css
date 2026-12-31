@@ -29,7 +29,7 @@
 
 .more-sheet {
   width: 100%;
-  max-height: calc(100dvh - var(--safe-top) - var(--sp-8));
+  max-height: calc(var(--vvh, 100dvh) - var(--safe-top) - var(--sp-8));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding:

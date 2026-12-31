@@ -309,3 +309,18 @@ html:lang(zh-TW) .md-body blockquote {
   color: var(--link-hover);
   text-decoration-thickness: 2px;
 }
+
+.msg-task-reference {
+  display: inline;
+  color: var(--mineral);
+  background: color-mix(in srgb, var(--mineral) 11%, transparent);
+  border-radius: var(--r-1);
+  padding-inline: var(--sp-1);
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.msg-task-reference:hover {
+  text-decoration: underline;
+}

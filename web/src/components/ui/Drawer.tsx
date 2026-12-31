@@ -159,11 +159,11 @@ export function Drawer({
       <DialogPortal>
         <DialogBackdrop
           className="adm-drawer-backdrop"
-          style={{ zIndex: `calc(var(--z-drawer) + ${layer})` }}
+          style={{ zIndex: `calc(var(--z-drawer) + ${layer + 1})` }}
         />
         <DialogViewport
           className="adm-drawer-viewport"
-          style={{ zIndex: `calc(var(--z-drawer) + ${layer})` }}
+          style={{ zIndex: `calc(var(--z-drawer) + ${layer + 1})` }}
         >
           <DialogContent
             ref={panelRef}

@@ -98,7 +98,7 @@
   white-space: nowrap;
 }
 
-.mention-option[data-highlighted]:not([data-disabled])::after {
+.mention-popup:not([data-tasks]) .mention-option[data-highlighted]:not([data-disabled])::after {
   content: "↵";
   margin-left: auto;
   color: var(--mention-ink);
@@ -107,7 +107,7 @@
 }
 
 @media (pointer: coarse) {
-  .mention-option[data-highlighted]:not([data-disabled])::after {
+  .mention-popup:not([data-tasks]) .mention-option[data-highlighted]:not([data-disabled])::after {
     content: none;
   }
 }
@@ -237,3 +237,31 @@
 }
 .composer-images { padding: var(--sp-2) var(--composer-inline) 0; }
 .composer-image-status { margin: 0; padding: var(--sp-2) var(--composer-inline); font-size: var(--text-sm); }
+
+.mention-popup[data-tasks] {
+  width: min(415px, 100%);
+  min-width: 0;
+}
+
+.mention-popup[data-tasks] .mention-option {
+  min-width: 0;
+  min-height: var(--control-h);
+  flex-shrink: 0;
+}
+
+.mention-popup[data-tasks] .mention-option[data-highlighted],
+.composer-task-token {
+  background: color-mix(in srgb, var(--mineral) 11%, transparent);
+}
+
+.mention-popup[data-tasks] code,
+.composer-task-token {
+  color: var(--mineral);
+  border-radius: var(--r-1);
+}
+
+@media (pointer: coarse) {
+  .mention-popup[data-tasks] .mention-option {
+    min-height: var(--touch-target);
+  }
+}

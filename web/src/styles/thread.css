@@ -1,13 +1,13 @@
 @import "./thread-rail.css";
 @import "./thread-rows.css";
 
-/* Nested rows are a single line, so their actions center on the row. */
-.conversation-row.nested .conversation-row-actions {
-  top: 50%;
-  transform: translateY(-50%);
-}
-
 @media (width > 820px) and (hover: hover) and (pointer: fine) {
+  /* Nested rows are a single line, so their actions center on the row. */
+  .conversation-row.nested .conversation-row-actions {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
   #thread-panel .conversation-topline {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

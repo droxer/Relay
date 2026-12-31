@@ -1,2 +1,11 @@
 @import "./admin-v2-dashboard.css" layer(relay);
 @import "./admin-v2-charts.css" layer(relay);
+
+@layer relay-overrides {
+  @media (pointer: coarse) {
+    .adm-chart-col {
+      min-width: 0;
+      min-height: 0;
+    }
+  }
+}

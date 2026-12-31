@@ -152,7 +152,7 @@ export function AccountSection({ user, onUserChange }: {
             <Button variant="outline" disabled={savingAvatar} onClick={() => { setDraft(undefined); setAvatarError(false); }}>
               {t("dialog.cancel")}
             </Button>
-            <Button loading={savingAvatar} disabled={savingAvatar || profileBusy || draft === saved} onClick={saveAvatar}>
+            <Button variant={draft === saved ? "outline" : "default"} loading={savingAvatar} disabled={savingAvatar || profileBusy || draft === saved} onClick={saveAvatar}>
               {t("account.save_avatar")}
             </Button>
           </div>
@@ -165,21 +165,21 @@ export function AccountSection({ user, onUserChange }: {
           title={t("account.profile")}
           footer={<>
             {profileSaved ? <p className="account-panel-note" role="status">{t("account.profile_saved")}</p> : <span className="account-panel-note" />}
-            <Button type="submit" loading={profileBusy} disabled={profileBusy || savingAvatar || !name.trim() || !profileChanged}>{t("account.save_profile")}</Button>
+            <Button type="submit" variant={profileChanged && name.trim() ? "default" : "outline"} loading={profileBusy} disabled={profileBusy || savingAvatar || !name.trim() || !profileChanged}>{t("account.save_profile")}</Button>
           </>}
         >
           <Field label={t("account.display_name")}>
-            <Input aria-describedby="account-profile-hint" value={name} onChange={(event) => { setName(event.target.value); setProfileSaved(false); setProfileError(""); }} required maxLength={100} autoComplete="nickname" disabled={profileBusy} />
+            <Input aria-invalid={Boolean(profileError) || undefined} aria-describedby={profileError ? "account-profile-hint account-profile-error" : "account-profile-hint"} value={name} onChange={(event) => { setName(event.target.value); setProfileSaved(false); setProfileError(""); }} required maxLength={100} autoComplete="nickname" disabled={profileBusy} />
           </Field>
           <p id="account-profile-hint" className="account-field-hint">{t("account.profile_hint")}</p>
           <Field label={t("account.display_role")}>
-            <Input value={displayRole} maxLength={60} disabled={profileBusy} onChange={(event) => {
+            <Input aria-invalid={Boolean(profileError) || undefined} aria-describedby={profileError ? "account-profile-error" : undefined} value={displayRole} maxLength={60} disabled={profileBusy} onChange={(event) => {
               setDisplayRole(event.target.value);
               setProfileSaved(false);
               setProfileError("");
             }} />
           </Field>
-          {profileError ? <Alert>{profileError}</Alert> : null}
+          {profileError ? <Alert id="account-profile-error">{profileError}</Alert> : null}
         </AccountPanel>
       </form>
 
@@ -191,21 +191,21 @@ export function AccountSection({ user, onUserChange }: {
             {passwordSaved
               ? <p className="account-panel-note" role="status">{t("account.password_saved")}</p>
               : <p className="account-panel-note">{t("account.sessions_hint")}</p>}
-            <Button type="submit" loading={passwordBusy} disabled={passwordBusy || !current || !password || !confirm}>{t("account.change_password")}</Button>
+            <Button type="submit" variant={current && password && confirm ? "default" : "outline"} loading={passwordBusy} disabled={passwordBusy || !current || !password || !confirm}>{t("account.change_password")}</Button>
           </>}
         >
           <Input className="sr-only" tabIndex={-1} aria-hidden="true" value={user.username} readOnly autoComplete="username" />
           <Field label={t("account.current_password")}>
-            <Input type="password" value={current} onChange={(event) => { setCurrent(event.target.value); setPasswordSaved(false); setPasswordError(""); }} autoComplete="current-password" required maxLength={MAX_PASSWORD_LENGTH} disabled={passwordBusy} />
+            <Input type="password" aria-invalid={Boolean(passwordError) || undefined} aria-describedby={passwordError ? "account-password-error" : undefined} value={current} onChange={(event) => { setCurrent(event.target.value); setPasswordSaved(false); setPasswordError(""); }} autoComplete="current-password" required maxLength={MAX_PASSWORD_LENGTH} disabled={passwordBusy} />
           </Field>
           <Field label={t("account.new_password")}>
-            <Input type="password" aria-describedby="account-password-hint" value={password} onChange={(event) => { setPassword(event.target.value); setPasswordSaved(false); setPasswordError(""); }} autoComplete="new-password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} disabled={passwordBusy} />
+            <Input type="password" aria-invalid={Boolean(passwordError) || undefined} aria-describedby={passwordError ? "account-password-hint account-password-error" : "account-password-hint"} value={password} onChange={(event) => { setPassword(event.target.value); setPasswordSaved(false); setPasswordError(""); }} autoComplete="new-password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} disabled={passwordBusy} />
           </Field>
           <p id="account-password-hint" className="account-field-hint">{t("account.password_hint", { min: MIN_PASSWORD_LENGTH })}</p>
           <Field label={t("account.confirm_password")}>
-            <Input type="password" value={confirm} onChange={(event) => { setConfirm(event.target.value); setPasswordSaved(false); setPasswordError(""); }} autoComplete="new-password" required maxLength={MAX_PASSWORD_LENGTH} disabled={passwordBusy} />
+            <Input type="password" aria-invalid={Boolean(passwordError) || undefined} aria-describedby={passwordError ? "account-password-error" : undefined} value={confirm} onChange={(event) => { setConfirm(event.target.value); setPasswordSaved(false); setPasswordError(""); }} autoComplete="new-password" required maxLength={MAX_PASSWORD_LENGTH} disabled={passwordBusy} />
           </Field>
-          {passwordError ? <Alert>{passwordError}</Alert> : null}
+          {passwordError ? <Alert id="account-password-error">{passwordError}</Alert> : null}
         </AccountPanel>
       </form>
     </div>

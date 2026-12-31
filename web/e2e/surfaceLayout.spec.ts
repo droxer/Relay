@@ -686,7 +686,7 @@ for (const { name, width, height, touch, menu, theme } of activityPresentations)
       const timestamp = row.locator(".conversation-stamp");
       const action = row.getByRole("button", { name: `More actions for ${chat.title}`, exact: true });
       if (menu) {
-        await expect(row.locator(".conversation-row-actions")).toHaveCount(0);
+        await expect(action).toBeVisible();
         await expect(timestamp).toHaveCSS("visibility", "visible");
         const main = row.locator(".conversation-row-inner");
         await main.dispatchEvent("pointerdown", { pointerType: touch ? "touch" : "mouse", isPrimary: true, button: 0 });

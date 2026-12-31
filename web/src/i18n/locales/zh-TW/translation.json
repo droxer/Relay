@@ -832,6 +832,11 @@
     "project_computer_group": "此電腦上",
     "project_room": "整個團隊",
     "send_shortcut": "{{shortcut}} 傳送",
+    "reference_task": "引用專案任務",
+    "reference_hint": "輸入標題或編號搜尋",
+    "reference_loading": "正在載入任務…",
+    "reference_error": "無法載入任務",
+    "reference_ready": "沒有符合的任務",
     "mention_list": "可提及的智慧體",
     "mention_blocked": "傳送前請移除不可用的智慧體提及",
     "mention_reason": {

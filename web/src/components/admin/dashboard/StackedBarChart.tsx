@@ -39,7 +39,9 @@ const BOX = 100;
 export function StackedBarChart({
   columns, series, format, ariaLabel, floor = 1, barRatio = 0.6, labelEvery = 1, totalLabel, className,
 }: StackedBarChartProps) {
-  const [active, setActive] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
+  const active = pinned ?? hovered;
   const totals = columns.map((column) => series.reduce((sum, s) => sum + (column.values[s.key] ?? 0), 0));
   const max = niceScaleMax(Math.max(0, ...totals), floor);
   const ticks = axisTicks(max);
@@ -48,13 +50,19 @@ export function StackedBarChart({
   const activeColumn = active === null ? null : columns[active];
 
   return (
-    <div className={`adm-chart${className ? ` ${className}` : ""}`} data-label-every={labelEvery}>
+    <div
+      className={`adm-chart${className ? ` ${className}` : ""}`}
+      data-label-every={labelEvery}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && pinned !== null) setPinned(null);
+      }}
+    >
       <div className="adm-chart-y" aria-hidden="true">
         {ticks.map((tick) => (
           <span key={tick} style={{ bottom: `${(tick / max) * 100}%` }}>{format(tick)}</span>
         ))}
       </div>
-      <div className="adm-chart-plot" onMouseLeave={() => setActive(null)}>
+      <div className="adm-chart-plot" onMouseLeave={() => setHovered(null)}>
         <svg className="adm-chart-svg" viewBox={`0 0 ${BOX} ${BOX}`} preserveAspectRatio="none" role="img" aria-label={ariaLabel}>
           {ticks.map((tick, index) => {
             const y = BOX - (tick / max) * BOX;
@@ -86,15 +94,33 @@ export function StackedBarChart({
             </g>
           ))}
         </svg>
-        <div className="adm-chart-hit" aria-hidden="true">
-          {columns.map((column, index) => (
-            <span
-              key={column.key}
-              data-active={active === index || undefined}
-              onMouseEnter={() => setActive(index)}
-            />
-          ))}
+        <div className="adm-chart-hit" role="group" aria-label={ariaLabel}>
+          {columns.map((column, index) => {
+            const breakdown = [...series].reverse()
+              .map((s) => `${s.label}: ${format(column.values[s.key] ?? 0)}`)
+              .join(", ");
+            const columnSummary = `${totalLabel(column, totals[index])} (${breakdown})`;
+            return (
+              <button
+                key={column.key}
+                type="button"
+                className="adm-chart-col"
+                aria-label={columnSummary}
+                aria-pressed={pinned === index}
+                data-active={active === index || undefined}
+                onMouseEnter={() => setHovered(index)}
+                onFocus={() => setHovered(index)}
+                onBlur={() => setHovered((current) => (current === index ? null : current))}
+                onClick={() => setPinned((current) => (current === index ? null : index))}
+              />
+            );
+          })}
         </div>
+        <p className="sr-only" aria-live="polite">
+          {pinned !== null && columns[pinned]
+            ? `${totalLabel(columns[pinned], totals[pinned])} — ${[...series].reverse().map((s) => `${s.label}: ${format(columns[pinned].values[s.key] ?? 0)}`).join(", ")}`
+            : ""}
+        </p>
         {activeColumn && active !== null ? (
           <div
             className="adm-chart-tip"
