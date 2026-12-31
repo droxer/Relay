@@ -61,7 +61,6 @@ export interface HomePageProps {
 
 const threadPath = (sessionId: string) => hrefForRoute("main", sessionId);
 const taskPath = (taskId: string) => pathForAppState({ route: "backlog", mobileView: "chat", sessionId: null, taskId });
-const taskReviewPath = (taskId: string) => `${taskPath(taskId)}?tab=activity`;
 const projectPath = (projectId: string) => pathForAppState({ route: "projects", mobileView: "threads", sessionId: null, projectId });
 const tasksPath = (search = "") => `${hrefForRoute("backlog")}${search}`;
 const READY_PREVIEW = 3;
@@ -200,8 +199,6 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
         return threadPath(item.session.id);
       case "wait":
         return item.awaiting.sessionId ? threadPath(item.awaiting.sessionId) : taskPath(item.task.id);
-      case "review":
-        return taskReviewPath(item.task.id);
       case "offline":
         return hrefForRoute("computers");
       case "untriaged":

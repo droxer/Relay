@@ -2602,8 +2602,11 @@ test("a drawer on a touch phone is dismissed by pulling its header down", async 
   });
   await page.goto("/tasks/intake");
   const drawer = page.getByRole("dialog");
-  await expect(drawer).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await expect(drawer.getByRole("region", { name: "Task timeline" })).toContainText("Nothing has run yet.");
+  const waitForDrawer = () => drawer.evaluate(element => Promise.all(
+    element.getAnimations().map(animation => animation.finished),
+  ));
+  await waitForDrawer();
   const head = await drawer.locator(".adm-drawer-head").boundingBox();
   const x = head!.x + head!.width / 3;
   const y = head!.y + head!.height / 2;
@@ -2619,7 +2622,7 @@ test("a drawer on a touch phone is dismissed by pulling its header down", async 
   await expect(drawer).toBeVisible();
   await expect(drawer).not.toHaveAttribute("data-dragging", "true");
   // Let the spring-back settle, so the next press lands on the header.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await waitForDrawer();
 
   await pull(200);
   await expect(drawer).toBeHidden();
@@ -3287,6 +3290,7 @@ test("task prerequisites keep section divider and stack Add prerequisite below N
         user: { ...USER, theme },
         projects: [refreshProject],
         tasks: [prereqTask, upstreamTask],
+        runs: [],
         events: [],
         artifacts: [],
       },
@@ -3313,9 +3317,12 @@ test("task prerequisites keep section divider and stack Add prerequisite below N
     expect(spacing.paddingTop).toBeGreaterThanOrEqual(16);
     expect(spacing.fits).toBe(true);
 
-    const docBox = await doc.boundingBox();
-    const sectionBox = await section.boundingBox();
-    expect(sectionBox!.y).toBeGreaterThanOrEqual(docBox!.y + docBox!.height + 16);
+    await expect(doc).toBeVisible();
+    await expect.poll(() => panel.evaluate(el => {
+      const intro = el.querySelector(".record-definition-doc")!.getBoundingClientRect();
+      const facts = el.querySelector(".record-definition-facts")!.getBoundingClientRect();
+      return facts.top - intro.bottom;
+    })).toBeGreaterThanOrEqual(16);
 
     const empty = section.locator(".record-empty").first();
     const add = section.getByRole("combobox", { name: "Add prerequisite" });

@@ -72,3 +72,12 @@ it.each(["/connections", "/settings/connections"])("preserves OAuth results at %
   expect(canonicalBrowserUrl(path, search)).toBe("/connections?connectionResult=connected&connectionResultId=10aaf069-13fe-40a2-87b9-59b22bf47b78");
   expect(validatedReturnTo(path + search)).toBe("/connections?connectionResult=connected&connectionResultId=10aaf069-13fe-40a2-87b9-59b22bf47b78");
 });
+
+it.each(["/tasks/t", "/backlog/t", "/automations/a/runs/t", "/computers/c/tasks/t"])("omits the default Activity tab on %s", path => {
+  expect(canonicalBrowserUrl(path, "?tab=activity")).toBe(path);
+  expect(canonicalBrowserUrl(path, "?tab=definition")).toBe(`${path}?tab=definition`);
+});
+
+it("removes the legacy Activity parameter while keeping the project drawer open", () => {
+  expect(canonicalBrowserUrl("/projects/p", "?task=t&recordTab=activity")).toBe("/projects/p?task=t");
+});

@@ -369,7 +369,7 @@ for (const isProject of [true, false]) {
     const choices: string[][] = [];
     await page.route("**/api/**", async route => {
       const { pathname, searchParams } = new URL(route.request().url());
-      let body: unknown = { agents: [], teams: [], tasks: [], nodes: [computer], projects: [project], sessions: [], homeTaskNeedsYou: 0 };
+      let body: unknown = { agents: [], teams: [], tasks: [], nodes: [computer], projects: [project], sessions: [], runs: [], events: [], homeTaskNeedsYou: 0 };
       if (pathname.endsWith("/auth/me")) body = { authenticated: true, user: USER };
       if (pathname.endsWith("/tasks") && searchParams.get("view") === "prerequisite-choices") {
         choices.push(["taskId", "q", "page"].map(key => searchParams.get(key) ?? ""));
@@ -397,6 +397,8 @@ for (const isProject of [true, false]) {
     await page.locator('input[name="backlog-query"]').fill("needle in the description");
     await expect(rows.getByRole("link", { name: /Workspace work/ })).toHaveCount(1);
     await record.click();
+    await expect(page.getByRole("region", { name: "Task timeline" })).toBeVisible();
+    await page.getByRole("tab", { name: "Definition", exact: true }).click();
     await expect(page.getByRole("dialog")).toContainText("Full description loaded for this task only");
     const scope = isProject ? [project.id, ""] : ["", "node:perf-node"];
     expect(reads).toEqual([
@@ -432,7 +434,7 @@ for (const scope of ["global", "project", "computer"] as const) {
     const details: string[] = [];
     await page.route("**/api/**", async route => {
       const { pathname, searchParams } = new URL(route.request().url());
-      let body: unknown = { agents: [], teams: [], tasks: [], nodes: [computer], projects: [project], sessions: [], runs: [], homeTaskNeedsYou: 0 };
+      let body: unknown = { agents: [], teams: [], tasks: [], nodes: [computer], projects: [project], sessions: [], runs: [], events: [], homeTaskNeedsYou: 0 };
       if (pathname.endsWith("/auth/me")) body = { authenticated: true, user: USER };
       if (pathname.endsWith("/tasks")) {
         reads.push(["scope", "layout", "projectId", "computerId", "page", "q"].map(key => searchParams.get(key) ?? ""));
@@ -482,6 +484,7 @@ for (const scope of ["global", "project", "computer"] as const) {
     details.length = 0;
     const runUrl = scope === "project" ? `${projectUrl}&automation=${target.id}&run=${runId}` : `${listUrl}/${target.id}/runs/${runId}`;
     await page.goto(runUrl);
+    await expect(page.getByRole("region", { name: "Task timeline" })).toBeVisible();
     await expect(page.getByRole("dialog").getByRole("link", { name: target.title, exact: true })).toBeVisible();
     await expect(rows.getByRole("link", { name: "Automation work 1", exact: true })).toBeVisible();
     expect(reads).toEqual([["automations", "list", ...expectedScope, "", ""]]);

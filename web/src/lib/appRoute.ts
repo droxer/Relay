@@ -317,8 +317,8 @@ const AGENT_TABS = new Set(["profile", "skills", "activities"]);
 /* The record surface's tabs, by vocabulary. Registered here for the same
    reason the agent's are: a tab id this table does not list is stripped on
    arrival, so the control toggles and lands back where it started. */
-const TASK_RECORD_TABS = new Set(["definition", "activity", "artifacts"]);
-const DEFAULT_TASK_RECORD_TAB = "definition";
+const TASK_RECORD_TABS = new Set(["activity", "definition", "artifacts"]);
+const DEFAULT_TASK_RECORD_TAB = "activity";
 const ROUTINE_RECORD_TABS = new Set(["runs", "definition", "artifacts"]);
 /* Retired record tab ids, rewritten rather than stripped: a task's "files"
    and "workspace" tabs folded into Files (the artifacts tab), and on a
