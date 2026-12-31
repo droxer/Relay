@@ -629,7 +629,7 @@ Inspect `mcp-status.json` in the daemon's private state directory or run
 `relay-daemon doctor` for ready, retrying, blocked or stale setup. Configuration
 conflicts preserve user edits; revoked or unknown standalone credentials require
 explicit reconnection. Keep tokens outside Project workspaces. See
-[installation and recovery](guides/project-manager.md#local-agent-runtimes)
+[installation and recovery](guides/project-bot.md#local-agent-runtimes)
 before changing runtime configuration or credential files.
 
 The bridge requires an HTTPS backend, except loopback HTTP for local development.
@@ -703,24 +703,9 @@ npm run test:py
 npm test
 ```
 
-Test coverage is organized as:
-
-- `backend/tests/`: Python event stores, artifacts, controller behavior, linked
-  task updates, daemon registry behavior, task scheduler/routine promotion, and
-  HTTP API routes.
-- `packages/relay-core/tests/handoff.test.ts`: prompt contracts, Codex verdict
-  parsing, command generation, stream renderers, and BoxLite helpers.
-- `packages/relay-daemon/tests/daemon.test.ts`: daemon registration, command
-  polling, and agent execution.
-- `web/tests/status.test.ts`: web status derivation for daemon nodes and
-  conversations.
-- `web/tests/backlog.test.ts`: backlog filtering, sorting, and display helpers.
-- `web/tests/agentStream.test.ts`, `web/tests/messageBlock.test.ts`,
-  `web/tests/tokenUsage.test.ts`, `web/tests/manageAgents.test.ts`: web
-  component and utility unit tests.
-
-Use focused tests for behavior changes, then run the relevant layer before the
-full `npm test`.
+Start with focused tests, then run the relevant suite and `npm test`.
+See [verification and handoff](agents/verification.md) for test locations,
+browser checks and release requirements.
 
 ## Implementation Notes
 

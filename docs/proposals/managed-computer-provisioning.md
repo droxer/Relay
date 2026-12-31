@@ -1,4 +1,4 @@
-# Managed Node Provisioning Design
+# Managed Computer provisioning
 
 ## Status
 
@@ -7,10 +7,10 @@ single-use enrollment, database-backed state/reconcile leases, and the
 `local-process` and `fly-machines` providers are implemented. Remaining provider
 and control-panel proposals below need verification against current code before
 implementation. See the [deployment guide](../guides/deployment.md#cloud-computers-on-fly-machines)
-and [code navigation](../CODEX-NAVIGATION-GUIDE.md) for the current source map.
+and [code navigation](../code-navigation.md) for the current source map.
 
 The user-facing ownership and dispatch model is defined by the accepted
-[Agent-First Runtime Design](agent-first-runtime-design.md). Managed nodes remain
+[Agent-First Runtime Design](agent-runtime.md). Managed nodes remain
 infrastructure desired state while user-owned logical agents connect to
 runtime nodes through placements.
 

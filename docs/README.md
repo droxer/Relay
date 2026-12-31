@@ -8,8 +8,8 @@
 | --- | --- |
 | Get started | [Accounts and onboarding](guides/accounts.md), [install the app](guides/pwa.md) |
 | Organize and run work | [Tasks](guides/task-lifecycle.md), [Automations](guides/automations.md), [Teams and Workflows](guides/team-workflows.md) |
-| Configure Agents | [Agent model](guides/agents.md), [published Skills](guides/skills.md), [Project Bot and Relay MCP](guides/project-manager.md) |
-| Project Bot and Channels | [Project Bot overview](../README.md#project-bot), [Channels overview and example](../README.md#channels), [Feishu and Telegram setup](guides/chat-integrations.md) |
+| Configure Agents | [Agent model](guides/agents.md), [published Skills](guides/skills.md), [Project Bot and Relay MCP](guides/project-bot.md) |
+| Project Bot and Channels | [Message a Project Bot](guides/chat-integrations.md#messaging-a-project-bot), [Feishu and Telegram setup](guides/chat-integrations.md) |
 | Connect services | [Connections](guides/connections.md), [GitHub issue import](guides/github-connection.md) |
 
 ## Deploy and operate
@@ -18,16 +18,17 @@
 | --- | --- |
 | Hosted deployment | [Cloudflare and Railway architecture](guides/deployment-cloudflare.md#deployment-architecture), [deployment scripts](../deploy/README.md), [Vercel alternative](guides/deployment.md) |
 | Backend and database | [Operations and upgrades](guides/backend-operations.md), [database migrations](../backend/migrations/README.md), [background jobs](guides/background-jobs.md) |
-| Computers | [Daemon reference](../packages/relay-daemon/README.md), [heartbeat leases and report recovery](guides/node-heartbeats.md) |
+| Computers | [Daemon reference](../packages/relay-daemon/README.md), [heartbeat leases and report recovery](guides/daemon-heartbeats.md) |
 | Channels | [Enable Channels and backend configuration](guides/chat-integrations.md#enable-channels) |
 
 ## Develop and contribute
 
 - [Local development](local-development.md) covers setup, troubleshooting, and tests.
 - [API reference](api.md) covers browser routes and HTTP contracts.
-- [Code navigation](CODEX-NAVIGATION-GUIDE.md) maps the implementation and test entry points.
+- [Code navigation](code-navigation.md) maps the implementation and test entry points.
 - [Domain glossary](../GLOSSARY.md) and [agent instructions](../AGENTS.md) describe shared terminology and repository rules.
-- [Design system](design-system.md), [typography](guides/typography.md), [product labels](guides/product-copy.md), and [brand assets](../assets/brand/README.md) cover the UI.
+- [Technical design](../TECHNICAL-DESIGN.md) and [UI design](../UI-DESIGN.md) set the standards for feature development and review.
+- [Design system](design-system.md), [typography](design-system.md#typography), [product labels](guides/product-copy.md), and [brand assets](../assets/brand/README.md) cover the UI.
 
 ## Product direction and decisions
 
@@ -36,6 +37,10 @@
 - [Active proposals](proposals/README.md) list the designs with work remaining.
 
 ## Keeping this small
+
+Use uppercase hyphenated names for root documents and lowercase hyphenated
+names under `docs/`. Keep `README.md` for indexes, locale suffixes such as
+`.zh-CN.md` for translations and stable numbers for ADRs.
 
 Update the existing guide for a topic instead of adding a parallel design or
 implementation diary. Keep an unfinished proposal only while work remains,

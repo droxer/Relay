@@ -2624,7 +2624,7 @@ Omitting the field keeps the saved mode. Removing the bot resets it to
 `assisted`. Chat service requests cannot set it. Invalid modes return
 400 `project_task_recovery_invalid`. Older Project records can omit the field.
 
-[Task recovery](guides/project-manager.md#task-recovery) records a
+[Task recovery](guides/project-bot.md#task-recovery) records a
 `task.activity` with `botAgentId` and `recoveryAction` (`suggest` or `retry`).
 A Workflow retry by the bot records `actorBotId` on
 `workflow.recovery_decided`. This is an internal event. The public Workflow
@@ -2709,7 +2709,7 @@ a canonical Thread ID. New daemons route both native MCP and isolated host/guest
 calls through the MCP bearer-token API using a command-bound token held in daemon
 memory. Both MCP paths expose scoped reads, Task/Automation management and proposal
 staging, never owner Apply. The legacy JSON adapter retains its read/proposal
-operations. See the [Project Bot guide](guides/project-manager.md)
+operations. See the [Project Bot guide](guides/project-bot.md)
 for runtime installation and rollout requirements.
 
 

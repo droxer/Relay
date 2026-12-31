@@ -3,7 +3,7 @@
 Relay exposes a dedicated MCP tool called `connection_call` for GitHub and
 Gmail reads. An Agent Runtime uses this tool through a local stdio proxy.
 The backend checks access and calls the provider. The separate
-[Relay MCP endpoint](project-manager.md#mcp-tools) at `/api/v1/mcp` manages
+[Relay MCP endpoint](project-bot.md#mcp-tools) at `/api/v1/mcp` manages
 Relay work and uses different credentials.
 
 For account setup and deployment, see [Connections](connections.md).

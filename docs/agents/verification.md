@@ -39,7 +39,7 @@ Test focus:
 - `web/tests/status.test.ts`: web daemon-node status derivation and local-node
   claiming behavior.
 - `web/tests/agentStream.test.ts`, `web/tests/messageBlock.test.ts`,
-  `web/tests/tokenUsage.test.ts`, `web/tests/manageAgents.test.ts`,
+  `web/tests/tokenUsage.test.ts`, `web/tests/agentsPage.test.ts`,
   `web/tests/workspaceHome.test.ts`: web component and utility unit tests.
 
 Tests use Node's built-in `node:test` runner with `describe`/`it`; a vitest
@@ -79,6 +79,10 @@ Use the owning test area:
 - `packages/*/tests/` for protocol, daemon, supervisor, and chat behavior;
 - `web/tests/` for cache merges, domain utilities, rendering contracts, and
   source-level UI invariants;
+- [Project Bot Task recovery](../guides/project-bot.md#task-recovery) in
+  [backend recovery tests](../../backend/tests/api/test_project_task_recovery.py)
+  and [browser settings tests](../../web/e2e/projectManager.spec.ts). Check
+  manual intervention, duplicate delivery, permission changes and retry limits.
 - `backend/tests/unit/test_schema_drift.py` for migrated PostgreSQL schema
   versus SQLAlchemy metadata.
 

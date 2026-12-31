@@ -42,7 +42,7 @@ selecting work that requires the new adapters. The tool process must be able to 
 backend URL; a VM cannot reach a host-only loopback backend by using its own
 loopback address. Use an HTTPS backend reachable from the Computer/VM.
 
-This is separate from [Relay MCP](project-manager.md#mcp-tools), which
+This is separate from [Relay MCP](project-bot.md#mcp-tools), which
 reads Relay Project records and stages Task proposals at `/api/v1/mcp`.
 Connections expose `connection_call` at `/api/v1/connection-tools` using their
 own run credentials and work Grants. A Relay MCP token does not authorize this
@@ -251,6 +251,6 @@ HTTP-route, command-delivery, and stdio transport paths. The
 [deployment smoke test](#release-and-smoke-test) verifies registered OAuth apps,
 consent policies, network routes, and real accounts.
 
-See [the proposal](../proposals/connections-design.md) for unfinished provider
+See [the proposal](../proposals/connections.md) for unfinished provider
 and management extensions, and [local development](../local-development.md)
 for verification commands.

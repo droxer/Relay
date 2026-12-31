@@ -8,9 +8,9 @@
 <link rel="stylesheet" href="../../web/src/styles/tokens/roles.css">
 <link rel="stylesheet" href="../../web/src/styles/tokens/base.css">
 <style>
-@font-face { font-family: "Space Grotesk"; src: url(../../web/src/app/fonts/SpaceGrotesk-Variable-Latin.woff2); font-weight: 300 700 }
-@font-face { font-family: "Space Mono"; src: url(../../web/src/app/fonts/SpaceMono-Regular-Latin.woff2); font-weight: 400 }
-:root { --font-app-sans: "Space Grotesk"; --font-app-mono: "Space Mono" }
+@font-face { font-family: "Bricolage Grotesque"; src: url(../../web/src/app/fonts/BricolageGrotesque-Variable-Latin.woff2); font-weight: 400 700 }
+@font-face { font-family: "IBM Plex Mono"; src: url(../../web/src/app/fonts/IBMPlexMono-Regular-Latin.woff2); font-weight: 400 }
+:root { --font-app-sans: "Bricolage Grotesque"; --font-app-mono: "IBM Plex Mono" }
 * { box-sizing: border-box }
 html, body { min-width: 0; min-height: 0 }
 header, nav, .states, .tones, .scale, label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) }
@@ -50,8 +50,8 @@ input { accent-color: var(--action); margin: 0 }
   </nav>
 </header>
 <main>
-  <iframe title="Lunar and Bronze" data-theme="dark"></iframe>
-  <iframe title="Framed Sheet" data-theme="light"></iframe>
+  <iframe title="Dark theme" data-theme="dark"></iframe>
+  <iframe title="Light theme" data-theme="light"></iframe>
 </main>
 <template>
   <link rel="stylesheet" href="../../web/src/styles/tokens/desktop.css">

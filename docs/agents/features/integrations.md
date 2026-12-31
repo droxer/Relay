@@ -2,7 +2,7 @@
 
 | Concern | Start here | Check alongside it |
 | --- | --- | --- |
-| Relay MCP protocol and tools | `backend/relay/mcp/` (`http.py`, `server.py`, `catalog.py`, `access.py`, `credentials.py`, `operations.py`) | `app.py` ASGI route/lifespan, `api/projects/mcp.py` compatibility/token routes, `persistence/account/mcp_tokens.py`, daemon `relay-mcp*.ts` transport; `docs/system-architecture.md` §4 and `docs/guides/project-manager.md` |
+| Relay MCP protocol and tools | `backend/relay/mcp/` (`http.py`, `server.py`, `catalog.py`, `access.py`, `credentials.py`, `operations.py`) | `app.py` ASGI route/lifespan, `api/projects/mcp.py` compatibility/token routes, `persistence/account/mcp_tokens.py`, daemon `relay-mcp*.ts` transport; `docs/system-architecture.md` §4 and `docs/guides/project-bot.md` |
 | Service Connections and work access | `backend/relay/connections/`, `persistence/connection/`, `api/connections/` | `core/connections.py`, Automation occurrence snapshots, registry delivery, core MCP launcher, Connections page and work pickers; `docs/guides/connections.md` |
 | Chat provider coordination | `backend/relay/persistence/chat/coordination.py`, `persistence/chat/store.py` | `api/chat/integrations.py`, chat concurrency/coordination/query-bound tests; `docs/guides/chat-integrations.md` |
 | Chat configuration and credentials | `backend/relay/persistence/chat/store.py`, `integrations.py`, `secrets.py`; pure `chat/rules.py` | migration `20261106_0117`, configuration concurrency/legacy/migration tests; `docs/guides/backend-operations.md` |

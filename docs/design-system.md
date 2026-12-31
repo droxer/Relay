@@ -6,17 +6,12 @@
 
 ## Overview
 
-Relay uses **Mineral Teal** — **Cool Obsidian** (dark) paired with **Framed Sheet**
-(light): cool obsidian dark surfaces (`#101619` canvas, `#191f23` panels) and
-crisp cool-mist light surfaces (`#f5f8f8` frame, `#ffffff` inset work sheets),
-with Mineral Teal (`#50d6c3` dark / `#006d68` light) drawn as the `--signature`
-focus, active-navigation, and selection marker. The logo uses the [Orbit mark](#orbit-mark).
-The executable source of truth is `web/src/styles/tokens/`;
-this is the canonical specification. [DESIGN.md](../DESIGN.md) is an entry point
-to this document.
+Use the [UI design guide](../UI-DESIGN.md) to plan a feature and this
+specification to implement it. The [production tokens](../web/src/styles/tokens/)
+define exact values for both themes.
 
-- **Materials stay quiet; status stays distinct.** Cool obsidian dark and
-  cool-mist light surfaces keep chrome calm. Signal blue (`--live`) means live
+- **Materials stay quiet; status stays distinct.** Neutral surfaces keep
+  attention on the work. Signal blue (`--live`) means live
   execution; leaf green (`--ok`), amber (`--warn`), and crimson (`--err`) retain
   success, attention, and failure meanings. Mineral Teal (`--brand-lead`), as
   `--signature`, marks focus, active navigation/filter tabs, workflow selection,
@@ -24,8 +19,8 @@ to this document.
   `--action-soft` wash, and where the surface offers a checkbox the checked box
   is the mark. It is never a primary button fill, a prose link, or a status colour.
 - **One primary action per view.** `--primary` reads `--action`: a crisp chalk
-  plate (`#f1f6f6`) with obsidian ink in dark mode, a cool charcoal plate
-  (`#192225`) with white ink in light mode. Secondary actions use outline or
+  plate in dark mode and a charcoal plate in light mode.
+  Secondary actions use outline or
   ghost treatments.
 - **Selection stays calm.** `--action-soft` is an 8% action wash in both dark
   and light, and it carries list-row selection on its own: task rows, board cards,
@@ -55,9 +50,8 @@ to this document.
   `--ease-sheet`, `--t-sheet`), motion, workflows, and layout stay on the shared
   token scales.
 
-Review both themes when changing tokens. The concept preview's C variant
-reads the production palette and role files; it is not a substitute for
-verification of the full application.
+Check both themes in the [live preview](#live-preview) and on the affected
+application screens.
 
 ## Nielsen’s ten usability heuristics
 
@@ -161,12 +155,9 @@ weight, tracking and spacing. Check the signed-in app separately for layout chan
 
 ## Orbit mark
 
-Three curved segments in deep mineral teal (`#007c76`), jade (`#0fa192`), and
-cerulean-teal (`#058e96`) surround an open center.
-The seams stay transparent in both themes and in the single-color UI variant.
-The lettering follows the viewer’s color scheme. SVG badges switch between
-white and cool obsidian (`#191f23`), while raster icons use white. See [brand assets](../assets/brand/README.md)
-for export and tab-state details.
+Use the [brand assets](../assets/brand/README.md) for Orbit artwork, exports
+and tab states. The [shared SVG definition](../web/src/lib/orbit.ts) controls
+segment colors and the light and dark badge backgrounds.
 
 ## CSS ownership
 
@@ -374,68 +365,14 @@ tokens exist. `login.css` aliases the live register as local `--lg-*` names.
 
 ## Colors
 
-Dark register / light register, matching `palette.css`:
+Use [palette.css](../web/src/styles/tokens/palette.css) for the current
+dark and light values and [semantic-colors.css](../web/src/styles/tokens/semantic-colors.css)
+for their roles. Compare both themes in the [token preview](design-options/tokens.html).
 
-| Token | Dark | Light | Role |
-|---|---|---|---|
-| `--surface-0` | `#101619` | `#f5f8f8` | canvas |
-| `--surface-1` | `#191f23` | `#ffffff` | cards and panels |
-| `--surface-2` | `#1e2429` | `#edf2f2` | inset fills and hover wells |
-| `--surface-3` | `#252b30` | `#ffffff` | floating surfaces |
-| `--surface-rail` | `#0c1114` | `#f5f8f8` | navigation rail |
-| `--surface-list` | `#141a1e` | `#fafcfc` | list pane |
-| `--surface-band` | `#1b2226` | `#f2f6f6` | group bands and Task board lane headers |
-| `--ink-1` | `#f1f6f6` | `#192225` | headings and emphasis |
-| `--ink-2` | `#d6dde6` | `#2c3645` | body |
-| `--ink-3` | `#b8c2cf` | `#4b5563` | secondary labels and neutral notices |
-| `--ink-4` | `#aeb9c7` | `#525d6b` | timestamps and metadata |
-| `--line-1` | `color-mix(in srgb, var(--ink-1) 11%, transparent)` | `#dde3e9` | structural hairline |
-| `--line-2` | `#1e2429` | `#eaeff4` | soft hairline |
-| `--action` | `#f1f6f6` | `#192225` | primary action |
-| `--action-hover` | `#ffffff` | `#313c40` | primary action hover |
-| `--on-action` | `#101619` | `#ffffff` | primary action label |
-| `--link-ink` | `#f1f6f6` | `#192225` | links |
-| `--link-ink-strong` | `#ffffff` | `#000000` | link hover |
-| `--brand-lead` | `#50d6c3` | `#006d68` | `--signature` (focus ring, active tabs/nav/filter, workflow selection, `@mentions`) |
-| `--brand-lead-on-action` | `#006d68` | `#50d6c3` | mineral teal signature on an inverted `--action` plate |
-| `--ok` | `#6be088` | `#1b6a27` | success (leaf green) |
-| `--warn` | `#f2c95c` | `#8c4b04` | attention |
-| `--warn-badge` | `#f2c95c` | `#854603` | attention text over 8% warning tint |
-| `--err` | `#ff98a2` | `#ab1431` | failure and destructive intent |
-| `--on-err` | `#1a0c10` | `#ffffff` | critical fill label |
-| `--live` | `#7ab8ff` | `#1951ba` | live execution |
-| `--ok-mark` | `#36bd63` | `#1d9645` | success chart/progress area mark |
-| `--warn-mark` | `#d9a021` | `#d97706` | attention chart/progress area mark (hatched) |
-| `--err-mark` | `#e53e50` | `#d12340` | failure chart/progress area mark |
-| `--live-mark` | `#4c8ef7` | `#2563eb` | live chart/progress area mark |
-| `--code-keyword` | `#ec9f7a` | `#9e3f1c` | syntax: keywords, built-ins, types |
-| `--code-string` | `#b6d18a` | `#386016` | syntax: strings, regexps, quotes |
-| `--code-number` | `#efc986` | `#855903` | syntax: numbers, literals, symbols |
-| `--code-declaration` | `#96bff2` | `#1b4f8a` | syntax: function/class declarations |
-| `--code-attribute` | `#78ded4` | `#116969` | syntax: attributes, properties, variables |
-| `--tag-1` | `#f0a06c` | `#9c4b14` | tag `#` glyph: apricot |
-| `--tag-2` | `#80a8f5` | `#2d55a6` | tag `#` glyph: cobalt |
-| `--tag-3` | `#b0cf70` | `#4b6d1b` | tag `#` glyph: moss |
-| `--tag-4` | `#d4b85e` | `#786210` | tag `#` glyph: ochre |
-| `--tag-5` | `#dc8f72` | `#994a36` | tag `#` glyph: clay |
-| `--tag-6` | `#e382a8` | `#a83666` | tag `#` glyph: rose |
-| `--tag-7` | `#f7a4cb` | `#9e4478` | tag `#` glyph: blush |
-| `--tag-8` | `#70bfe6` | `#1d6894` | tag `#` glyph: sky |
-| `--elevation-shadow` | `rgba(0, 0, 0, 0.34)` | `rgba(16, 17, 20, 0.07)` | floating shadow color |
-| `--scrim` | `rgba(0, 0, 0, 0.46)` | `rgba(16, 17, 20, 0.18)` | overlay scrim |
-| `--scrim-nested` | `rgba(0, 0, 0, 0.26)` | `rgba(16, 17, 20, 0.10)` | nested overlay scrim |
-
-### The surface ladder runs both ways
-
-In **dark**, the canvas lifts through cards and inset fills to floating
-surfaces. In **light**, the warm mineral-stone frame carries crisp white work
-sheets and white floating surfaces. The inset fill remains below the card plane.
-Floating chrome adds the shared shadow; cards use their existing surface and
-edge.
-
-Shell roles are explicit: the rail is blue-grey, the list pane lies between
-the rail and the canvas in each register, and group bands use their own role.
-Do not infer shell ordering from the generic surface indices.
+Use `--surface-rail`, `--surface-list` and `--surface-band` for navigation,
+lists and group headers. Use the canvas, panel, inset and floating surface
+tokens for content. Ordinary cards stay flat. Floating surfaces add the
+shared shadow.
 
 ### Contrast floors
 
@@ -443,12 +380,10 @@ Do not infer shell ordering from the generic surface indices.
 navigation planes in both themes. It also composites the colors a person
 actually sees:
 
-- Field borders mix `--ink-1` into transparency using
-  `--field-border-strength` (42% dark, 54% light), with 16 percentage points
-  added on hover. Each resulting boundary clears 3:1 against its background.
-- Semantic badges tint their background by 8%. Their foreground clears 4.5:1
-  both on plain rows and over the selection wash (`--action-soft`: 8% dark,
-  9% light). `--info` remains an alias of `--ink-3`.
+- Field borders use `--field-border-strength`. Hover increases the contrast
+  and `prefers-contrast: more` strengthens the resting boundary.
+- Check semantic badge text against both plain and selected rows after
+  compositing the badge tint and `--action-soft`. Keep at least 4.5:1 contrast.
 - Status hues retain their meanings after contrast tuning: green leads in
   `--ok`, red in `--err`, and gold descends r > g > b.
 
@@ -594,11 +529,8 @@ zero tracking and uses 1.7 line height for interface text and 1.78 for transcrip
 Expanded desktop navigation leaves 8px between icon and label.
 The role specifications below describe the base scale.
 
-The display face is chosen by **content origin, not by size**: a fixed UI noun
-(Threads, Backlog, a drawer title) takes the display tier, while
-a string written by a person or an agent takes its calmer content sibling —
-the source system's editorial-subhead move, where a lighter weight at a display size
-introduces visual rest.
+Use title roles for fixed interface headings and content roles for text
+written by a person or an Agent.
 
 | Role | Spec | Paired track | Use |
 |---|---|---|---|
@@ -623,9 +555,15 @@ introduces visual rest.
 rosters, `.sec-rail`), section headers, drawers, dialogs — = `--type-title`
 (16/24, 600); section head h3 = `--type-heading` (16/24, 600). Record titles
 (user/agent-authored) take `--type-title-content` (16/24, 600, in the sans
-stack). Content headings
-(`.md-body`, `.doc-prose`) use the reading hierarchy: h1/h2 16/600, h3 14/600, h4/h5 14/500,
-and h6 14/500 italic. Weight and emphasis distinguish the shared sizes.
+stack). Transcript headings use the compact scale in
+[markdown-prose.css](../web/src/styles/markdown-prose.css). Standalone document
+previews use 16px body text and 28/22/18px headings in
+[markdown.css](../web/src/styles/markdown.css).
+
+Keep file names and metadata readable in both the Project view and Files
+drawer. Allow controls to grow with text. Touch fields and the composer
+mention overlay share `--fs-input-touch`, with a 16px minimum. Check narrow
+layouts with enlarged browser fonts for clipping and lost actions.
 
 **Every role ships a paired `--type-<role>-track`.** The `font:` shorthand
 cannot carry `letter-spacing`, so a role applied as `font: var(--type-title)`
@@ -685,22 +623,8 @@ the sweep requires exactly one correct declaration per display-tier rule,
 and a role rule must name its *own* paired token (`--type-title-track`, not
 `--track-display`).
 
-**CJK:** Relay ships English, Simplified Chinese, and Traditional Chinese. `html:lang(zh-CN)` and `html:lang(zh-TW)` do
-not fork the sans stack — Latin sets in the platform UI face and Han falls
-through to the Simplified Chinese faces named in the root stack, which also
-covers agent-authored Chinese inside an English UI. The locale block changes
-metrics: every track is pinned to 0 because Han glyphs are square and must
-never be tightened, and reading leading loosens to 1.7/1.8/1.9. Only the mono
-stack differs: `zh-TW` falls back to the TC faces. The `zh-TW` catalogue is
-generated from `zh-CN` (OpenCC `cn`→`twp`) and kept key-for-key equal by
-`web/tests/zhTwCatalogue.test.ts`; the landing screenshots reuse the `-zh-CN`
-cuts until Traditional ones are shot.
-
-Bricolage Grotesque (`BricolageGrotesque-Variable-Latin.woff2`, wght 400–700) and IBM Plex Mono
-(`IBMPlexMono-Regular-Latin.woff2`, Regular 400) are vendored as **latin**
-subsets under `web/src/app/fonts/` with their licenses, loaded by
-`app/layout.tsx` as `--font-app-sans` and `--font-app-mono`. Han glyphs fall
-through to `--font-cjk`, which follows `<html lang>`.
+Keep the Simplified and Traditional Chinese catalogues aligned. See
+[the catalogue tests](../web/tests/zhTwCatalogue.test.ts).
 
 ## Geometry, elevation, motion
 
@@ -717,9 +641,7 @@ through to `--font-cjk`, which follows `<html lang>`.
   (`--composer-radius` = `--r-3`), reused as the awaiting-input dock's inset;
   do not multiply the radius scale.
 - **Spacing:** 4px base — `--sp-1` 4 · `--sp-2` 8 · `--sp-3` 12 · `--sp-4`
-  16 · `--sp-5` 20 · `--sp-6` 24 · `--sp-7` 32 · `--sp-8` 48. The scale stops
-  there: the source system's 64/80px section rungs shipped with no call site
-  and were removed. Below
+  16 · `--sp-5` 20 · `--sp-6` 24 · `--sp-7` 32 · `--sp-8` 48. Below
   the base sit exactly two micro steps, `--sp-0-5` 2 and `--sp-1-5` 6, for
   glyph-tight pairs (dot ↔ label, icon ↔ text, stacked meta lines). They are
   the only sanctioned sub-4px gaps (`--sp-hairline` 0.5px is a hairline
@@ -888,11 +810,8 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
   and inline `@agent` mentions; blue is liveness, gold a person needed,
   crimson a failure, green done; Orbit colors belong to the mark.
 - Don't give app controls pill corners (`--r-full` / `--r-pill` /
-  `rounded-full`) or introduce radii beyond the 8/12/16px ladder.
-- Don't set text or dots in a status tone taken straight from the source
-  system's badge palette — those are *fill* values (success `#31a24c` measures 3.1:1
-  on white, warning `#f7b928` 1.8:1). The tokens here are already the
-  text-safe tuning; use them.
+  `rounded-full`) or add custom radii outside the shared scale.
+- Use the semantic status tokens for text and dots.
 - Don't paint shaded section bands over the canvas — the page is one sheet.
 - Don't fill backgrounds with status colours. The documented exceptions are
   the destructive hover inversion (and the destructive menu item's 10% `--err`
@@ -953,12 +872,8 @@ row fails, and a row with no query fails. Two rules of thumb: a new query
 reuses a tier above rather than inventing a neighbour, and one component gets
 one breakpoint.
 
-The source system's own tiers are marketing-page tiers (< 480 · 480–767 ·
-768–1023 · 1024–1359 · ≥ 1360) and its collapsing rules are about heroes,
-feature grids, and a PDP purchase rail Relay does not have. What carries over
-is the *behaviour*: multi-column layouts collapse toward one column, side rails
-become sticky bottom chrome, and display type steps down the ladder rather than
-scaling continuously.
+On smaller screens, collapse columns, move navigation into reach and
+use the shared type scale.
 
 **Touch targets.** Desktop controls stay on the compact 24–40px ladder
 (`--control-h` 36px). Under `@media (pointer: coarse)`, `a11y.css` raises
@@ -1163,353 +1078,4 @@ explains it is in parentheses.
 14. **Opacity.** No opacity on a rule that also sets text colour; disabled is
     `--opacity-disabled`. (Geometry)
 15. **Both registers.** The change is reviewed in light and dark, and in
-    `en` and `zh-CN` where copy changes. (Overview, Typography)
-
-# Appendix — the source system
-
-Everything below is the extracted Meta commerce design system that Relay's
-identity is adapted from. It was captured from four surfaces — meta.com
-(homepage), the Ray-Ban Meta Skyler Gen 2 product page, the Quest 3S buy-now
-configurator, and the AI-glasses prescription page — and token coverage was
-identical across all four, so the system is genuinely unified rather than
-per-page. It is reproduced here so this document stands alone; the sections
-above are the authority on what Relay ships, and this appendix is the
-authority on where those decisions came from.
-
-Note the register difference throughout: the source is a **marketing and
-commerce site** with full-bleed product photography, and Relay is a dense
-multi-pane operator tool. Where the two disagree, the sections above record
-which way Relay went and why.
-
-## Source voice
-
-Meta's commerce surfaces read as a confident hardware merchandiser. The voice
-is photography-first: large, full-bleed product imagery dominates above-the-fold
-real estate, with white space and a tight typographic hierarchy carrying the
-rest. The signature is a dual-CTA pattern — a black pill primary on marketing
-surfaces shifting to saturated cobalt inside buy-now flows, paired with an
-outlined ghost button for the secondary action.
-
-Key characteristics:
-
-- Stark white canvas carrying full-bleed product photography, with 32px corner
-  softening on showcase tiles.
-- A two-tier primary button system: black pills on marketing, cobalt pills
-  inside buy-now panels.
-- Optimistic VF as the universal display *and* body face, with `ss01, ss02`
-  switched on together.
-- Pill buttons and 32/40px cards as the dominant geometric signature.
-- Saturated promotional banners (yellow, or dark ink) used sparingly above the
-  nav for time-bound offers.
-- Photographic feature cards with no card chrome at all — the product imagery
-  *is* the surface treatment.
-
-## Source colors
-
-| Source name | Value | Role in the source system |
-|---|---|---|
-| `primary` | `#0064e0` | Cobalt buy-now CTA — "Add to cart", "Configure", "Pre-order" |
-| `primary-deep` | `#0457cb` | Pressed state; also the active link colour |
-| `primary-soft` | `#0091ff` | Translucent informational callout tint (at 15% alpha) |
-| `on-primary` | `#ffffff` | Text on the cobalt fill |
-| `ink-button` | `#000000` | Marketing-surface primary pill |
-| `on-ink-button` | `#ffffff` | Text on the black pill |
-| `fb-blue` | `#1876f2` | Selected radio/checkbox, inline form-control activation |
-| `meta-link` | `#385898` | Legacy navigation and footer link affordances |
-| `oculus-purple` | `#a121ce` | VR product accent, category emphasis on Quest surfaces |
-| `success` | `#31a24c` | "In stock", "Free returns" |
-| `success-bg` | `#24e400` | Saturated success fill |
-| `attention` | `#f2a918` | Mid-priority alerts, timed callouts |
-| `warning` | `#f7b928` | Promo banners, limited-time tags |
-| `warning-bg` | `#ffe200` | Saturated promo fill |
-| `critical` | `#e41e3f` | Validation errors, destructive feedback |
-| `critical-strong` | `#f0284a` | Form-input error border, inline error labels |
-| `canvas` | `#ffffff` | Page background and primary card surface |
-| `surface-soft` | `#f1f4f7` | Product thumbnails, warranty cards, search-pill rest |
-| `ink-deep` | `#0a1317` | Primary headline and body text on light surfaces |
-| `ink` | `#1c1e21` | Standard body and secondary headline text |
-| `charcoal` | `#444950` | Tertiary body text, form-button labels |
-| `slate` | `#4b4c4f` | Section-header copy, supporting microcopy |
-| `steel` | `#5d6c7b` | Quieter caption text, footer link hierarchy |
-| `stone` | `#8595a4` | Disabled or de-emphasised labels |
-| `hairline` | `#ced0d4` | 1px input border, form-control divider |
-| `hairline-soft` | `#dee3e9` | Quieter divider on cards, footers, section breaks |
-| `disabled-text` | `#bcc0c4` | Disabled button fill |
-
-### How Relay maps them
-
-The source values above are historical reference. Current mappings follow the
-[Colors](#colors) table and the Cool Mist geometry defined above:
-
-| Source role | Relay role | Adaptation |
-|---|---|---|
-| Primary and on-primary | `--action`, `--action-hover`, `--on-action` | Blue-grey fills, inverted by theme |
-| Ink-button | `--cta-fill`, `--cta-ink` | Paired direct-fill control colors |
-| Primary-soft | `--action-soft` | 8% dark / 6% light selection wash |
-| Meta-link | `--link-ink` | Text ramp with underline |
-| Success, warning, critical | `--ok`, `--warn`, `--err` | Semantic hues tuned for plain and tinted selected states |
-| Canvas and surface-soft | `--surface-*` | Mist-grey-blue light and blue-charcoal dark materials |
-| Ink-deep, ink, charcoal, steel | `--ink-1` through `--ink-4` | Restrained blue-grey ramp with text contrast checks |
-| Hairlines | `--line-1`, `--line-2` | Cool-grey edges |
-| Source purple | — | Not adopted; Relay uses signal blue for live work |
-| Disabled-text | — | Existing opacity contract, no separate disabled ink |
-
-## Source typography
-
-**Optimistic VF** is Meta's proprietary variable display face; the published
-fallback chain is Montserrat, Helvetica, Arial, Noto Sans. Its axes run from
-300 (editorial subheads) through 500 (hero, display, heading-sm) to 700
-(subtitles, body emphasis, button labels). `ss01` and `ss02` are switched on
-across every heading role and are treated as a paired package — never one
-without the other. A secondary Helvetica chain carries 12px technical microcopy
-in spec sheets and footer fine print.
-
-| Source role | Size | Weight | Line height | Tracking | OpenType | Use |
-|---|---|---|---|---|---|---|
-| `hero-display` | 64px | 500 | 1.16 | 0 | ss01, ss02 | Homepage hero, category opener |
-| `display-lg` | 48px | 500 | 1.17 | 0 | ss01, ss02 | Section-opener display |
-| `heading-lg` | 36px | 500 | 1.28 | 0 | ss01, ss02 | Subsection headlines |
-| `heading-md` | 28px | 300 | 1.21 | 0 | ss01, ss02 | Editorial subheads in the light weight |
-| `heading-sm` | 24px | 500 | 1.25 | 0 | ss01, ss02 | Card titles, feature-tile headers |
-| `subtitle-lg` | 18px | 700 | 1.44 | 0 | — | Bold callouts, FAQ question titles |
-| `subtitle-md` | 18px | 400 | 1.44 | 0 | — | Body lead, longer-line subtitles |
-| `body-md` | 16px | 400 | 1.50 | −0.16px | — | Primary body text |
-| `body-md-bold` | 16px | 700 | 1.50 | −0.16px | — | Body emphasis; also `link-md` |
-| `body-sm` | 14px | 400 | 1.43 | −0.14px | — | Secondary body, helper text |
-| `body-sm-bold` | 14px | 700 | 1.43 | −0.14px | — | Pill-tab labels, footer headings |
-| `caption-bold` | 12px | 700 | 1.33 | 0 | — | Badge labels, timestamps |
-| `caption` | 12px | 400 | 1.33 | 0 | — | Footer fine print, legal microcopy |
-| `button-md` | 14px | 700 | 1.43 | −0.14px | — | Pill button labels |
-| `link-md` | 16px | 700 | 1.50 | −0.16px | — | Inline navigation links |
-
-Source principles:
-
-- Negative letter-spacing on the *reading* roles (−0.14 to −0.16px) tightens
-  the type fractionally; the face was drawn for that snug-but-not-condensed
-  setting.
-- Editorial subheads use the 300 weight to introduce visual rest between the
-  500-weight displays and the 400-weight body — a three-tier rhythm.
-- All headings carry `ss01, ss02` together.
-- Buttons, pill tabs, and footer headings share `body-sm-bold`, which is what
-  visually relates the interactive elements to each other.
-
-**What Relay does with it:** the ladder above collapses to the compact app
-ladder 12 / 14 / 15 / 16 / 17 / 22 / 28 plus a hero clamp (see Typography).
-The 28px/300 editorial tier is not adopted as a size — Relay expresses the
-same "visual rest" idea as `--type-title-content` (16px/400), because a dense operator tool has no editorial intro headlines. The
-proprietary source face is not redistributable, so Relay uses the platform UI
-face instead. The product keeps only the 400/500/700 rungs; 300 and 800 remain
-outside the role system even though the system faces support them.
-
-## Source layout scales
-
-**Spacing** — 4px base with 8px as the dominant step: 4 · 8 · 10 · 12 · 16 ·
-20 · 24 · 32 · 40 · 48 · 64 · 80 · 120. Marketing sections separate at 80px,
-product-detail sections at 64px, FAQ stacks at 32px. Card padding is 32px
-standard, 24px for icon-feature tiles, 64px for promo strips. Relay adopts the
-4 · 8 · 12 · 16 · 20 · 24 · 32 · 48 and drops 10 (off the 4px grid), 40,
-64, 80, and 120 (marketing section gutters with no in-app consumer); it adds
-nothing below 4px except its two documented micro steps.
-
-**Grid** — marketing pages cap near 1280px with 32–48px gutters; the PDP is a
-58/42 split with a `max-width: 380px` sticky purchase rail; three-up feature
-grids use a 24px column gap and six-up thumbnail rows a 12px gap. Relay's
-equivalent caps are `--thread-measure` (880px) and the `--measure*` reading
-tiers.
-
-**Radii** — 2 · 4 · 6 · 8 · 16 · 24 · 32 · 40 · 100 (pill) · 50% (circle).
-Product hero photography sits in 32px frames; square thumbnails take 16px;
-selection-grid tiles take 8px, deliberately tighter than showcase frames;
-swatches are 32px circles with a 2px white ring when selected. Relay keeps
-only 8 / 12 / 16 plus `--r-full` for true circles (see Geometry) — the larger
-rungs serve photographic and marketing surfaces the app does not have, and
-app buttons stay rounded rectangles; badges follow their explicit size tier.
-
-**Elevation** — three levels, only two of which are shadows:
-
-| Level | Treatment | Use |
-|---|---|---|
-| 0 (flat) | No shadow; 32px rounding + hairline-soft border | Product cards, why-buy tiles |
-| 1 (subtle) | `rgba(0,0,0,0.2) 1px 1px 0 0` | Pill-tab activation indicator |
-| 2 (sticky panel) | `rgba(20,22,26,0.3) 0 1px 4px 0` | PDP purchase summary, sticky mobile checkout bar |
-
-Relay leaves level 0 without a shadow and adapts level 2 to `--shadow-2`, a
-0.5px `--line-1` ring plus the shared soft floating shadow. Level 1 has no Relay consumer — its job
-is a pill-tab active state, which Relay signals with an underline or the
-selection wash instead.
-
-Decorative depth in the source is photographic: full-bleed imagery on rounded
-cards creates atmosphere without shadows, and translucent overlays
-(`rgba(255,255,255,0.1)` to `rgba(10,19,23,0.12)`) lift text off dark hero
-photography. Pastel tints behind accessory cutouts are photographic content,
-not system tokens.
-
-## Source components
-
-Hover states are deliberately undocumented in the source — default and
-pressed/active only.
-
-### Buttons
-
-- **`button-primary`** — black pill, white label, `button-md` type, `14px 30px`
-  padding, full radius. Pressed flips the fill to `charcoal`; disabled uses
-  `disabled-text`.
-- **`button-buy-cta`** — cobalt pill, white label, same type and metrics.
-  Pressed deepens to `primary-deep`. Appears *only* inside the buy-now
-  configurator and PDP purchase rail.
-- **`button-secondary`** — transparent, ink-deep label, `2px solid ink-deep`
-  border, `12px 28px`, full radius. The usual partner in a dual-CTA hero.
-- **`button-ghost`** — transparent with a `2px solid rgba(10,19,23,0.12)`
-  border, `10px 22px`, full radius. Tertiary actions.
-- **`button-pill-tab`** / **`-active`** — white with a hairline border and
-  `8px 16px` padding; active swaps to an ink-deep fill with white text and no
-  border.
-- **`button-icon-circular`** — 40×40px, white, ink icon, circular.
-
-### Cards and containers
-
-- **`card-product-feature`** — white, 32px radius, 32px padding, hairline-soft
-  border.
-- **`card-feature-photo`** — 32px radius, no padding, no border; the image
-  fills the card and copy overlays bottom-left in white.
-- **`card-promo-strip`** — ink-deep fill, white text, 32px radius, 64px
-  padding.
-- **`card-icon-feature`** — white, 16px radius, 24px padding.
-- **`card-checkout-summary`** — white, 16px radius, 24px padding, hairline-soft
-  border, level-2 shadow.
-- **`product-thumbnail`** — surface-soft, 16px radius, 16px padding, 1:1.
-- **`warranty-card`** — surface-soft, 24px radius, 32px padding.
-- **`why-buy-tile`** — white, 16px radius, `32px 24px` padding, hairline-soft
-  border; heading `subtitle-lg`, body `body-sm`.
-
-### Inputs and forms
-
-- **`text-input`** — white, ink text, 1px hairline border, 8px radius, 12px
-  padding, 44px tall. Focused swaps to a `2px solid fb-blue` border; error to a
-  `1px solid critical-strong` border with the error label below in the same
-  colour at `body-sm`.
-- **`search-pill`** — surface-soft fill, steel text, `body-sm`, full radius,
-  40px tall.
-- **`radio-option`** / **`-selected`** — white, 8px radius, 20px padding, 1px
-  `rgba(10,19,23,0.12)` border; selected swaps to `2px solid #0143b5`.
-- **`color-swatch-circle`** — 32px circle with a 2px white ring on selection.
-
-### Badges and banners
-
-All four badges share the same chrome — `caption-bold` type, full radius,
-`4px 10px` padding — and differ only by fill: promo yellow (`warning`, ink-deep
-text), attention (`attention`, white text), success (`success`, white text),
-critical (`critical`, white text). **`promo-banner`** is a full-width strip
-*above* the nav in ink-deep or yellow, `body-sm-bold`, `12px 24px` padding,
-carrying one line of offer copy and an inline link.
-
-### Navigation
-
-Desktop: a sticky white bar ~64px tall with a bottom hairline-soft border —
-wordmark left, pill-tab category nav centre, search-pill plus circular icon
-buttons right. Mobile: logo, hamburger, cart; the pill nav slides into a
-full-screen drawer below 768px. Breadcrumbs on the PDP set `body-sm` with a
-stone separator dot, an ink active leaf, and steel parent links.
-
-### Signature compositions
-
-- **`hero-band-marketing`** — full-bleed photography, `hero-display` copy in
-  white, a `subtitle-md` line, then the `button-primary` + `button-secondary`
-  pair.
-- **`product-gallery-pdp`** — 80×80px thumbnail strip (8px radius,
-  surface-soft, hairline-soft border; active border goes ink-deep), a
-  ~720×720px main image at 32px radius, and the sticky
-  `card-checkout-summary` rail.
-- **`color-sku-picker-row`** — six-up 1:1 tiles, surface-soft, 8px radius,
-  16px image padding; active tile takes a `2px solid ink-deep` border, with the
-  variant name in `body-sm-bold` and price in `body-sm` below.
-- **`feature-icon-row`** — four `card-icon-feature` cells, each a 32px line
-  icon, a `subtitle-lg` headline, and `body-sm` copy.
-- **`faq-accordion`** — 16px-radius items, question in `subtitle-lg`, a 20px
-  steel chevron right, answer in `body-md` with 16px top padding.
-- **`tech-specs-table`** — two columns: label `body-sm-bold` ink, value
-  `body-sm` charcoal, rows separated by a hairline-soft rule, group headers in
-  `heading-sm`.
-- **`testimonial-customer-card`** — white, 16px radius, 32px padding,
-  hairline-soft border, 40px avatar circle, `body-sm-bold` byline, `body-md`
-  quote.
-- **`footer-region`** — white with a hairline-soft top border and
-  `64px 32px` padding; six column groups with `body-sm-bold` headings and
-  `body-sm` steel links, and a bottom row of `caption` legal links in stone.
-
-**What Relay implements:** the button, input, badge, and card chrome above map
-directly onto the shadcn primitives (`ui/button.tsx`, `ui/input.tsx`,
-`ui/badge.tsx`, `ui/card.tsx`) and the surface stylesheets. The commerce-only
-compositions — PDP gallery, SKU picker, promo banner, FAQ accordion,
-testimonial card, marketing footer — have no counterpart in an operator tool
-and are recorded here for reference only. Their *chrome rules* still apply
-whenever a similar object appears: a summary rail takes the checkout-summary
-treatment, a spec table takes the tech-specs treatment.
-
-## Source do's and don'ts
-
-**Do**
-
-- Reserve cobalt for buy-now CTAs; its weight is meaningful precisely because
-  it does not appear on marketing pages. *(Relay reads this as: keep the action
-  colour scarce — one filled action button per view.)*
-- Use the black pill for marketing-surface primaries, paired with the outlined
-  secondary.
-- Apply the full radius to every button, category pill, badge, and chip.
-- Apply 32px to photographic product cards and 16px to icon-feature tiles, so
-  the card hierarchy stays visible.
-- Switch on `ss01, ss02` together for any heading — never one without the other.
-- Use the 300-weight editorial tier for subheads; it creates the signature
-  rhythm against the 500-weight displays.
-
-**Don't**
-
-- Don't use cobalt for marketing-surface primaries.
-- Don't introduce accent colours beyond cobalt and Oculus purple — the hardware
-  brand is deliberately monochromatic outside its product photography.
-- Don't soften a pill below the full radius; the pill is a brand signature.
-- Don't run feature cards without rounding — 32px is the floor for a
-  photographic surface.
-- Don't reduce `body-md` line-height below 1.50; the negative tracking already
-  tightens the metric.
-- Don't apply heavy shadows to marketing cards — elevation is a commerce-flow
-  signal, not a marketing flourish.
-
-## Known gaps, and what Relay did about them
-
-The source analysis flagged four gaps. Each is closed here, and this is where
-to look before "fixing" something that looks unspecified:
-
-1. **Selected/checked states for non-button form controls** were not visible on
-   the captured surfaces. Relay follows the `radio-option-selected` pattern —
-   the action fill on white — for `Checkbox` and `Switch` (`data-checked` takes the
-   `--action` fill).
-2. **No animation or transition timings** were extracted; the analysis
-   recommended 150–250ms ease-out for surface transitions and 300ms for
-   accordion expand/collapse. Relay pins `--ease` to `cubic-bezier(0, 0, 0.2, 1)`
-   with `--t-fast` 150ms and `--t-slow` 250ms, and adds its own liveness
-   cadences (`--t-pulse`, `--t-pulse-calm`, `--t-tick`, `--t-draw`,
-   `--t-stagger`) which the source has no equivalent for.
-3. **No dark-mode tokens** are published. Relay's dark register is derived —
-   a blue-charcoal `#12171b` canvas, restrained blue-grey elevation above
-   it, and a pale-mist action plate (`#d3e0e9`) carrying dark ink. Every
-   derived value is documented at its token in `palette.css`.
-4. **Pastel decorative tints** behind accessory cutouts are photographic
-   content, not system colours. Relay has no equivalent surface and does not
-   introduce one.
-
-One further gap is Relay's own: the source system has no vocabulary for *work
-in progress* — no "an agent is running right now" state — because a commerce
-page has nothing that runs. `--live`, the pulse cadences, and the `StateMark`
-shape vocabulary are Relay additions built on the one hue the source leaves
-unspent.
-
-A second addition covers *status proportions*, which the source system's
-data-viz vocabulary has no grammar for. Fleet utilisation bars
-(`admin-v2-dashboard.css`) therefore paint their segments in solid status
-tones — `--live`, `--err`, `--ok`, a `--warn` hatch — because a bar segment IS
-the datum, not canvas chrome. Outside data displays, status uses text,
-marks, borders, and the shared semantic badges’ quiet 8% tints. The artifact diff viewer (`artifact.css`) makes
-the same kind of content-display exception: add/del rows carry 16%
-`--ok`/`--err` background washes, the universal diff grammar no token rule
-needed to invent.
+    `en`, `zh-CN` and `zh-TW` where copy changes. (Overview, Typography)

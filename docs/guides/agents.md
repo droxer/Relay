@@ -7,9 +7,9 @@ users do not operate executors, sandboxes, placements, or nodes.
 
 This document owns the product projection of the model. The durable identity,
 placement, and dispatch mechanics are defined in
-[runtime design reference](../proposals/agent-first-runtime-design.md) and are not
+[runtime design reference](../proposals/agent-runtime.md) and are not
 repeated here. That reference also contains unfinished rollout work; use the
-[code navigation guide](../CODEX-NAVIGATION-GUIDE.md) for current implementation
+[code navigation guide](../code-navigation.md) for current implementation
 ownership.
 
 ```text

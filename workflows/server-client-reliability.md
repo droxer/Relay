@@ -311,9 +311,9 @@ specification session.
 
 ## Existing evidence and implementation ownership
 
-- `../docs/CODEX-NAVIGATION-GUIDE.md`: ownership and transport lifecycle.
+- `../docs/code-navigation.md`: ownership and transport lifecycle.
 - `../GLOSSARY.md`: Computer, Daemon Node, Agent Runtime, Notification vocabulary.
-- `../docs/guides/node-heartbeats.md`: liveness, polling, replay, and revocation.
+- `../docs/guides/daemon-heartbeats.md`: liveness, polling, replay, and revocation.
 - `../packages/relay-daemon/src/index.ts`: daemon loop, retries, report sending.
 - `../packages/relay-daemon/src/terminal-outbox.ts`: private report storage/replay.
 - `../backend/relay/daemon_registry/`: admission, delivery, ownership, finalization.

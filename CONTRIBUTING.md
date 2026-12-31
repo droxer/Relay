@@ -4,7 +4,9 @@ Relay is one repository with a Python control plane, TypeScript execution packag
 
 ## Get set up
 
-Follow the [quick start](README.md#quick-start) to run the backend, a daemon, and the web UI locally. [Local Development](docs/local-development.md) covers environment files, migrations, the supervisor, and shutdown commands in full.
+Follow [local setup](docs/local-development.md#setup), then
+[start the services](docs/local-development.md#running-services) to run the
+backend, a Daemon and the web UI locally.
 
 ## Where things live
 

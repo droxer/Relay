@@ -25,11 +25,8 @@
      ready    --ok        calm mid tier
      unknown  --ink-4     dimmest
 
-   Data-viz exception to "status tone is text/dot only, never fills" — a
-   deliberate Relay addition (docs/design-system.md, "Known gaps"): the
-   source system has no data-viz vocabulary for status proportions, and a
-   bar segment IS the datum. Canvas chrome elsewhere keeps status to text
-   and dots. */
+   Each segment represents a status proportion. See the Data visualization
+   section of docs/design-system.md for the status fill rules. */
 .adm-dash-bar {
   display: flex;
   width: 100%;
