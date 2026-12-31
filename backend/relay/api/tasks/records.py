@@ -174,6 +174,8 @@ def list_tasks(request: Request, ctx: AppContextDep) -> dict[str, Any] | Respons
                 user_id=actor["userId"], limit=limit, project_id=request.query_params.get("projectId") or None,
                 scope=scope, computer_id=computer_id,
             )
+            for task in tasks:
+                task.pop("temporaryWorkflow", None)
         else:
             tasks, position = ctx.task_store.list_task_record_page(
                 actor["userId"], limit=min(limit or 25, 50), before=before,

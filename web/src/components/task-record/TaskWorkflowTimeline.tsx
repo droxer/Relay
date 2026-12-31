@@ -13,6 +13,7 @@ import { agentRoleLabel } from "../../lib/agentRoleLabel";
 import { pathForAppState } from "../../lib/appRoute";
 import { RELAY_POLL_INTERVALS_MS } from "../../lib/relayPolling";
 import { completedWorkflowSteps, taskWorkflowSessionQueryKey, workflowNeedsOwner } from "../../lib/workflowRuns";
+import { SaveTemporaryWorkflow } from "../workflow/SaveTemporaryWorkflow";
 import { ThreadWorkflowSlip } from "../composer/WorkflowSlip";
 import { DisclosureChevron, ICON } from "../icons";
 import { WorkflowGraph } from "../workflow/WorkflowGraph";
@@ -200,6 +201,7 @@ function TaskWorkflowRun({ run, sessionId, showDecision, agentName, agentImage, 
             onOpenThread(sessionId);
           }}>{t("backlog.open_thread")}</a>
       </div>
+      <SaveTemporaryWorkflow run={run} />
       {showDecision ? (
         <ThreadWorkflowSlip key={run.revision} sessionId={sessionId} run={run} agentName={agentName} focusOnMount={false} />
       ) : null}

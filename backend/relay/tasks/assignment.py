@@ -9,8 +9,7 @@ from typing import Any
 
 from ..automations.model import EVENT_KINDS
 from ..core.team_workflows import is_workflow_team
-from ..projects.workflow import validate_project_workflow
-from ..computer.workflows import validate_standalone_workflow
+from .workflow.assignment import validate_custom_assignment
 from ..core.workflow_selection import WORKFLOW_RETIRED, predefined_style, require_selectable_workflow, selected_workflow_id
 from ..core.computer_identity import computer_id
 from ..projects.runtime import (
@@ -130,6 +129,7 @@ def validate_project_task_assignment(
             if not assigned_agent_id and assigned_team_id == task.get("assignedTeamId")
             else None
         ),
+        temporary_workflow=task.get("temporaryWorkflow"),
     )
 
 
@@ -140,6 +140,7 @@ def validate_project_assignment(
     assigned_agent_id: str | None,
     assigned_team_id: str | None,
     workflow_id: str | None = None,
+    temporary_workflow: dict[str, Any] | None = None,
     allow_team: bool = False,
 ) -> None:
     """A project task runs an enabled roster Agent or a Project-owned Workflow.
@@ -158,6 +159,7 @@ def validate_project_assignment(
         team = validate_task_workflow(ctx, {"assignedTeamId": assigned_team_id,
                                            "assignedAgentId": assigned_agent_id,
                                            "assignedWorkflowId": workflow_id,
+                                           "temporaryWorkflow": temporary_workflow,
                                            "projectId": project["id"], "ownerUserId": project["ownerUserId"]})
     if code := project_computer_assignment_error(
         project, agent_id=assigned_agent_id, team=team,
@@ -296,31 +298,6 @@ def validate_task_workflow(
                 daemon_nodes=ctx.registry.monitor_nodes(),
             )
             return None
-        definition = ctx.workflow_store.get_workflow(workflow_id)
-        if not definition:
-            raise ValueError('workflow_not_found')
-        if definition['ownerUserId'] != task.get('ownerUserId'):
-            raise TaskRequestError(403, 'workflow_owner_required')
-        if new_selection and definition.get('kind') == 'predefined':
-            raise ValueError(WORKFLOW_RETIRED)
-        if definition.get('computerId'):
-            if task.get('projectId') or team_id or task.get('assignedAgentId'):
-                raise ValueError('workflow_assignment_conflict')
-            if task.get('computerId') and task['computerId'] != definition['computerId']:
-                raise ValueError('workflow_computer_mismatch')
-            binding = task.get('workspaceBinding') or {}
-            if binding.get('computerId') and binding['computerId'] != definition['computerId']:
-                raise ValueError('workflow_computer_mismatch')
-            return validate_standalone_workflow(ctx, definition)
-        if definition.get('projectId') != task.get('projectId'):
-            # A Project Task or Automation may name only a Workflow owned by
-            # its own Project, so a team-owned or foreign definition never
-            # reaches the project runtime.
-            raise ValueError('team_workflow_project_mismatch')
-        if definition.get('ownerTeamId'):
-            raise ValueError('project_workflow_owner_mismatch')
-        if task.get('assignedAgentId'):
-            raise ValueError('workflow_agent_conflict')
-        return validate_project_workflow(ctx, definition, team, project_id=task.get('projectId'))
+        return validate_custom_assignment(ctx, task, workflow_id, team, new_selection=new_selection)
     except ValueError as error:
         raise TaskRequestError(409, str(error)) from error

@@ -390,7 +390,7 @@ export function TaskDrawer({
   const workflowChoices: ProjectWorkflowOption[] = project ? projectWorkflows : standaloneWorkflows;
   const savedStandalonePreset = !project ? standaloneWorkflowQuery.data?.workflows.find(workflow =>
     workflow.id === form.assignedWorkflowId && workflow.kind === "predefined") : undefined;
-  const selectedWorkflowIssue = form.assignedWorkflowId
+  const selectedWorkflowIssue = form.assignedWorkflowId && !form.assignedWorkflowId.startsWith("temporary:")
     ? (project
       ? projectWorkflowSelectionIssue(form.assignedWorkflowId, projectWorkflows)
       : standaloneWorkflowSelectionIssue(form.assignedWorkflowId, standaloneWorkflows))

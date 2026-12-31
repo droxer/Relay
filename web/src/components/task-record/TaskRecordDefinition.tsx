@@ -43,6 +43,18 @@ export function TaskRecordDefinition({ task, variant }: {
         <h3 className="record-section-title section-caption">{t("task_delivery.files")}</h3>
         {task.requiredArtifactPaths.map(path => <code key={path} className="code wrap-anywhere">{path}</code>)}
       </section> : null}
+      {task.temporaryWorkflow && <section className="record-definition-doc">
+        <h3 className="record-section-title section-caption">{t("auto_task.temporary")}</h3>
+        <ol className="grid gap-2">
+          {task.temporaryWorkflow.workflowSteps.map((step, index) => (
+            <li key={step.id} className="break-words">
+              <strong>{index + 1}. {step.name}</strong>
+              <p>{step.instructions}</p>
+              {step.requiresApproval && <small>{t("auto_task.gate")}</small>}
+            </li>
+          ))}
+        </ol>
+      </section>}
       {attachments.length > 0 ? (
         <section className="record-definition-attachments" aria-label={t("backlog.attachments")}>
           <h3 className="record-section-title section-caption">{t("backlog.attachments")}</h3>

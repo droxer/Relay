@@ -40,7 +40,9 @@ import { taskComputerState, waitingForCommands } from "../../lib/taskDispatch";
 import { TASK_PRIORITIES } from "../../lib/backlog";
 import { computerId } from "../../lib/createAgent";
 import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
-import { assignmentComputerId, taskAssignmentOptions } from "../../lib/taskAssignment";
+import { recommendTask, taskStep } from "../../lib/autoTask";
+import { TaskPlan } from "./TaskPlan";
+import { agentOnComputer, assignmentComputerId, taskAssignmentOptions } from "../../lib/taskAssignment";
 import {
   attachmentExtensionLabel,
   createAttachmentQueue,
@@ -82,9 +84,6 @@ import {
   ActionAdd,
   ActionRemove,
   ActionRetry,
-  ActionStart,
-  CheckIcon,
-  ChevronDownIcon,
   ICON,
   NavAgents,
   NavConnections,
@@ -92,7 +91,6 @@ import {
   NavProjects,
   StreamAttachment,
 } from "../icons";
-import { PriorityGlyph } from "../PriorityBadge";
 import { RosterTriggerValue } from "../roster/RosterOption";
 import { workflowComputerCompatibility, WorkflowComputerCompatibility } from "../workflow/WorkflowComputerCompatibility";
 import { connectionRuntimeSupported } from "./ComposerAddMenu";
@@ -203,7 +201,6 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
     const [showConnectionsPanel, setShowConnectionsPanel] = useState(false);
     const [addMenuOpen, setAddMenuOpen] = useState(false);
-    const [priorityOpen, setPriorityOpen] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
     const [assignmentOpen, setAssignmentOpen] = useState(false);
     const [titleError, setTitleError] = useState<string | null>(null);
@@ -320,8 +317,30 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       () => activeWorkflowQuery.data?.workflows.find((workflow) => workflow.id === draft.assignedWorkflowId),
       [activeWorkflowQuery.data?.workflows, draft.assignedWorkflowId],
     );
+    const scopeKey = `${effectiveProjectId ?? ""}|${effectiveComputerId ?? ""}`;
+    const [editor, setEditor] = useState<typeof draft.temporaryPlan>();
+    const editing = editor?.scope === scopeKey ? editor.steps : undefined;
+    const custom = draft.temporaryPlan;
+    const auto = !draft.deferAssignment && !draft.assignedAgentId && !draft.assignedWorkflowId && !custom;
+    const candidates = useMemo(() => {
+      if (!effectiveComputerId || contextPending || (effectiveProjectId && !effectiveProject)) return [];
+      const roles = new Map(effectiveProject?.members.map(member => [member.agentId, member.role]));
+      return agentOptions.filter(agent => agentOnComputer(agent, effectiveComputerId)
+        && agent.supervisorUserId === assigneeUserId)
+        .map(agent => ({ ...agent, defaultRole: roles.get(agent.id) ?? agent.defaultRole }));
+    }, [effectiveComputerId, contextPending, effectiveProjectId, effectiveProject, agentOptions, assigneeUserId]);
+    const recommendation = useMemo(() => auto && draft.title.trim()
+      ? recommendTask(draft.title + " " + draft.description, candidates)
+      : undefined, [auto, draft.title, draft.description, candidates]);
+    const plan = useMemo(() => custom?.steps ?? (recommendation?.agents ?? [])
+      .map((agent, i) => taskStep(agent, t(i ? "auto_task.review" : "auto_task.work"), i)),
+    [custom, recommendation, t]);
+    const temporarySteps = (custom || plan.length > 1) ? plan : undefined;
+    const directAgentId = draft.assignedAgentId || (!temporarySteps && plan[0]?.agentId) || null;
+    const planBlocked = Boolean(editing || (custom && (custom.scope !== scopeKey ||
+      custom.steps.some(step => !candidates.some(agent => agent.id === step.agentId)))));
     const skills = useSkillMenu(draft.description, description => updateDraft({ description }), descriptionRef,
-      selectedWorkflow?.stepAgentIds ?? [draft.assignedAgentId || null], effectiveProject?.id, true);
+      selectedWorkflow?.stepAgentIds ?? temporarySteps?.map(step => step.agentId) ?? [directAgentId], effectiveProject?.id, true);
     const selectedWorkflowOption = useMemo(
       () => workflowChoices.find((workflow) => workflow.id === draft.assignedWorkflowId),
       [workflowChoices, draft.assignedWorkflowId],
@@ -330,18 +349,18 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     // Clear assignee automatically when switching project or computer makes it invalid.
     // For workflows whose choice list loads asynchronously, remember the pending scope
     // and validate once the new scope's query settles so stale selections are never dropped silently.
-    const scopeKey = `${effectiveProject?.id ?? ""}|${effectiveComputerId ?? ""}`;
     const prevScopeRef = useRef(scopeKey);
     const pendingWorkflowValidationScopeRef = useRef<string | null>(null);
     const workflowQuerySettling = activeWorkflowQuery.isPending
       || (activeWorkflowQuery.isFetching && activeWorkflowQuery.isPlaceholderData);
     const selectedWorkflowLoading = Boolean(draft.assignedWorkflowId && workflowQuerySettling);
     const selectedWorkflowLoadFailed = Boolean(draft.assignedWorkflowId && activeWorkflowQuery.isError);
-    const workflowValidationBlocked = selectedWorkflowLoading || selectedWorkflowLoadFailed;
+    const workflowValidationBlocked = selectedWorkflowLoading || selectedWorkflowLoadFailed || planBlocked;
 
     useEffect(() => {
       if (prevScopeRef.current !== scopeKey) {
         prevScopeRef.current = scopeKey;
+        setEditor(undefined);
         if (draft.assignedAgentId) {
           pendingWorkflowValidationScopeRef.current = null;
           const stillValid = agentOptions.some((agent) => agent.id === draft.assignedAgentId);
@@ -415,7 +434,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         ? [selectedAgent]
         : selectedWorkflow
           ? logicalAgents.filter((agent) => selectedWorkflow.stepAgentIds?.includes(agent.id))
-          : [];
+          : candidates.filter(agent => plan.some(step => step.agentId === agent.id));
       const runtimes = participantAgents.map((agent) => agent.executorKind);
       const needsAdapter = runtimes.some((runtime) => !["claude", "codex"].includes(runtime));
       if (targetNode && (!targetNode.capabilities?.includes("service-connections")
@@ -426,14 +445,14 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         return t("composer.connections_runtime_unsupported");
       }
       return null;
-    }, [draft.connectionGrants, effectiveProject, runtimeNodes, selectedRuntimeNode, selectedAgent, selectedWorkflow, logicalAgents, t]);
+    }, [draft.connectionGrants, effectiveProject, runtimeNodes, selectedRuntimeNode, selectedAgent, selectedWorkflow, logicalAgents, t, candidates, plan]);
 
     const uploadingCount = uploads.filter((item) => item.status === "uploading").length;
     const attachmentsUploading = uploadingCount > 0;
     const activeAttachmentCount = draft.attachments.length + uploadingCount;
     const attachmentsAtLimit = activeAttachmentCount >= MAX_TASK_ATTACHMENTS;
     const busy = submittingMode !== null;
-    const moreChangedCount = quickTaskMoreCount(draft);
+    const moreChangedCount = quickTaskMoreCount(draft) + Number(draft.priority !== "normal");
 
     const hasValidAgent = Boolean(draft.assignedAgentId && selectedAgent);
     const hasValidWorkflow = Boolean(
@@ -442,7 +461,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       && !workflowIssue
       && !workflowIncompatible,
     );
-    const hasAssignee = hasValidAgent || hasValidWorkflow;
+    const hasAssignee = hasValidAgent || hasValidWorkflow || plan.length > 0;
     const derivedComputerId = useMemo(() => {
       if (effectiveProject) return undefined;
       if (effectiveComputerId) return effectiveComputerId;
@@ -493,7 +512,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       ? `workflow:${draft.assignedWorkflowId}`
       : draft.assignedAgentId
         ? `agent:${draft.assignedAgentId}`
-        : "__none__";
+        : auto ? "__auto__" : custom ? "__custom__" : "__none__";
 
     const runUpload = useCallback(async (key: string, file: File) => {
       const controller = new AbortController();
@@ -595,13 +614,14 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       setResetNotice(false);
       setTitleError(null);
       setSaveErrorKey(null);
+      setEditor(undefined);
       resetDraft(draftKey);
     }, [draftKey, resetDraft]);
 
     const clearSelectedWorkflow = () => {
       pendingWorkflowValidationScopeRef.current = null;
       setResetNotice(false);
-      updateDraft({ assignedWorkflowId: "" });
+      updateDraft({ assignedWorkflowId: "", deferAssignment: true });
     };
 
     const submitTask = async (mode: "create" | "start") => {
@@ -642,7 +662,8 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         ...(effectiveProject ? { projectId: effectiveProject.id } : {}),
         ...(targetComputerId ? { computerId: targetComputerId } : {}),
         ...(hasAssignee ? {
-          assignedAgentId: draft.assignedAgentId || null,
+          ...(temporarySteps ? { temporaryWorkflowSteps: temporarySteps } : {}),
+          assignedAgentId: directAgentId,
           assignedTeamId: null,
           assignedWorkflowId: draft.assignedWorkflowId || null,
         } : intake ? {} : {
@@ -734,7 +755,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     };
 
     const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-      if (busy || contextPending || workflowValidationBlocked || moreOpen || priorityOpen || addMenuOpen || assignmentOpen) return;
+      if (busy || contextPending || workflowValidationBlocked || moreOpen || addMenuOpen || assignmentOpen) return;
       const { key, metaKey, ctrlKey, altKey } = event;
       if (isSubmitChord({ key, metaKey, ctrlKey, altKey, isComposing: event.nativeEvent.isComposing })) {
         event.preventDefault();
@@ -752,13 +773,76 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
 
     const hasAttachmentsOrDrafts = draft.attachments.length > 0 || uploads.length > 0 || Boolean(attachmentNotice);
     const shouldRenderConnections = showConnectionsPanel || (draft.connectionGrants?.length ?? 0) > 0;
-    const priorityLabel = t(`backlog.priorities.${draft.priority}`);
+    const priorityLabelId = useId();
     const assignmentTriggerLabel = draft.assignedWorkflowId
       ? projectWorkflowName(draft.assignedWorkflowId, t, selectedWorkflowOption?.name) ?? t("workflow.assigned_workflow")
       : assignedAgentView
         ? null
-        : t("quick_task.assign_placeholder");
+        : t(auto ? "auto_task.auto" : custom ? "auto_task.custom" : "quick_task.assign_placeholder");
 
+    const assignmentPicker = (
+      <AssignmentSelect
+        value={assignmentValue}
+        agents={agentOptions}
+        teams={[]}
+        hideAgents={false}
+        hideTeams={true}
+        selectedAgent={assignedAgentView}
+        workflows={workflowChoices}
+        workflowMessage={activeWorkflowQuery.isError
+          ? t("workflow.load_failed")
+          : workflowQuerySettling
+            ? t("workflow.loading")
+            : undefined}
+        workflowAction={!effectiveProject ? { label: t("workflows.create_action"), href: "/workflows?dialog=create" } : undefined}
+        onOpenChange={setAssignmentOpen}
+        onAuto={() => {
+          setEditor(undefined);
+          setResetNotice(false);
+          updateDraft({ assignedAgentId: "", assignedAgent: "", assignedWorkflowId: "", deferAssignment: false, temporaryPlan: undefined });
+        }}
+        inline={{
+          label: t("backlog.assignment_label"),
+          content: editing ? <span>{t("auto_task.switch")}</span> : (
+            <span className="quick-task-assign-trigger">
+              {assignedAgentView ? (
+                <RosterTriggerValue agent={assignedAgentView} />
+              ) : (
+                <>
+                  <NavAgents size={ICON.sm} aria-hidden="true" />
+                  <span className="quick-task-assign-label truncate">{assignmentTriggerLabel}</span>
+                </>
+              )}
+            </span>
+          ),
+        }}
+        onSelect={(selection) => {
+          setEditor(undefined);
+          updateDraft({ temporaryPlan: undefined, deferAssignment: true });
+          pendingWorkflowValidationScopeRef.current = null;
+          setResetNotice(false);
+          if (selection.kind === "none") {
+            updateDraft({ assignedAgentId: "", assignedAgent: "", assignedWorkflowId: "" });
+            return;
+          }
+          if (selection.kind === "workflow") {
+            updateDraft({ assignedWorkflowId: selection.id, assignedAgentId: "", assignedAgent: "" });
+            return;
+          }
+          if (selection.kind === "agent") {
+            const agent = logicalAgents.find((item) => item.id === selection.id);
+            if (!agent) return;
+            updateDraft({
+              assignedAgentId: agent.id,
+              assignedAgent: agent.executorKind,
+              assignedWorkflowId: "",
+            });
+          }
+        }}
+      />
+    );
+
+    const createLabel = t(showCreateAndStart ? "auto_task.create_only" : "quick_task.create");
     const computerSlot = draftProject?.projectId ? null : contextPending ? (
       <span className="composer-context" aria-hidden="true" />
     ) : projectName ? (
@@ -838,6 +922,30 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
             />
 
             {skills.menu}
+            {custom && custom.scope !== scopeKey ? (
+              <div className="quick-task-notice">{t("auto_task.scope")}
+                <Button type="button" variant="ghost" size="xs" onClick={() => updateDraft({ temporaryPlan: undefined, deferAssignment: false })}>
+                  {t("auto_task.auto")}
+                </Button>
+              </div>
+            ) : editing || plan.length ? (
+              <TaskPlan steps={editing ?? plan} agents={candidates} custom={Boolean(custom)}
+                assignment={assignmentPicker} summary={plan}
+                disabled={busy} editing={Boolean(editing)}
+                onEdit={steps => setEditor(steps ? { scope: scopeKey, steps } : undefined)}
+                onApply={steps => {
+                  updateDraft({ temporaryPlan: { scope: scopeKey, steps } });
+                  setEditor(undefined);
+                }} />
+            ) : auto && draft.title.trim() && !contextPending ? (
+              <p className="quick-task-notice">{t("auto_task.unavailable")}</p>
+            ) : null}
+            {!editing && !plan.length && (
+              <div className="quick-task-picker">{assignmentPicker}</div>
+            )}
+            {recommendation?.missingReviewer && (
+              <p className="quick-task-notice" role="status">{t("auto_task.missing_reviewer")}</p>
+            )}
             {hasAttachmentsOrDrafts ? (
               <div className="quick-task-chips">
                 {draft.attachments.length > 0 || uploads.length > 0 ? (
@@ -1060,102 +1168,6 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                   </PopoverContent>
                 </Popover>
 
-                <AssignmentSelect
-                  value={assignmentValue}
-                  agents={agentOptions}
-                  teams={[]}
-                  hideAgents={false}
-                  hideTeams={true}
-                  selectedAgent={assignedAgentView}
-                  workflows={workflowChoices}
-                  workflowMessage={activeWorkflowQuery.isError
-                    ? t("workflow.load_failed")
-                    : workflowQuerySettling
-                      ? t("workflow.loading")
-                      : undefined}
-                  workflowAction={!effectiveProject ? { label: t("workflows.create_action"), href: "/workflows?dialog=create" } : undefined}
-                  onOpenChange={setAssignmentOpen}
-                  inline={{
-                    label: t("backlog.assignment_label"),
-                    content: (
-                      <span className="quick-task-assign-trigger">
-                        {assignedAgentView ? (
-                          <RosterTriggerValue agent={assignedAgentView} />
-                        ) : (
-                          <>
-                            <NavAgents size={ICON.sm} aria-hidden="true" />
-                            <span className="quick-task-assign-label truncate">{assignmentTriggerLabel}</span>
-                          </>
-                        )}
-                      </span>
-                    ),
-                  }}
-                  onSelect={(selection) => {
-                    pendingWorkflowValidationScopeRef.current = null;
-                    setResetNotice(false);
-                    if (selection.kind === "none") {
-                      updateDraft({ assignedAgentId: "", assignedAgent: "", assignedWorkflowId: "" });
-                      return;
-                    }
-                    if (selection.kind === "workflow") {
-                      updateDraft({ assignedWorkflowId: selection.id, assignedAgentId: "", assignedAgent: "" });
-                      return;
-                    }
-                    if (selection.kind === "agent") {
-                      const agent = logicalAgents.find((item) => item.id === selection.id);
-                      if (!agent) return;
-                      updateDraft({
-                        assignedAgentId: agent.id,
-                        assignedAgent: agent.executorKind,
-                        assignedWorkflowId: "",
-                      });
-                    }
-                  }}
-                />
-
-                <Popover open={priorityOpen} onOpenChange={setPriorityOpen}>
-                  <PopoverTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="quick-task-tool-btn"
-                        disabled={busy}
-                        aria-label={`${t("quick_task.priority_label")}: ${priorityLabel}`}
-                      >
-                        <PriorityGlyph priority={draft.priority} />
-                        <span className="quick-task-tool-label">{priorityLabel}</span>
-                        <ChevronDownIcon size={ICON.xs} aria-hidden="true" className="quick-task-tool-chevron" />
-                      </Button>
-                    }
-                  />
-                  <PopoverContent
-                    className="quick-task-popover quick-task-popover--compact"
-                    side="top"
-                    align="start"
-                    sideOffset={10}
-                    aria-label={t("quick_task.priority_label")}
-                  >
-                    {TASK_PRIORITIES.map((priority: TaskPriority) => (
-                      <button
-                        key={priority}
-                        type="button"
-                        className="quick-task-menu-item"
-                        data-selected={draft.priority === priority || undefined}
-                        onClick={() => {
-                          updateDraft({ priority });
-                          setPriorityOpen(false);
-                        }}
-                      >
-                        <PriorityGlyph priority={priority} />
-                        <span className="flex-1 text-left">{t(`backlog.priorities.${priority}`)}</span>
-                        {draft.priority === priority ? <CheckIcon size={ICON.sm} aria-hidden="true" /> : null}
-                      </button>
-                    ))}
-                  </PopoverContent>
-                </Popover>
-
                 <Popover open={moreOpen} onOpenChange={setMoreOpen}>
                   <PopoverTrigger
                     render={
@@ -1171,7 +1183,6 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                         data-active={moreChangedCount > 0 ? "" : undefined}
                       >
                         <NavMore size={ICON.sm} aria-hidden="true" />
-                        <span className="quick-task-tool-label">{t("quick_task.more_label")}</span>
                         {moreChangedCount > 0 ? (
                           <span className="quick-task-more-dot" aria-hidden="true" />
                         ) : null}
@@ -1186,6 +1197,16 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                     aria-label={t("quick_task.more_label")}
                   >
                     <div className="flex flex-col gap-(--sp-4) min-w-0">
+                      <Field label={t("quick_task.priority_label")} labelId={priorityLabelId} wrapper="div">
+                        <ChoiceGroup<TaskPriority>
+                          aria-labelledby={priorityLabelId}
+                          name="quick-task-priority"
+                          value={draft.priority}
+                          disabled={busy}
+                          options={TASK_PRIORITIES.map(value => ({ value, label: t(`backlog.priorities.${value}`) }))}
+                          onValueChange={priority => updateDraft({ priority })}
+                        />
+                      </Field>
                       <Field label={t("backlog.due")} wrapper="div" labelId={dueLabelId}>
                         <Suspense fallback={null}>
                           <DatePicker
@@ -1247,10 +1268,24 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
               </div>
 
               <div className="quick-task-actions">
+                <Button
+                  type="submit"
+                  variant={showCreateAndStart ? "outline" : "default"}
+                  size="sm"
+                  className="quick-task-submit-btn"
+                  loading={submittingMode === "create"}
+                  disabled={!canSubmit}
+                  aria-busy={busy || undefined}
+                  aria-label={submittingMode === "create" ? t("quick_task.creating") : createLabel}
+                  aria-describedby={saveErrorKey ? formErrorId : undefined}
+                  tooltip={attachmentsUploading ? t("quick_task.attachments_uploading_hint") : t("quick_task.shortcut_hint", { shortcut: shortcutLabel })}
+                >
+                  {submittingMode === "create" ? t("quick_task.creating") : createLabel}
+                </Button>
                 {showCreateAndStart ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="default"
                     size="sm"
                     className="quick-task-start-btn"
                     loading={submittingMode === "start"}
@@ -1259,24 +1294,9 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                     onFocus={preloadThreadRunChunks}
                     onClick={() => void submitTask("start")}
                   >
-                    {submittingMode === "start" ? null : <ActionStart size={ICON.xs} aria-hidden="true" />}
                     <span>{submittingMode === "start" ? t("quick_task.starting") : t(queueOnStart ? "quick_task.create_and_queue" : "quick_task.create_and_start")}</span>
                   </Button>
                 ) : null}
-                <Button
-                  type="submit"
-                  variant="default"
-                  size="sm"
-                  className="quick-task-submit-btn"
-                  loading={submittingMode === "create"}
-                  disabled={!canSubmit}
-                  aria-busy={busy || undefined}
-                  aria-label={submittingMode === "create" ? t("quick_task.creating") : t("quick_task.create")}
-                  aria-describedby={saveErrorKey ? formErrorId : undefined}
-                  tooltip={attachmentsUploading ? t("quick_task.attachments_uploading_hint") : t("quick_task.shortcut_hint", { shortcut: shortcutLabel })}
-                >
-                  {submittingMode === "create" ? t("quick_task.creating") : t("quick_task.create")}
-                </Button>
               </div>
             </div>
           </div>

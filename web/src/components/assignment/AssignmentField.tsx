@@ -163,6 +163,7 @@ export function AssignmentSelect({
   workflows,
   workflowMessage,
   workflowAction,
+  onAuto,
   onOpenChange,
 }: {
   /** `agent:<id>`, `team:<id>`, or `NO_ASSIGNMENT`. */
@@ -181,6 +182,7 @@ export function AssignmentSelect({
   hideTeams?: boolean;
   workflows?: ProjectWorkflowOption[];
   workflowMessage?: string;
+  onAuto?: () => void;
   workflowAction?: { label: string; href: string };
   onOpenChange?: (open: boolean) => void;
   /** A list row's compact trigger: the row's own assignee chip, named by
@@ -206,6 +208,7 @@ export function AssignmentSelect({
       }}
       onValueChange={(next) => {
         if (next == null) return;
+        if (next === "__auto__" && onAuto) return onAuto();
         if (next === NAV_AGENTS) {
           navigateToAppPath("/agents");
           return;
@@ -259,6 +262,7 @@ export function AssignmentSelect({
         {/* One group so the rows keep the popup's inner padding, named by the
             active tab so a reader hears which roster it just moved into. */}
         <SelectGroup aria-label={rosterLabel(tabs, roster.tab)}>
+          {onAuto && <RosterEmptyOption value="__auto__" label={t("auto_task.auto")} />}
           <RosterEmptyOption value={NO_ASSIGNMENT} label={t("backlog.assign_later")} />
           {roster.tab === "agents" ? (
             <>

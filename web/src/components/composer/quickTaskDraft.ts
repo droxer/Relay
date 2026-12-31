@@ -19,6 +19,8 @@ export type QuickTaskDraft = {
   assignedAgentId: string;
   assignedAgent: "" | AgentName;
   assignedWorkflowId: string;
+  deferAssignment?: boolean;
+  temporaryPlan?: { scope: string; steps: import("../../types").WorkflowStep[] };
 };
 
 export const DEFAULT_QUICK_TASK_DRAFT: QuickTaskDraft = {
@@ -80,6 +82,7 @@ export const useQuickTaskDraftStore = create<QuickTaskDraftStore>((set) => ({
         ...state.drafts,
         [key]: {
           ...current,
+          deferAssignment: true,
           assignedAgentId: "",
           assignedAgent: "",
           assignedWorkflowId: "",

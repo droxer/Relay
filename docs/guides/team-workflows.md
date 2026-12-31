@@ -15,6 +15,30 @@ Team workflows retain explicit step Agents from the Team. Select a Project for
 execution; its enabled roster and Computer
 must support those steps. A Team definition remains reusable after each run.
 
+## Quick Task and Auto
+
+In the Task tab of a new Thread, type the goal and choose the Project or
+Computer. Auto considers available Agents and their roles. For example, an
+API permissions fix can go to a backend engineer followed by an independent
+reviewer. This is a local text and role match. If no specialist matches,
+Auto looks for a full-stack engineer or implementer and otherwise leaves
+the Task unassigned. A review-only request needs a reviewer, security
+specialist or tester. If no independent reviewer is available for a
+follow-up, Auto warns that only the primary Agent will run. An explicit
+request to skip review suppresses the suggested follow-up. This does not
+change any saved Workflow, approval gate or acceptance requirement. Use the assignment menu to
+choose an Agent or saved Workflow, or to leave the Task unassigned.
+
+Open the one-line plan to change Agents and instructions, add or remove steps,
+or ask for approval before the last step. Apply the plan to this Task.
+Creating without starting preserves the steps until the Task runs. The
+temporary process stays with that Task across retries and reruns.
+
+After completion, open run details in the Thread or the Task's Activity tab
+and choose **Save as workflow**. Check the instructions for task-specific
+details before saving. The new Workflow belongs to the same Project or
+standalone Computer.
+
 ## Project work
 
 Create a Workflow in its Project, assign each step to an enabled Project Agent,

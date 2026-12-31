@@ -13,7 +13,7 @@ from ...teams.dispatch import TeamDispatchError, team_member_assignments, task_e
 
 def standalone_predefined_for(task: dict[str, Any], workflow_store: Any) -> dict[str, Any] | None:
     workflow_id = task.get('assignedWorkflowId')
-    if (task.get('projectId') or task.get('assignedTeamId') or not workflow_id
+    if (task.get('temporaryWorkflow') or task.get('projectId') or task.get('assignedTeamId') or not workflow_id
             or predefined_style(workflow_id) is not None):
         return None
     definition = workflow_store.get_workflow(workflow_id)

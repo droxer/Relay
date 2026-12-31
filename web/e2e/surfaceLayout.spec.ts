@@ -3442,3 +3442,60 @@ test("a single Project Bot task refreshes in place on a narrow phone", async ({ 
     await page.context().close();
   }
 });
+
+for (const touch of [false, true]) {
+  test(`Auto proposes a temporary workflow in a compact ${touch ? "phone" : "desktop"} summary`, async ({ browser }, testInfo) => {
+    test.skip(!touch && Boolean(testInfo.project.name));
+    const agents = ["backend_engineer", "reviewer"].map((role, index) => ({
+      id: "auto-" + index, displayName: index ? "Grace" : "Ada", defaultRole: role,
+      executorKind: "claude", enabled: true, availability: "ready", supervisorUserId: USER.id,
+      placements: [{ computerId: "node:layout", desiredState: "active" }],
+    }));
+    const page = await openPage(browser, "/threads/new", touch, undefined, undefined, {
+      user: { ...USER, onboarding: { introSeenAt: stamp, dismissedAt: stamp } }, agents,
+    });
+    await page.getByRole("tab", { name: "Task", exact: true }).click();
+    const title = page.locator(".quick-task-title");
+    await title.fill("Write documentation");
+    await expect(page.locator(".quick-task-start-btn")).toHaveCount(0);
+    await expect(page.locator(".quick-task-notice")).toContainText("Choose manually");
+    await title.fill("Fix API permission checks, skip review");
+    await expect(page.locator(".quick-task-summary")).not.toContainText("Grace");
+    await page.locator(".quick-task-title").fill("Fix API permission checks");
+    const summary = page.locator(".quick-task-summary");
+    const sheet = page.getByRole("dialog", { name: "Execution plan" });
+    await expect(summary).toContainText("Ada → Grace");
+    await expect(page.locator(".quick-task-plan")).toHaveCount(0);
+    await summary.click();
+    if (!touch) {
+      const box = await sheet.boundingBox();
+      expect(Math.abs(box!.y + box!.height / 2 - page.viewportSize()!.height / 2)).toBeLessThan(2);
+    }
+    await sheet.getByRole("button", { name: "Add step" }).click();
+    await expect(sheet.getByRole("button", { name: "Apply to this task" })).toBeDisabled();
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    await expect(summary).toContainText("Ada → Grace");
+    await summary.click();
+    await expect(sheet.getByRole("textbox")).toHaveCount(2);
+    await sheet.getByRole("checkbox").check();
+    await sheet.getByRole("button", { name: "Apply to this task" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.locator(".quick-task-input")).toContainText("approve");
+    await expect(page.getByRole("button", { name: "Create only" })).toBeVisible();
+    await expect(page.locator(".quick-task-start-btn")).toBeEnabled();
+    await summary.click();
+    await sheet.getByRole("combobox", { name: "Assign to" }).click();
+    await page.locator('[role="option"]').filter({ hasText: "Ada" }).click();
+    await expect(summary).toHaveCount(0);
+    await page.locator(".quick-task-picker .quick-task-assign-trigger").click();
+    await page.getByRole("option").filter({ hasText: "Auto" }).click();
+    await expect(summary).toContainText("Grace");
+    if (touch) await page.setViewportSize({ width: 320, height: 640 });
+    await expect(page.locator(".quick-task-start-btn")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Create only" })).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "More options" }).click();
+    await expect(page.getByRole("radio", { name: "High" })).toBeVisible();
+    expect(await summary.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.context().close();
+  });
+}

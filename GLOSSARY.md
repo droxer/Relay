@@ -255,6 +255,17 @@ The version the owner confirmed for a Task when applying a Project Bot
 proposal or reviewing a later edit. Relay checks it again when starting the
 Workflow Run. An explicit change of assignment removes that confirmation.
 
+**Auto**:
+The Quick Task assignment option that recommends an eligible Agent or a
+Temporary Workflow from the Task text and available roles. The owner sees
+the proposed assignment before creating the Task and may override it.
+
+**Temporary Workflow**:
+An ordered Custom Workflow recorded on a single Task assignment. It runs
+in that Task's Project or on its Computer. It is absent from the reusable
+Workflow catalog. The owner can save a completed run's steps as a new
+Workflow in the same scope.
+
 **Workflow Run**:
 One execution of a Workflow, recorded in a Thread. Project execution uses a
 Project Thread with an optional Team. Standalone execution uses its Task's
