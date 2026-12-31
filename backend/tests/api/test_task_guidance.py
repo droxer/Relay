@@ -6,13 +6,16 @@ from test_project_bot_task_routing import start_with_bot
 from test_relay_mcp_work import call, credential
 from test_targeted_consultation_api import _started_event
 from test_task_supervision import due, rows, supervision
+from relay.api.chat.report_worker import ReportWorker
 from relay.api.threads.live_messages import settle_live_message
 
 setup_env = manager.setup_env
 
 
 @pytest.fixture(autouse=True)
-def mcp_client(setup_env):
+def mcp_client(setup_env, monkeypatch):
+    # These tests drive the worker explicitly. Do not race its initial background tick.
+    monkeypatch.setattr(ReportWorker, "start", lambda self: None)
     with TestClient(setup_env[0]) as client:
         yield client
 

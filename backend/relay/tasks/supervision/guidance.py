@@ -17,13 +17,14 @@ from ...persistence.reporting.outbox import enqueue, task_update_enabled
 from ...persistence.reporting.supervision import current
 from ...persistence.tables.reports import supervision
 from ..execution import request_execution_owner
+from .evidence import goal_digest
 from .policy import decision
 
 
 def activity(task_id: str, request: dict[str, Any], state: str, text: str) -> dict[str, Any]:
     return relay_task_event("task.activity", task_id, {"activity": {
         "id": new_relay_id("act"), "createdAt": now_iso(), "message": text,
-        "botAgentId": request["botAgentId"], "guidanceState": state, "guidanceId": request["id"],
+        "botAgentId": request["botAgentId"], "guidanceState": state, "guidanceId": request["id"], "revision": request["revision"],
     }})
 
 
@@ -70,6 +71,10 @@ def at_checkpoint(ctx: Any, row: dict[str, Any], apply: Callable[[Checkpoint], b
                 or watch["question"] or task["status"] != "running" or not worker
                 or not allowed(ctx.registry, task, project, watch["bot"], worker)):
             return False
+        # After escalation leave this execution to its owner, including future stall checks.
+        if any(a.get("guidanceState") == "escalated" and a.get("revision") == watch["revision"]
+               and a.get("botAgentId") == watch["bot"] for a in task["activity"]):
+            return False
         delivery = ctx.daemon_store.get_run_request_delivery(run["id"])
         if (not delivery or delivery["status"] != "running" or request_execution_owner(run) != task.get("executionOwner")
                 or delivery.get("currentCommandId") != run["currentCommandId"]):
@@ -91,13 +96,16 @@ def guide(ctx: Any, row: dict[str, Any], reason: str) -> bool:
     return at_checkpoint(ctx, row, lambda point: publish_guidance(ctx, point, reason))
 
 
-def publish_guidance(ctx: Any, point: Checkpoint, reason: str) -> bool:
+def publish_guidance(ctx: Any, point: Checkpoint, reason: str, *, retry_of: dict[str, Any] | None = None) -> bool:
     conn, task, project = point.conn, point.task, point.project
     watch, session, run = point.watch, point.session, point.run
     worker = task["assignedAgentId"]
     events = [e for e in task["events"] if e.get("revision") == watch["revision"]
               and e["type"] in ("task.progress_requested", "task.progress")]
     action = decision(events, time.time())
+    latest = next((e for e in reversed(events) if e.get("guidance")), None)
+    if latest and latest.get("retryOf") and (retry_of or reason == "unresolved"):
+        action = "escalate"
     if action == "cooldown" and watch["phase"] == "milestone":
         # Keep the signal unless a newer milestone supersedes it.
         conn.execute(update(supervision).where(supervision.c.task == task["id"]).values(due=time.time() + 60))
@@ -116,7 +124,9 @@ def publish_guidance(ctx: Any, point: Checkpoint, reason: str) -> bool:
         return False
     request = relay_task_event("task.progress_requested", task["id"], {
         "botAgentId": watch["bot"], "subscriptionId": watch["subscription"], "agentId": worker,
-        "question": question_for(reason),
+        "question": question_for(reason, retry=retry_of is not None),
+        "reviewFrom": session["eventCount"], "reviewSession": session["id"], "goalDigest": goal_digest(task),
+        **({"retryOf": retry_of["id"]} if retry_of else {}),
         "requestId": new_database_id(), "revision": watch["revision"], "guidance": reason,
     })
     ctx.task_store.append_events(task["id"], [

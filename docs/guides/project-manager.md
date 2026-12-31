@@ -502,6 +502,33 @@ require spare capacity, supported output and a Bot using Codex, Claude or
 Pi. They work with private Task updates off. Choose Notify only to disable
 them. Review never approves a Task or replaces its verification checks.
 
+### Guidance follow-up
+
+After the Agent answers a suggestion, the Bot can check whether the work
+changed. For example, if the Agent says it fixed a scope problem, the Bot
+looks for new evidence of work toward the Task goal. It excludes output
+recorded before the suggestion. A follow-up uses the same three-review
+budget and waits at least five minutes after the suggestion.
+
+- **Corrected** returns the Task to ordinary supervision.
+- **Persisting** can trigger a second suggestion asking for a concrete change
+  and a way to verify it. If the issue persists again, the owner gets one
+  decision notice and the Bot stops sending suggestions for that execution.
+- **Uncertain** leaves the outcome open for new evidence.
+
+No answer or no usable output means the Bot cannot confirm a correction.
+An explicit unresolved or declined response still uses the normal guidance
+rules. Follow-up never grants approval or stops the Agent.
+
+To evaluate recorded follow-ups locally, run
+`python3 backend/tests/benchmarks/guidance.py < reviews.json` with an
+`activity` array from Task history. Optionally include a `labels` object
+mapping review IDs to independent human judgments of `corrected` or
+`persisting`. The correction rate covers conclusive Bot judgments.
+The false positive rate counts persistent findings among human-confirmed
+corrections. Missing denominators produce `null`. The report lists
+inconclusive reviews and missing token totals separately.
+
 ## Task recovery
 
 Open **Manage** for the Project Bot and choose **Task recovery**. The setting

@@ -2770,6 +2770,11 @@ references a one-based `evidenceIndex` in the private review input. The
 activity message uses fixed text and contains no transcript excerpt.
 A scope concern uses the same Task guidance limits as an Agent report.
 
+Guidance follow-ups use `reviewVerdict` values `corrected`, `persisting`
+or `uncertain` and link to the original request through `guidanceId`.
+The Agent's own `guidanceState` stays separate. Reviews include
+`reviewTokens` when the runtime reports a total. Missing usage is unknown.
+
 - `relay_request_task_progress` accepts `taskId`, `requestId` and `topic`
   (`status`, `blocker` or `evidence`). Only the current Project Bot can ask.
   One question may be pending at a time, with up to ten explicit requests

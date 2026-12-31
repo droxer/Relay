@@ -394,7 +394,7 @@ class SessionEventRows(SessionStoreState):
         """Read the fallback transcript from committed output in stream order."""
         return self._output_tail(session_id, run_id, max_chars, stdout_only=False)
 
-    def review_output_tail(self, session_id: str, run_id: str, *, max_chars: int) -> str:
+    def review_output_tail(self, session_id: str, run_id: str, *, max_chars: int, start: int = 0) -> str:
         """A live owner instruction can change the goal. Respect it without forwarding its text."""
         pg = self.engine.dialect.name == "postgresql"
         with store_transaction(self.engine) as conn:
@@ -403,9 +403,9 @@ class SessionEventRows(SessionStoreState):
                 literal_column(_payload_field(pg, "runId")) == run_id,
             ).limit(1)) is not None:
                 return ""
-            return self._output_tail(session_id, run_id, max_chars, stdout_only=True)
+            return self._output_tail(session_id, run_id, max_chars, stdout_only=True, start=start)
 
-    def _output_tail(self, session_id: str, run_id: str, max_chars: int, *, stdout_only: bool) -> str:
+    def _output_tail(self, session_id: str, run_id: str, max_chars: int, *, stdout_only: bool, start: int = 0) -> str:
         if max_chars <= 0:
             return ""
         pg = self.engine.dialect.name == "postgresql"
@@ -420,7 +420,7 @@ class SessionEventRows(SessionStoreState):
             .execution_options(yield_per=8)
         )
         if stdout_only:
-            statement = statement.limit(64)
+            statement = statement.where(self.events.c.sequence >= start).limit(64)
         remaining = max_chars
         chunks: list[str] = []
         with store_transaction(self.engine) as conn, conn.execute(statement) as result:
