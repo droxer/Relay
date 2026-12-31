@@ -255,6 +255,8 @@ def test_explicit_changes_bind_only_the_reviewed_delivery_to_the_next_round(task
                "reviewRevision": original["revision"], "userMessageId": "evt_" + str(uuid4())}
     assert h.client.post(endpoint, json=dict(message, reviewRevision="b" * 64)).status_code == 409
     assert h.client.post(endpoint, json=dict(message, intent="discuss")).status_code == 400
+    assert h.client.post(endpoint, json=dict(message, reviewRevision="bad")).status_code == 400
+    assert h.client.post(endpoint, json=dict(message, addressAgentIds=[])).status_code == 409
     assert original["reworkAgentId"] == agent
     assert h.client.post(endpoint, json=message).status_code == 202
     session = h.settled(sid, 2)

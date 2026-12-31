@@ -44,6 +44,14 @@ def task_review(ctx: Any, task: dict[str, Any], *, lock: bool = False) -> dict[s
         except (KeyError, FileNotFoundError):
             pass
     brief = build_review_brief(task, session, lifecycle_events=events)
+    # Only a personal delivery can be revised by replying to its Agent.
+    # A Workflow or Team must keep its own execution and approval rules.
+    if (session and task.get("requiredArtifactPaths") and task.get("status") == "review"
+            and task.get("assignedAgentId") and not task.get("deletedAt") and not task.get("isRoutine")
+            and not any(task.get(key) for key in ("assignedTeamId", "assignedWorkflowId", "reviewWorkflowRunId", CHECK_FIELD))
+            and brief.get("roundId") and brief["roundId"] == session.get("activeRoundId")
+            and {report.get("agentId") for report in brief["reports"]} == {task["assignedAgentId"]}):
+        brief["reworkAgentId"] = task["assignedAgentId"]
     # Names aid recognition; stable ids in the hashed report retain attribution.
     names: dict[str, str | None] = {}
 

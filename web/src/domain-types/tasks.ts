@@ -289,6 +289,7 @@ export interface TaskReviewArtifact extends ArtifactIndexItem {
 }
 
 export interface TaskReview {
+  reworkAgentId?: string;
   requiredArtifactPaths?: string[];
   missingArtifactPaths?: string[];
   sourceDiscussion?: { threadId: string; roundId: string; topic: string; timestamp: string };

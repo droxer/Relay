@@ -546,7 +546,7 @@ PATCH  /api/v1/threads/{id}                         { title } or { archived: tru
 POST   /api/v1/threads/{id}/cancellations
 GET    /api/v1/threads/{id}/queue                  durable follow-up queue
 POST   /api/v1/threads/{id}/queue                  { action, id?, text?, revision?, addressAgentIds?, addressTeamId? }
-POST   /api/v1/threads/{id}/messages               { text, intent, addressAgentIds?, addressTeamId?, style?, userMessageId?, idempotencyKey? }
+POST   /api/v1/threads/{id}/messages               { text, intent, reviewRevision?, addressAgentIds?, addressTeamId?, style?, userMessageId?, idempotencyKey? }
 POST   /api/v1/threads/{id}/recoveries             { kind, targetAgentId, mode, note?, idempotencyKey?, resume? }
 PUT    /api/v1/tasks/{id}/assignment
 POST   /api/v1/tasks/{id}/runs
@@ -1771,6 +1771,17 @@ is retained on the `task.updated` event. Invalid revisions and combining
 conditional acceptance with other edits answer 400. Clients can omit
 `reviewRevision` only for Tasks without a required check or required Artifacts. The task review
 controls always supply it.
+
+For a personal Task with required Artifacts, the review may include
+`reworkAgentId`. When the owner chooses Request changes, the next personal
+`accomplish` message to that Agent in the reviewed Thread can carry the
+displayed `reviewRevision`. The server checks the owner, active Task round,
+revision and recipient before reserving another round for the same Task.
+A superseded review returns `409 task_review_changed`. Use the same message
+ID to retry a delivery. Ordinary messages have no review binding. Team,
+Workflow and required verification runs keep their own execution rules.
+The new round must deliver every required file again.
+
 Review output links add `?snapshot=1` to the Thread artifact read route. A
 missing snapshot answers `404 artifact_snapshot_unavailable`; this mode never
 falls back to current workspace bytes. Reads without it keep their existing

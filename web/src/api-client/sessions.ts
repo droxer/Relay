@@ -396,6 +396,7 @@ export function submitThreadMessage(
         : {}),
       ...(input.userMessageId ? { userMessageId: input.userMessageId } : {}),
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      ...(input.reviewRevision ? { reviewRevision: input.reviewRevision } : {}),
       ...(input.questionId && input.intent === "accomplish"
         ? { questionId: input.questionId, ...(input.approve ? { approve: true } : {}) }
         : {}),

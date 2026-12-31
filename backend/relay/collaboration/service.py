@@ -244,6 +244,8 @@ class CollaborationConductor(
             raise CollaborationError(
                 "approval_not_awaited", "An approval names the wait it answers."
             )
+        if intent.review_revision is not None:
+            answered_task = self._reviewed_delivery(session, intent, actor["userId"])
         task_goal = _round_task_goal(intent, session)
         team_id, project_id = _round_scope_ids(intent, session)
         is_recovery = _is_recovery_decision(intent.decision)

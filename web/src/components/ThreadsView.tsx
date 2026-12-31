@@ -7,6 +7,7 @@ import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./Delib
 
 import "../styles/features/thread.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
+import { discardTaskChanges } from "../lib/taskReviewReply";
 import { useTranslation } from "react-i18next";
 import {
   ActionRoute,
@@ -737,6 +738,10 @@ export function ThreadsView({
       {t(actionTask.status === "review" ? "task_review.title" : "thread.lifecycle.unblock")}
     </Button>
   ) : null;
+  const replySessionId = activeSession?.id;
+  useEffect(() => {
+    if (replySessionId) return () => discardTaskChanges(replySessionId);
+  }, [replySessionId]);
   const sendAnswering = useCallback<typeof onSend>(
     (style, intent, options) => onSend(
       style,

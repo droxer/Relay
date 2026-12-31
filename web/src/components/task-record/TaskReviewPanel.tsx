@@ -15,6 +15,7 @@ import { artifactRawHref, formatArtifactDate } from "../../lib/artifactPreview";
 import { pathForAppState } from "../../lib/appRoute";
 import type { TaskReview } from "../../types";
 import { RequestChanges } from "../composer/AnswerChoices";
+import { requestTaskChanges } from "../../lib/taskReviewReply";
 import { DeliveryChecklist } from "./DeliveryChecklist";
 import { Button } from "../ui/button";
 
@@ -163,7 +164,11 @@ export function TaskReviewPanel({
 
   const threadHref = brief?.sessionId ? pathForAppState({ route: "main", mobileView: "chat", sessionId: brief.sessionId }) : null;
   const reviewThreadId = brief?.sessionId;
-  const requestChanges = onRequestChanges ?? (onOpenThread && reviewThreadId ? () => onOpenThread(reviewThreadId) : undefined);
+  const openReply = onRequestChanges ?? (onOpenThread && reviewThreadId ? () => onOpenThread(reviewThreadId) : undefined);
+  const requestChanges = openReply && brief ? () => {
+    requestTaskChanges(brief);
+    openReply();
+  } : undefined;
   const errorTone = decisionError === "task_review.changed" ? "tone-warn" : "tone-bad";
   const actionSize = compact ? "dense" : inDialog ? "default" : "sm";
   const acceptDisabled = !brief?.canAccept || missingFiles || busy || query.isFetching || query.isError || Boolean(decisionError);
