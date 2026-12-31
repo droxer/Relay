@@ -1,0 +1,155 @@
+"""Admission, reviewed plans and delivery requirements across Task entry points."""
+
+import asyncio
+from uuid import uuid4
+
+import pytest
+
+from automation_helpers import WEEKLY_TRIGGERS
+from relay.persistence.task.reducer import materialize_task_events
+from task_setup import mark_task_ready
+import test_manager_workflow_proposals as proposals
+import test_project_execution_policy as policy
+import test_task_automation_daemon_e2e as live
+
+project_context = policy.project_context
+task_daemon = live.task_daemon
+setup_env = proposals.setup_env
+managed_env = proposals.managed_env
+plan = proposals.plan
+
+
+@pytest.mark.parametrize(("kind", "status", "code"), [
+    ("automation", 409, "automation_pickup_forbidden"),
+    ("workflow", 409, "workflow_task_requires_workflow_start"),
+    ("removed", 400, "project_agent_not_member"),
+])
+def test_invalid_pickup_preserves_assignment_and_history(project_context, kind, status, code):
+    app, client, node, project, lead, worker = project_context
+    fields = {"assignedAgentId": lead["id"]}
+    if kind == "automation":
+        fields.update(isRoutine=True, routineState="active", routineTriggers=WEEKLY_TRIGGERS)
+    elif kind == "workflow":
+        response = client.post("/api/v1/workflows", json={
+            "name": "Approval", "projectId": project["id"], "workflowSteps": [{
+                "id": "build", "name": "Build", "agentId": lead["id"],
+                "instructions": "Implement", "requiresApproval": True,
+            }],
+        })
+        assert response.status_code == 201, response.text
+        fields = {"assignedWorkflowId": response.json()["workflow"]["id"]}
+    else:
+        members = [dict(m, enabled=m["agentId"] != worker["id"]) for m in project["members"]]
+        assert client.patch(f"/api/v1/projects/{project['id']}", json={
+            "expectedVersion": project["version"], "members": members,
+        }).status_code == 200
+    created = client.post("/api/v1/tasks", json={"title": "Plan", "projectId": project["id"], **fields})
+    assert created.status_code == 201, created.text
+    task_id = created.json()["id"]
+    before = app.state.task_store.get_task(task_id)
+    response = client.post(f"/api/v1/tasks/{task_id}/pickups", json={"agentId": worker["id"]})
+    assert (response.status_code, response.json().get("detail")) == (status, code)
+    assert app.state.task_store.get_task(task_id) == before
+    assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
+
+
+@pytest.mark.parametrize("scheduled", [False, True])
+def test_workflow_change_after_apply_requires_owner_review(managed_env, plan, scheduled):
+    app, client, node, *_ = managed_env
+    wf = plan[0]
+    url, body = proposals.stage(managed_env, plan)
+    first, second = client.post(url, json=body).json()["tasks"]
+    path = f"/api/v1/tasks/{second['id']}"
+    if scheduled:
+        mark_task_ready(client, second)
+    changed = client.patch(f"/api/v1/workflows/{wf['id']}", json={
+        "workflowSteps": [dict(wf["workflowSteps"][0], requiresApproval=False)],
+    })
+    assert changed.status_code == 200, changed.text
+    version = changed.json()["workflow"]["version"]
+    assert client.patch(f"/api/v1/tasks/{first['id']}", json={"status": "done"}).status_code == 200
+    app.state.registry.register({
+        **node, "sandboxId": node["id"], "token": f"token_{node['id']}", "protocolVersion": 1,
+        "supportedAgents": ["codex", "claude"],
+        "capabilities": [*node["capabilities"], "round-result", "workflow-results", "project-reader-mcp"],
+    })
+    if scheduled:
+        assert asyncio.run(app.state.task_scheduler.tick()).dispatched == 0
+    else:
+        assert client.post(path + "/runs", json={}).status_code == 202
+    assert app.state.registry.take_commands(node["id"], f"token_{node['id']}") == []
+    task = app.state.task_store.get_task(second["id"])
+    assert task["dispatchOutcome"]["code"] == "task_workflow_review_required"
+    assert task["status"] == "blocked" and not task["linkedSessionIds"]
+    assert materialize_task_events(task["events"])["reviewedWorkflowVersion"] == wf["version"]
+    review = {"assignedWorkflowId": wf["id"], "reviewedWorkflowVersion": version}
+    assert client.patch(path, json=dict(review, reviewedWorkflowVersion=wf["version"])).status_code == 409
+    assert client.patch(path, json=dict(review, assignedWorkflowId=str(uuid4()))).status_code == 409
+    assert client.patch(path, json=dict(review, reviewedWorkflowVersion=True)).status_code == 400
+    assert client.patch(path, json=review).json()["reviewedWorkflowVersion"] == version
+    assert client.post(path + "/runs", json={}).json()["dispatch"]["state"] == "started"
+    assert len(app.state.registry.take_commands(node["id"], f"token_{node['id']}")) == 1
+
+
+def test_replacing_reviewed_workflow_clears_its_version(managed_env, plan):
+    app, client, _, _, _, builder = managed_env
+    url, body = proposals.stage(managed_env, plan)
+    _, task = client.post(url, json=body).json()["tasks"]
+    assert task["reviewedWorkflowVersion"] == plan[0]["version"]
+    changed = client.patch(f"/api/v1/tasks/{task['id']}", json={"assignedAgentId": builder["id"]})
+    assert changed.status_code == 200, changed.text
+    current = app.state.task_store.get_task(task["id"])
+    assert current["assignedAgentId"] == builder["id"]
+    assert "reviewedWorkflowVersion" not in materialize_task_events(current["events"])
+
+
+@pytest.mark.parametrize("paths", [[], ["../other"], ["a//b"], ["/outside"], ["one", "one"], [3], "file"])
+def test_invalid_required_artifacts_refused_before_creation(project_context, paths):
+    app, client, _, project, lead, _ = project_context
+    created = client.post("/api/v1/tasks", json={
+        "title": "Export", "projectId": project["id"], "assignedAgentId": lead["id"],
+        "requiredArtifactPaths": paths,
+    })
+    assert created.status_code == 400
+    assert app.state.task_store.list_tasks() == []
+
+
+@pytest.mark.integration
+def test_required_artifact_blocks_acceptance_and_dependent_until_recorded(task_daemon):
+    h = task_daemon
+    h.fault("omit-completion-report")
+    fields = {"projectId": h.project["id"], "assignedAgentId": h.agent["id"]}
+    source = h.post("/tasks", dict(fields, title="Export", requiredArtifactPaths=["out/results.csv"]), 201)
+    dependent = h.post("/tasks", dict(fields, title="Use export"), 201)
+    path = "/api/v1/tasks/" + source["id"]
+    assert h.client.put(f"/api/v1/tasks/{dependent['id']}/prerequisites", json={
+        "prerequisiteTaskIds": [source["id"]],
+    }).status_code == 200
+    mark_task_ready(h.client, dependent)
+    sid = h.post("/tasks/" + source["id"] + "/runs", {}, 202)["session"]["id"]
+    session = h.settled(sid, 1)
+    assert h.client.get(path).json()["status"] == "review"
+    assert asyncio.run(h.scheduler().tick()).dispatched == 0
+    assert h.client.patch(path, json={"status": "done"}).status_code == 409
+    assert h.client.post(f"/api/v1/threads/{sid}/decisions", json={"kind": "mark_done"}).status_code == 409
+    store = h.ctx.session_store
+
+    def record(relative, run_id):
+        store.index_workspace_artifact(sid, {
+            "id": str(uuid4()), "agentRunId": run_id, "kind": "workspace_file",
+            "workspaceRelativePath": relative, "path": "/workspace/" + relative, "title": "results.csv",
+        }, b"data")
+
+    run_id = session["agentRuns"][0]["id"]
+    record("other/results.csv", run_id)
+    record("out/results.csv", str(uuid4()))
+    missing = h.client.get(path + "/review").json()
+    assert not missing["canAccept"] and missing["missingArtifactPaths"] == ["out/results.csv"]
+    stale = {"status": "done", "reviewRevision": missing["revision"]}
+    assert h.client.patch(path, json=stale).status_code == 409
+    record("out/results.csv", run_id)
+    current = h.client.get(path + "/review").json()
+    assert current["canAccept"] and current["missingArtifactPaths"] == []
+    assert h.client.patch(path, json=stale).status_code == 409
+    assert h.client.patch(path, json={"status": "done", "reviewRevision": current["revision"]}).status_code == 200
+    assert asyncio.run(h.scheduler().tick()).dispatched == 1
