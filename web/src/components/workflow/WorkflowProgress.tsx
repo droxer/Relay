@@ -3,6 +3,7 @@
 import "../../styles/features/workflow.css";
 
 import { Fragment, useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { SaveTemporaryWorkflow } from "./SaveTemporaryWorkflow";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptResult, WorkflowRun } from "relay-core";
 import {
@@ -304,6 +305,7 @@ export function WorkflowProgress({ run, agentName, agentImage, canSendNextStep, 
                     hideName
                     trailingLabel={t("workflow.timeline_title")}
                   />
+                  <SaveTemporaryWorkflow key={run.workflowRunId} run={run} />
                   {singleAttention ? (
                     <>
                       {singleAttentionReason ? <p className="workflow-timeline-reason">{t(singleAttentionReason[0], singleAttentionReason[1])}</p> : null}

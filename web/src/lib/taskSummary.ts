@@ -12,6 +12,7 @@ export function isOlderTaskRevision(incoming: TaskRevision, current: TaskRevisio
 /** Convert a full mutation response to the compact shape owned by the list cache. */
 export function taskSummaryFromTask(task: RelayTask): RelayTaskSummary & Pick<RelayTask, "reviewedWorkflowVersion"> {
   const { events, activity, ...fields } = task;
+  delete fields.temporaryWorkflow;
   return {
     ...fields,
     computerId: task.computerId,

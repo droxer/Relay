@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { homeUpcoming, readyHomeTasks, homeBlockers, homeFocusItem } from "../src/lib/homePlan.js";
-import type { RelayTaskListItem, ProjectRecord } from "../src/types.js";
+import { homeUpcoming, readyHomeTasks, homeBlockers, homeFocusItem, homeProjectWorkflowReady } from "../src/lib/homePlan.js";
+import type { RelayTaskListItem, ProjectRecord, UserAgent } from "../src/types.js";
 import type { HomeItem } from "../src/lib/homeQueue.js";
 const task = (id: string, extra: Partial<RelayTaskListItem> = {}) => ({ id, title: id, ownerUserId: "me", projectId: "p", status: "assigned", priority: "normal", assignedAgentId: "a", waitingOn: [], createdAt: "2026-10-01", updatedAt: "2026-10-01", ...extra }) as RelayTaskListItem;
 const projects = [{ id: "p", enabled: true }] as ProjectRecord[];
+it("checks a temporary workflow against the current roster without a catalog entry", () => {
+  const project = { ...projects[0], computerId: "c", members: [{ agentId: "a", enabled: true }] } as ProjectRecord;
+  const agent = { id: "a", enabled: true, availability: "ready",
+    placements: [{ computerId: "c", desiredState: "active" }] } as UserAgent;
+  assert.equal(homeProjectWorkflowReady("temporary:1", project, [agent], [], ["a"]), true);
+  assert.equal(homeProjectWorkflowReady("temporary:1", project, [agent], [], ["a", "missing"]), false);
+  assert.equal(homeProjectWorkflowReady("temporary:1", project, [agent], []), false);
+});
 it("suggests only personal, assigned, unblocked work in enabled projects, ordered by priority and due date", () => {
  const tasks = [task("normal"), task("high", {priority: "high"}), task("blocked", {waitingOn: ["x"]}), task("other", {assigneeUserId: "other"}), task("intake", {projectId: undefined}), task("unknown", {waitingOn: undefined, prerequisiteTaskIds: ["x"]}), task("routine", {isRoutine: true}), task("unassigned", {assignedAgentId: undefined}), task("queued", {dispatchOutcome: {state: "queued"}})];
  assert.deepEqual(readyHomeTasks(tasks, projects, "me").map(t=>t.id), ["high", "normal"]);

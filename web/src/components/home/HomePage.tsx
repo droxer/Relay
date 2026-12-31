@@ -150,7 +150,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
   const blockers = useMemo(() => homeBlockers(tasks, userId), [tasks, userId]);
   const readyCandidates = useMemo(() => readyHomeTasks(tasks, projects, userId), [tasks, projects, userId]);
   const workflowChoices = useProjectWorkflowChoices(undefined, readyCandidates.some(task =>
-    !task.assignedTeamId && task.assignedWorkflowId && !predefinedStyle(task.assignedWorkflowId)));
+    !task.assignedTeamId && !task.temporaryAgentIds && task.assignedWorkflowId && !predefinedStyle(task.assignedWorkflowId)));
   const ready = useMemo(() => readyCandidates.filter(task => {
     const project = projects.find(p => p.id === task.projectId)!;
     if (taskComputerState(nodes, project.computerId) !== "ready") return false;
@@ -159,7 +159,7 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
       return Boolean(team && isTeamRoutable(team) && teamOnComputer(team, agents, project.computerId));
     }
     if (task.assignedWorkflowId) {
-      return homeProjectWorkflowReady(task.assignedWorkflowId, project, agents, workflowChoices.data?.workflows ?? []);
+      return homeProjectWorkflowReady(task.assignedWorkflowId, project, agents, workflowChoices.data?.workflows ?? [], task.temporaryAgentIds);
     }
     const agent = agents.find(a => a.id === task.assignedAgentId);
     return Boolean(agent && isUserAgentRoutable(agent) && agentOnComputer(agent, project.computerId));

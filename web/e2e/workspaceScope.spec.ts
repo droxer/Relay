@@ -346,8 +346,12 @@ test("Home queues a Project Task while its Computer is updating and starts it on
   await page.locator(".quick-task-title").fill("Check project readiness");
   await page.locator(".quick-task-composer .thread-project-select").click();
   await page.getByRole("option", { name: p.name, exact: true }).click();
-  await page.locator(".quick-task-assign-trigger").click();
-  await page.getByRole("option").filter({ hasText: agent.displayName }).click();
+  const summary = page.locator(".quick-task-summary");
+  await expect(summary).toContainText(agent.displayName);
+  await summary.click();
+  await page.locator(".quick-task-sheet").getByRole("combobox", { name: "Assign to" }).click();
+  await page.getByRole("listbox").getByRole("option").filter({ hasText: agent.displayName }).click();
+  await expect(page.locator(".quick-task-picker")).toContainText(agent.displayName);
   await expect(page.getByRole("button", { name: "Create & start" })).toBeVisible();
 
   const root = dirname(node.workspacePath);

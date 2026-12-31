@@ -270,7 +270,7 @@ function InlineAssigneeOptions({
   const savedPreset = project
     ? task.assignedWorkflowId !== RETIRED_WORKFLOW_ID && predefinedStyle(task.assignedWorkflowId)
     : standaloneWorkflowQuery?.data?.workflows.some(workflow => workflow.id === task.assignedWorkflowId && workflow.kind === "predefined");
-  const staleWorkflow = !savedPreset && workflows && task.assignedWorkflowId
+  const staleWorkflow = !task.assignedWorkflowId?.startsWith("temporary:") && !savedPreset && workflows && task.assignedWorkflowId
     && (predefinedStyle(task.assignedWorkflowId) || activeWorkflowQuery?.isSuccess)
     && (project
       ? projectWorkflowSelectionIssue(task.assignedWorkflowId, projectWorkflows!)

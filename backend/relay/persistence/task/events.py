@@ -103,6 +103,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
             ("assignedTeamId", "teamId"),
             ("assignedWorkflowId", "workflowId"),
             ("reviewedWorkflowVersion", "reviewedWorkflowVersion"),
+            ("temporaryWorkflow", "temporaryWorkflow"),
         ):
             if payload.get(field):
                 assignment[event_field] = payload[field]
@@ -126,8 +127,11 @@ def task_assignment_events(
         details = {"workflowId": assignment["workflowId"]}
         if "reviewedWorkflowVersion" in assignment:
             details["reviewedWorkflowVersion"] = assignment["reviewedWorkflowVersion"]
+        if assignment.get("temporaryWorkflow"):
+            details["temporaryWorkflow"] = assignment["temporaryWorkflow"]
         assigned = relay_task_event("task.assigned", task_id, details)
-        message = f"Assigned to workflow {assignment['workflowId']}."
+        message = ("Assigned to a temporary workflow." if assignment.get("temporaryWorkflow")
+                   else f"Assigned to workflow {assignment['workflowId']}.")
         activity_payload = {}
     elif assignment.get("agent"):
         assigned_payload = {"agent": assignment["agent"]}

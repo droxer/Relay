@@ -1676,6 +1676,19 @@ Usage counts the signed-in user's occupied slots across projects before paginati
 including for administrators. A task entering Review releases its slot. Rework
 requires capacity again.
 
+`POST /tasks` and `POST /tasks/runs` accept `temporaryWorkflowSteps` from
+the owner for a non-routine Task with a Project or Computer. Supply 1–64
+ordered steps with `id`, `name`, `agentId`, `instructions` and optional
+`requiresApproval` and `acceptanceCriteria`. Omit other assignments,
+collaboration style and session creation. Auto suggestions are resolved
+before the request. A direct recommendation uses `assignedAgentId`.
+
+The server returns a Task-local `assignedWorkflowId` prefixed with
+`temporary:`, a read-only `temporaryWorkflow` and `temporaryAgentIds`.
+A different Task cannot reference this ID. Reassigning clears the current
+definition. To reuse a completed run, send its frozen steps and a name
+to `POST /workflows` with the original Project or standalone Computer.
+
 New tasks enter Backlog. `POST /tasks` accepts an omitted status or `backlog`;
 other initial statuses return 400. Move a task to Ready after creation with
 `PATCH /tasks/{id}`. `acceptancePolicy` is

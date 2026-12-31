@@ -9,6 +9,8 @@ import { QuickTaskComposer } from "../src/components/composer/QuickTaskComposer"
 import { useQuickTaskDraftStore } from "../src/components/composer/quickTaskDraft";
 import type { CurrentUser, DaemonNodeMonitorRecord, ProjectListItem, UserAgent } from "../src/types";
 
+vi.unmock("@/components/ui/dialog");
+
 const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
   createTask: vi.fn(),
@@ -174,6 +176,13 @@ vi.mock("../src/components/assignment/AssignmentField", () => ({
   ),
 }));
 
+function assignmentField() {
+  if (!screen.queryByLabelText("backlog.assignment_label")) {
+    fireEvent.click(screen.getByText("auto_task.auto"));
+  }
+  return screen.getByLabelText("backlog.assignment_label");
+}
+
 const USER: CurrentUser = {
   userId: "user_1",
   username: "alice",
@@ -324,7 +333,7 @@ describe("QuickTaskComposer", () => {
   it("blocks blank submit, sets aria-invalid, focuses title, and clears error on input", () => {
     renderComposer();
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
-    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }));
 
     expect(mocks.createTask).not.toHaveBeenCalled();
     expect(titleInput.getAttribute("aria-invalid")).toBe("true");
@@ -339,7 +348,7 @@ describe("QuickTaskComposer", () => {
   it("blocks both click and Cmd/Ctrl+Enter submit while contextPending is true", () => {
     renderComposer({ contextPending: true });
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
-    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    const submitBtn = screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }) as HTMLButtonElement;
 
     fireEvent.change(titleInput, { target: { value: "Pending scope task" } });
     expect(submitBtn.disabled).toBe(true);
@@ -353,7 +362,7 @@ describe("QuickTaskComposer", () => {
   it("keeps the selected slash skill in the saved task description", async () => {
     mocks.createTask.mockResolvedValue({ id: "task_1", number: 12, title: "Review" });
     renderComposer();
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.change(assignmentField(), { target: { value: "agent:agent_a" } });
     fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "Review" } });
     const field = screen.getByRole("textbox", { name: "quick_task.description_label" });
     await userEvent.type(field, "/rev");
@@ -396,7 +405,7 @@ describe("QuickTaskComposer", () => {
 
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
     fireEvent.change(titleInput, { target: { value: "Draft spec" } });
-    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }));
 
     await waitFor(() => expect(mocks.announce).toHaveBeenCalledTimes(1));
     expect(titleInput.value).toBe("");
@@ -415,7 +424,7 @@ describe("QuickTaskComposer", () => {
 
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
     fireEvent.change(titleInput, { target: { value: "Keep me" } });
-    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }));
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("errors.save_task"));
     expect(titleInput.value).toBe("Keep me");
@@ -432,7 +441,7 @@ describe("QuickTaskComposer", () => {
 
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
     fireEvent.change(titleInput, { target: { value: "Run now" } });
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.change(assignmentField(), { target: { value: "agent:agent_a" } });
     fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_start" }));
 
     // While in-flight, the start button stays mounted in loading state and the draft remains visible.
@@ -466,7 +475,7 @@ describe("QuickTaskComposer", () => {
       selectedRuntimeNode: NODE_B,
     });
     fireEvent.change(screen.getByRole("textbox", { name: "quick_task.title_label" }), { target: { value: "Queue me" } });
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.change(assignmentField(), { target: { value: "agent:agent_a" } });
     fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_queue" }));
     await waitFor(() => expect(onOpenTaskRecord).toHaveBeenCalledWith({ taskId: "task_q" }));
     expect(mocks.createAndStartTask).toHaveBeenCalledTimes(1);
@@ -484,7 +493,7 @@ describe("QuickTaskComposer", () => {
 
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" }) as HTMLInputElement;
     fireEvent.change(titleInput, { target: { value: "Start fails" } });
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.change(assignmentField(), { target: { value: "agent:agent_a" } });
     fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_start" }));
 
     await waitFor(() => expect(mocks.announce).toHaveBeenCalledTimes(1));
@@ -529,7 +538,7 @@ describe("QuickTaskComposer", () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "agent:agent_a" } });
+    fireEvent.change(assignmentField(), { target: { value: "agent:agent_a" } });
     rerender(
       <QueryClientProvider client={client}>
         <QuickTaskComposer
@@ -592,7 +601,7 @@ describe("QuickTaskComposer", () => {
     const { rerender } = render(renderAtProject("proj_1"));
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
     fireEvent.change(titleInput, { target: { value: "Keep workflow intact" } });
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "workflow:wf_1" } });
+    fireEvent.change(assignmentField(), { target: { value: "workflow:wf_1" } });
 
     // Switch project while the new project's workflow query is still pending.
     mocks.projectWorkflowState = {
@@ -607,7 +616,7 @@ describe("QuickTaskComposer", () => {
 
     // Must block BOTH click and Cmd/Ctrl+Enter and never silently drop wf_1.
     expect(screen.getByRole("status").textContent).toBe("quick_task.workflow_validating");
-    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    const submitBtn = screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "quick_task.create_and_start" })).toBeNull();
     fireEvent.click(submitBtn);
@@ -628,7 +637,7 @@ describe("QuickTaskComposer", () => {
     rerender(renderAtProject("proj_2"));
     expect(screen.getByRole("status").textContent).toBe("quick_task.assignee_reset");
     expect(useQuickTaskDraftStore.getState().drafts["quick-task:user_1"]?.assignedWorkflowId).toBe("");
-    expect((screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("blocks submit on workflow load failure, offers retry and clear, and recovers after clear", async () => {
@@ -675,7 +684,7 @@ describe("QuickTaskComposer", () => {
     const { rerender } = render(renderAtProject("proj_1"));
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
     fireEvent.change(titleInput, { target: { value: "Fallback task" } });
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "workflow:wf_1" } });
+    fireEvent.change(assignmentField(), { target: { value: "workflow:wf_1" } });
 
     // Simulate workflow list load error on project switch.
     mocks.projectWorkflowState = {
@@ -690,7 +699,7 @@ describe("QuickTaskComposer", () => {
 
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("workflow.load_failed");
-    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    const submitBtn = screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "quick_task.create_and_start" })).toBeNull();
     fireEvent.click(submitBtn);
@@ -742,10 +751,10 @@ describe("QuickTaskComposer", () => {
     });
     const titleInput = screen.getByRole("textbox", { name: "quick_task.title_label" });
     fireEvent.change(titleInput, { target: { value: "Run parallel" } });
-    fireEvent.change(screen.getByLabelText("backlog.assignment_label"), { target: { value: "workflow:wf_parallel" } });
+    fireEvent.change(assignmentField(), { target: { value: "workflow:wf_parallel" } });
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("workflow.parallel_computer_unsupported"));
-    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    const submitBtn = screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "quick_task.create_and_start" })).toBeNull();
 
@@ -778,7 +787,7 @@ describe("QuickTaskComposer", () => {
 
     // Retry: submit stays disabled while uploading.
     fireEvent.click(screen.getByRole("button", { name: "backlog.attachment_retry_named" }));
-    const submitBtn = screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement;
+    const submitBtn = screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }) as HTMLButtonElement;
     await waitFor(() => expect(submitBtn.disabled).toBe(true));
 
     resolveSecond({ id: "att_1", filename: "spec.md", mediaType: "text/markdown", bytes: 5 });
@@ -817,7 +826,7 @@ describe("QuickTaskComposer", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByRole("alert").textContent).toBe("composer.connections_client_outdated");
-    expect((screen.getByRole("button", { name: "quick_task.create" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }) as HTMLButtonElement).disabled).toBe(true);
 
     // Back to NODE_A (supports service-connections) -> submits with connectionGrants.
     rerender(
@@ -836,7 +845,7 @@ describe("QuickTaskComposer", () => {
         />
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }));
     await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
       title: "With GitHub",
       connectionGrants: [{ connectionId: "conn_gh", resources: ["droxer/Relay"], actions: ["github.list_issues"] }],
@@ -858,4 +867,78 @@ it("enforces delivery validation in quick create and sends normalized paths", as
   await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
     requiredArtifactPaths: ["output/report.csv", "artifacts/log.md"], acceptancePolicy: "human",
   })));
+});
+
+describe("Auto task plans", () => {
+  const builder = { ...AGENT_A, defaultRole: "backend_engineer" as const };
+  const reviewer = { ...AGENT_A, id: "review", displayName: "Review", defaultRole: "reviewer" as const };
+  function enter(title: string) {
+    fireEvent.change(screen.getByLabelText("quick_task.title_label"), { target: { value: title } });
+  }
+  it("does not start an unmatched task or assign an unrelated specialist", async () => {
+    mocks.createTask.mockResolvedValue({ id: "unmatched", number: 4 });
+    renderComposer({ logicalAgents: [reviewer, builder] });
+    enter("帮我处理一下这个问题");
+    expect(screen.getByText("auto_task.unavailable")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "quick_task.create_and_start" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create" }));
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      assignedAgentId: null, assignedWorkflowId: null,
+    })));
+  });
+
+  it("warns when the proposed check cannot run and clears the warning on opt-out", () => {
+    renderComposer({ logicalAgents: [builder] });
+    enter("修复 API 权限漏洞");
+    expect(screen.getByText("auto_task.missing_reviewer")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "quick_task.create_and_start" })).toHaveProperty("disabled", false);
+    fireEvent.change(screen.getByLabelText("quick_task.description_label"), { target: { value: "不需要 Review" } });
+    expect(screen.queryByText("auto_task.missing_reviewer")).toBeNull();
+    expect(screen.getByText(builder.displayName)).toBeTruthy();
+  });
+
+  it("routes a simple UI task directly and excludes agents on other computers", async () => {
+    mocks.createTask.mockResolvedValue({ id: "simple", number: 1 });
+    const elsewhere = { ...AGENT_A, id: "elsewhere", defaultRole: "frontend_engineer" as const,
+      placements: [{ ...AGENT_A.placements[0], computerId: "device:user_1:ws_b" }] };
+    renderComposer({ logicalAgents: [reviewer, elsewhere, { ...AGENT_A, defaultRole: "frontend_engineer" }] });
+    enter("修改登录按钮文案");
+    fireEvent.click(screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }));
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({ assignedAgentId: AGENT_A.id })));
+    expect(mocks.createTask.mock.calls[0][0].temporaryWorkflowSteps).toBeUndefined();
+  });
+
+  it("edits a suggested independent check and gates the final step", async () => {
+    mocks.createAndStartTask.mockResolvedValue({ task: { id: "multi", number: 2 }, dispatch: { state: "queued" } });
+    renderComposer({ logicalAgents: [reviewer, builder] });
+    enter("修复删除任务后 Agent 仍在运行的问题");
+    const create = screen.getByRole("button", { name: "auto_task.create_only" }) as HTMLButtonElement;
+    fireEvent.click(screen.getByText("auto_task.auto"));
+    expect(create.disabled).toBe(true);
+    fireEvent.click(screen.getByText("auto_task.gate"));
+    fireEvent.change(screen.getAllByLabelText("auto_task.instructions")[1], { target: { value: "Check cleanup" } });
+    fireEvent.click(screen.getByText("auto_task.apply"));
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.create_and_start" }));
+    await waitFor(() => expect(mocks.createAndStartTask).toHaveBeenCalledWith(expect.objectContaining({
+      assignedAgentId: null, assignedWorkflowId: null,
+      temporaryWorkflowSteps: [
+        expect.objectContaining({ agentId: builder.id, requiresApproval: false }),
+        expect.objectContaining({ agentId: reviewer.id, requiresApproval: true, instructions: "Check cleanup" }),
+      ],
+    })));
+  });
+
+  it("discards incomplete edits and respects a manual assignment", async () => {
+    mocks.createTask.mockResolvedValue({ id: "manual", number: 3 });
+    renderComposer({ logicalAgents: [builder, reviewer] });
+    enter("Fix API permissions");
+    fireEvent.click(screen.getByText("auto_task.auto"));
+    fireEvent.click(screen.getByText("auto_task.add"));
+    expect((screen.getByText("auto_task.apply").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("auto_task.cancel"));
+    fireEvent.change(assignmentField(), { target: { value: "agent:review" } });
+    fireEvent.click(screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }));
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({ assignedAgentId: "review" })));
+    expect(mocks.createTask.mock.calls[0][0].temporaryWorkflowSteps).toBeUndefined();
+  });
 });

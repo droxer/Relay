@@ -100,6 +100,7 @@ export function projectWorkflowSelectionIssue(
 }
 
 export function projectWorkflowName(id: string, t: (key: string) => string, customName?: string): string | undefined {
+  if (id.startsWith("temporary:")) return t("auto_task.temporary");
   if (id === RETIRED_WORKFLOW_ID) return t("workflow.pipeline_retired");
   const style = predefinedStyle(id);
   return style ? t(`collab_style.${style}`) : customName;

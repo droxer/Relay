@@ -394,7 +394,11 @@ def _plan_next_assignment(
     assignment: _Assignment,
     routine: dict[str, Any],
 ) -> _NextAssignment:
+    if "temporaryWorkflow" in request.body or "temporaryWorkflowSteps" in request.body:
+        raise TaskRequestError(400, "temporaryWorkflow is read-only.")
     following = _next_assignment(current, request.body, assignment, fields.status)
+    if current.get("temporaryWorkflow") and not following.changed and routine.get("isRoutine"):
+        raise TaskRequestError(409, "workflow_assignment_conflict")
     if (following.changed or assignment.assignee_changed) and task_has_active_linked_session(
         ctx.session_store, current
     ):

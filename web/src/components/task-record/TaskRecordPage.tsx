@@ -149,7 +149,7 @@ export function TaskRecordPage({
      both resolve through the same directories the boards use. */
   const { teams, isSuccess: teamsReady, error: teamsError } = useTeams(currentUser.userId);
   const assignedTeam = teams.find((team) => team.id === task.assignedTeamId);
-  const cachedWorkflowName = teamWorkflowName(assignedTeam, task.assignedWorkflowId);
+  const cachedWorkflowName = task.assignedWorkflowId?.startsWith("temporary:") ? t("auto_task.temporary") : teamWorkflowName(assignedTeam, task.assignedWorkflowId);
   const fetchWorkflowName = Boolean(task.assignedWorkflowId) && !predefinedStyle(task.assignedWorkflowId)
     && !cachedWorkflowName && (!task.assignedTeamId || teamsReady || teamsError);
   const workflowName = useWorkflowName(fetchWorkflowName ? task.assignedWorkflowId : undefined, task.projectId);

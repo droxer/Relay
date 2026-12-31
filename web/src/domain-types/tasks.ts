@@ -25,12 +25,14 @@ export type { TaskAttachment };
 export type RelayTask = CoreTask & {
   requiredArtifactPaths?: string[];
   reviewedWorkflowVersion?: number;
+  temporaryWorkflow?: { id: string; workflowSteps: import("./agents.ts").WorkflowStep[] };
+  temporaryAgentIds?: string[];
   attachments?: TaskAttachment[];
   hasCompletedOccurrence?: boolean;
   verificationCheck?: TaskVerificationCheck;
   supervision?: { botAgentId: string; projectId: string; phase?: string };
 };
-export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "requiredArtifactPaths" | "reviewedWorkflowVersion" | "attachments" | "hasCompletedOccurrence" | "verificationCheck" | "supervision">;
+export type RelayTaskListItem = CoreTaskListItem & Pick<RelayTask, "temporaryWorkflow" | "temporaryAgentIds" | "requiredArtifactPaths" | "reviewedWorkflowVersion" | "attachments" | "hasCompletedOccurrence" | "verificationCheck" | "supervision">;
 
 export type TaskLiveStatus =
   | "ok"
@@ -320,6 +322,7 @@ export interface TaskReview {
 
 export interface CreateTaskInput extends TaskMutationInput {
   requiredArtifactPaths?: string[];
+  temporaryWorkflowSteps?: import("./agents.ts").WorkflowStep[];
   title: string;
   /** Omitted for Computer-scoped work or a legacy unplaced issue. */
   projectId?: string;

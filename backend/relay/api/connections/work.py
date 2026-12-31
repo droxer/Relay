@@ -37,7 +37,9 @@ def validate_work(ctx: AppContext, task: dict[str, Any], owner: str, *, revoking
     project = ctx.project_store.get_project(task["projectId"]) if task.get("projectId") else None
     team = ctx.team_store.get_team(task["assignedTeamId"]) if task.get("assignedTeamId") else None
     workflow_id = task.get("assignedWorkflowId")
-    workflow = ctx.workflow_store.get_workflow(workflow_id) if workflow_id and not workflow_id.startswith("preset:") else None
+    workflow = task.get("temporaryWorkflow")
+    if not workflow and workflow_id and not workflow_id.startswith("preset:"):
+        workflow = ctx.workflow_store.get_workflow(workflow_id)
     identity = next((r.get("computerId") for r in (project, task, team, workflow) if r and r.get("computerId")), None)
     members = [task["assignedAgentId"]] if task.get("assignedAgentId") else (team or {}).get("memberAgentIds", [])
     if workflow:

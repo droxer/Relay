@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from copy import deepcopy
 from typing import Any
 
 from ...automations.model import LEGACY_FIELDS, STATES, upgrade_legacy
@@ -144,38 +145,29 @@ def _apply_task_project_set(task: dict[str, Any], event: dict[str, Any]) -> None
 
 
 def _apply_task_assigned(task: dict[str, Any], event: dict[str, Any]) -> None:
-    task.pop("reviewedWorkflowVersion", None)
+    workflow_id = event.get("workflowId")
+    definition = event.get("temporaryWorkflow")
+    if workflow_id and workflow_id == task.get("assignedWorkflowId") and not definition:
+        definition = task.get("temporaryWorkflow")
+    _apply_task_unassigned(task, event)
     if event.get("teamId"):
         task["assignedTeamId"] = event["teamId"]
-        task.pop("assignedWorkflowId", None)
-        if event.get("workflowId"):
-            task["assignedWorkflowId"] = event["workflowId"]
-        task.pop("assignedAgent", None)
-        task.pop("assignedAgentId", None)
-        return
-    if event.get('workflowId'):
-        task["assignedWorkflowId"] = event["workflowId"]
+    if workflow_id:
+        task["assignedWorkflowId"] = workflow_id
         if "reviewedWorkflowVersion" in event:
             task["reviewedWorkflowVersion"] = event["reviewedWorkflowVersion"]
-        task.pop('assignedTeamId', None)
-        task.pop('assignedAgent', None)
-        task.pop('assignedAgentId', None)
-        return
-    task["assignedAgent"] = event["agent"]
-    if event.get("agentId"):
-        task["assignedAgentId"] = event["agentId"]
-    else:
-        task.pop("assignedAgentId", None)
-    task.pop("assignedTeamId", None)
-    task.pop("assignedWorkflowId", None)
+        if definition:
+            task["temporaryWorkflow"] = deepcopy(definition)
+            task["temporaryAgentIds"] = list(dict.fromkeys(step["agentId"] for step in definition["workflowSteps"]))
+    elif not event.get("teamId"):
+        task["assignedAgent"] = event["agent"]
+        if event.get("agentId"):
+            task["assignedAgentId"] = event["agentId"]
 
 
 def _apply_task_unassigned(task: dict[str, Any], _event: dict[str, Any]) -> None:
-    task.pop("assignedAgent", None)
-    task.pop("assignedAgentId", None)
-    task.pop("assignedTeamId", None)
-    task.pop("assignedWorkflowId", None)
-    task.pop("reviewedWorkflowVersion", None)
+    for key in ("reviewedWorkflowVersion", "temporaryWorkflow", "temporaryAgentIds", "assignedAgent", "assignedAgentId", "assignedTeamId", "assignedWorkflowId"):
+        task.pop(key, None)
 
 
 def _apply_task_dispatch_claimed(task: dict[str, Any], event: dict[str, Any]) -> None:

@@ -40,3 +40,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-036](036-project-bot-task-guidance.md) | Proactive Project Bot guidance during Task execution |
 | [ADR-037](037-independent-execution-review.md) | Independent execution review using bounded runtime evidence |
 | [ADR-038](038-guidance-follow-up.md) | Follow up on Task guidance using subsequent execution evidence |
+| [ADR-039](039-temporary-task-workflows.md) | Auto assignment and Task-local temporary Workflows |

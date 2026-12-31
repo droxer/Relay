@@ -40,7 +40,9 @@ def dispatch_task_workflow(
             return _record_result(ctx, source["id"], "rejected", code=code)
         # A scheduled task left assigned would be refused again on every tick.
         return _record_pending_failure(ctx, source, code)
-    definition = ctx.workflow_store.get_workflow(source.get('assignedWorkflowId')) if source.get('assignedWorkflowId') else None
+    definition = source.get("temporaryWorkflow")
+    if not definition and source.get("assignedWorkflowId"):
+        definition = ctx.workflow_store.get_workflow(source["assignedWorkflowId"])
     identity = project['computerId'] if project else (definition or {}).get('computerId')
     try:
         with registry.dispatch_lock, registry.dispatch_scope([

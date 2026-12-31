@@ -26,12 +26,16 @@ export function homeProjectWorkflowReady(
   project: ProjectListItem,
   agents: readonly UserAgent[],
   workflows: readonly ProjectWorkflowChoice[],
+  temporaryAgentIds?: readonly string[],
 ): boolean {
   const runnable = new Map(project.members.flatMap(member => {
     const agent = agents.find(candidate => candidate.id === member.agentId);
     return member.enabled && member.agentId !== project.botAgentId && agent && isUserAgentRoutable(agent) && agentOnComputer(agent, project.computerId)
       ? [[agent.id, { id: agent.id, role: agent.defaultRole ?? "implementer" }] as const] : [];
   }));
+  if (workflowId.startsWith("temporary:")) {
+    return Boolean(temporaryAgentIds?.length && temporaryAgentIds.every(id => runnable.has(id)));
+  }
   const template = predefinedStyle(workflowId);
   if (template) {
     const participants = projectPresetParticipants(project, template).flatMap(id => {

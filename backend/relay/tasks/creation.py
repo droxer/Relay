@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from loguru import logger
@@ -24,6 +24,7 @@ from .assignment import (
     validate_trigger_scope,
 )
 from .placement import task_goal_text
+from .workflow.assignment import temporary_assignment
 from .workspace import task_workspace_nodes, task_workspace_subpath
 from .requests import (
     TaskRequestError,
@@ -89,10 +90,20 @@ def create_task(ctx: Any, actor: Actor, request: TaskCreateRequest) -> dict[str,
         if request.project:
             raise TaskRequestError(400, "task_workspace_scope_conflict")
         validate_task_computer(ctx, identity, request.owner)
+    if "temporaryWorkflow" in request.body:
+        raise TaskRequestError(400, "temporaryWorkflow is read-only.")
+    if "temporaryWorkflowSteps" in request.body:
+        if not direct_owner:
+            raise TaskRequestError(403, "workflow_owner_required")
+        request = replace(request, body=temporary_assignment(
+            request.body, request.owner, request.title, request.project, identity,
+        ))
     assignment = _resolve_assignment(ctx, actor, request)
     if identity:
         validate_computer_assignment(ctx, identity, assignment.agent_id, assignment.team_id)
     plan = _plan_creation(ctx, request, assignment)
+    if request.body.get("temporaryWorkflow") and (plan.routine.get("isRoutine") or plan.creates_thread):
+        raise TaskRequestError(409, "workflow_assignment_conflict")
     if "routineReporting" in plan.routine:
         if actor["userId"] != request.owner:
             raise TaskRequestError(403, "reporting_owner_required")
@@ -128,7 +139,7 @@ def _resolve_assignment(
     if request.project:
         validate_project_assignment(
             ctx, request.project, assigned_agent_id=agent_id, assigned_team_id=team_id,
-            workflow_id=body.get("assignedWorkflowId")
+            workflow_id=body.get("assignedWorkflowId"), temporary_workflow=body.get("temporaryWorkflow"),
         )
     else:
         validate_standalone_assignment(
@@ -231,6 +242,7 @@ def _create_record(
             **({"assignedTeamId": assignment.team_id} if assignment.team_id else {}),
             **({"assignedWorkflowId": body["assignedWorkflowId"]} if body.get("assignedWorkflowId") else {}),
             **({"reviewedWorkflowVersion": request.reviewed_workflow_version} if request.reviewed_workflow_version else {}),
+            **({"temporaryWorkflow": body["temporaryWorkflow"]} if body.get("temporaryWorkflow") else {}),
             **({"externalSource": request.external_source} if request.external_source else {}),
             **({"sourceDiscussion": request.source_discussion} if request.source_discussion else {}),
             **plan.routine,

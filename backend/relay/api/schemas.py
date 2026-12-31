@@ -193,6 +193,7 @@ class TaskCreateBody(_TaskFields):
     """``POST /tasks``."""
 
     required_artifact_paths: CheckedStrList = Field(None, alias="requiredArtifactPaths")
+    temporary_workflow_steps: list[dict[str, Any]] | None = Field(None, alias="temporaryWorkflowSteps")
     task_goal: TrimmedStr = Field(None, alias="taskGoal")
     owner_user_id: TrimmedStr = Field(None, alias="ownerUserId")
     user_id: TrimmedStr = Field(None, alias="userId")
