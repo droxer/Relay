@@ -4,11 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { TaskRecordView } from "../src/components/task-record/TaskRecordView";
 
-const { getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, updateTask, resumeAutomation, cancelRun } = vi.hoisted(() => ({
+const { getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, updateTask, resumeAutomation, cancelRun } = vi.hoisted(() => ({
   updateTask: vi.fn(async () => ({})),
   resumeAutomation: vi.fn(async () => ({})),
   cancelRun: vi.fn(async () => ({})),
   getTask: vi.fn(),
+  getTaskWorkflowReview: vi.fn(),
   listTaskRuns: vi.fn(),
   listTaskArtifacts: vi.fn(async () => ({ artifacts: [] })),
   listTaskEvents: vi.fn(async () => ({ events: [] })),
@@ -17,6 +18,8 @@ const { getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, upd
 
 vi.mock("../src/api", () => ({
   getTask,
+  getTaskWorkflowReview,
+  getWorkflowName: vi.fn(async () => ({ workflow: { name: "Ship" } })),
   listTaskRuns,
   listTaskArtifacts,
   listTaskEvents,
@@ -270,4 +273,26 @@ it("omits an empty tags row from the properties", async () => {
   renderRecord();
   await screen.findByRole("heading", { name: ROUTINE.title });
   expect(document.querySelector(".record-layout-aside")?.textContent).not.toContain("tags.none");
+});
+
+it("compares the reviewed workflow and waits for a separate start after confirmation", async () => {
+  const task = { ...ROUTINE, isRoutine: false, assignedAgentId: undefined, assignedWorkflowId: "wf",
+    projectId: "project", reviewedWorkflowVersion: 1, status: "blocked",
+    dispatchOutcome: { state: "rejected", code: "task_workflow_review_required" } };
+  const step = { id: "build", name: "Build", agentId: "old", instructions: "Generate report", requiresApproval: true, acceptanceCriteria: [] };
+  const reviewed = { id: "wf", name: "Ship", version: 1, workflowSteps: [step] };
+  const current = { ...reviewed, version: 3, workflowSteps: [{ ...step, agentId: "new", requiresApproval: false }] };
+  getTask.mockResolvedValue(task);
+  getTaskWorkflowReview.mockResolvedValue({ taskId: task.id, reviewed, current, canConfirm: true });
+  updateTask.mockResolvedValueOnce({ ...task, reviewedWorkflowVersion: 3 });
+  renderRecord({ tasks: [task] });
+  await screen.findByText("task_delivery.approval_removed");
+  expect(screen.getByText("old")).toBeTruthy();
+  expect(screen.getByText("new")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.confirm" }));
+  await screen.findByRole("button", { name: "task_delivery.start" });
+  expect(updateTask).toHaveBeenCalledWith({ taskId: task.id, input: { assignedWorkflowId: "wf", reviewedWorkflowVersion: 3 } });
+  expect(startTask).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.start" }));
+  await waitFor(() => expect(startTask).toHaveBeenCalledTimes(1));
 });

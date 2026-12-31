@@ -153,3 +153,28 @@ it.each([false, true])("rejects legacy Project Team assignment before submission
   fireEvent.click(screen.getByRole("button", { name: automation ? "routine.create" : "backlog.create_task" }));
   expect(save).not.toHaveBeenCalled();
 });
+
+it("locks human review only while delivery paths are set and refuses duplicates", () => {
+  const save = vi.fn();
+  render(<Form save={save} initial={{ ...emptyBacklogForm(user), projectId: "p", title: "Ship" }} />);
+  screen.getByText("backlog.more_options").closest("details")!.open = true;
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.add" }));
+  const paths = screen.getByRole("textbox", { name: "task_delivery.files" });
+  fireEvent.change(paths, { target: { value: "output/a.csv\noutput/a.csv" } });
+  expect(screen.getByText("task_delivery.invalid")).toBeTruthy();
+  const submit = screen.getByRole("button", { name: "backlog.create_task" }) as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.change(paths, { target: { value: "output/a.csv" } });
+  expect(submit.disabled).toBe(false);
+  expect(screen.getByRole("radio", { name: "backlog.acceptance_human" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "task_delivery.remove" }));
+  expect(screen.getByRole("radio", { name: "backlog.acceptance_automatic" }).getAttribute("aria-checked")).toBe("true");
+});
+
+it("keeps saved mandatory files read-only", () => {
+  render(<Form save={vi.fn()} initial={{ ...emptyBacklogForm(user), id: "saved", title: "Ship",
+    requiredFiles: "output/a.csv", acceptancePolicy: "human" }} />);
+  expect(screen.getByText("output/a.csv")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "task_delivery.remove" })).toBeNull();
+  expect(screen.getByText("task_delivery.locked")).toBeTruthy();
+});
