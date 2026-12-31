@@ -1145,6 +1145,9 @@ test(`project directory shows aligned names and Agent counts without Computer id
   await expect(row).not.toContainText("mch_");
   await expect(row).not.toContainText(project.id);
   await expect(row.locator(".project-folder-meta")).toHaveText("0 agents");
+  // The lazy tooltip replaces each bare button. Start measuring only once
+  // the final rows are mounted so WebKit never reads a detached element.
+  await expect(page.locator(".project-folder-select[data-base-ui-tooltip-trigger]")).toHaveCount(variants.length + 1);
   for (const width of [320, 375, 390, 430, 768, 820, 821, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await row.scrollIntoViewIfNeeded();
