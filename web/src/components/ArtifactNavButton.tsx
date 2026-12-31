@@ -7,18 +7,8 @@ import {
 } from "./icons";
 import { Button } from "@/components/ui/button";
 
-/** Opens the thread's files panel. A named control, not a bare glyph, and the
- *  name is the place it lands on: the pill reads "Files" either way — a thread
- *  inside a project opens on the project's shared workspace, one on its own
- *  opens on the thread's files. The count chip rides along only on the
- *  second case — on a project thread it would promise a tally of something the
- *  panel does not open on, and that tally lives on the panel's own tab instead.
- *  Below the tablet breakpoint responsive.css drops the label back to the icon,
- *  where the top bar has no room for words. */
 export function ArtifactNavButton({ artifactCount, inProject, onOpenArtifacts, expanded, disabled, className }: {
   artifactCount: number;
-  /** Whether this thread belongs to a project — the panel leads with the
-   *  project workspace when it does. */
   inProject?: boolean;
   onOpenArtifacts: () => void;
   expanded?: boolean;
@@ -27,8 +17,8 @@ export function ArtifactNavButton({ artifactCount, inProject, onOpenArtifacts, e
 }) {
   const { t } = useTranslation();
   const label = inProject ? t("space.title_project") : t("space.title");
-  const toggleLabel = inProject ? t("space.toggle_project") : t("space.toggle");
-  const showCount = !inProject && artifactCount > 0;
+  const toggleLabel = t("space.toggle");
+  const showCount = artifactCount > 0;
 
   return (
     <Button
@@ -45,7 +35,7 @@ export function ArtifactNavButton({ artifactCount, inProject, onOpenArtifacts, e
       <ThreadSpaceToggle size={ICON.md} />
       <span className="chat-artifacts-label">{label}</span>
       {showCount ? (
-        <span className="chat-artifacts-count tnum" aria-label={t("space.count_label", { count: artifactCount })}>
+        <span className="chat-artifacts-count tnum" aria-label={t("backlog.files_count", { count: artifactCount })}>
           {artifactCount}
         </span>
       ) : null}

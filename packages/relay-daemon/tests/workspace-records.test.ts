@@ -26,6 +26,7 @@ test("agent prompts name the project workspace itself as the deliverable locatio
     progress_file: ".relay/threads/ses_one/HANDOFF.md",
   });
   assert.match(prompt, /workspace is the deliverable location/);
+  assert.match(prompt, /plans and design previews .*workspace root or under `output\/`/);
   assert.match(prompt, /do not create an `artifacts\/` directory/);
   assert.doesNotMatch(prompt, /Write generated deliverables to/);
 });
@@ -292,4 +293,25 @@ test("records migration reports a workspace it cannot sweep and carries on", () 
 test("a cancelled workspace baseline stops before walking the filesystem", async () => {
   const signal = AbortSignal.abort(new Error("scan cancelled"));
   await assert.rejects(snapshotGeneratedFiles(undefined, { signal }), /scan cancelled/);
+});
+
+test("preview scans skip unchanged documents and leave the final diff intact", async () => {
+  const root = mkdtempSync(join(tmpdir(), "relay-previews-"));
+  try {
+    writeFileSync(join(root, "existing.md"), "existing");
+    const baseline = await snapshotGeneratedFiles(root);
+    const cursor = { ...baseline };
+    writeFileSync(join(root, "design.html"), "<h1>Draft</h1>");
+    const scan = () => diffGeneratedFiles(root, cursor, { previewCursor: cursor });
+    const [draft] = await scan();
+    assert.equal(draft.relativePath, "design.html");
+    assert.equal(Buffer.from(draft.contentBase64!, "base64").toString(), "<h1>Draft</h1>");
+    assert.deepEqual(await scan(), []);
+    writeFileSync(join(root, "design.html"), "<h1>Updated draft</h1>");
+    const updated = await scan();
+    assert.notEqual(updated[0].contentBase64, draft.contentBase64);
+    assert.deepEqual(await diffGeneratedFiles(root, baseline), updated);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

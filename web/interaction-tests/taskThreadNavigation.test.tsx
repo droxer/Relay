@@ -42,10 +42,12 @@ it("opens a Project Task conversation and returns to Threads", async () => {
   const { result } = renderHook(() => useAppRouter(options));
   await act(async () => result.current.syncThreadUrl("thread", false, "p", "task"));
   expect(window.location.pathname).toBe("/projects/p/threads/thread");
+  expect(window.location.search).toBe("?fileTask=task");
   expect(result.current.route).toBe("projects");
   expect(result.current.recordTaskId).toBeNull();
   await act(async () => result.current.syncThreadUrl("thread", true, "p"));
   expect(window.location.pathname).toBe("/projects/p/threads/thread");
+  expect(window.location.search).toBe("?fileTask=task");
   await act(async () => result.current.navigateToMobileView("threads"));
   expect(window.location.pathname).toBe("/threads");
 });

@@ -563,6 +563,9 @@ def test_artifact_deduplication_filters_large_path_sets_without_temporary_writes
         paths = [f"{index}/{'long-directory/' * 20}report.pdf" for index in range(1_000)]
         snapshot = {key: value for key, value in session.items() if key != "events"}
         snapshot["artifacts"] = [{"agentRunId": "run-1", "workspaceRelativePath": path} for path in paths]
+        snapshot["artifacts"].append({
+            "agentRunId": "run-1", "workspaceRelativePath": "new.pdf", "previewRevision": 1,
+        })
         statements = []
 
         def track_select(_conn, _cursor, statement, parameters, _context, _executemany):

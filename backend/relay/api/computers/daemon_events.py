@@ -207,6 +207,15 @@ def _skill_skip(item: Any) -> dict[str, str]:
     return normalized
 
 
+def _run_files(value: dict[str, Any], envelope: EventFields) -> EventFields:
+    files = value.get("generatedFiles")
+    revision = value.get("previewRevision")
+    if (not isinstance(files, list) or not 1 <= len(files) <= 20
+            or type(revision) is not int or not 1 <= revision <= 60 or not envelope.get("leaseId")):
+        raise ValueError("Invalid run.files preview.")
+    return {"generatedFiles": files, "previewRevision": revision}
+
+
 def _run_executing(value: dict[str, Any], envelope: EventFields) -> EventFields:
     raw_skips = value.get("skillsSkipped", [])
     if not isinstance(raw_skips, list):
@@ -475,6 +484,7 @@ def _run_cancelled(value: dict[str, Any], envelope: EventFields) -> EventFields:
 
 
 RUN_PARSERS: dict[str, RunParser] = {
+    "run.files": _run_files,
     "run.executing": _run_executing,
     "run.exit_unconfirmed": _run_exit_unconfirmed,
     "run.workspace": _run_workspace,

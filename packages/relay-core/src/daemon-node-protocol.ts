@@ -683,6 +683,16 @@ export type DaemonNodeEvent =
   /** `hostPath` is the directory's canonical path on the computer. */
   | { type: "workspace.linked"; commandId: string; leaseId?: string; path: ""; hostPath: string; hasRelayDirectory?: true }
   | {
+      type: "run.files";
+      commandId: string;
+      leaseId: string;
+      sessionId: string;
+      runId: string;
+      agent: AgentName;
+      previewRevision: number;
+      generatedFiles: DaemonGeneratedFile[];
+    }
+  | {
       type: "run.executing";
       commandId: string;
       leaseId?: string;

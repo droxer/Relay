@@ -367,7 +367,7 @@ export function TaskRecordPage({
             picked file — flush, like the routine's Runs tab, so the preview
             gets the drawer's full height. */}
         <TabsContent value="artifacts" className="record-artifacts-panel">
-          <RecordArtifacts taskId={task.id} artifactsDir={task.workspaceArtifactsDir} revision={revision} />
+          <RecordArtifacts key={task.id} taskId={task.id} artifactsDir={task.workspaceArtifactsDir} revision={revision} />
         </TabsContent>
       </div>
       </RecordLayout>

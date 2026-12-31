@@ -2906,6 +2906,7 @@
     "count_label_other": "{{count}} files from this thread",
     "tabs_label": "File sources",
     "tab_project": "Project",
+    "tab_task": "This task",
     "tab_thread": "This thread",
     "empty_title": "No thread files yet",
     "empty_body": "Files this thread produces appear here.",

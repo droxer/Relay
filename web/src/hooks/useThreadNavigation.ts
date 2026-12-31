@@ -64,7 +64,7 @@ export function useThreadNavigation({
     const ownerTaskId = (origin && !origin.deleted ? origin.taskId : undefined)
       ?? session?.taskActivity?.relatedTasks?.[0]?.taskId
       ?? tasks.find((task) => task.linkedSessionIds.includes(sessionId))?.id;
-    const taskId = parentTaskId ?? (route === "main" ? null : ownerTaskId ?? (route === "backlog" ? recordTaskId : null));
+    const taskId = parentTaskId ?? (route === "backlog" ? recordTaskId ?? ownerTaskId : route === "routine" ? ownerTaskId : null);
     // useThreadComposerSelection owns restoration and the thread's default.
     // Reopening the active thread must not reset its automatic agent pick.
     openSession(sessionId);

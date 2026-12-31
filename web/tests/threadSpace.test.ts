@@ -9,7 +9,6 @@ import { resolve } from "node:path";
 import {
   buildSpaceItems,
   clampSpaceWidth,
-  defaultSpaceTab,
   isThreadSpaceEmpty,
   maxSpaceWidth,
   SPACE_VIEWPORT_SHARE,
@@ -236,16 +235,6 @@ describe("maxSpaceWidth", () => {
 });
 
 describe("space tabs", () => {
-  it("opens a project thread on the shared workspace", () => {
-    assert.equal(defaultSpaceTab("prj-1"), "project");
-  });
-
-  it("opens a thread with no project on its own files", () => {
-    assert.equal(defaultSpaceTab(null), "thread");
-    assert.equal(defaultSpaceTab(undefined), "thread");
-    assert.equal(defaultSpaceTab(""), "thread");
-  });
-
   it("never shows the project tab for a thread with no project", () => {
     assert.equal(resolveSpaceTab("project", null, false), "thread");
   });
@@ -321,10 +310,10 @@ describe("thread space panel wiring", () => {
     );
   });
 
-  it("names the toggle for where it lands, and drops the count it would not open on", () => {
+  it("shows the scoped count even inside a project", () => {
     const button = readWeb("src/components/ArtifactNavButton.tsx");
     assert.match(button, /inProject \? t\("space\.title_project"\) : t\("space\.title"\)/);
-    assert.match(button, /const showCount = !inProject && artifactCount > 0;/);
+    assert.match(button, /const showCount = artifactCount > 0;/);
   });
 
   it("keeps the word \"output\" out of the panel's vocabulary", () => {

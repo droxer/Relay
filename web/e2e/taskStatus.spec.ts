@@ -321,3 +321,24 @@ test("task timeline opens directly and wraps long blockers on legacy Activity li
   await page.goBack();
   await expect(timeline).toBeVisible();
 });
+
+test("execution files preview a design from the producing thread only in its task", async ({ page }) => {
+  await serve(page, "light", "done");
+  const design = {
+    id: "design", sessionId: "earlier", kind: "workspace_file", title: "design.html",
+    contentType: "text/html", path: "design.html", createdAt: at(51), agentRunId: "older-run",
+  };
+  await page.route("**/tasks/harness-task/artifacts", route =>
+    route.fulfill({ json: { taskId: task.id, artifacts: [design] } }));
+  await page.route("**/threads/earlier/artifacts/design*", route =>
+    route.fulfill({ contentType: "text/html", body: "<h1>Approved design</h1>" }));
+  await page.goto(`/tasks/${task.id}/threads/${session.id}`);
+  await page.getByRole("button", { name: "Toggle the files panel" }).click();
+  await page.locator('[data-artifact-id="design"]').click();
+  await expect(page.frameLocator('iframe[title="design.html"]').getByRole("heading")).toHaveText("Approved design");
+  await expect(page.locator(".artifact-preview-header a[download]")).toHaveAttribute("href", /threads\/earlier\/artifacts\/design/);
+  await page.goto(`/threads/${session.id}`);
+  await page.getByRole("button", { name: "Toggle the files panel" }).click();
+  await expect(page.locator(".thread-space-empty")).toBeVisible();
+  await expect(page.locator('[data-artifact-id="design"]')).toHaveCount(0);
+});

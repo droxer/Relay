@@ -543,6 +543,7 @@ async function executeInWorkspace(
     // Snapshot document-type workspace files so a successful run can report
     // exactly what it created or changed (see generated-files.ts).
     let workspaceSnapshot: Awaited<ReturnType<typeof snapshotGeneratedFiles>>;
+    let stopPreviews: (() => void) | undefined;
     let patch;
     let runtimeStartedAt: number;
     let launchRequestedAt: number | undefined;
@@ -615,6 +616,35 @@ async function executeInWorkspace(
         } satisfies DaemonNodeEvent, token, signal);
       }
       const piOutputMode = command.agent === "pi" ? await execution.piOutputMode?.() : undefined;
+      const leaseId = command.leaseId;
+      if (leaseId && !command.discussionOpening && !command.workflowIsolation) {
+        const abort = new AbortController();
+        const previewSignal = signal ? AbortSignal.any([signal, abort.signal]) : abort.signal;
+        const cursor = { ...workspaceSnapshot };
+        let revision = 0;
+        const scan = async (): Promise<void> => {
+          try {
+            const next = { ...cursor };
+            const files = await diffGeneratedFiles(threadWorkspace.hostPath, cursor, {
+              ...scanOptions, signal: previewSignal, previewCursor: next,
+            });
+            const generatedFiles = files.filter(file => file.contentBase64);
+            if (generatedFiles.length && !previewSignal.aborted) {
+              await postJsonWithRetry(fetchFn, eventUrl, {
+                type: "run.files", commandId: command.id, leaseId, sessionId: command.sessionId,
+                runId: command.runId, agent: command.agent, previewRevision: ++revision, generatedFiles,
+              } satisfies DaemonNodeEvent, token, previewSignal);
+            }
+            Object.assign(cursor, next);
+          } catch {
+            // Older servers may reject previews. The terminal diff remains complete.
+            return;
+          }
+          if (!previewSignal.aborted && revision < 60) timer = setTimeout(scan, 5000);
+        };
+        let timer = setTimeout(scan, 5000);
+        stopPreviews = () => { clearTimeout(timer); abort.abort(); };
+      }
       runtimeStartedAt = Date.now();
       patch = await runWithPermissionPrompts(runState, execution, (promptState) => runAgentNode(command.agent, promptState, {
         ...options,
@@ -647,6 +677,7 @@ async function executeInWorkspace(
       consumeProjectSetup(threadWorkspace.hostPath, state.project_setup?.file);
       throw error;
     } finally {
+      stopPreviews?.();
       if (launchRequestedAt !== undefined) {
         const ms = (duration: number) => Math.round(duration * 10) / 10;
         const readinessMs = readinessCheckedAt - readinessCheckStartedAt;

@@ -19,6 +19,7 @@ import { relayApiEndpoint } from "../lib/apiOrigin";
 import type { StepFollowUp } from "../lib/stepFollowUp";
 import { NextSteps, type NextStepAdoption } from "./NextSteps";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { latestThreadArtifacts } from "../lib/threadArtifacts";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AgentMark } from "./AgentMark";
@@ -154,25 +155,32 @@ function PlanSummary({ steps, agentDisplayNames }: { steps: PlanStep[]; agentDis
 
 // Plan artifacts render inline as a human-readable step summary; they carry a
 // short JSON assignment list rather than a body worth opening in the viewer.
-function PlanCard({ artifact, sessionId, agentDisplayNames }: { artifact: RelayArtifact; sessionId: string; agentDisplayNames?: Partial<Record<AgentName, string>> }) {
+function PlanCard({ artifact, sessionId, agentDisplayNames, onOpenArtifact }: { onOpenArtifact?: (artifact: RelayArtifact) => void; artifact: RelayArtifact; sessionId: string; agentDisplayNames?: Partial<Record<AgentName, string>> }) {
   const { t } = useTranslation();
   const body = useArtifactBody(sessionId, artifact.id);
   const planSteps = body.isSuccess ? parsePlanSteps(body.data ?? "", AGENT_NAMES) : null;
 
+  const preview = onOpenArtifact ? (
+    <Button type="button" variant="ghost" size="dense" onClick={() => onOpenArtifact(artifact)}>
+      {t("artifact.view_preview")}
+    </Button>
+  ) : null;
   // Until the body resolves, render a compact placeholder so the common
   // single-step case never flashes wider chrome.
   if (!planSteps) {
     return (
       <div className="artifact-plan-note artifact-plan-note-loading">
         <span className="artifact-plan-note-label">{artifact.title}</span>
-        <span className="workspace-skeleton artifact-plan-skeleton" aria-hidden="true" />
-        <span className="sr-only" role="status">{t("artifact.plan_loading")}</span>
+        {preview}
+        {body.isLoading ? <span className="workspace-skeleton artifact-plan-skeleton" aria-hidden="true" /> : null}
+        {body.isLoading ? <span className="sr-only" role="status">{t("artifact.plan_loading")}</span> : null}
       </div>
     );
   }
   return (
     <div className="artifact-plan-note">
       <span className="artifact-plan-note-label">{artifact.title}</span>
+      {preview}
       <PlanSummary steps={planSteps} agentDisplayNames={agentDisplayNames} />
     </div>
   );
@@ -180,7 +188,7 @@ function PlanCard({ artifact, sessionId, agentDisplayNames }: { artifact: RelayA
 
 function ArtifactCard({ artifact, sessionId, onOpenArtifact, agentDisplayNames }: { artifact: RelayArtifact; sessionId: string; onOpenArtifact?: (artifact: RelayArtifact) => void; agentDisplayNames?: Partial<Record<AgentName, string>> }) {
   if (artifact.kind === "plan") {
-    return <PlanCard artifact={artifact} sessionId={sessionId} agentDisplayNames={agentDisplayNames} />;
+    return <PlanCard onOpenArtifact={onOpenArtifact} artifact={artifact} sessionId={sessionId} agentDisplayNames={agentDisplayNames} />;
   }
   return <ArtifactChip artifact={artifact} sessionId={sessionId} onOpenArtifact={onOpenArtifact} />;
 }
@@ -387,7 +395,7 @@ export const MessageBlock = memo(function MessageBlock({
   }
 
   if (message.kind === "agent") {
-    const attachments = message.attachments.filter((artifact) => artifact.kind !== "plan");
+    const attachments = latestThreadArtifacts(message.attachments.filter((artifact) => artifact.kind !== "plan"));
     const logicalName = message.agentId ? logicalAgentNames?.[message.agentId] : undefined;
     const agentName = logicalName ?? t("backlog.agent");
     const roleIdentity = {
@@ -451,13 +459,16 @@ export const MessageBlock = memo(function MessageBlock({
           {message.attachments.length > 0 ? (
             <div className="attachment-list">
               {message.attachments.filter((artifact) => artifact.kind === "plan").map((artifact) => (
-                <PlanCard key={artifact.id} artifact={artifact} sessionId={sessionId} agentDisplayNames={agentDisplayNames} />
+                <PlanCard onOpenArtifact={onOpenArtifact} key={artifact.id} artifact={artifact} sessionId={sessionId} agentDisplayNames={agentDisplayNames} />
               ))}
-              <AttachmentMarker
+              {attachments.slice(0, 3).map(file => (
+                <AttachmentMarker key={file.id} artifacts={[file]} onOpenArtifact={onOpenArtifact} />
+              ))}
+              {attachments.length > 1 && onOpenRunFiles ? <AttachmentMarker
                 artifacts={attachments}
                 onOpenArtifact={onOpenArtifact}
-                onOpenFileList={onOpenRunFiles ? () => onOpenRunFiles(message.runId) : undefined}
-              />
+                onOpenFileList={() => onOpenRunFiles(message.runId)}
+              /> : null}
             </div>
           ) : null}
           {message.outputTruncated && !message.streaming ? (

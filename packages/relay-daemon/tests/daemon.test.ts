@@ -4583,7 +4583,7 @@ test("backend reconnect delay uses capped equal jitter", () => {
   assert.equal(backendReconnectDelayMs(40, () => 1), 15000);
 });
 
-test("relay daemon reports generated workspace documents in run.completed", async (t: TestContext) => {
+test("relay daemon previews generated documents before reporting final versions in run.completed", async (t: TestContext) => {
   const { mkdtempSync, mkdirSync: makeDir, rmSync, writeFileSync: writeFile } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join: joinPath } = await import("node:path");
@@ -4594,10 +4594,12 @@ test("relay daemon reports generated workspace documents in run.completed", asyn
   const events: DaemonNodeEvent[] = [];
   const registrations: DaemonNodeRegistration[] = [];
   let commandServed = false;
+  const preview = Promise.withResolvers<void>();
   const base = runCommand();
   assert.ok(base.type === "run.start");
   const command: DaemonNodeCommand = {
     ...base,
+    leaseId: "lease_preview",
     workspacePath: workspace,
     logicalAgentId: "agent_research",
   };
@@ -4618,9 +4620,11 @@ test("relay daemon reports generated workspace documents in run.completed", asyn
           assert.equal(options?.cwd, threadWorkspace);
           writeFile(joinPath(threadWorkspace, agentWorkspaceSubpath("agent_research"), "quarterly-report.pdf"), "pdf bytes");
           writeFile(joinPath(threadWorkspace, agentWorkspaceSubpath("agent_research"), "server.key"), "not a document");
-          writeFile(joinPath(threadWorkspace, "shared-summary.csv"), "a,b\n");
+          writeFile(joinPath(threadWorkspace, "shared-summary.csv"), "draft");
           makeDir(joinPath(threadWorkspace, agentWorkspaceSubpath("agent_other")), { recursive: true });
           writeFile(joinPath(threadWorkspace, agentWorkspaceSubpath("agent_other"), "private.pdf"), "sibling private");
+          await Promise.race([preview.promise, new Promise<void>(resolve => setTimeout(resolve, 12_000).unref())]);
+          writeFile(joinPath(threadWorkspace, "shared-summary.csv"), "a,b\n");
         }
         const rendered = options?.stdoutRenderer?.("done\n") ?? "done\n";
         options?.sink?.(rendered);
@@ -4642,7 +4646,9 @@ test("relay daemon reports generated workspace documents in run.completed", asyn
         return jsonResponse({ commands: [] });
       }
       if (path.endsWith("/events")) {
-        events.push(await jsonBody<DaemonNodeEvent>(init));
+        const event = await jsonBody<DaemonNodeEvent>(init);
+        events.push(event);
+        if (event.type === "run.files") preview.resolve();
         if (events.some((event) => event.type === "run.completed")) stop.abort();
         return jsonResponse({ ok: true }, 202);
       }
@@ -4654,6 +4660,12 @@ test("relay daemon reports generated workspace documents in run.completed", asyn
   assert.equal(registrations[0]?.capabilities?.includes("thread-workspaces"), true);
   assert.equal(registrations[0]?.capabilities?.includes("produced-files"), true);
   assert.equal(registrations[0]?.capabilities?.includes("agent-skills"), true);
+  const draft = events.find(event => event.type === "run.files");
+  assert.ok(draft);
+  assert.equal(draft.leaseId, command.leaseId);
+  assert.equal(draft.generatedFiles.length, 2);
+  assert.equal(draft.generatedFiles.find(file => file.relativePath === "shared-summary.csv")?.contentBase64,
+    Buffer.from("draft").toString("base64"));
   const completed = events.find((event) => event.type === "run.completed");
   assert.ok(completed && completed.type === "run.completed");
   const byPath = new Map(

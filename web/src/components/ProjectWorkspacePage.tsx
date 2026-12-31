@@ -99,7 +99,7 @@ export function ProjectWorkspacePage({
   dashboard?: ProjectDashboardSummary;
   currentUser: CurrentUser;
   computers: DaemonNodeMonitorRecord[];
-  onOpenThread: (sessionId: string) => void;
+  onOpenThread: (sessionId: string, replace?: boolean, parentTaskId?: string) => void;
   onNewThread: (projectId: string) => void;
   onRenameThread: (session: RelaySession) => void;
   onCloseThread: (sessionId: string, title?: string) => void;
@@ -382,7 +382,7 @@ export function ProjectWorkspacePage({
               currentUser={currentUser}
               recordTaskId={recordTaskId}
               onOpenRecord={openTaskRecord}
-              onOpenThread={(sessionId) => onOpenThread(sessionId)}
+              onOpenThread={(sessionId, taskId) => onOpenThread(sessionId, false, taskId)}
             />
           </Suspense>
         </TabsContent>

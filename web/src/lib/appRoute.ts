@@ -84,6 +84,8 @@ export type AppLocationState = {
   agentId?: string | null;
   /** The task or routine whose record is open — `/backlog/<id>`, `/automations/<id>`. */
   taskId?: string | null;
+  /** Task whose files accompany an execution opened from a record. */
+  fileTaskId?: string;
   /** The occurrence open as a run, under the routine named by `taskId`. */
   runId?: string | null;
   workflowId?: string | null;
@@ -540,6 +542,7 @@ function canonicalSearchForPath(pathname: string, search = ""): string {
     // be opened from there. Dropping the params on that path made the toggle
     // write space=1 and have it canonicalized straight back out — a click
     // that did nothing at all. Only /threads/new has no thread to describe.
+    if (entityId) copyParam(source, target, "fileTask");
     if (source.get("space") === "1") {
       target.set("space", "1");
       copyParam(source, target, "artifact");
@@ -754,6 +757,11 @@ export function browserUrlForAppState(
   currentSearch = "",
 ): string {
   const nextPath = pathForAppState(state);
+  if (state.fileTaskId && state.sessionId) {
+    const params = new URLSearchParams(nextPath === currentPathname ? currentSearch : "");
+    params.set("fileTask", state.fileTaskId);
+    return canonicalBrowserUrl(nextPath, params.toString());
+  }
   const legacyRedirect = LEGACY_INFRA_PATHS[currentPathname] !== undefined && canonicalPathname(currentPathname) === nextPath;
   if (nextPath === currentPathname || legacyRedirect) return canonicalBrowserUrl(nextPath, currentSearch);
   const nextSegments = pathSegments(nextPath);

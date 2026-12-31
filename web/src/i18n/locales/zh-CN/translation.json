@@ -2830,6 +2830,7 @@
     "count_label": "本对话生成的 {{count}} 个文件",
     "tabs_label": "文件来源",
     "tab_project": "项目",
+    "tab_task": "本任务",
     "tab_thread": "本对话",
     "empty_title": "暂无对话文件",
     "empty_body": "该对话生成的文件会显示在这里。",
