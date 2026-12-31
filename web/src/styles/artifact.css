@@ -213,7 +213,7 @@
   justify-self: start;
   max-width: 100%;
   min-width: 0;
-  height: var(--control-h-xs);
+  min-height: var(--control-h);
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1-5);

@@ -97,6 +97,7 @@ export function resolveWorkspaceRoute({ location, search = "", tasks, sessions, 
           route: thread.projectId ? "projects" : "main", mobileView: "chat",
           sessionId: thread.id, projectId: thread.projectId, computerId: identity,
         });
+        if (location.route === "backlog" && location.taskId) params.set("fileTask", location.taskId);
         destination = canonicalBrowserUrl(destination, params.toString());
       }
     } else if (!location.sessionId && task && (workRoute || location.route === "projects")) {

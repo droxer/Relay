@@ -125,13 +125,6 @@ export function resolveSelectedSpaceItem(
  *  or the files this thread itself produced. */
 export type SpaceTab = "project" | "thread";
 
-/** A thread inside a project opens on the workspace — the files are the shared
- *  record everyone in the project works against, while a single thread's files
- *  are one contribution to it. A thread with no project has no project tab. */
-export function defaultSpaceTab(projectId: string | null | undefined): SpaceTab {
-  return projectId ? "project" : "thread";
-}
-
 /** The tab actually rendered. Two facts outrank the user's last click: a thread
  *  with no project has nothing to show under Project, and a selected file is
  *  this thread's by definition (it is reachable from the transcript, which can

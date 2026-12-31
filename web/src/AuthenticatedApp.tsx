@@ -50,6 +50,7 @@ import { useThreadTargets } from "./hooks/useThreadTargets";
 import type { useUserPreferences } from "./hooks/useUserPreferences";
 import { usePanelLayout } from "./hooks/usePanelLayout";
 import { ListRailWidthContext } from "./components/ListRailResize";
+import { useExecutionFiles } from "./hooks/useExecutionFiles";
 import { useThreadSpace } from "./hooks/useThreadSpace";
 import { useComposerRouting } from "./hooks/useComposerRouting";
 import { useThreadEditing } from "./hooks/useThreadEditing";
@@ -72,7 +73,7 @@ import { DefaultAgentsPrompt } from "./components/computer/DefaultAgentsPrompt";
 import { useOnboarding } from "./hooks/useOnboarding";
 import { SETUP_STEPS, homeSetupProgressOf } from "./lib/onboarding";
 import type { ComposerDispatchOptions, ComposerHandle } from "./components/composer/Composer";
-import { latestThreadArtifacts, visibleThreadArtifacts } from "./lib/threadArtifacts";
+import { visibleThreadArtifacts } from "./lib/threadArtifacts";
 import { resolveNewThreadComputer, selectableThreadComputers, threadOwnAgentId } from "./lib/threadRuntime";
 import { hrefForRoute, navigateToAppPath } from "./lib/appRoute";
 import { restoreComposerDraft, threadDraftKey } from "./hooks/useComposer";
@@ -323,7 +324,6 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   });
 
   const visibleArtifacts = useMemo(() => visibleThreadArtifacts(activeSession), [activeSession]);
-  const threadFileCount = useMemo(() => latestThreadArtifacts(visibleArtifacts).length, [visibleArtifacts]);
 
   useEffect(() => {
     if (!initializingThread || openingProjectId) return;
@@ -503,6 +503,11 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
     && !routedSessionId
     && !composingNew;
   const isTaskThread = route === "backlog" && Boolean(recordTaskId && routedSessionId);
+  const requestedFileTask = isTaskThread ? recordTaskId : scopeSearch?.get("fileTask");
+  const fileTask = requestedFileTask && activeSession ? tasks.find(task =>
+    task.id === requestedFileTask && !task.deletedAt && task.linkedSessionIds.includes(activeSession.id)) : undefined;
+  const executionFiles = useExecutionFiles(fileTask?.id, visibleArtifacts);
+  const threadFileCount = executionFiles.listed.length;
   const isTasksWorkspace = route === "backlog" && !isTaskThread;
   const detailAgent = useMemo(
     () => logicalAgents.find((agent) => agent.id === agentId) ?? null,
@@ -889,6 +894,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
           <ThreadsView
             onOpenTaskRecord={openTaskRecord}
             taskThread={isTaskThread}
+            executionFiles={executionFiles}
             listOnScreen={mobileView === "threads"}
             directoryMode={directoryMode}
             tasks={tasks}

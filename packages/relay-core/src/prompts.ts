@@ -250,6 +250,7 @@ function promptPreludes(state: AgentState): string[] {
     preludes.push([
       "[Artifacts]",
       `Write generated deliverables to \`${state.artifacts_dir}/\` (including nested folders). Reuse existing artifacts when continuing work.`,
+      "Save requested plans and designs there as soon as they are ready for review. Link each file by its workspace-relative path in your reply.",
       "A standalone thread keeps its own artifacts; each automation run keeps its own artifacts folder under the shared automation directory.",
       "Keep source code in its existing project location. Keep status, progress, decisions, and handoff notes in the thread record directory named by the progress file.",
     ].join("\n"));
@@ -257,6 +258,7 @@ function promptPreludes(state: AgentState): string[] {
     preludes.push([
       "[Artifacts]",
       "This project's workspace is the deliverable location: write generated files where they belong in the project, and do not create an `artifacts/` directory.",
+      "Save standalone plans and design previews for review at the workspace root or under `output/` as soon as they are ready. Link them by workspace-relative path. Respect any specific destination requested by the user.",
       "Keep status, progress, decisions, and handoff notes in the thread record directory named by the progress file, not beside the project's files.",
     ].join("\n"));
   }

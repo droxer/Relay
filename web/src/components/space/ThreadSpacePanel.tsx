@@ -5,10 +5,10 @@ import "../../styles/features/thread-space.css";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { latestThreadArtifacts } from "../../lib/threadArtifacts";
 import { artifactRenderMode } from "../../lib/artifactPreview";
 import {
   clampSpaceWidth,
-  defaultSpaceTab,
   isThreadSpaceEmpty,
   maxSpaceWidth,
   resolveSelectedSpaceItem,
@@ -42,7 +42,7 @@ import { ResizeHandle } from "@/components/ui/ResizeHandle";
 import type { RelaySession } from "../../types";
 import { useKeyChange } from "../../hooks/useKeyChange";
 
-const SPACE_TABS: readonly SpaceTab[] = ["project", "thread"];
+const SPACE_TABS: readonly SpaceTab[] = ["thread", "project"];
 
 /* Module-level so the URL hook's parse/serialize keep one identity. */
 function parseSpaceTabParam(value: string | null): SpaceTab | null {
@@ -55,6 +55,9 @@ function serializeSpaceTabParam(value: SpaceTab | null): string | null {
 
 export function ThreadSpacePanel({
   sessionId,
+  taskId,
+  taskFilesLoading,
+  onRetryTaskFiles,
   artifactIndexStatus,
   projectId,
   items,
@@ -70,9 +73,11 @@ export function ThreadSpacePanel({
   onResizeActive,
 }: {
   sessionId: string;
+  taskId?: string;
+  taskFilesLoading?: boolean;
+  onRetryTaskFiles?: () => void;
   artifactIndexStatus?: RelaySession["artifactIndexStatus"];
-  /** The project this thread belongs to, when it has one: its workspace is the
-   *  shared record the thread contributes to, so the panel leads with it. */
+  /** Shared files remain accessible on the Project tab. */
   projectId?: string | null;
   items: SpaceItem[];
   /** Every version the selection may land on — older versions of a listed
@@ -90,9 +95,11 @@ export function ThreadSpacePanel({
 }) {
   const { t } = useTranslation();
   const selected = resolveSelectedSpaceItem(selectableItems, selectedArtifactId);
-  const listItems = fileRunId ? selectableItems.filter(({ artifact }) => (
-    artifact.agentRunId === fileRunId && artifact.kind !== "plan"
-  )) : items;
+  const selectedSession = selected?.artifact && "sessionId" in selected.artifact
+    && typeof selected.artifact.sessionId === "string" ? selected.artifact.sessionId : sessionId;
+  const runItems = fileRunId ? selectableItems.filter(({ artifact }) => artifact.agentRunId === fileRunId && artifact.kind !== "plan") : [];
+  const runFiles = new Set(latestThreadArtifacts(runItems.map(item => item.artifact)));
+  const listItems = fileRunId ? runItems.filter(item => runFiles.has(item.artifact)) : items;
   const isOverlay = useMediaQuery(SPACE_OVERLAY_QUERY);
   /* Modal only where the panel actually covers the viewport — the same query
      responsive.css uses to make it `fixed`, so the two cannot drift. Above
@@ -119,16 +126,8 @@ export function ThreadSpacePanel({
     parseSpaceTabParam,
     serializeSpaceTabParam,
   );
-  /* "This thread" on a project thread is the one choice the canonical URL
-     cannot carry — appRoute keeps only `spaceTab=project`, the non-default —
-     so it is held here and dropped when the reader moves to another thread
-     (or the thread joins a project), which then re-derives its default. */
-  const threadKey = `${sessionId}\u0000${projectId ?? ""}`;
-  const [threadTabChosen, setThreadTabChosen] = useState(false);
-  useKeyChange(threadKey, () => setThreadTabChosen(false));
-  const tab: SpaceTab = urlTab ?? (threadTabChosen ? "thread" : defaultSpaceTab(projectId));
+  const tab = urlTab ?? "thread";
   const setTab = useCallback((next: SpaceTab) => {
-    setThreadTabChosen(next === "thread");
     setUrlTab(next === "project" ? "project" : null);
   }, [setUrlTab]);
   const selectedId = selected?.artifact.id ?? null;
@@ -169,10 +168,7 @@ export function ThreadSpacePanel({
      the Project / This thread switcher has nothing to switch. */
   const fileOpen = Boolean(selected) || (activeTab === "project" && Boolean(projectFile));
   const showTabs = Boolean(projectId) && !fileOpen && !fileRunId;
-  // The panel is named for what it holds: a project thread's panel is the
-  // project's shared workspace, a solo thread's is just its own files. Same
-  // word as the header pill that opened it.
-  const panelName = projectId ? t("space.title_project") : t("space.title");
+  const panelName = taskId && !projectId ? t("space.tab_task") : projectId ? t("space.title_project") : t("space.title");
   const refreshProjectFiles = useRefreshProjectFiles(projectId ?? "");
   const indexStatus = activeTab === "thread" && !fileOpen ? artifactIndexStatus : undefined;
   const preparingFiles = fileRunId ? indexStatus?.pendingRunIds?.includes(fileRunId) : !!indexStatus?.pending;
@@ -255,7 +251,7 @@ export function ThreadSpacePanel({
                 value={name}
                 className={`thread-space-tab${activeTab === name ? " is-active" : ""}`}
               >
-                {name === "project" ? t("space.tab_project") : t("space.tab_thread")}
+                {name === "project" ? t("space.tab_project") : taskId ? t("space.tab_task") : t("space.tab_thread")}
                 {name === "thread" && items.length ? (
                   <span className="thread-space-tab-count tnum meta-text">{items.length}</span>
                 ) : null}
@@ -288,7 +284,7 @@ export function ThreadSpacePanel({
             <div className="thread-space-preview">
               <ArtifactPreviewHeader
                 artifact={selected.artifact}
-                sessionId={sessionId}
+                sessionId={selectedSession}
                 focusRef={previewHeaderRef}
                 earlierVersion={earlierVersion}
                 onBack={() => {
@@ -302,10 +298,21 @@ export function ThreadSpacePanel({
                 view={renderMode === "none" ? undefined : view}
                 onViewChange={renderMode === "none" ? undefined : setView}
               />
+              {!isOverlay && listItems.length > 1 ? (
+                <ThreadSpaceList items={listItems} showProducer={showProducer}
+                  selectedId={selectedArtifactId} onSelect={onSelectArtifact} />
+              ) : null}
               <div className="artifact-preview-body">
-                <ArtifactBody artifact={selected.artifact} sessionId={sessionId} view={view} />
+                <ArtifactBody artifact={selected.artifact} sessionId={selectedSession} view={view} />
               </div>
             </div>
+          ) : !fileRunId && onRetryTaskFiles ? (
+            <div className="thread-space-empty">
+              <p role="alert">{t("backlog.artifacts_error")}</p>
+              <Button variant="outline" onClick={onRetryTaskFiles}>{t("workspace.retry")}</Button>
+            </div>
+          ) : !fileRunId && taskFilesLoading ? (
+            <p className="thread-space-empty" role="status">{t("backlog.artifacts_loading")}</p>
           ) : isThreadSpaceEmpty(listItems) && preparingFiles ? null : isThreadSpaceEmpty(listItems) ? (
             <div className="thread-space-empty">
               <span className="thread-space-empty-mark" aria-hidden="true">
@@ -313,7 +320,7 @@ export function ThreadSpacePanel({
               </span>
               <p className="thread-space-empty-title section-title">{t("space.empty_title")}</p>
               <p className="thread-space-empty-body">
-                {projectId ? t("space.empty_body_project") : t("space.empty_body")}
+                {taskId ? t("backlog.artifacts_empty") : projectId ? t("space.empty_body_project") : t("space.empty_body")}
               </p>
               {projectId ? (
                 <Button type="button" variant="outline" size="dense" onClick={() => setTab("project")}>

@@ -32,9 +32,11 @@ function navigate(url: string) {
 }
 
 describe("thread space tab", () => {
-  it("opens a project thread on its project and keeps a thread choice until the thread changes", () => {
+  it("keeps project files opt-in across thread changes", () => {
     window.history.replaceState({}, "", "/threads/one?space=1");
     const { rerender } = render(panel("one", "p1"));
+    expect(screen.queryByTestId("project-files")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "space.tab_project" }));
     expect(screen.getByTestId("project-files")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "space.tab_thread" }));
@@ -45,7 +47,7 @@ describe("thread space tab", () => {
 
     act(() => navigate("/threads/two?space=1"));
     rerender(panel("two", "p1"));
-    expect(screen.getByTestId("project-files")).toBeTruthy();
+    expect(screen.queryByTestId("project-files")).toBeNull();
   });
 
   it("honours a linked project tab on arrival without rewriting the URL", () => {
@@ -68,7 +70,7 @@ describe("thread space tab", () => {
     const { rerender } = render(panel("one", null));
     expect(screen.queryByTestId("project-files")).toBeNull();
     rerender(panel("one", "p1"));
-    expect(screen.getByTestId("project-files")).toBeTruthy();
+    expect(screen.queryByTestId("project-files")).toBeNull();
   });
 });
 

@@ -2830,6 +2830,7 @@
     "count_label": "本對話生成的 {{count}} 個檔案",
     "tabs_label": "檔案來源",
     "tab_project": "專案",
+    "tab_task": "本任務",
     "tab_thread": "本對話",
     "empty_title": "暫無對話檔案",
     "empty_body": "該對話生成的檔案會顯示在這裡。",

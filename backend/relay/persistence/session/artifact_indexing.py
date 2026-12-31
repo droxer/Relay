@@ -86,7 +86,10 @@ class SessionArtifactIndexingRows(SessionStoreState):
         with store_transaction(self.engine) as conn:
             session_pk = self._session_pk(conn, session_id)
             now = _db_now()
-            for sequence, batch_items in enumerate(batches):
+            # Small live previews use negative slots. Terminal batches always
+            # start at zero, even when delivery of a preview was retried.
+            revision = items[0].get("previewRevision", 0)
+            for sequence, batch_items in enumerate(batches, start=-revision):
                 exists = conn.scalar(
                     select(self.artifact_index_batches.c.id).where(
                         self.artifact_index_batches.c.session_id == session_pk,
@@ -320,8 +323,8 @@ class SessionArtifactIndexingRows(SessionStoreState):
             run_paths = func.jsonb_path_query(
                 snapshot,
                 literal_column(
-                    """'strict $.artifacts[*] ? (@.agentRunId == $run && """
-                    """@.workspaceRelativePath.type() == "string").workspaceRelativePath'"""
+                    """'lax $.artifacts[*] ? (@.agentRunId == $run && """
+                    """!(exists(@.previewRevision)) && @.workspaceRelativePath.type() == "string").workspaceRelativePath'"""
                 ),
                 literal({"run": run_id}, type_=snapshot.type),
                 true(),
@@ -335,6 +338,7 @@ class SessionArtifactIndexingRows(SessionStoreState):
             relative = artifact["workspaceRelativePath"].as_string()
             statement = select(relative).distinct().select_from(self.sessions.join(entries, true())).where(
                 self.sessions.c.id == session_pk, artifact["agentRunId"].as_string() == run_id, relative.in_(candidates),
+                artifact["previewRevision"].as_integer().is_(None),
             )
         with store_transaction(self.engine) as conn:
             return set(conn.scalars(statement))

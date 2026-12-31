@@ -4315,13 +4315,13 @@ def test_run_completed_generated_files_flow_over_http(monkeypatch) -> None:
     with TemporaryDirectory() as root:
         app = create_app(root)
         client = TestClient(app)
-        _bootstrap_admin(client)
+        owner = _bootstrap_admin(client)
         _login_admin(client)
         response = client.post(
             "/api/v1/daemon-node-registrations",
             json={
                 "sandboxId": "sbx_alice",
-                "userId": ALICE,
+                "userId": owner,
                 "token": "node_token",
                 "workspacePath": "/remote/daemon/workspace",
                 "protocolVersion": 1,
@@ -4350,6 +4350,33 @@ def test_run_completed_generated_files_flow_over_http(monkeypatch) -> None:
             "/api/v1/daemon-nodes/sbx_alice/commands",
             headers={"Authorization": "Bearer node_token"},
         ).json()["commands"]
+
+        from store_fixtures import drain_artifact_indexing
+
+        preview = {
+            "type": "run.files", "commandId": command["id"], "leaseId": command["leaseId"],
+            "sessionId": session_id, "runId": command["runId"], "agent": "codex",
+            "previewRevision": 1, "generatedFiles": [{
+                "relativePath": "reports/q2.pdf", "title": "q2.pdf", "bytes": 5,
+                "contentType": "application/pdf", "contentBase64": base64.b64encode(b"draft").decode(),
+            }],
+        }
+        for invalid in ({"leaseId": ""}, {"previewRevision": 0}, {"previewRevision": True}):
+            refused = client.post("/api/v1/daemon-nodes/sbx_alice/events", json={**preview, **invalid},
+                                  headers={"Authorization": "Bearer node_token"})
+            assert refused.status_code == 400
+        for _ in range(2):
+            result = client.post("/api/v1/daemon-nodes/sbx_alice/events", json=preview,
+                                 headers={"Authorization": "Bearer node_token"})
+            assert result.status_code == 200, result.text
+        drain_artifact_indexing(app.state.context.session_store)
+        [draft] = _legacy_ui_client(client).get(
+            "/api/v1/artifacts", headers={"Authorization": "Bearer ui_token"}
+        ).json()["artifacts"]
+        assert _legacy_ui_client(client).get(
+            f"/api/v1/threads/{session_id}/artifacts/{draft['id']}",
+            headers={"Authorization": "Bearer ui_token"},
+        ).content == b"draft"
 
         response = client.post(
             "/api/v1/daemon-nodes/sbx_alice/events",
@@ -4383,7 +4410,6 @@ def test_run_completed_generated_files_flow_over_http(monkeypatch) -> None:
 
         # Artifact indexing is asynchronous now: drain the queue the embedded
         # worker would service, then the file is listable and downloadable.
-        from store_fixtures import drain_artifact_indexing
 
         drain_artifact_indexing(app.state.context.session_store)
 

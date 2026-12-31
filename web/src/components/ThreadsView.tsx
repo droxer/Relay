@@ -8,6 +8,7 @@ import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./Delib
 import "../styles/features/thread.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, RefObject, SetStateAction } from "react";
 import { discardTaskChanges } from "../lib/taskReviewReply";
+import type { useExecutionFiles } from "../hooks/useExecutionFiles";
 import { useTranslation } from "react-i18next";
 import {
   ActionRoute,
@@ -137,6 +138,7 @@ function ProjectLoadingState() {
 type ThreadsViewProps = {
   workspaceNavigation?: ReactNode;
   taskThread?: boolean;
+  executionFiles?: ReturnType<typeof useExecutionFiles>;
   /** On a phone, the list pane is the one showing (mobile view "threads"). */
   listOnScreen: boolean;
   directoryMode: "threads" | "projects";
@@ -184,7 +186,7 @@ type ThreadsViewProps = {
   onJumpToBottom?: () => void;
   /** Holds the reader's place while turns are inserted above it. */
   readingPosition: ReadingPosition;
-  onSelectThread: (sessionId: string) => void;
+  onSelectThread: (sessionId: string, replace?: boolean, parentTaskId?: string) => void;
   onSelectProject: (projectId: string | null) => void;
   onNewThread: (projectId?: string | null) => void;
   replacementComputers?: { id: string; label: string }[];
@@ -275,6 +277,7 @@ type ThreadsViewProps = {
 export function ThreadsView({
   workspaceNavigation,
   taskThread = false,
+  executionFiles,
   listOnScreen,
   directoryMode,
   tasks,
@@ -765,14 +768,16 @@ export function ThreadsView({
   );
   // Every version stays selectable — a transcript chip opens the version its
   // run produced — but the list names each file once, at its newest version.
+  const scopedArtifacts = executionFiles?.selectable ?? visibleArtifacts;
+  const listedArtifacts = executionFiles?.listed;
   const spaceSelectableItems = useMemo(
-    () => buildSpaceItems(visibleArtifacts, activeSession?.agentRuns, logicalAgentNames, agentDisplayNames),
-    [visibleArtifacts, activeSession?.agentRuns, logicalAgentNames, agentDisplayNames],
+    () => buildSpaceItems(scopedArtifacts, activeSession?.agentRuns, logicalAgentNames, agentDisplayNames),
+    [scopedArtifacts, activeSession?.agentRuns, logicalAgentNames, agentDisplayNames],
   );
   const spaceItems = useMemo(() => {
-    const latest = new Set(latestThreadArtifacts(visibleArtifacts));
-    return spaceSelectableItems.filter((item) => latest.has(item.artifact));
-  }, [spaceSelectableItems, visibleArtifacts]);
+    const latest = new Set((listedArtifacts ?? latestThreadArtifacts(scopedArtifacts)).map(file => file.id));
+    return spaceSelectableItems.filter((item) => latest.has(item.artifact.id));
+  }, [spaceSelectableItems, scopedArtifacts, listedArtifacts]);
   const threadArtifacts = activeSession?.artifacts;
   const pendingFileRuns = activeSession?.artifactIndexStatus?.pendingRunIds;
   const resolveFileLink = useMemo(() => indexThreadFileLinks(threadArtifacts ?? []), [threadArtifacts]);
@@ -1441,6 +1446,9 @@ export function ThreadsView({
         && (!spaceArtifactId || threadDetailsReady) ? (
         <Suspense fallback={null}>
           <ThreadSpacePanel
+            taskId={executionFiles?.taskId}
+            taskFilesLoading={executionFiles?.loading}
+            onRetryTaskFiles={executionFiles?.retry}
             sessionId={activeSession.id}
             artifactIndexStatus={activeSession.artifactIndexStatus}
             projectId={activeSession.projectId ?? null}

@@ -130,6 +130,8 @@ type GeneratedFileSnapshot = Record<string, { mtimeMs: number; bytes: number }>;
 
 interface GeneratedFileScanOptions {
   signal?: AbortSignal;
+  /** Incremental preview cursor, independent of the terminal baseline. */
+  previewCursor?: GeneratedFileSnapshot;
   /** Shared project/task workspaces contain records belonging to other threads. */
   ownThreadId?: string;
   /**
@@ -246,18 +248,13 @@ function isSnapshotableFile(relativePath: string, extension: string): boolean {
 }
 
 /** Whether a storable file's body looks like it carries a credential. */
-async function hasLikelySecretContent(path: string, extension: string, bytes: number): Promise<boolean> {
+function hasLikelySecretContent(body: Buffer, extension: string): boolean {
   const textLike = OUTPUT_FILE_TEXT_EXTENSIONS.has(extension)
     || extension === ".csv"
     || extension === ".html"
     || extension === ".svg"
     || extension === ".tsv";
-  if (!textLike || bytes > GENERATED_FILE_CONTENT_MAX_BYTES) return false;
-  try {
-    return LIKELY_SECRET_CONTENT.test(await readFile(path, "utf8"));
-  } catch {
-    return true;
-  }
+  return textLike && LIKELY_SECRET_CONTENT.test(body.toString("utf8"));
 }
 
 async function listCandidates(
@@ -362,6 +359,12 @@ export async function diffGeneratedFiles(
   let contentBudget = GENERATED_FILE_CONTENT_TOTAL_MAX_BYTES;
   const files: DaemonGeneratedFile[] = [];
   for (const item of changed) {
+    if (options.previewCursor) {
+      if (files.length >= 20) break;
+      if (!item.snapshotable || !item.bytes || item.bytes > contentBudget
+          || item.bytes > GENERATED_FILE_CONTENT_MAX_BYTES || threadRecordPath(scopedPath(item.relativePath).split("/"))) continue;
+      options.previewCursor[item.path] = { mtimeMs: item.mtimeMs, bytes: item.bytes };
+    }
     const file: DaemonGeneratedFile = {
       relativePath: item.relativePath,
       title: item.title,
@@ -377,12 +380,19 @@ export async function diffGeneratedFiles(
       file.snapshotSkipped = "too-large";
       continue;
     }
-    if (await hasLikelySecretContent(item.path, fileExtension(item.title), item.bytes)) {
-      file.snapshotSkipped = "sensitive";
-      continue;
-    }
+    options.signal?.throwIfAborted();
     try {
       const body = await readFile(item.path);
+      // A live writer may have replaced the file since the walk. Validate
+      // the exact bytes being sent, including the size and secret checks.
+      if (body.length > GENERATED_FILE_CONTENT_MAX_BYTES || body.length > contentBudget) {
+        file.snapshotSkipped = "too-large";
+        continue;
+      }
+      if (hasLikelySecretContent(body, fileExtension(item.title))) {
+        file.snapshotSkipped = "sensitive";
+        continue;
+      }
       file.contentBase64 = body.toString("base64");
       file.bytes = body.length;
       contentBudget -= body.length;

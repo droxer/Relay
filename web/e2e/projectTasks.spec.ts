@@ -537,7 +537,7 @@ for (const mobile of [false, true]) {
     // Legacy task-thread links resolve to the Project Thread. Global record
     // links stay global; an explicit Project record opens over its board.
     await page.goto("/tasks/t/threads/s?project=p");
-    await expect(page).toHaveURL(/\/projects\/p\/threads\/s$/);
+    await expect(page).toHaveURL(/\/projects\/p\/threads\/s\?fileTask=t$/);
     await page.goto("/tasks/t?project=p");
     await expect(page).toHaveURL(/\/tasks\/t\?project=p$/);
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Release notes", exact: true })).toBeVisible();

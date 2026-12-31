@@ -57,11 +57,11 @@ it.each([
   expect(container.querySelector(`.file-format-icon[data-format="${format}"]`)).toBeTruthy();
 });
 
-it("shows one marker after an agent turn instead of a chip per file", () => {
-  const message = { kind: "agent", id: "m", timestamp: "2026-10-02", agent: "codex", runId: "r", streaming: false, stdout: "", stderr: "", collaborations: [], attachments: [report, data] };
+it("shows directly selectable files during an agent turn", () => {
+  const message = { kind: "agent", id: "m", timestamp: "2026-10-02", agent: "codex", runId: "r", streaming: true, stdout: "", stderr: "", collaborations: [], attachments: [report, data] };
   const { container } = render(<DialogProvider><MessageBlock message={message as never} sessionId="s" /></DialogProvider>);
 
-  expect(container.querySelectorAll(".attachment-marker")).toHaveLength(1);
+  expect(container.querySelectorAll(".attachment-marker")).toHaveLength(2);
   expect(container.querySelectorAll(".artifact-chip")).toHaveLength(0);
 });
 

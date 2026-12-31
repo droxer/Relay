@@ -106,9 +106,10 @@ export function useAppRouter({
 
   const hrefForSideNavRoute = useCallback((nextRoute: AppRoute) => buildHrefForRoute(nextRoute), []);
 
-  const syncThreadUrl = useCallback((sessionId: string | null, replace = false, projectId?: string | null, _taskId?: string | null, computerId?: string | null) => {
+  const syncThreadUrl = useCallback((sessionId: string | null, replace = false, projectId?: string | null, taskId?: string | null, computerId?: string | null) => {
     const state: AppLocationState = {
       route: projectId ? "projects" : "main",
+      fileTaskId: taskId ?? undefined,
       computerId: projectId ? null : computerId ?? (sessionId ? locationState.computerId : null),
       mobileView: "chat", sessionId, projectId: projectId ?? null,
       composingNew: sessionId === null,

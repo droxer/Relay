@@ -76,6 +76,7 @@ class EventIngestMixin(RegistryState):
         "run.permission_requested": "_handle_run_permission_requested",
         "run.permission_withdrawn": "_handle_run_permission_withdrawn",
         "run.workspace": "_handle_run_workspace",
+        "run.files": "_handle_run_files",
         "run.executing": "_handle_run_executing",
         "run.output": "_handle_run_output",
         "run.output.batch": "_handle_run_output_batch",
@@ -474,6 +475,12 @@ class EventIngestMixin(RegistryState):
             return
         self._claim_and_advance_run_request(event)
 
+    def _handle_run_files(
+        self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any], late_output: bool,
+    ) -> None:
+        if not command.get("discussionOpening") and not command.get("workflowIsolation"):
+            self._enqueue_run_files(sandbox_id, command, event)
+
     def _enqueue_terminal_generated_files(
         self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any]
     ) -> bool:
@@ -489,6 +496,11 @@ class EventIngestMixin(RegistryState):
             return False
         if event["type"] == "run.completed" and event.get("exitCode") != 0:
             return False
+        return self._enqueue_run_files(sandbox_id, command, event)
+
+    def _enqueue_run_files(
+        self, sandbox_id: str, command: dict[str, Any], event: dict[str, Any],
+    ) -> bool:
         if not isinstance(event.get("generatedFiles"), list):
             return False
         sandbox = self.sandboxes.get(sandbox_id)

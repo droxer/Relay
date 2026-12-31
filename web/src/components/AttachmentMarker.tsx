@@ -4,7 +4,7 @@ import type { RelayArtifact } from "relay-core";
 import { Button } from "@/components/ui/button";
 import { ICON, StreamAttachment } from "./icons";
 import { ArtifactKindIcon } from "./artifact/ArtifactKindIcon";
-import { artifactFileName } from "../lib/artifactPreview";
+import { artifactFileName, artifactRenderMode } from "../lib/artifactPreview";
 
 export function AttachmentMarker({
   artifacts,
@@ -36,6 +36,9 @@ export function AttachmentMarker({
         </span>
       )}
       <span className="attachment-marker-label min-w-0 truncate">{label}</span>
+      {!grouped && artifactRenderMode(first) !== "none" ? (
+        <span className="meta-text">{t("artifact.view_preview")}</span>
+      ) : null}
     </Button>
   );
 }

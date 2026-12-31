@@ -169,6 +169,14 @@
   min-height: 0;
 }
 
+.thread-space-preview:has(> .thread-space-list) {
+  grid-template-rows: auto fit-content(30%) minmax(0, 1fr);
+}
+
+.thread-space-preview > .thread-space-list {
+  border-bottom: var(--hairline);
+}
+
 .thread-space-preview .artifact-preview-body {
   min-height: 0;
   overflow-y: auto;
