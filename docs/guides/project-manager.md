@@ -452,7 +452,7 @@ progress check. A quiet Agent may never check in. Relay never stops a run
 to force an answer.
 
 After 15 minutes without a meaningful change, Relay checks the existing
-execution and Computer. A live run gets a request for progress. A lost
+execution and Computer. A live run gets a progress check. A lost
 execution gets a recovery recommendation. Waiting for capacity, prerequisites
 or approval is tracked separately. The bot can identify dependent Tasks
 that are ready for normal scheduling. Backlog Tasks still need assignment,
@@ -465,8 +465,7 @@ assigned individual Agent while a Task is running. A confirmed live run
 without a milestone for 15 minutes gets a progress check. Three consecutive
 milestones with the same error code prompt a change of approach. When the
 Agent flags work outside the Task goal, the Bot asks it to narrow the change.
-These checks use structured reports. They cannot spot an unreported change
-of direction by reading the Agent's workspace or logs.
+The Bot can also spot a change of direction during independent execution review.
 
 Codex and Pi can receive a live reminder on Computers with live messages.
 The Agent can also read the advice through Relay MCP or when it resumes
@@ -479,6 +478,29 @@ execution. Two consecutive unresolved or declined suggestions trigger an
 in-app decision notice. The Agent keeps its assignment and approval rules.
 Notify only keeps ordinary status checks. Teams, Workflows, Tasks with a
 verification check and Automations do not receive proactive guidance.
+
+### Independent execution review
+
+For example, a Task asks the Agent to verify a release. The Agent says
+it is redesigning a billing page but reports no blocker. At the next
+eligible check, the Bot can compare that statement with the release goal
+and ask the Agent to return to the original scope.
+
+In Assisted and Autonomous modes Relay checks for review evidence after
+a Milestone or at a 15-minute progress check. An eligible review uses one
+extra tool-free Bot turn in a private Project Conversation. It compares the
+Task goal with up to three recent Agent statements or changed file names
+from the current run. It cannot inspect the workspace or see changes that
+the runtime has not reported. Sending the Agent a live message excludes
+that run from further independent review. Unchanged evidence is reviewed once, with
+at least five minutes between reviews and at most three per execution.
+
+Task history shows whether the work appears on track, outside the goal,
+or unclear. Only a clear scope concern triggers corrective guidance.
+An unclear result at a stall leads to a normal progress check. Reviews
+require spare capacity, supported output and a Bot using Codex, Claude or
+Pi. They work with private Task updates off. Choose Notify only to disable
+them. Review never approves a Task or replaces its verification checks.
 
 ## Task recovery
 

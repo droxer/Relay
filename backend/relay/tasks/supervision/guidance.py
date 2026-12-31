@@ -1,4 +1,6 @@
 """Publish and account for advice separately from the owner's Thread queue."""
+from collections.abc import Callable
+from dataclasses import dataclass
 import time
 from typing import Any
 
@@ -42,7 +44,17 @@ def _nudge(ctx: Any, session: dict[str, Any], run: dict[str, Any], request: dict
     })
 
 
-def guide(ctx: Any, row: dict[str, Any], reason: str) -> bool:
+@dataclass(frozen=True)
+class Checkpoint:
+    conn: Any
+    task: dict[str, Any]
+    project: dict[str, Any]
+    watch: dict[str, Any]
+    session: dict[str, Any]
+    run: dict[str, Any]
+
+
+def at_checkpoint(ctx: Any, row: dict[str, Any], apply: Callable[[Checkpoint], bool]) -> bool:
     """Win the same checkpoint as reconciliation, or leave normal supervision intact."""
     run = ctx.daemon_store.active_run_request_for_task(row["task"])
     if not run or run["status"] != "running" or not run.get("currentCommandId"):
@@ -72,42 +84,53 @@ def guide(ctx: Any, row: dict[str, Any], reason: str) -> bool:
         state = ctx.execution_lifecycle.status(session)
         if state["phase"] != "running" or not state.get("executionConfirmed") or state.get("computerOnline") is False:
             return False
-        events = [e for e in task["events"] if e.get("revision") == watch["revision"]
-                  and e["type"] in ("task.progress_requested", "task.progress")]
-        action = decision(events, time.time())
-        if action == "cooldown" and watch["phase"] == "milestone":
-            # Keep the signal unless a newer milestone supersedes it.
-            conn.execute(update(supervision).where(supervision.c.task == task["id"]).values(due=time.time() + 60))
-            return True
-        if action == "escalate":
-            request = next(e for e in reversed(events) if e.get("guidance"))
-            if not any(a.get("guidanceId") == request["id"] and a.get("guidanceState") == "escalated"
-                       for a in task["activity"]):
-                insert_notification_rows(conn, project_task_decision_rows(
-                    task, watch["bot"], watch["sequence"], session=session,
-                ))
-                ctx.task_store.append_event(task["id"], activity(
-                    task["id"], request, "escalated", "Project Bot · Two suggestions did not resolve the issue. Owner notified.",
-                ), execution_owner=task["executionOwner"])
-        if action != "guide" or sum(e["type"] == "task.progress_requested" for e in events) >= 10:
-            return False
-        request = relay_task_event("task.progress_requested", task["id"], {
-            "botAgentId": watch["bot"], "subscriptionId": watch["subscription"], "agentId": worker,
-            "question": question_for(reason),
-            "requestId": new_database_id(), "revision": watch["revision"], "guidance": reason,
-        })
-        ctx.task_store.append_events(task["id"], [
-            request, activity(task["id"], request, "requested", "Project Bot · " + request["question"]),
-        ], execution_owner=task["executionOwner"])
-        pending = current(conn, task, project)
-        if not pending or pending["question"] != request["question"]:
-            return False
-        if task_update_enabled(project, task):
-            kind = "milestone" if watch["phase"] == "milestone" else "delayed"
-            enqueue(conn, project, task, task, kind, task_update=True,
-                    watch={**pending, "advice": request["question"]})
-        _nudge(ctx, session, run, {**request, "sequence": pending["sequence"]})
+        return apply(Checkpoint(conn, task, project, watch, session, run))
+
+
+def guide(ctx: Any, row: dict[str, Any], reason: str) -> bool:
+    return at_checkpoint(ctx, row, lambda point: publish_guidance(ctx, point, reason))
+
+
+def publish_guidance(ctx: Any, point: Checkpoint, reason: str) -> bool:
+    conn, task, project = point.conn, point.task, point.project
+    watch, session, run = point.watch, point.session, point.run
+    worker = task["assignedAgentId"]
+    events = [e for e in task["events"] if e.get("revision") == watch["revision"]
+              and e["type"] in ("task.progress_requested", "task.progress")]
+    action = decision(events, time.time())
+    if action == "cooldown" and watch["phase"] == "milestone":
+        # Keep the signal unless a newer milestone supersedes it.
+        conn.execute(update(supervision).where(supervision.c.task == task["id"]).values(due=time.time() + 60))
         return True
+    if action == "escalate":
+        request = next(e for e in reversed(events) if e.get("guidance"))
+        if not any(a.get("guidanceId") == request["id"] and a.get("guidanceState") == "escalated"
+                   for a in task["activity"]):
+            insert_notification_rows(conn, project_task_decision_rows(
+                task, watch["bot"], watch["sequence"], session=session,
+            ))
+            ctx.task_store.append_event(task["id"], activity(
+                task["id"], request, "escalated", "Project Bot · Two suggestions did not resolve the issue. Owner notified.",
+            ), execution_owner=task["executionOwner"])
+    if action != "guide" or sum(e["type"] == "task.progress_requested" for e in events) >= 10:
+        return False
+    request = relay_task_event("task.progress_requested", task["id"], {
+        "botAgentId": watch["bot"], "subscriptionId": watch["subscription"], "agentId": worker,
+        "question": question_for(reason),
+        "requestId": new_database_id(), "revision": watch["revision"], "guidance": reason,
+    })
+    ctx.task_store.append_events(task["id"], [
+        request, activity(task["id"], request, "requested", "Project Bot · " + request["question"]),
+    ], execution_owner=task["executionOwner"])
+    pending = current(conn, task, project)
+    if not pending or pending["question"] != request["question"]:
+        return False
+    if task_update_enabled(project, task):
+        kind = "milestone" if watch["phase"] == "milestone" else "delayed"
+        enqueue(conn, project, task, task, kind, task_update=True,
+                watch={**pending, "advice": request["question"]})
+    _nudge(ctx, session, run, {**request, "sequence": pending["sequence"]})
+    return True
 
 
 def settle_guidance(ctx: Any, command: dict[str, Any], outcome: str) -> None:

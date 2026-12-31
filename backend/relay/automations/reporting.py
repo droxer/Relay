@@ -1,4 +1,5 @@
 """Automation findings are evidence, never instructions to an action-capable bot."""
+from collections.abc import Callable
 from datetime import UTC, datetime
 import json
 import re
@@ -82,7 +83,8 @@ def prompt(project: dict[str, Any], routine: dict[str, Any], settings: dict[str,
     )
 
 
-def generated(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]] | None:
+def generated(ctx: Any, job: dict[str, Any], *,
+              parse: Callable[[Any], dict[str, Any]] = assessment) -> tuple[dict[str, Any], dict[str, Any]] | None:
     details = job["details"]
     request_id = details["request"]
     status = ctx.daemon_store.get_run_request_delivery(request_id)
@@ -96,7 +98,7 @@ def generated(ctx: Any, job: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
             if run.get("assignmentId") in assignments and run.get("logicalAgentId") == job["bot"]:
                 log = str(run.get("agentLog") or "").split("\nstdout:\n", 1)[-1]
                 answer = extract_last_assistant_text(log) if run["status"] == "completed" else None
-                return assessment(answer), run.get("tokenUsage") or {}
+                return parse(answer), run.get("tokenUsage") or {}
     return {}, {}
 
 

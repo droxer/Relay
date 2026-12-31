@@ -15,6 +15,7 @@ from ...persistence.reporting.supervision import CHECK_SECONDS, WATCH, current
 from ...persistence.tables.reports import supervision as inbox
 from ...tasks.supervision.guidance import guide
 from ...tasks.review import task_review
+from .execution_review import schedule_review
 
 QUESTION = "What milestone have you reached, what evidence supports it, and what is blocking the next step?"
 
@@ -188,6 +189,10 @@ def reconcile(ctx: Any) -> None:
             reason = (task.get("milestone") or {}).get("signal") if watch["phase"] == "milestone" else None
             if phase == "awaiting_progress" and not watch["question"]:
                 reason = "stalled"
+            if (project.get("taskRecoveryMode") != "notify" and task["status"] == "running"
+                    and (reason == "stalled" or (not reason and watch["phase"] == "milestone"))
+                    and schedule_review(ctx, dict(row))):
+                continue
             if reason and project.get("taskRecoveryMode") != "notify" and guide(ctx, dict(row), reason):
                 continue
             if notice_only(project, task_update_kind(task) or phase) or (
