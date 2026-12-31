@@ -849,6 +849,11 @@
     "project_computer_group": "On this computer",
     "project_room": "Whole team",
     "send_shortcut": "{{shortcut}} to send",
+    "reference_task": "Reference a project task",
+    "reference_hint": "Search by title or number",
+    "reference_loading": "Loading tasks…",
+    "reference_error": "Could not load tasks",
+    "reference_ready": "No matching tasks",
     "mention_list": "Agents you can mention",
     "mention_blocked": "Remove unavailable agent mentions before sending",
     "mention_reason": {

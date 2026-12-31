@@ -1,3 +1,4 @@
+import type { TaskIndex } from "../../lib/projectTaskReferences";
 import { createContext, useContext } from "react";
 import type { RelayArtifact } from "../../types";
 
@@ -35,4 +36,10 @@ export const MarkdownFileLinks = createContext<{
   streaming: boolean;
   resolve: (href: string) => RelayArtifact | undefined;
   open: (artifact: RelayArtifact) => void;
+} | null>(null);
+
+export const ProjectTaskReferences = createContext<{
+  index: TaskIndex;
+  request: () => void;
+  state: "loading" | "error" | "ready";
 } | null>(null);

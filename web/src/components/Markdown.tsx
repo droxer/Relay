@@ -21,6 +21,7 @@ import { artifactFileName, artifactPreviewMode } from "../lib/artifactPreview";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
 import { threadFileLinkPath } from "../lib/threadFileLinks";
 import { MarkdownFileLinks, MarkdownModeProvider, useMarkdownMode } from "./markdown/context";
+import { TaskReferenceText } from "./ProjectTaskReferences";
 import { MarkdownFence } from "./markdown/MarkdownFence";
 import { MarkdownTable } from "./markdown/MarkdownTable";
 import { ArtifactKindIcon, WorkspaceFileIcon } from "./artifact/ArtifactKindIcon";
@@ -128,7 +129,7 @@ function MarkdownParagraph({
   } else if (inlineMentionNames?.length) {
     content = highlightInlineMentions(content, inlineMentionNames, mentionableNames, onMentionClick);
   }
-  return <p {...props}>{content}</p>;
+  return <p {...props}><TaskReferenceText>{content}</TaskReferenceText></p>;
 }
 
 function MarkdownListItem({ children, ...props }: ComponentProps<"li">) {
@@ -137,7 +138,7 @@ function MarkdownListItem({ children, ...props }: ComponentProps<"li">) {
   const content = inlineMentionNames?.length
     ? highlightInlineMentions(children, inlineMentionNames, mentionableNames, onMentionClick)
     : children;
-  return <li {...rest}>{content}</li>;
+  return <li {...rest}><TaskReferenceText>{content}</TaskReferenceText></li>;
 }
 
 function MarkdownBlockquote({ children, ...props }: ComponentProps<"blockquote">) {

@@ -13,6 +13,8 @@ import {
   ActionScrollBottom,
   ICON,
 } from "./icons";
+import { useProjectTaskReferences } from "../hooks/useProjectTaskReferences";
+import { ProjectTaskReferences } from "./markdown/context";
 import { useBotTaskProgress } from "../hooks/useBotTaskProgress";
 import { RelayMark } from "./RelayMark";
 import type { AgentName, AgentTeam, CurrentUser, DaemonNodeMonitorRecord, UserAgent, ProjectListItem, ProjectRailItem, ProjectDashboardSummary, RelayArtifact, RelaySession, RelayTaskListItem } from "../types";
@@ -774,6 +776,9 @@ export function ThreadsView({
     [activeSession?.agentRuns],
   );
   const activeProjectId = activeSession?.projectId ?? null;
+  const referenceProjectId = activeSession ? activeProjectId : draftProject?.projectId ?? selectedProjectId;
+  const references = useProjectTaskReferences(referenceProjectId,
+    Boolean(activeProjectId) && transcriptVisible && displayMessages.some(msg => msg.kind === "user" && /#\d/.test(msg.text)));
   const botTasks = useBotTaskProgress(transcriptVisible ? activeProjectId : null, displayMessages, transcriptStart);
   const activeThreadProject = useMemo(
     () => (activeProjectId ? projects.find((project) => project.id === activeProjectId) ?? null : null),
@@ -831,7 +836,7 @@ export function ThreadsView({
   ) : null;
 
   return (
-    <>
+    <ProjectTaskReferences.Provider value={references}>
       {!taskThread && <ThreadListPanel
         workspaceNavigation={workspaceNavigation}
         directoryMode={directoryMode}
@@ -1459,6 +1464,6 @@ export function ThreadsView({
           />
         </Suspense>
       ) : null}
-    </>
+    </ProjectTaskReferences.Provider>
   );
 }
