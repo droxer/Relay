@@ -392,6 +392,20 @@ class SessionEventRows(SessionStoreState):
 
     def run_output_tail(self, session_id: str, run_id: str, *, max_chars: int) -> str:
         """Read the fallback transcript from committed output in stream order."""
+        return self._output_tail(session_id, run_id, max_chars, stdout_only=False)
+
+    def review_output_tail(self, session_id: str, run_id: str, *, max_chars: int) -> str:
+        """A live owner instruction can change the goal. Respect it without forwarding its text."""
+        pg = self.engine.dialect.name == "postgresql"
+        with store_transaction(self.engine) as conn:
+            if conn.scalar(select(self.events.c.sequence).where(
+                self.events.c.session_id == session_id, self.events.c.type == "user.live_message",
+                literal_column(_payload_field(pg, "runId")) == run_id,
+            ).limit(1)) is not None:
+                return ""
+            return self._output_tail(session_id, run_id, max_chars, stdout_only=True)
+
+    def _output_tail(self, session_id: str, run_id: str, max_chars: int, *, stdout_only: bool) -> str:
         if max_chars <= 0:
             return ""
         pg = self.engine.dialect.name == "postgresql"
@@ -405,6 +419,8 @@ class SessionEventRows(SessionStoreState):
             .order_by(self.events.c.sequence.desc())
             .execution_options(yield_per=8)
         )
+        if stdout_only:
+            statement = statement.limit(64)
         remaining = max_chars
         chunks: list[str] = []
         with store_transaction(self.engine) as conn, conn.execute(statement) as result:
@@ -413,7 +429,9 @@ class SessionEventRows(SessionStoreState):
                 if not isinstance(entries, list):
                     continue
                 for entry in reversed(entries):
-                    value = entry.get("text") if isinstance(entry, dict) else None
+                    if not isinstance(entry, dict) or (stdout_only and entry.get("stream") != "stdout"):
+                        continue
+                    value = entry.get("text")
                     if isinstance(value, str) and value:
                         chunks.append(value[-remaining:])
                         remaining -= len(chunks[-1])

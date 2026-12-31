@@ -639,6 +639,12 @@ or proposed when applied. It can request a milestone from the active Agent, revi
 results and identify affected dependents. The subscription belongs to
 the current bot within one Project and grants no execution authority.
 
+**Independent execution review**:
+A private Project Bot’s assessment of a running Task against its goal
+using recent evidence from the executing Agent’s runtime. The Bot can
+identify scope drift without a request for help. Verification and owner
+acceptance remain separate.
+
 **Task guidance**:
 A bounded suggestion from a private Project Bot during an individual
 Agent’s execution. A progress check, repeated error code or reported

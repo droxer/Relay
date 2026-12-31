@@ -20,6 +20,7 @@ from ...persistence.reporting.store import ReportStore, change, discussion, inci
 from ...projects.manager_reads import project_task_page
 from ...projects.manager import create_manager_conversation
 from ...security.user_handles import user_record
+from .execution_review import KIND as EXECUTION_REVIEW, prepare_review
 from .task_recovery import recover
 from .task_supervision import reconcile, report_current, review
 from .project_bots import active_conversation, authorized, conversation, conversation_key
@@ -127,7 +128,8 @@ class ReportWorker:
             action = await asyncio.to_thread(self.prepare, job)
             if action == "generate":
                 details = job["details"]
-                intent = MessageIntent(details["generationThread"], details["prompt"], purpose="discuss",
+                prompt = details.pop("prompt") if job["kind"] == EXECUTION_REVIEW else details["prompt"]
+                intent = MessageIntent(details["generationThread"], prompt, purpose="discuss",
                                        address_agent_ids=(job["bot"],), idempotency_key=job["id"], automation_report=True)
                 try:
                     ack = await CollaborationConductor(self.ctx).submit(
@@ -150,6 +152,8 @@ class ReportWorker:
 
     def prepare(self, job: dict[str, Any], fallback: bool = False) -> str:
         ctx = self.ctx
+        if job["kind"] == EXECUTION_REVIEW:
+            return prepare_review(ctx, job, fallback=fallback)
         with store_transaction(self.engine) as conn:
             if not locked(conn, job):
                 return "stop"

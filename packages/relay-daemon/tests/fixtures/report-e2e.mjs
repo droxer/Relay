@@ -113,6 +113,7 @@ const environment = {
       && prompt.includes('progress updates, any visible reasoning summaries, and the final reply')
       && prompt.includes('Honor explicit output language requests')
       && prompt.includes('use brief progress messages in the same language');
+    const reviewWorker = !command.state?.automation_report && existsSync(join(profile.root, 'execution-review'));
     const items = languageCase && hasLanguagePolicy ? [
       { type: 'reasoning', text: 'Checking the approach in the original runtime language.' },
       { type: 'agent_message', text: languageCase.progress },
@@ -163,12 +164,24 @@ const environment = {
             recommendation: "A", rationale: "more reliable" }
         : { position: data.topic === "consensus" || data.role === "implementer" ? "A" : "B", evidence: "private-proof" };
       items.splice(0, items.length, { type: "agent_message", text: JSON.stringify(reply) });
+    } else if (command.state?.automation_report && command.state.task_goal.startsWith("Independently compare")) {
+      if (!prompt.includes("Report lifecycle E2E") || !prompt.includes("unrelated billing page")) {
+        throw new Error("Missing execution review evidence");
+      }
+      items.splice(0, items.length, { type: "agent_message", text: JSON.stringify({ verdict: "scope_drift", evidence: 1 }) });
     } else if (command.state?.automation_report) {
       if (!prompt.includes("Compose a private Automation report") || !script.includes("read-only")
         || script.includes("dangerously-bypass")) throw new Error("Unsafe or missing report prompt");
       items.splice(0, items.length, { type: "agent_message", text: JSON.stringify({ notify: true, summary: "Three issues need review" }) });
+    } else if (reviewWorker) {
+      items.splice(0, items.length, { type: "agent_message", text: "I am redesigning the unrelated billing page." });
     }
     const stdout = [];
+    if (reviewWorker) {
+      const started = JSON.stringify({ type: "turn.started" }) + "\n";
+      stdout.push(started);
+      options.stdoutRenderer?.(started);
+    }
     for (const [index, item] of items.entries()) {
       if (options.signal?.aborted) break;
       const event = command.agent === 'antigravity' ? { event: 'result', result: { status: 'SUCCESS', response: item.text } }
@@ -187,6 +200,7 @@ const environment = {
       stdout.push(chunk);
       options.stdoutRenderer?.(chunk);
     }
+    while (reviewWorker && existsSync(join(profile.root, 'execution-review')) && !options.signal?.aborted) await sleep(20);
     while (existsSync(join(profile.root, 'hold')) && !options.signal?.aborted) await sleep(20);
     if (options.signal?.aborted) {
       trace('runtime-ended', { commandId: command.id, aborted: true });

@@ -2763,6 +2763,13 @@ recent Tasks in `relay_project_overview`. The checkpoint carries the
 execution revision, Task event sequence, phase, outstanding question and
 advice. The Task record retains milestone history in its events.
 
+Independent execution reviews append a `task.activity` event with
+`activity.reviewVerdict` (`on_track`, `scope_drift` or `uncertain`),
+`reviewId`, `botAgentId` and execution `revision`. A conclusive verdict
+references a one-based `evidenceIndex` in the private review input. The
+activity message uses fixed text and contains no transcript excerpt.
+A scope concern uses the same Task guidance limits as an Agent report.
+
 - `relay_request_task_progress` accepts `taskId`, `requestId` and `topic`
   (`status`, `blocker` or `evidence`). Only the current Project Bot can ask.
   One question may be pending at a time, with up to ten explicit requests
