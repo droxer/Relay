@@ -2965,6 +2965,8 @@
     "running_command": "Running command",
     "using_tool": "Using tool",
     "denied_count": "{{count}} denied",
+    "findings": "Findings",
+    "recommendations": "Recommendations",
     "original_reasoning": "Thought",
     "reasoning_steps_one": "{{count}} step",
     "reasoning_steps_other": "{{count}} steps",

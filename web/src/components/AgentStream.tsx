@@ -7,7 +7,7 @@ import {
   StatusOk,
   StatusWarn,
 } from "./icons";
-import { memo, useMemo, useState } from "react";
+import { Fragment, memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CodexCollaborationEvent } from "relay-core";
 
@@ -23,6 +23,7 @@ import {
   type AgentSegment,
 } from "../lib/agentStream";
 import { useHighlightedHtml } from "../hooks/useHighlightedHtml";
+import { parseAutomationReport } from "../lib/automationReport";
 import { MarkdownContent } from "./LazyMarkdown";
 import { createMarkdownBlockSplitter } from "../lib/markdownBlocks";
 import { buildCollaborationTree } from "../lib/collaborationTree";
@@ -48,6 +49,7 @@ function StreamActivity({ label }: { label: string }) {
 const previousItemsByStream = new WeakMap<AgentStreamAccumulator, ActivityItem[]>();
 
 type AgentStreamProps = {
+  automationRun?: boolean;
   agent: AgentName;
   stdout: string;
   stderr: string;
@@ -67,6 +69,7 @@ type AgentStreamProps = {
 const NO_AUDITS: ReadonlyMap<string, PermissionAudit> = new Map();
 
 export function AgentStream({
+  automationRun,
   agent,
   stdout,
   stderr,
@@ -152,6 +155,7 @@ export function AgentStream({
       ) : (
         <SegmentView
           key={item.key}
+          automationRun={automationRun}
           segment={item.segment}
           audit={audits.bySegment.get(item.key)}
           mentionNames={mentionNames}
@@ -171,6 +175,7 @@ export function AgentStream({
 // Every segment component is memoized: a streamed frame changes one segment
 // — the live text or the open reasoning — and the rest must not re-render.
 const SegmentView = memo(function SegmentView({
+  automationRun,
   segment,
   audit,
   mentionNames,
@@ -180,6 +185,7 @@ const SegmentView = memo(function SegmentView({
   streaming = false,
   last = false,
 }: {
+  automationRun?: boolean;
   segment: AgentSegment;
   audit?: PermissionAudit;
   mentionNames?: readonly string[];
@@ -190,6 +196,25 @@ const SegmentView = memo(function SegmentView({
   last?: boolean;
 }) {
   const { t } = useTranslation();
+  if (automationRun && (segment.kind === "text" || segment.kind === "raw")) {
+    const report = parseAutomationReport(segment.text, live || (streaming && last));
+    if (report === "pending") return <StreamActivity label={t("agent_stream.empty_working")} />;
+    if (report) {
+      return (
+        <div className="agent-text">
+          <div className="md-body agent-prose">
+            <p>{report.summary}</p>
+            {(["findings", "recommendations"] as const).map((field) => report[field].length > 0 && (
+              <Fragment key={field}>
+                <p><strong>{t(`agent_stream.${field}`)}</strong></p>
+                <ul>{report[field].map((item, index) => <li key={index}>{item}</li>)}</ul>
+              </Fragment>
+            ))}
+          </div>
+        </div>
+      );
+    }
+  }
   if (segment.kind === "text") {
     return (
       <TextSegment

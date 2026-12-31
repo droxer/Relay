@@ -2888,6 +2888,8 @@
     "running_command": "執行命令中",
     "using_tool": "呼叫工具中",
     "denied_count": "{{count}} 項已拒絕",
+    "findings": "發現",
+    "recommendations": "建議",
     "original_reasoning": "思考過程",
     "reasoning_steps_other": "{{count}} 步",
     "command_expand_other": "顯示其餘 {{count}} 行",
