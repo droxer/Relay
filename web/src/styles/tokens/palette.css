@@ -224,7 +224,7 @@ html[data-theme="light"] {
   --queue-attention: #995000;
   --queue-blocked: #b5253d;
   --queue-meta: #566471;
-  --brand-lead-on-action: #57e0cc; /* bright mineral teal for the charcoal --action plate */
+  --brand-lead-on-action: #6ee8d6; /* bright mineral teal for the charcoal --action plate */
 
   /* Light status — crisp semantic hues, each clearing 4.5:1 as small text on selected --surface-2. */
   --ok: #175f22;   /* success — leaf green, widened off Mineral Teal */
