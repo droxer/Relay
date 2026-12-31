@@ -60,7 +60,12 @@ test("the narrow inbox gives long notices room and puts bulk clearing in its men
   await inbox.getByRole("button", { name: "Notification actions" }).press("Enter");
   expect(cleared).toBe(0);
   await page.getByRole("menuitem", { name: "Clear all" }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toBeVisible();
+  expect(cleared).toBe(0);
+  await confirmation.getByRole("button", { name: "Clear all", exact: true }).click();
   await expect.poll(() => cleared).toBe(1);
+  await page.locator('[data-nav="notifications"]:visible').click();
   await expect(inbox.getByText("No notifications")).toBeVisible();
   await context.close();
 });
