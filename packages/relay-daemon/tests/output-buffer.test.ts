@@ -187,3 +187,18 @@ it("flushes held output as soon as the durable batch is acknowledged", async (t)
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it("keeps the first output fast and batches sustained output over 100ms", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const emitted: string[] = [];
+  const buffer = new OutputEventBuffer(entries => emitted.push(entries[0].text));
+  buffer.push("stdout", "start");
+  t.mock.timers.tick(25);
+  assert.deepEqual(emitted, ["start"]);
+  for (const char of "abcd") {
+    buffer.push("stdout", char);
+    t.mock.timers.tick(25);
+  }
+  assert.deepEqual(emitted, ["start", "abcd"]);
+  buffer.close();
+});

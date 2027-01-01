@@ -1169,3 +1169,76 @@ def test_ordinary_json_routes_cannot_opt_into_daemon_decompression():
         headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
     )
     assert response.status_code == 400
+
+
+def test_preview_reuse_is_scoped_bounded_and_preserves_receipt(tmp_path):
+    from dataclasses import replace
+    import gzip
+    import json
+    from fastapi.testclient import TestClient
+    from relay.app import create_app
+
+    registry, _, event = fixture(tmp_path)
+    app = create_app(str(tmp_path / "app"))
+    app.state.context = replace(app.state.context, registry=registry)
+    client = TestClient(app)
+    url = "/api/v1/daemon-nodes/node/events"
+    content = "abcd" * 4096
+    file = {"relativePath": "output/a.png", "title": "a.png", "bytes": 12288,
+            "contentType": "image/png", "contentBase64": content}
+    scope = {k: event[k] for k in ("commandId", "leaseId", "agent", "sessionId", "runId")}
+    preview = {**scope, "type": "run.files", "previewRevision": 1, "generatedFiles": [file]}
+    headers = {"Authorization": "Bearer secret", "Content-Type": "application/json", "X-Relay-Preview": "offer"}
+    response = client.post(url, headers=headers, json=preview)
+    assert response.status_code == 200, response.text
+    assert response.headers["X-Relay-Preview"] == "accepted"
+    terminal = {**scope, "type": "run.completed", "exitCode": 0, "agentLog": "done ✅", "generatedFiles": [file]}
+    body = json.dumps(terminal, ensure_ascii=False, separators=(",", ":")).encode()
+    ref = b"@" + sha256(content.encode()).hexdigest().encode()
+    compact = body.replace(content.encode(), ref)
+    headers.update({"X-Relay-Report-Id": "a" * 64, "X-Relay-Report-Digest": sha256(body).hexdigest(),
+                    "X-Relay-Preview": "references", "Content-Encoding": "gzip"})
+    denied = client.post(url, headers={**headers, "Authorization": "Bearer wrong"}, content=gzip.compress(compact))
+    assert denied.status_code == 401
+    miss = compact.replace(scope["leaseId"].encode(), b"another")
+    assert client.post(url, headers=headers, content=gzip.compress(miss)).status_code == 412
+    ctx = app.state.context
+    app.state.context = replace(ctx, settings=replace(ctx.settings, max_json_body_bytes=len(body) - 1))
+    assert client.post(url, headers=headers, content=gzip.compress(compact)).status_code == 413
+    app.state.context = ctx
+    assert client.post(url, headers=headers, content=gzip.compress(compact.replace(b"done", b"edit"))).status_code == 400
+    response = client.post(url, headers=headers, content=gzip.compress(compact))
+    assert response.status_code == 200, response.text
+    assert response.headers["X-Relay-Report-Digest"] == headers["X-Relay-Report-Digest"]
+    del headers["X-Relay-Preview"]
+    assert client.post(url, headers=headers, content=gzip.compress(body)).status_code == 200
+
+
+def test_preview_dictionary_limits_size_age_and_scope(monkeypatch):
+    import json
+    from fastapi import HTTPException
+    from relay.api.computers import preview_content
+
+    now = 1.0
+    monkeypatch.setattr(preview_content, "monotonic", lambda: now)
+    monkeypatch.setattr(preview_content, "_LIMIT", 4096)
+    cache = preview_content.PreviewContent()
+    scope = {"commandId": "c", "leaseId": "l", "sessionId": "s", "runId": "r"}
+
+    def offer(text):
+        assert cache.remember("node", {**scope, "generatedFiles": [{"contentBase64": text}]})
+        file = {"contentBase64": "@" + sha256(text.encode()).hexdigest()}
+        return bytearray(json.dumps({**scope, "type": "run.failed", "generatedFiles": [file]},
+                                    separators=(",", ":")).encode())
+
+    first = offer("a" * 4096)
+    second = offer("b" * 4096)
+    assert b"b" * 4096 in cache.expand("node", second, 8192)
+    for node, raw in [("other", second), ("node", first), ("node", second.replace(b'"s"', b'"other"'))]:
+        with pytest.raises(HTTPException) as miss:
+            cache.expand(node, raw, 8192)
+        assert miss.value.status_code == 412
+    now += 601
+    with pytest.raises(HTTPException) as expired:
+        cache.expand("node", second, 8192)
+    assert expired.value.status_code == 412

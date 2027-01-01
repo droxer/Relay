@@ -3,6 +3,12 @@ import { transportErrorDetail } from './http-error-detail.js';
 
 const HTTP2_FAILURE_LIMIT = 3;
 const HTTP2_FAILURE_WINDOW_MS = 5 * 60_000;
+// Bridge the normal 5–12s load and heartbeat gaps when a proxy sends no
+// keep-alive hint. Server hints and connection closes still take precedence.
+function backendDispatcher(allowH2: boolean): EnvHttpProxyAgent {
+  return new EnvHttpProxyAgent({ allowH2, keepAliveTimeout: 20_000 });
+}
+
 interface OriginTransport {
   dispatcher: EnvHttpProxyAgent;
   failures: number[];
@@ -78,7 +84,7 @@ export function createBackendFetch(
     const poolKey = poll ? origin + "/poll" : origin;
     let state = origins.get(poolKey);
     if (!state) {
-      state = { dispatcher: new EnvHttpProxyAgent({ allowH2: http2 }), failures: [], http1: !http2 };
+      state = { dispatcher: backendDispatcher(http2), failures: [], http1: !http2 };
       origins.set(poolKey, state);
     }
     const dispatcher = state.dispatcher;
@@ -103,7 +109,7 @@ export function createBackendFetch(
         // a fresh connection but never spends the fallback budget.
         if (cause === 'reset') state.failures.push(now);
         state.http1 = state.failures.length >= HTTP2_FAILURE_LIMIT;
-        state.dispatcher = new EnvHttpProxyAgent({ allowH2: !state.http1 });
+        state.dispatcher = backendDispatcher(!state.http1);
         // Let in-flight requests finish under their own deadlines. Never replay
         // a POST here: the existing caller/outbox owns retries and deduplication.
         void dispatcher.close().catch(() => undefined);

@@ -8,6 +8,7 @@ from hashlib import sha256
 import math
 import zlib
 from typing import Annotated, Any
+from collections.abc import Callable
 from fastapi import Depends, HTTPException, Request
 from starlette.requests import ClientDisconnect
 from ..core.legacy_names import upgrade_legacy_names
@@ -48,7 +49,10 @@ def _decode_report(data: bytearray, limit: int) -> bytearray:
     return bytearray(raw)
 
 
-async def json_body(request: Request, *, report_upload: bool = False) -> dict[str, Any]:
+async def json_body(
+    request: Request, *, report_upload: bool = False,
+    expand: Callable[[bytearray, int], bytearray] | None = None,
+) -> dict[str, Any]:
     content_type = (
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
@@ -75,6 +79,11 @@ async def json_body(request: Request, *, report_upload: bool = False) -> dict[st
         ) from error
     if report_upload and request.headers.get("content-encoding", "").lower() == "gzip":
         body = _decode_report(body, limit)
+    if expand:
+        try:
+            body = expand(body, limit)
+        except (ValueError, RecursionError) as error:
+            raise HTTPException(400, "Invalid preview references.") from error
     if request.headers.get("X-Relay-Report-Digest"):
         request.scope["relay.report_digest"] = sha256(body).hexdigest()
     if not body:

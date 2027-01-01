@@ -19,7 +19,8 @@ type OutputEventBufferOptions = {
   isBusy?: () => boolean;
 };
 
-const DEFAULT_DELAY_MS = 25;
+const DEFAULT_DELAY_MS = 100;
+const FIRST_DELAY_MS = 25;
 const DEFAULT_MAX_CHARS = 256 * 1024;
 const DEFAULT_MAX_ENTRIES = 1_024;
 
@@ -52,6 +53,7 @@ export class OutputEventBuffer {
   private bufferedChars = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private held = false;
+  private nextDelayMs: number;
   private readonly delayMs: number;
   private readonly maxDelayMs: number;
   private readonly maxChars: number;
@@ -63,6 +65,7 @@ export class OutputEventBuffer {
     options: OutputEventBufferOptions = {},
   ) {
     this.delayMs = Math.max(1, options.delayMs ?? DEFAULT_DELAY_MS);
+    this.nextDelayMs = options.delayMs === undefined ? FIRST_DELAY_MS : this.delayMs;
     this.maxDelayMs = Math.max(this.delayMs, options.maxDelayMs ?? 1000);
     this.maxChars = Math.max(1, options.maxChars ?? DEFAULT_MAX_CHARS);
     this.maxEntries = Math.max(1, options.maxEntries ?? DEFAULT_MAX_ENTRIES);
@@ -91,7 +94,9 @@ export class OutputEventBuffer {
     }
     if (this.entries.length === 0) return;
     if (this.timer || this.held) return;
-    this.timer = setTimeout(() => this.flushWhenIdle(), this.delayMs);
+    const delay = this.nextDelayMs;
+    this.nextDelayMs = this.delayMs;
+    this.timer = setTimeout(() => this.flushWhenIdle(delay), delay);
     this.timer.unref?.();
   }
 
@@ -111,11 +116,11 @@ export class OutputEventBuffer {
     this.emit(entries);
   }
 
-  private flushWhenIdle(): void {
+  private flushWhenIdle(delay: number): void {
     this.timer = undefined;
     if (this.isBusy()) {
       this.held = true;
-      this.timer = setTimeout(() => this.flush(), this.maxDelayMs - this.delayMs);
+      this.timer = setTimeout(() => this.flush(), this.maxDelayMs - delay);
       this.timer.unref?.();
       return;
     }

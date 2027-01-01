@@ -530,9 +530,13 @@ async def daemon_events(
     sandbox_id: str, request: Request, response: Response, ctx: AppContextDep
 ) -> dict[str, bool]:
     try:
-        if request.headers.get("content-encoding", "").lower() == "gzip":
+        reuse = request.headers.get("X-Relay-Preview") == "references"
+        if reuse and not request.headers.get("X-Relay-Report-Digest"):
+            raise ValueError("Preview references require a durable report.")
+        if reuse or request.headers.get("content-encoding", "").lower() == "gzip":
             await run_in_threadpool(ctx.registry.assert_node_event_authorized, sandbox_id, bearer_token(request))
-        body = await json_body(request, report_upload=True)
+        body = await json_body(request, report_upload=True,
+                               expand=(lambda raw, limit: ctx.preview_content.expand(sandbox_id, raw, limit)) if reuse else None)
         cleanup = None
         if body.get("type") == REPORT_CLEANUP_RESULT:
             event = {}
@@ -552,6 +556,12 @@ async def daemon_events(
         if report_id is not None or report_digest is not None:
             if not report_id or not report_digest or not re.fullmatch(r"[0-9a-f]{64}", report_id) or report_digest != request.scope.get("relay.report_digest"):
                 raise ValueError("Invalid durable report identity or digest.")
+    except DeletedDaemonNodeError as error:
+        raise HTTPException(410, "Computer retired.") from error
+    except UnknownDaemonNodeError as error:
+        raise HTTPException(404, "Computer not found.") from error
+    except PermissionError as error:
+        raise HTTPException(401, "Invalid Computer credential.") from error
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     try:
@@ -596,6 +606,9 @@ async def daemon_events(
                 return {"ok": True}
         else:
             await run_in_threadpool(ctx.registry.handle_event, sandbox_id, event, bearer_token(request))
+            if event["type"] == "run.files" and request.headers.get("X-Relay-Preview") == "offer":
+                if ctx.preview_content.remember(sandbox_id, event):
+                    response.headers["X-Relay-Preview"] = "accepted"
         logger.debug(
             "Daemon node event handled",
             sandbox_id=sandbox_id,

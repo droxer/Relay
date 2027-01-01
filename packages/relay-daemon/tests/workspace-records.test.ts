@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -306,6 +306,9 @@ test("preview scans skip unchanged documents and leave the final diff intact", a
     assert.equal(draft.relativePath, "design.html");
     assert.equal(Buffer.from(draft.contentBase64!, "base64").toString(), "<h1>Draft</h1>");
     assert.deepEqual(await scan(), []);
+    utimesSync(join(root, "design.html"), 1000, 1000);
+    assert.deepEqual(await scan(), []);
+    assert.deepEqual(await diffGeneratedFiles(root, baseline), [draft]);
     writeFileSync(join(root, "design.html"), "<h1>Updated draft</h1>");
     const updated = await scan();
     assert.notEqual(updated[0].contentBase64, draft.contentBase64);
