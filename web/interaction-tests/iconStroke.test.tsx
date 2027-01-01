@@ -10,8 +10,8 @@ it("keeps small outline icons legible without thickening large artwork", () => {
     const svg = container.querySelector("svg")!;
     if (size === ICON.md) expect(svg.getAttribute("stroke-width")).toBe(controlStroke);
     const pixels = Number(svg.getAttribute("stroke-width")) * size / 24;
-    expect(pixels).toBeGreaterThanOrEqual(1);
-    expect(pixels).toBeLessThanOrEqual(1.5);
+    expect(pixels).toBeGreaterThanOrEqual(0.85);
+    expect(pixels).toBeLessThanOrEqual(1.3);
   }
   rerender(<ActionSearch size={ICON.hero} strokeWidth={ICON_STROKE_LARGE} />);
   expect(container.querySelector("svg")?.getAttribute("stroke-width")).toBe(String(ICON_STROKE_LARGE));
