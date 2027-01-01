@@ -44,15 +44,12 @@
   white-space: nowrap;
 }
 
-.thread-kind-filter-item {
-  flex: 1 0 auto;
+.thread-kind-filter-item[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--signature) 40%, transparent);
+  background: color-mix(in srgb, var(--signature) 10%, transparent);
+  color: var(--signature);
 }
 
-.thread-kind-filter-item:hover {
-  color: var(--ink-1);
-}
-
-.thread-kind-filter-item,
 .conversation-folder-toggle {
   min-height: var(--control-h-xs);
 }

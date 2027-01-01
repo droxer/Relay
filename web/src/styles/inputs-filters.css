@@ -140,7 +140,6 @@
 }
 
 .compact-filter[data-active="true"],
-.thread-kind-filter-item[data-pressed],
 .thread-filter-chips button {
   background: var(--action-soft);
   color: var(--ink-1);
@@ -165,7 +164,7 @@
 }
 
 @media (forced-colors: active), (prefers-contrast: more) {
-  .compact-filter[data-active="true"], .thread-kind-filter-item[data-pressed], .thread-filter-chips button {
+  .compact-filter[data-active="true"], .thread-kind-filter-item[aria-pressed="true"], .thread-filter-chips button {
     outline: var(--stroke-w) solid Highlight;
   }
   .compact-filter[data-active="true"]::after {

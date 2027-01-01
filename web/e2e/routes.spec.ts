@@ -563,7 +563,8 @@ test("thread filters reset together in forced colors", async ({ page }) => {
   await page.getByRole("option", { name: "Other project" }).click();
   await expect(trigger).toHaveAccessibleName("Filters (2 active)");
   await expect(trigger).toHaveCSS("outline-style", "solid");
-  await expect(page.locator(".thread-filter-chips button")).toHaveCount(2);
+  await expect(page.locator(".thread-filter-chips button")).toHaveCount(1);
+  await expect(page.locator(".thread-kind-filter [aria-pressed=true]")).toHaveCSS("outline-style", "solid");
   await page.locator(".thread-filter-panel > button").last().click();
   await expect(page.locator(".thread-filter-chips")).toHaveCount(0);
   await expect(page.locator(".conversation-row")).toHaveCount(7);
@@ -599,6 +600,11 @@ test("activity groups chats and task runs by project through filtering and searc
   await search.fill("");
   await expect(launch).toContainText("Route project-chat");
   await expect(unassigned).toContainText("Route chat");
+  await expect(rail.locator(".thread-filter-chips")).toHaveCount(0);
+  await expect(kinds.locator("[aria-pressed=true]")).toHaveText("Chats");
+  await kinds.getByRole("button", { name: "Chats" }).press("Space");
+  await expect(kinds.locator("[aria-pressed=true]")).toHaveCount(0);
+  await expect(rail.locator(".conversation-row")).toHaveCount(7);
 });
 
 for (const width of [1280, 390, 320]) {
@@ -635,6 +641,14 @@ for (const width of [1280, 390, 320]) {
     expect(await rail.locator(".conversation-list").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await rail.screenshot({ path: testInfo.outputPath("activity-projects.png") });
+    const taskFilter = rail.locator(".thread-kind-filter").getByRole("button", { name: "Tasks" });
+    await taskFilter.click();
+    await expect(taskFilter).toHaveAttribute("aria-pressed", "true");
+    await expect(rail.locator(".thread-filter-chips")).toHaveCount(0);
+    if (width <= 820) expect((await taskFilter.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await rail.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await rail.screenshot({ path: testInfo.outputPath("activity-filter.png") });
+    await taskFilter.click();
     await project.click();
     await rail.locator('[name="thread-group-by"]').click();
     await page.getByRole("option", { name: "Status and time" }).click();

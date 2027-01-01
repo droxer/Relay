@@ -9,7 +9,7 @@ export type ThreadKindFilter = "all" | "tasks" | "chats";
 
 export const THREAD_KIND_FILTER_ALL: ThreadKindFilter = "all";
 
-export const THREAD_KIND_FILTERS: readonly ThreadKindFilter[] = ["all", "tasks", "chats"];
+export const THREAD_KIND_FILTERS = ["tasks", "chats"] as const;
 
 export function applyThreadKindFilter<T extends KindScoped>(filter: ThreadKindFilter, threads: readonly T[]): T[] {
   if (filter === THREAD_KIND_FILTER_ALL) return [...threads];
