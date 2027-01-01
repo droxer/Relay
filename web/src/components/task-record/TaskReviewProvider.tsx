@@ -1,15 +1,13 @@
 "use client";
 
-import "../../styles/features/task-review-dialog.css";
 import { lazy, Suspense, createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useOptionalDialogs } from "@/components/ui/DialogProvider";
 import { navigateToAppPath, pathForAppState } from "../../lib/appRoute";
 import type { TaskReview } from "../../types";
-import { Button } from "../ui/button";
-import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogPortal, DialogTitle, DialogViewport } from "../ui/dialog";
-import { DetailSkeleton } from "../DetailSkeleton";
-const TaskReviewPanel = lazy(() => import("./TaskReviewPanel").then(module => ({ default: module.TaskReviewPanel })));
+import { Dialog } from "../ui/dialog";
+
+const TaskReviewDialog = lazy(() => import("./TaskReviewDialog").then(module => ({ default: module.TaskReviewDialog })));
 
 export interface TaskReviewTarget {
   taskId: string;
@@ -69,36 +67,18 @@ export function TaskReviewProvider({ children }: { children: ReactNode }) {
     <TaskReviewContext.Provider value={openReview}>
       {children}
       <Dialog open={target !== null} onOpenChange={(open) => { if (!open) closeReview(); }}>
-        {target ? <DialogPortal>
-          <DialogBackdrop className="dialog-backdrop" />
-          <DialogViewport className="dialog-viewport task-review-viewport">
-            <DialogContent className="dialog-modal task-review-dialog" aria-describedby={undefined}>
-              <header className="task-review-dialog-head">
-                <div className="task-review-dialog-heading min-w-0 grid gap-(--sp-1)">
-                  <DialogTitle className="dialog-title">{t("task_review.title")}</DialogTitle>
-                  {target.ref || subtitle ? (
-                    <p className="task-review-dialog-sub">
-                      {target.ref ? <span className="code">{target.ref}</span> : null}
-                      {subtitle ? <span className="task-review-dialog-task">{subtitle}</span> : null}
-                    </p>
-                  ) : null}
-                </div>
-                <DialogClose render={<Button type="button" variant="ghost" size="sm" />}>
-                  {t("sheet.close")}
-                </DialogClose>
-              </header>
-              <Suspense fallback={<DetailSkeleton variant="page" label={t("admin.loading")} />}><TaskReviewPanel
-                key={target.taskId}
-                taskId={target.taskId}
-                inDialog
-                onCancel={closeReview}
-                onAccepted={handleAccepted}
-                onOpenThread={handleOpenThread}
-                onBriefChange={handleBriefChange}
-              /></Suspense>
-            </DialogContent>
-          </DialogViewport>
-        </DialogPortal> : null}
+        {target ? (
+          <Suspense fallback={null}>
+            <TaskReviewDialog
+              target={target}
+              subtitle={subtitle}
+              onCancel={closeReview}
+              onAccepted={handleAccepted}
+              onOpenThread={handleOpenThread}
+              onBriefChange={handleBriefChange}
+            />
+          </Suspense>
+        ) : null}
       </Dialog>
     </TaskReviewContext.Provider>
   );
