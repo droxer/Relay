@@ -102,10 +102,11 @@ def workflow_step_brief(run: dict[str, Any], index: int) -> str:
     ]
     loop_brief, predecessor_outputs = _loop_brief(run, predecessor_outputs)
     if "parallelSteps" in run:
-        predecessor_outputs = parallel_workflow_inputs(run, first)
         if first.get("workflowReadOnly"):
+            predecessor_outputs = parallel_workflow_inputs(run, first)
             loop_brief = "Read the workspace snapshot and submit your deliverable in work.outputs. Workspace edits are private to this attempt.\n"
         else:
+            predecessor_outputs = []  # The manifest already carries these results.
             loop_brief += (
                 "Merge relevant progress and outstanding issues into the shared handoff notes. "
                 "Integrate only the current source versions below. Output names are scoped to their source assignment; "

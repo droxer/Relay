@@ -34,7 +34,7 @@ export interface AgentState {
   /** Per-agent consecutive failure counts; absent entries mean zero. */
   agent_failures: Partial<Record<AgentName, number>>;
   token_usage?: TokenUsage;
-  /** Bridge text from intervening other-agent runs on the shared session, if any. */
+  /** Compatibility with commands prepared before conversation unification. */
   prior_agent_bridge?: string;
   /** Rendered transcript of earlier conversation turns on this session, if any. */
   prior_conversation?: string;
@@ -136,8 +136,6 @@ export interface AgentState {
    * where earlier turns are elided.
    */
   progress_file?: string;
-  /** Previous root-level record, retained for threads started before directories. */
-  legacy_progress_file?: string;
   /**
    * Workspace-relative deliverables directory: `artifacts` for a thread or
    * task, `artifacts/<taskId>` for an automation occurrence sharing its

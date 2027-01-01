@@ -59,16 +59,16 @@ def parallel_output_manifest(run: dict[str, Any], attempt: dict[str, Any]) -> di
     Assignment and execution identities are recorded source versions, not a
     claim that an Agent's evidence or artifact reference has been verified.
     """
-    outputs: dict[str, list[dict[str, Any]]] = {}
+    sources = []
+    counts: dict[str, int] = {}
     for result in parallel_workflow_inputs(run, attempt):
-        source = {key: result[key] for key in (
+        sources.append({key: result[key] for key in (
             "workflowStepId", "workflowAttempt", "assignmentId", "runId", "commandId",
-        )}
-        for name, content in result["outputs"].items():
-            outputs.setdefault(name, []).append({
-                "source": source, "content": content, "evidence": list(result.get("evidence", [])),
-            })
-    return {"outputs": outputs, "conflicts": [name for name, sources in outputs.items() if len(sources) > 1]}
+            "outputs", "evidence", "verificationResult",
+        ) if key in result})
+        for name in result["outputs"]:
+            counts[name] = counts.get(name, 0) + 1
+    return {"sources": sources, "conflicts": [name for name, count in counts.items() if count > 1]}
 
 
 def parallel_attempt_index(run: dict[str, Any], event: dict[str, Any]) -> int:

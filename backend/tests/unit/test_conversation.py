@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from relay.sessions.conversation import compute_conversation_history
+from relay.sessions.conversation import compute_conversation_history, compute_conversation_since
 
 
 class _FakeStore:
@@ -287,3 +287,17 @@ def test_a_legacy_blocked_outcome_still_carries_its_question() -> None:
 
     assert "[You stopped and asked the human]\n> Which vault?" in history
     assert "Assignments completed." not in history
+
+
+def test_handoff_history_keeps_only_latest_instruction_per_target():
+    events = [
+        {"type": "human.decision", "timestamp": f"2026-06-20T00:0{i}:00.000Z",
+         "decision": {"kind": "handoff", "targetAgentId": target, "note": text}}
+        for i, (target, text) in enumerate([("a", "old guidance"), ("b", "other constraint"), ("a", "updated guidance")])
+    ]
+    events.append({"type": "user.message", "timestamp": "2026-06-20T00:04:00.000Z", "text": "Continue"})
+    session = _session(events=events)
+    for history in (compute_conversation_history(session, _FakeStore({})),
+                    compute_conversation_since(session, _FakeStore({}), ("", -1))):
+        assert "updated guidance" in history and "other constraint" in history
+        assert "old guidance" not in history

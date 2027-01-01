@@ -5,7 +5,12 @@ from typing import Any
 
 import pytest
 
-from relay.sessions.bridge import compute_prior_agent_bridge, extract_last_assistant_text
+from relay.sessions.bridge import extract_last_assistant_text
+from relay.sessions.conversation import compute_conversation_history
+
+
+def fallback(session, store, *, progress_file="HANDOFF.md"):
+    return compute_conversation_history(session, store, progress_file=progress_file, include_current=True)
 
 
 def test_only_current_run_notes_replace_the_bridge():
@@ -14,9 +19,9 @@ def test_only_current_run_notes_replace_the_bridge():
     ], "artifacts": [
         {"agentRunId": "older", "kind": "workspace_file", "workspaceRelativePath": "HANDOFF.md"}
     ]}
-    assert "draft" in compute_prior_agent_bridge(session, "claude", _FakeStore({}))
+    assert "draft" in fallback(session, _FakeStore({}))
     session["artifacts"][0]["agentRunId"] = "run"
-    assert compute_prior_agent_bridge(session, "claude", _FakeStore({})) is None
+    assert fallback(session, _FakeStore({})) is None
 
 
 def test_bridge_bounds_long_current_turn_and_preserves_latest_result() -> None:
@@ -25,7 +30,7 @@ def test_bridge_bounds_long_current_turn_and_preserves_latest_result() -> None:
         for i in range(30)
     ]}
     session["agentRuns"][-1]["agentLog"] += "NEXT: verify migration"
-    bridge = compute_prior_agent_bridge(session, "claude", _FakeStore({}))
+    bridge = fallback(session, _FakeStore({}))
     assert len(bridge) <= 16000
     assert "omitted" in bridge
     assert "NEXT: verify migration" in bridge
@@ -35,18 +40,17 @@ def test_bridge_omission_names_this_threads_handoff_notes() -> None:
     session = {"id": "s", "events": [], "agentRuns": [
         {"agent": "codex", "agentLog": f"● result-{i}"} for i in range(40)
     ]}
-    shared_root = compute_prior_agent_bridge(
-        session, "claude", _FakeStore({}), progress_file="HANDOFF-s.md"
+    shared_root = fallback(session, _FakeStore({}), progress_file="HANDOFF-s.md"
     )
-    assert "(HANDOFF-s.md)" in shared_root
-    assert "(HANDOFF.md)" in compute_prior_agent_bridge(session, "claude", _FakeStore({}))
+    assert "`HANDOFF-s.md`" in shared_root
+    assert "`HANDOFF.md`" in fallback(session, _FakeStore({}))
 
 
 def test_bridge_bounds_one_oversized_result_without_losing_attribution() -> None:
     session = {"id": "s", "events": [], "agentRuns": [
         {"agent": "codex", "status": "cancelled", "agentLog": "● " + "x" * 50000 + "NEXT STEP"},
     ]}
-    bridge = compute_prior_agent_bridge(session, "claude", _FakeStore({}))
+    bridge = fallback(session, _FakeStore({}))
     assert len(bridge) <= 16000
     assert "@codex - cancelled" in bridge
     assert bridge.endswith("NEXT STEP")
@@ -56,8 +60,8 @@ def test_bridge_bounds_many_small_results() -> None:
     session = {"id": "s", "events": [], "agentRuns": [
         {"agent": "codex", "agentLog": f"● result-{i}"} for i in range(40)
     ]}
-    bridge = compute_prior_agent_bridge(session, "claude", _FakeStore({}))
-    assert bridge.count("[Previous from") == 24
+    bridge = fallback(session, _FakeStore({}))
+    assert bridge.count("[Assistant") == 24
     assert bridge.endswith("result-39")
 
 
@@ -77,7 +81,7 @@ def test_bridge_reads_only_the_reports_needed_to_fill_its_budget(body_size, log_
         [{"id": f"log-{index}", "kind": "command_log"} for index in range(40)],
     )
     store = CountingStore()
-    bridge = compute_prior_agent_bridge(session, "claude", store)
+    bridge = fallback(session, store)
     assert bridge is not None and len(bridge) <= 16000
     assert bridge.endswith("result-39")
     assert store.reads == [f"log-{index}" for index in range(39, 39 - log_reads, -1)]
@@ -165,13 +169,13 @@ def _session(
     return {"id": "sess_1", "agentRuns": runs, "artifacts": artifacts}
 
 
-def test_compute_prior_agent_bridge_returns_none_when_no_intervening_runs() -> None:
+def test_conversation_fallback_returns_none_when_no_intervening_runs() -> None:
     session = _session([], [])
     store = _FakeStore({"a1": "● anything\nbody"})
-    assert compute_prior_agent_bridge(session, "claude", store) is None
+    assert fallback(session, store) is None
 
 
-def test_compute_prior_agent_bridge_shares_all_current_turn_blocks() -> None:
+def test_conversation_fallback_shares_all_current_turn_blocks() -> None:
     session = _session(
         [
             {"agent": "claude", "artifactIds": [], "agentLog": "● claude work"},
@@ -180,11 +184,11 @@ def test_compute_prior_agent_bridge_shares_all_current_turn_blocks() -> None:
         [],
     )
     store = _FakeStore({})
-    out = compute_prior_agent_bridge(session, "claude", store)
-    assert out == "[Previous from @claude]\nclaude work\n\n[Previous from @codex]\nreview note\ndetail"
+    out = fallback(session, store)
+    assert out == "[Conversation so far]\n\n[Assistant @claude]\nclaude work\n\n[Assistant @codex]\nreview note\ndetail"
 
 
-def test_compute_prior_agent_bridge_uses_no_output_when_artifact_missing() -> None:
+def test_conversation_fallback_uses_no_output_when_artifact_missing() -> None:
     session = _session(
         [
             {"agent": "claude", "artifactIds": ["a1"]},
@@ -193,11 +197,11 @@ def test_compute_prior_agent_bridge_uses_no_output_when_artifact_missing() -> No
         [{"id": "a1", "kind": "command_log"}],
     )
     store = _FakeStore({"a1": "● claude work"})
-    out = compute_prior_agent_bridge(session, "claude", store)
-    assert out == "[Previous from @claude]\nclaude work\n\n[Previous from @codex]\n<no output>"
+    out = fallback(session, store)
+    assert out == "[Conversation so far]\n\n[Assistant @claude]\nclaude work\n\n[Assistant @codex]\n<no output>"
 
 
-def test_compute_prior_agent_bridge_includes_failed_run_tail() -> None:
+def test_conversation_fallback_includes_failed_run_tail() -> None:
     session = _session(
         [
             {
@@ -212,12 +216,12 @@ def test_compute_prior_agent_bridge_includes_failed_run_tail() -> None:
     )
     store = _FakeStore({})
 
-    out = compute_prior_agent_bridge(session, "codex", store)
+    out = fallback(session, store)
 
-    assert out == "[Previous from @claude - failed, exit 2]\ncommand failed\nstack line\nfinal error"
+    assert out == "[Conversation so far]\n\n[Assistant @claude - failed, exit 2]\ncommand failed\nstack line\nfinal error"
 
 
-def test_compute_prior_agent_bridge_keeps_own_earlier_run_for_handoff_continuity() -> None:
+def test_conversation_fallback_keeps_own_earlier_run_for_handoff_continuity() -> None:
     session = _session(
         [
             {"agent": "codex", "artifactIds": ["old"]},
@@ -231,13 +235,13 @@ def test_compute_prior_agent_bridge_keeps_own_earlier_run_for_handoff_continuity
         ],
     )
     store = _FakeStore({"old": "● old work", "mine": "● my work", "recent": "● recent work"})
-    out = compute_prior_agent_bridge(session, "claude", store)
-    assert "[Previous from @codex]\nold work" in out
-    assert "[Previous from @claude]\nmy work" in out
-    assert "[Previous from @codex]\nrecent work" in out
+    out = fallback(session, store)
+    assert "[Assistant @codex]\nold work" in out
+    assert "[Assistant @claude]\nmy work" in out
+    assert "[Assistant @codex]\nrecent work" in out
 
 
-def test_compute_prior_agent_bridge_chronological_multiple_runs() -> None:
+def test_conversation_fallback_chronological_multiple_runs() -> None:
     session = _session(
         [
             {"agent": "claude", "artifactIds": ["a"]},
@@ -251,13 +255,13 @@ def test_compute_prior_agent_bridge_chronological_multiple_runs() -> None:
         ],
     )
     store = _FakeStore({"a": "● a body", "p": "● p body", "c": "● c body"})
-    out = compute_prior_agent_bridge(session, "claude", store)
-    pi_idx = out.find("[Previous from @pi]")
-    cx_idx = out.find("[Previous from @codex]")
+    out = fallback(session, store)
+    pi_idx = out.find("[Assistant @pi]")
+    cx_idx = out.find("[Assistant @codex]")
     assert pi_idx >= 0 and cx_idx > pi_idx
 
 
-def test_compute_prior_agent_bridge_only_uses_runs_after_latest_user_message() -> None:
+def test_conversation_fallback_only_uses_runs_after_latest_user_message() -> None:
     session = {
         "id": "sess_1",
         "createdAt": "2026-06-20T00:00:00.000Z",
@@ -290,9 +294,10 @@ def test_compute_prior_agent_bridge_only_uses_runs_after_latest_user_message() -
     }
     store = _FakeStore({"old": "● old answer", "recent": "● current-turn note"})
 
-    out = compute_prior_agent_bridge(session, "codex", store)
+    out = fallback(session, store)
 
-    assert out == "[Previous from @pi]\ncurrent-turn note"
+    assert out.endswith("[Assistant @pi]\ncurrent-turn note")
+    assert out.count("old answer") == 1
 
 
 def test_tool_output_marker_cannot_replace_structured_reply() -> None:

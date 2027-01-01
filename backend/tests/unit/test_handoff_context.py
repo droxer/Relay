@@ -88,7 +88,6 @@ def test_context_is_bounded_and_retains_active_instruction_and_latest_result():
     assert context["truncated"]
     assert "LATEST" in context["priorContext"]
     assert context["note"].startswith("note")
-    assert context["runIds"] == ["r"]
 
 
 def test_later_historical_notes_cannot_evict_the_latest_result():
@@ -149,12 +148,10 @@ def test_many_large_reports_keep_a_bounded_history_and_the_latest_result():
 
     history = context["priorContext"]
     assert context["sourceRunId"] == "r95"
-    assert context["missingRunIds"] == []
-    assert context["runIds"] == [f"r{index}" for index in range(72, 96)]
+    assert not {"receipt", "runIds", "missingRunIds", "artifactIds"} & context.keys()
     assert "later note-" not in history
     assert "result-95" in history
     assert "result-94" not in history
-    assert context["receipt"]["source"]["runId"] == "r95"
     assert context["truncated"]
     assert peak < 3 * 1024 * 1024
 

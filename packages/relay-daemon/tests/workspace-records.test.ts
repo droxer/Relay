@@ -12,11 +12,10 @@ test("agent prompts distinguish deliverables from thread progress", () => {
     ...initialAgentState("Write a report"),
     artifacts_dir: "artifacts",
     progress_file: ".relay/threads/ses_one/HANDOFF.md",
-    legacy_progress_file: "HANDOFF.md",
   });
   assert.match(prompt, /Write generated deliverables to `artifacts\//);
   assert.match(prompt, /\.relay\/threads\/ses_one\/HANDOFF.md/);
-  assert.match(prompt, /If you need the record and `\.relay\/threads\/ses_one\/HANDOFF\.md` is missing, look for the previous record `HANDOFF\.md`/);
+  assert.doesNotMatch(prompt, /previous record|PROGRESS/);
 });
 
 test("agent prompts name the project workspace itself as the deliverable location", () => {
@@ -314,4 +313,27 @@ test("preview scans skip unchanged documents and leave the final diff intact", a
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("legacy notes are imported once, scoped to the thread and never through symlinks", () => {
+  const root = mkdtempSync(join(tmpdir(), "relay-records-"));
+  try {
+    const manager = new ThreadWorkspaceManager(root, "none");
+    const workspace = manager.ensure("ses_one");
+    const path = ".relay/threads/ses_one/HANDOFF.md";
+    const target = join(workspace.hostPath, path);
+    const prepare = (isolated: boolean) => manager.ensureRecords(workspace, null, ".relay/threads", path, isolated);
+    writeFileSync(join(workspace.hostPath, "PROGRESS.md"), "private notes");
+    symlinkSync("PROGRESS.md", join(workspace.hostPath, "HANDOFF-ses_one.md"));
+    prepare(false);
+    assert.equal(existsSync(target), false);
+    writeFileSync(join(workspace.hostPath, "PROGRESS-ses_one.md"), "scoped notes");
+    prepare(false);
+    assert.equal(readFileSync(target, "utf8"), "scoped notes");
+    prepare(true);
+    assert.equal(readFileSync(target, "utf8"), "scoped notes");
+    rmSync(target);
+    prepare(true);
+    assert.equal(readFileSync(target, "utf8"), "private notes");
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

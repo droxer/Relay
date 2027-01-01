@@ -475,7 +475,7 @@ describe("prompts", () => {
     const prompt = claudeTaskPrompt(taskState);
 
     assert.match(prompt, /\[Handoff notes\]\n`HANDOFF\.md` in the workspace/);
-    assert.match(prompt, /If you need the record and `HANDOFF\.md` is missing, look for its former name `PROGRESS\.md`/);
+    assert.doesNotMatch(prompt, /PROGRESS/);
     assert.match(prompt, /Read the record before continuing or taking over work that depends on earlier progress/);
     assert.match(prompt, /automation runs that depend on previous occurrences/);
     assert.match(prompt, /For substantial work, create the record before implementation if needed/);

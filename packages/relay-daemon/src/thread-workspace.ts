@@ -1,5 +1,5 @@
 import {
-  accessSync, constants, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync,
+  accessSync, closeSync, constants, fstatSync, openSync, readSync, writeFileSync, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync,
 } from "node:fs";
 import { isAbsolute, resolve, sep } from "node:path";
 
@@ -141,6 +141,7 @@ export class ThreadWorkspaceManager {
     artifactsDir: string | null = DEFAULT_ARTIFACTS_DIR,
     recordsDir: ThreadRecordsDir = THREAD_RECORDS_DIR,
     progressFile?: string,
+    isolatedThread = false,
   ): string {
     validateThreadId(workspace.sessionId);
     const prefix = `${recordsDir}/`;
@@ -160,6 +161,9 @@ export class ThreadWorkspaceManager {
       mkdirSync(path, { recursive: true });
       rejectSymlinkComponents(workspace.hostPath, segments);
       assertContainedRealPath(workspace.hostPath, path, "Thread records");
+    }
+    if (recordsId === workspace.sessionId && progressFile === `${prefix}${recordsId}/HANDOFF.md`) {
+      importRootNotes(workspace.hostPath, progressFile, isolatedThread ? "" : `-${recordsId}`);
     }
     return recordsId;
   }
@@ -366,5 +370,27 @@ function assertContainedRealPath(rootPath: string, targetPath: string, label: st
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+
+/** Copy a legacy record once. Never rename user files or replace newer notes. */
+function importRootNotes(root: string, destination: string, suffix: string): void {
+  const target = resolve(root, destination);
+  if (lstatSync(target, { throwIfNoEntry: false })) return;
+  for (const stem of ["HANDOFF", "PROGRESS"]) {
+    const source = resolve(root, `${stem}${suffix}.md`);
+    const info = lstatSync(source, { throwIfNoEntry: false });
+    if (!info?.isFile() || info.size > 2 * 1024 * 1024) continue;
+    const fd = openSync(source, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const pinned = fstatSync(fd);
+      if (!pinned.isFile() || pinned.ino !== info.ino || pinned.dev !== info.dev || pinned.size !== info.size) return;
+      const bytes = Buffer.alloc(info.size);
+      if (readSync(fd, bytes, 0, bytes.length, 0) !== bytes.length) return;
+      writeFileSync(target, bytes, { flag: "wx", mode: 0o600 });
+      return;
+    } finally {
+      closeSync(fd);
+    }
   }
 }

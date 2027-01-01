@@ -277,7 +277,7 @@ export interface CollaborationRoundManifest {
       };
       verificationRequired: true;
     };
-    contract: { name: "relay.handoff.context"; version: 1 | 2 | 3 };
+    contract: { name: "relay.handoff.context"; version: 1 | 2 | 3 | 4 };
     assignmentId: string;
     targetAgentId: string | null;
     targetExecutor: string;
@@ -287,7 +287,13 @@ export interface CollaborationRoundManifest {
     sourceEventCount: number;
     sourceEventId: string | null;
     sourceRunId: string | null;
-    sourceAssignmentId: string | null;
+    sourceAssignmentId?: string | null;
+    originalObjective?: string;
+    requirements?: string;
+    workspaceEvidence?: {
+      artifacts: Array<{ artifactId: string; path: string; sha256: string | null }>;
+      referencesOmitted: boolean;
+    };
     computerId: string | null;
     workspaceLayout: string;
     workspaceSubpath: string | null;
@@ -295,9 +301,6 @@ export interface CollaborationRoundManifest {
     objective: string;
     note: string;
     priorContext: string;
-    runIds: string[];
-    artifactIds: string[];
-    missingRunIds: string[];
     truncated: boolean;
   };
   completionPolicy: string;

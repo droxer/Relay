@@ -21,7 +21,12 @@ the receiving assignment and checks recorded file hashes. An explicit
 handoff without recorded notes from the source run can include its latest
 report. This covers interruptions and discussions that produced no files.
 Historical JSON checkpoints remain readable. New handoffs do not extract
-claims from them. Old prepared commands keep their frozen evidence.
+claims from them. The daemon imports scoped legacy Markdown into a missing
+record without replacing either file. Old prepared commands keep their frozen
+evidence. Version 4 keeps the requirements and file evidence directly in the
+handoff context. Conversation history and resumed turns share one rule for
+including current-turn reports. Parallel integration receives each source once,
+including its checks and any conflicting output names.
 
 ## Consequences
 

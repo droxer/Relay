@@ -12,9 +12,6 @@ from typing import Any
 from ..core.workspace_layout import THREAD_RECORDS_DIR, THREAD_RECORDS_DIRS
 
 HANDOFF_FILE = "HANDOFF.md"
-_STEM = "HANDOFF"
-_LEGACY_STEM = "PROGRESS"
-_LEGACY_CHECKPOINT_SUFFIX = ".handoff.json"
 
 
 def handoff_file(
@@ -37,23 +34,8 @@ def records_handoff_files(session_id: str, *, task: dict[str, Any] | None = None
     return tuple(handoff_file(session_id, "", records_dir=directory, task=task) for directory in THREAD_RECORDS_DIRS)
 
 
-def handoff_checkpoint_file(notes_file: str) -> str:
-    """Name the structured checkpoint that sits beside a handoff notes file."""
-    if notes_file.startswith(_LEGACY_STEM) or not notes_file.endswith(".md"):
-        return notes_file + _LEGACY_CHECKPOINT_SUFFIX
-    return notes_file.removesuffix(".md") + ".json"
-
-
-def legacy_handoff_checkpoint_file(notes_file: str) -> str | None:
-    """Where a run dispatched before the rename wrote this notes file's checkpoint.
-
-    A handoff captured after the deploy names the new notes file, but the run
-    it hands off from was told `PROGRESS[-<id>].md`; without this its
-    checkpoint reads as missing.
-    """
-    if not notes_file.startswith(_STEM) or not notes_file.endswith(".md"):
-        return None
-    return _LEGACY_STEM + notes_file.removeprefix(_STEM) + _LEGACY_CHECKPOINT_SUFFIX
+def historical_checkpoints(notes: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(path.removesuffix(".md") + ".json" for path in notes)
 
 
 def has_run_notes(session: dict[str, Any], run_id: str | None, progress_file: str) -> bool:

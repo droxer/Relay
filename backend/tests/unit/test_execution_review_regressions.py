@@ -4,7 +4,6 @@ from concurrent.futures import Future
 
 import pytest
 
-from relay.sessions.bridge import compute_prior_agent_bridge
 from relay.sessions.conversation import compute_conversation_history
 from relay.sessions.handoff_context import capture_handoff_context
 from relay.tasks import scheduler
@@ -47,13 +46,13 @@ def test_raw_codex_reply_survives_bridge_history_and_handoff(message):
         }],
     }
     store = NoArtifacts()
-    assert compute_prior_agent_bridge(session, "claude", store) == "[Previous from @codex]\nVerified migration"
+    assert compute_conversation_history(session, store, include_current=True) == "[Conversation so far]\n\n[Assistant @codex]\nVerified migration"
     session["events"] = [{"type": "user.message", "text": "Continue", "timestamp": "2026-11-18T00:03:00Z"}]
     history = compute_conversation_history(session, store)
     assert "[Assistant @codex]\nVerified migration" in history
     context = capture_handoff_context(session, {"assignmentId": "next", "executorKind": "claude"}, None, store)
     assert "Verified migration" in context["priorContext"]
-    assert context["missingRunIds"] == []
+    assert "missingRunIds" not in context
     assert "Earlier draft" not in context["priorContext"]
 
 
@@ -67,4 +66,4 @@ def test_raw_codex_reply_survives_bridge_history_and_handoff(message):
 def test_unfinished_or_nonassistant_records_are_not_continuity_answers(event):
     session = {"id": "s", "agentRuns": [{"id": "r", "agent": "codex", "status": "completed",
         "agentLog": "stdout:\n" + json.dumps(event)}]}
-    assert compute_prior_agent_bridge(session, "claude", NoArtifacts()).endswith("<no output>")
+    assert compute_conversation_history(session, NoArtifacts(), include_current=True).endswith("<no output>")

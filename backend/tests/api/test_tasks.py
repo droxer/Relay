@@ -1018,7 +1018,8 @@ def test_task_start_runs_multi_agent_adaptive_pipeline(
         [second] = commands.json()["commands"]
         assert second["agent"] == "codex"
         assert "mode" not in second
-        assert "prior_agent_bridge" in second["state"]
+        assert "prior_conversation" in second["state"]
+        assert "prior_agent_bridge" not in second["state"]
         _mark_run_executing(client, second)
 
         completed_second = client.post(
@@ -1170,7 +1171,8 @@ def test_unassigned_project_task_runs_the_project_roster(
         assert commands.status_code == 200
         [second] = commands.json()["commands"]
         assert second["logicalAgentId"] == reviewer.json()["agent"]["id"]
-        assert "prior_agent_bridge" in second["state"]
+        assert "prior_conversation" in second["state"]
+        assert "prior_agent_bridge" not in second["state"]
         _mark_run_executing(client, second)
 
         completed_second = client.post(
