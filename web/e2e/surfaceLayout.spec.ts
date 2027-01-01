@@ -3591,3 +3591,28 @@ for (const touch of [false, true]) {
     await page.context().close();
   });
 }
+
+for (const touch of [false, true]) test(`thread subagents without files on ${touch ? "phone" : "desktop"}`, async ({ browser }) => {
+  const [start, output, end] = session.events;
+  const child = {
+    id: "child", type: "agent.collaboration", sessionId: session.id, timestamp: stamp, runId: "run-1", agent: "claude",
+    sequence: 1, collaboration: {
+      id: "call", tool: "spawnAgent", status: "completed", senderThreadId: "root", receiverThreadIds: ["tool"],
+      prompt: "Check login", model: "sonnet", reasoningEffort: null,
+      agentsStates: { tool: { status: "completed", message: "检查结果".repeat(80) } },
+    },
+  };
+  const thread = { ...session, events: [start, output, child, end], eventCount: 4 };
+  const page = await openPage(browser, "/threads/review-thread?space=1", touch, undefined, thread, { sessions: [thread] });
+  try {
+    const section = page.locator(".thread-subagents");
+    await section.getByRole("button").click();
+    await section.getByText("Check login").click();
+    await expect(section.getByText("sonnet")).toBeVisible();
+    expect(await section.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await section.getByRole("button").click();
+    await expect(section.getByText("Check login")).toBeHidden();
+  } finally {
+    await page.context().close();
+  }
+});

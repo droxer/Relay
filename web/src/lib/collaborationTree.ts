@@ -1,4 +1,6 @@
 import type { CodexCollaborationEvent, CodexSubagentStatus } from "relay-core";
+import type { DerivedMessage } from "./projectMessages.ts";
+import { labelForAgentRun } from "./agentDisplayNames.ts";
 import { omit } from "./omit.ts";
 
 export interface CollaborationTreeNode {
@@ -20,7 +22,7 @@ interface MutableNode extends Omit<CollaborationTreeNode, "children"> {
 /** Folds collaboration call history into the latest visible sub-agent tree. */
 export function buildCollaborationTree(
   events: readonly CodexCollaborationEvent[],
-  options: { settled?: boolean } = {},
+  options: { settled?: boolean; interrupted?: boolean } = {},
 ): CollaborationTreeNode[] {
   const nodes = new Map<string, MutableNode>();
   for (const event of events) {
@@ -59,7 +61,7 @@ export function buildCollaborationTree(
   }
   if (options.settled) {
     for (const node of nodes.values()) {
-      if (node.status === "pendingInit" || node.status === "running") node.status = "completed";
+      if (node.status === "pendingInit" || node.status === "running") node.status = options.interrupted ? "interrupted" : "completed";
     }
   }
   const roots = [...nodes.values()].filter((node) => !nodes.has(node.parentThreadId));
@@ -86,4 +88,34 @@ function promptLabel(prompt: string | null, threadId: string): string {
   const firstLine = prompt?.split(/\r?\n/, 1)[0]?.trim();
   if (firstLine) return firstLine.length > 80 ? `${firstLine.slice(0, 77)}…` : firstLine;
   return `Sub-agent ${threadId.slice(0, 8)}`;
+}
+
+export interface SubagentRun {
+  runId: string;
+  label: string;
+  events: CodexCollaborationEvent[];
+  streaming: boolean;
+  interrupted?: boolean;
+}
+
+/** A live user message splits a run into blocks, but its children keep their IDs. */
+export function subagentRuns(
+  messages: readonly DerivedMessage[],
+  names?: Record<string, string>,
+  defaults?: Parameters<typeof labelForAgentRun>[2],
+): SubagentRun[] {
+  const runs = new Map<string, SubagentRun>();
+  for (const message of messages) {
+    if (message.kind !== "agent") continue;
+    let run = runs.get(message.runId);
+    if (!run && !message.collaborations.length) continue;
+    if (!run) {
+      run = { runId: message.runId, label: labelForAgentRun(message, names, defaults), events: [], streaming: false };
+      runs.set(message.runId, run);
+    }
+    run.events.push(...message.collaborations);
+    run.streaming = message.streaming || !!message.continued;
+    run.interrupted = message.outcome === "failed" || message.outcome === "cancelled";
+  }
+  return Array.from(runs.values()).reverse();
 }

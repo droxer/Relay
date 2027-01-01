@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { buildCollaborationTree } from "../src/lib/collaborationTree.js";
+import { buildCollaborationTree, subagentRuns } from "../src/lib/collaborationTree.js";
 import type { CodexCollaborationEvent } from "relay-core";
 
 describe("buildCollaborationTree", () => {
@@ -82,5 +82,28 @@ describe("buildCollaborationTree", () => {
     }];
 
     assert.equal(buildCollaborationTree(events, { settled: true })[0]?.status, "completed");
+    assert.equal(buildCollaborationTree(events, { settled: true, interrupted: true })[0]?.status, "interrupted");
+  });
+
+  it("joins child events across a live message and isolates reused IDs across runs", () => {
+    const spawn: CodexCollaborationEvent = {
+      id: "spawn", tool: "spawnAgent", status: "completed", senderThreadId: "root",
+      receiverThreadIds: ["child"], prompt: "Check login", model: null, reasoningEffort: null,
+      agentsStates: { child: { status: "running", message: null } },
+    };
+    const block = {
+      kind: "agent", agent: "claude", agentId: "review", runId: "first", id: "first", timestamp: "",
+      streaming: false, stdout: "", stderr: "", attachments: [], collaborations: [spawn],
+    } as const;
+    const runs = subagentRuns([
+      { ...block, attachments: [], collaborations: [spawn], continued: true },
+      { ...block, attachments: [], id: "after", collaborations: [{ ...spawn, tool: "wait",
+        agentsStates: { child: { status: "errored", message: "Failure" } } }] },
+      { ...block, attachments: [], collaborations: [spawn], id: "second", runId: "second", streaming: true },
+    ], { review: "Reviewer" });
+    assert.deepEqual(runs.map(run => [run.runId, run.label, run.streaming]), [
+      ["second", "Reviewer", true], ["first", "Reviewer", false],
+    ]);
+    assert.equal(buildCollaborationTree(runs[1]!.events)[0]?.status, "errored");
   });
 });

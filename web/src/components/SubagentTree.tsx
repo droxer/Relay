@@ -27,7 +27,7 @@ export function SubagentTree({ nodes }: { nodes: CollaborationTreeNode[] }) {
   );
 }
 
-function SubagentNode({ node }: { node: CollaborationTreeNode }) {
+export function SubagentNode({ node }: { node: CollaborationTreeNode }) {
   const { t } = useTranslation();
   const tone = node.status === "completed" || node.status === "shutdown"
     ? "good"

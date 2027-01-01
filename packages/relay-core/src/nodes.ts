@@ -22,6 +22,7 @@ import {
   type AgentState,
 } from "./state.js";
 import { TokenUsageAccumulator } from "./token-usage.js";
+import { ClaudeCollaborationStream } from "./claude-collaboration.js";
 import { CodexCollaborationStream } from "./codex-collaboration.js";
 import { truncateAgentTranscript } from "./transcript.js";
 
@@ -56,7 +57,8 @@ export async function runAgentNode(
   const def = getAgent(agent);
   const execute = requiredExecStream(options);
   const stderrRenderer = new StderrLineRenderer();
-  const collaborationStream = agent === "codex" ? new CodexCollaborationStream() : undefined;
+  const collaborationStream = agent === "codex" ? new CodexCollaborationStream()
+    : agent === "claude" ? new ClaudeCollaborationStream() : undefined;
   const runId = options.runId;
   // Daemons pass a thread-specific directory. Direct callers retain the
   // environment-backed workspace for compatibility.

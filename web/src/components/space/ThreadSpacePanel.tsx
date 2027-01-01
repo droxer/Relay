@@ -25,6 +25,8 @@ import { ArtifactBody } from "../artifact/ArtifactBody";
 import { ArtifactPreviewHeader } from "../artifact/ArtifactPreviewHeader";
 import type { ArtifactView } from "../artifact/ArtifactViewToggle";
 import { RefreshFilesButton, ThreadSpaceFiles, useRefreshProjectFiles } from "./ThreadSpaceFiles";
+import type { SubagentRun } from "../../lib/collaborationTree";
+import { ThreadSubagents } from "./ThreadSubagents";
 import { ThreadSpaceList } from "./ThreadSpaceList";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogPortal } from "@/components/ui/dialog";
@@ -57,6 +59,7 @@ function serializeSpaceTabParam(value: SpaceTab | null): string | null {
 
 export function ThreadSpacePanel({
   sessionId,
+  subagentRuns,
   taskId,
   taskFilesLoading,
   onRetryTaskFiles,
@@ -75,6 +78,7 @@ export function ThreadSpacePanel({
   onResizeActive,
 }: {
   sessionId: string;
+  subagentRuns?: SubagentRun[];
   taskId?: string;
   taskFilesLoading?: boolean;
   onRetryTaskFiles?: () => void;
@@ -264,6 +268,9 @@ export function ThreadSpacePanel({
           </TabsList>
         ) : null}
         <SpaceBody className="thread-space-body" showTabs={showTabs} value={activeTab}>
+          {activeTab === "thread" && !fileOpen && !fileRunId && subagentRuns?.length ? (
+            <ThreadSubagents key={sessionId} runs={subagentRuns} />
+          ) : null}
           {preparingFiles || failedBatches > 0 || overflowFiles > 0 ? (
             <div className="thread-space-index-status" role="status">
               {preparingFiles ? <p>{t("space.index_pending")}</p> : null}
@@ -320,7 +327,7 @@ export function ThreadSpacePanel({
             </div>
           ) : !fileRunId && taskFilesLoading ? (
             <p className="thread-space-empty" role="status">{t("backlog.artifacts_loading")}</p>
-          ) : isThreadSpaceEmpty(listItems) && preparingFiles ? null : isThreadSpaceEmpty(listItems) ? (
+          ) : isThreadSpaceEmpty(listItems) && (preparingFiles || (!fileRunId && subagentRuns?.length)) ? null : isThreadSpaceEmpty(listItems) ? (
             <div className="thread-space-empty">
               <span className="thread-space-empty-mark" aria-hidden="true">
                 <ThreadSpaceToggle size={ICON.lg} />

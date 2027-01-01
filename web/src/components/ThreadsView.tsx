@@ -79,6 +79,7 @@ import { useSupersededQuestionStore } from "../lib/supersededQuestionStore";
 import type { ComposerHandle } from "./composer/Composer";
 import type { ProjectRoomOption } from "./composer/AgentSelect";
 import type { DraftProjectSelection } from "./composer/ThreadProjectSelect";
+import { subagentRuns } from "../lib/collaborationTree";
 import { buildSpaceItems, threadHasMultipleProducers } from "../lib/threadSpace";
 import { latestThreadArtifacts } from "../lib/threadArtifacts";
 import { indexThreadFileLinks } from "../lib/threadFileLinks";
@@ -1450,6 +1451,7 @@ export function ThreadsView({
         && (!spaceArtifactId || threadDetailsReady) ? (
         <Suspense fallback={null}>
           <ThreadSpacePanel
+            subagentRuns={subagentRuns(displayMessages, logicalAgentNames, agentDisplayNames)}
             taskId={executionFiles?.taskId}
             taskFilesLoading={executionFiles?.loading}
             onRetryTaskFiles={executionFiles?.retry}
