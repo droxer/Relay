@@ -95,3 +95,22 @@ export function groupThreadsByActivity(items: readonly ThreadItem[], now: number
   }
   return groups;
 }
+
+export type ThreadTone = "attn" | "run" | "queued" | "idle";
+
+export function groupThreadRowsByProject(sections: readonly {
+  tone: ThreadTone;
+  items: readonly ThreadItem[];
+}[]) {
+  // First appearance in the attention-ordered window sets the project's rank.
+  const groups = new Map<string | null, { item: ThreadItem; tone: ThreadTone }[]>();
+  for (const { items, tone } of sections) {
+    for (const item of items) {
+      const id = item.session.projectId || null;
+      const rows = groups.get(id);
+      if (rows) rows.push({ item, tone });
+      else groups.set(id, [{ item, tone }]);
+    }
+  }
+  return groups;
+}

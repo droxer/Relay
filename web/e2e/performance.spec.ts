@@ -735,9 +735,7 @@ test("identical polls do not re-render the app or the thread rail", async ({ pag
   expect(taskListReads).toBe(0);
   // Before: ~18 app-wide commits in 10s, one per fetch start and end.
   expect(commits, "app-wide commits while idle").toBeLessThanOrEqual(2);
-  await page.locator(".thread-filter-trigger").click();
   await page.locator(".thread-kind-filter").getByRole("button", { name: "Tasks" }).click();
-  await page.keyboard.press("Escape");
   await expect(page.locator(".conversation-name")).toHaveCount(1);
   await expect(page.getByText("#41", { exact: true })).toBeVisible();
   expect(taskListReads).toBe(0);

@@ -59,8 +59,8 @@
 }
 
 .thread-kind-filter-item {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  padding-inline: var(--sp-2);
   min-height: var(--control-h-xs);
   border-radius: var(--r-1);
   color: var(--ink-3);
@@ -69,4 +69,21 @@
 
 .thread-kind-filter-item:hover {
   color: var(--ink-1);
+}
+
+.list-filter-bar:has(.thread-list-controls) {
+  flex-wrap: wrap;
+}
+
+.thread-list-controls {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.conversation-group-label > span:first-child {
+  overflow-wrap: anywhere;
 }

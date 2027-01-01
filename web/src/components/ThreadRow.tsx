@@ -1,3 +1,4 @@
+import type { ThreadTone } from "../lib/threadGroups";
 import "../styles/features/thread.css";
 import {
   ActionEdit,
@@ -33,8 +34,6 @@ import {
 
 export type { ThreadItem };
 
-type ThreadTone = "attn" | "run" | "queued" | "idle";
-
 type ThreadRowProps = {
   item: ThreadItem;
   selected: boolean;
@@ -46,6 +45,7 @@ type ThreadRowProps = {
       mode runs. Task rows and active chats draw it before the title; rows
       with more to say also spell it out on the meta line. */
   tone: ThreadTone;
+  groupedByProject?: boolean;
   /** "full" — the threads rail's row: title + stamp, over one plain meta
       line when the row has status or context to add. "nested" — a project
       folder's single-line sub-row: status icon + title + stamp. */
@@ -60,7 +60,7 @@ type ThreadRowProps = {
    reasons no row cares about. Every prop is stable when unchanged — items are
    carried forward by reuseThreadItems, handlers by useStableCallback. */
 export const ThreadRow = memo(function ThreadRow({
-  item, selected, runStartingInTranscript, onSelect, onRename, onClose, tone: suppliedTone, layout = "full", now,
+  item, selected, runStartingInTranscript, onSelect, onRename, onClose, tone: suppliedTone, groupedByProject, layout = "full", now,
 }: ThreadRowProps) {
   const { t, i18n } = useTranslation();
   const { session } = item;
@@ -172,7 +172,7 @@ export const ThreadRow = memo(function ThreadRow({
     ? (item.origin.title.trim() === label.trim() ? originKind : item.origin.title)
     : undefined;
   const chatKind = !source && !hasLifecycle ? t("thread.kind_chat") : undefined;
-  const context = projectName ?? originContext;
+  const context = groupedByProject && projectName ? null : projectName ?? originContext;
   const contextLabel = projectName ? projectLabel : originLabel;
   const visibleStatus = runStartingInTranscript && (status?.tone === "run" || status?.tone === "queued") ? null : status;
   const { subline } = threadRowMeta({

@@ -13,7 +13,7 @@ import { ProjectMark } from "./ProjectMark";
 import { ResizeHandle } from "@/components/ui/ResizeHandle";
 import { ClearSearchButton, RelayEmptyState } from "./RelayEmptyState";
 import { ThreadRow, type ThreadItem } from "./ThreadRow";
-import { groupThreads, groupThreadsByActivity } from "../lib/threadGroups";
+import { groupThreadRowsByProject, groupThreads, groupThreadsByActivity } from "../lib/threadGroups";
 import { buildThreadWaitIndex } from "../lib/awaitingInput";
 import { limitThreadGroups, railLimitFor, RAIL_PAGE_SIZE } from "../lib/threads";
 import { useStableCallback } from "@/hooks/useStableCallback";
@@ -176,6 +176,7 @@ export function ThreadListPanel({
     if (kindFiltered) onKindFilterChange(THREAD_KIND_FILTER_ALL);
   }
   const railWindow = useRailWindow(threads, tasks, now, selectedSessionId, `${projectFilter}\n${kindFilter}\n${query}`);
+  const [groupBy, setGroupBy] = useState<"project" | "activity">("project");
   const activityGroups = useMemo(
     () => groupThreadsByActivity(railWindow.groups.idle.items, now),
     [railWindow.groups.idle.items, now],
@@ -203,7 +204,17 @@ export function ThreadListPanel({
         key, tone: "idle" as const, label: t(`thread.activity_group.${key}`), items, total: null,
       })),
     ] as const;
-    return [...sections.map(({ key, tone, label, items, total }) => items.length > 0 ? (
+    const displayGroups = groupBy === "project"
+      ? Array.from(groupThreadRowsByProject(sections), ([id, rows]) => ({
+          key: id ? `project:${id}` : "no-project",
+          label: id ? rows[0].item.projectName ?? projects.find(project => project.id === id)?.name ?? id
+            : t("thread.project_filter_none"),
+          tone: undefined, total: null, rows,
+        }))
+      : sections.map(({ items, ...section }) => ({
+          ...section, rows: items.map(item => ({ item, tone: section.tone })),
+        }));
+    return [...displayGroups.map(({ key, tone, label, rows, total }) => rows.length > 0 ? (
       <div key={key} className="conversation-group" data-tone={tone}>
         <div className="conversation-group-label">
           <span>{label}</span>
@@ -212,11 +223,12 @@ export function ThreadListPanel({
           {total !== null && <span className="conversation-group-count tnum">{total}</span>}
         </div>
         <ul className="conversation-rows" aria-label={label}>
-          {items.map((item) => (
+          {rows.map(({ item, tone: rowTone }) => (
             <ThreadRow
               key={item.session.id}
               item={item}
-              tone={tone}
+              tone={rowTone}
+              groupedByProject={groupBy === "project"}
               layout="full"
               selected={selectedSessionId === item.session.id}
               runStartingInTranscript={selectedRunStarting && selectedSessionId === item.session.id}
@@ -298,21 +310,6 @@ export function ThreadListPanel({
                 </Button>
               } />
               <PopoverContent align="end" className="thread-filter-panel" aria-label={t("filters.filters_label")}>
-                <ToggleGroup
-                  className="thread-kind-filter"
-                  aria-label={t("thread.kind_filter_label")}
-                  value={[kindFilter]}
-                  onValueChange={(next) => {
-                    const picked = next[0];
-                    if (picked) onKindFilterChange(picked as ThreadKindFilter);
-                  }}
-                >
-                  {THREAD_KIND_FILTERS.map((kind) => (
-                    <ToggleGroupItem key={kind} value={kind} className="thread-kind-filter-item">
-                      {t(`thread.kind_filter_${kind}`)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
                 {!selectedProjectId && (projectFilterOptions.length > 0 || projectFiltered) && (
                   <FilterSelect
                     name="thread-project-filter"
@@ -328,6 +325,35 @@ export function ThreadListPanel({
                 </Button>
               </PopoverContent>
             </Popover>
+            <div className="thread-list-controls">
+              <ToggleGroup
+                className="thread-kind-filter"
+                aria-label={t("thread.kind_filter_label")}
+                value={[kindFilter]}
+                onValueChange={(next) => {
+                  const picked = next[0];
+                  if (picked) onKindFilterChange(picked as ThreadKindFilter);
+                }}
+              >
+                {THREAD_KIND_FILTERS.map((kind) => (
+                  <ToggleGroupItem key={kind} value={kind} className="thread-kind-filter-item">
+                    {t(`thread.kind_filter_${kind}`)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <FilterSelect<"project" | "activity">
+                name="thread-group-by"
+                label={t("issues.group_by")}
+                value={groupBy}
+                onValueChange={setGroupBy}
+                options={[
+                  { value: "project", label: t("thread.by_project") },
+                  { value: "activity", label: t("thread.by_activity") },
+                ]}
+                className="thread-group-select"
+                size="sm"
+              />
+            </div>
             {filterCount > 0 && (
               <div className="list-filter-chips thread-filter-chips">
                 {kindFiltered && (
