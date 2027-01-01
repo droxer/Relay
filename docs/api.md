@@ -336,6 +336,15 @@ time. The rail and Workspace Activity opt into `relayPreview=1`, which caps
 `taskGoal` at 512 characters and sets `taskGoalTruncated` when shortened.
 Detail reads retain the entire prompt.
 
+The global Thread summary with `include=activity` and no cursor or Project
+filter, and the global Issues list grouped by Project, accept an optional
+`folders` query parameter. Its value is a JSON map of Project IDs to positive
+page numbers. Use `{}` for ten recent rows per folder or `{"none":2}` to
+include twenty rows without a Project and ten in each other folder.
+The response includes `groupTotals` for every matching folder. Archived
+Threads are excluded. Explicit Task sorting overrides last-update order.
+Omitting `folders` preserves the standard cursor or numbered page response.
+
 The signed-in browser can send `POST /api/v1/threads/summary-lookup` with
 `ids` (1–50 Thread IDs) to refresh older active rows. With a nonempty
 `query`, the response contains only matching IDs from a case-insensitive
@@ -1672,7 +1681,11 @@ requires capacity again.
 `POST /tasks` and `POST /tasks/runs` accept `temporaryWorkflowSteps` from
 the owner for a non-routine Task with a Project or Computer. Supply 1–64
 ordered steps with `id`, `name`, `agentId`, `instructions` and optional
-`requiresApproval` and `acceptanceCriteria`. Omit other assignments,
+`requiresApproval` and `acceptanceCriteria`. A noninitial step may specify
+`executionMode: "review"` with a different Agent from the preceding step.
+This requires a BoxLite Computer with `parallel-workflow`. The independent
+review reads an isolated snapshot and must return a passing verdict for
+the Workflow to advance. Omit other assignments,
 collaboration style and session creation. Auto suggestions are resolved
 before the request. A direct recommendation uses `assignedAgentId`.
 

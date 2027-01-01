@@ -114,8 +114,8 @@
 .msg-agent .rail-node.rail-node-agent > svg { color: var(--ink-1); }
 
 .rail-node-system {
-  width: var(--dot-lg);
-  height: var(--dot-lg);
+  width: var(--dot);
+  height: var(--dot);
   border: none;
   border-radius: var(--r-full);
   background: var(--tone, var(--ink-4));

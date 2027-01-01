@@ -40,3 +40,28 @@ it("signals a missing independent check only for plans that need one", () => {
   assert.equal(recommendTask("Fix API", [backend]).missingReviewer, false);
   assert.equal(recommendTask("Fix API permissions", []).missingReviewer, false);
 });
+
+it("separates review requests from the change being reviewed", () => {
+  const roster = [general, backend, reviewer];
+  for (const text of ["只做代码审查，检查这次修复", "僅需程式碼評審，檢查修復", "Review the API fix", "不要修改代码，审查 API 修复",
+    "Only do a code review of the fix", "审查 API 的修复，不要修改代码"]) {
+    assert.deepEqual(recommendTask(text, roster).agents, [reviewer], text);
+    assert.deepEqual(recommendTask(text, [backend]).agents, [], text);
+  }
+  for (const text of ["重构 API 并复核", "Update API and review", "更新接口后进行代码评审", "Refactor API then review",
+    "修复 API，不要跳过复核", "Update API, do not skip review"]) {
+    assert.deepEqual(recommendTask(text, roster).agents, [backend, reviewer], text);
+  }
+  for (const text of ["修复登录权限，不需要代码评审", "更新權限，無需程式碼評審", "Update API permissions without a code review"]) {
+    assert.deepEqual(recommendTask(text, roster).agents, [backend], text);
+  }
+});
+
+it("prefers the stated deliverable over incidental topics", () => {
+  const writer = agent("writer");
+  const frontend = agent("frontend_engineer");
+  const roster = [backend, frontend, writer, reviewer];
+  assert.deepEqual(recommendTask("写文档解释如何删除数据库", roster).agents, [writer]);
+  assert.deepEqual(recommendTask("修复登录页面的后端 API 权限", roster).agents, [backend, reviewer]);
+  assert.deepEqual(recommendTask("修改登录按钮文案", roster).agents, [frontend]);
+});

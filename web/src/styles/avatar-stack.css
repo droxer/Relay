@@ -29,7 +29,7 @@
   /* -3px: overlaps the faces so they cluster into one group instead of
      reading as separate chips. */
   margin-left: calc(-1 * var(--inset-micro));
-  border: 2px solid var(--stack-ground);
+  border: 1.5px solid var(--stack-ground);
   /* Control radius, not --r-full: an agent's mark stays square-ish here for
      the same reason it does in .profile-image — agents are machines, and the
      round human-avatar language belongs to people. */

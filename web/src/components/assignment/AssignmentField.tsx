@@ -237,6 +237,7 @@ export function AssignmentSelect({
       >
         <SelectValue>
           {(current: string) => {
+            if (current === "__auto__" && onAuto) return t("auto_task.auto");
             if (current === NO_ASSIGNMENT) return t("backlog.assign_later");
             const selection = parseTaskAssignmentValue(current);
             if (selection.kind === "workflow") {

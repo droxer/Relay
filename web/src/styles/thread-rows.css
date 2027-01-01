@@ -126,7 +126,7 @@
    narrow rail. */
 .conversation-status {
   flex: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Live states read in their own colour so a rail of muted meta lines still

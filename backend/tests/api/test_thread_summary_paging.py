@@ -415,3 +415,24 @@ def test_summary_rejects_a_malformed_cursor(paged_threads, cursor):
     response = client.get(f"/api/v1/threads?view=summary&cursor={cursor}")
 
     assert response.status_code == 400
+
+
+def test_thread_folders_keep_small_projects_and_expand_independently(paged_threads):
+    client, alice, created = paged_threads
+    app = client.app
+    owner = user_id("alice")
+    project = app.state.project_store.create_project(owner, {"name": "Older", "computerId": "local", "members": []})
+    other = SessionController(app.state.session_store, owner_user_id=owner, project_id=project["id"])
+    older = other.create_session("Older project", ["human"])["id"]
+    for index in range(12):
+        alice.create_session(f"Recent {index}", ["human"])
+    path = "/api/v1/threads"
+    params = {"view": "summary", "include": "activity", "relayPreview": "1"}
+    first = client.get(path, params={**params, "folders": "{}"}).json()
+    assert first["groupTotals"] == {"none": 17, project["id"]: 1}
+    assert len(first["sessions"]) == 11
+    assert older in {row["id"] for row in first["sessions"]}
+    assert not set(created).intersection(row["id"] for row in first["sessions"])
+    more = client.get(path, params={**params, "folders": '{"none":2}'}).json()
+    assert len(more["sessions"]) == 18
+    assert client.get(path, params={**params, "folders": '{"none":-1}'}).status_code == 400

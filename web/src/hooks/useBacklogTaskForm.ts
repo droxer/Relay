@@ -15,6 +15,7 @@ import {
   taskAssignmentMutationFields,
   taskAssignmentUnchanged,
   taskBoardFormsEqual,
+  type AutoTaskAssignment,
   type BacklogTaskFormState,
 } from "../lib/taskBoardForm";
 import type { AgentTeam, CurrentUser, RelayTaskListItem, UserAgent } from "../types";
@@ -131,14 +132,14 @@ export function useBacklogTaskForm({
     dismiss();
   }
 
-  async function submit(event: Pick<FormEvent<HTMLFormElement>, "preventDefault">): Promise<void> {
+  async function submit(event: Pick<FormEvent<HTMLFormElement>, "preventDefault">, auto?: AutoTaskAssignment): Promise<void> {
     event.preventDefault();
     if (!form || !form.title.trim() || (!form.id && !form.projectId && !form.computerId && !allowIntake)) return;
     /* A project change rides the same PATCH as the assignment. Assigning an
        Agent or Team to a standalone task (no project, no computer yet) binds
        it to that assignee's Computer in the same request. */
     const delivery = parseRequiredFiles(form.requiredFiles);
-    if (!form.id && delivery.error) return;
+    if (!form.id && (delivery.error || (form.autoPlan && !auto))) return;
     const movesIntoProject = Boolean(form.id && form.projectId && form.projectId !== formBaseline?.projectId);
     const hasAssignment = Boolean(form.assignedAgentId || form.assignedTeamId || form.assignedWorkflowId);
     const derivedComputerId = !form.projectId && !form.computerId && !form.sourceRoutineId && hasAssignment
@@ -187,6 +188,7 @@ export function useBacklogTaskForm({
         }
         await updateTaskMutation.mutateAsync({ taskId: form.id, input });
       } else await createTaskMutation.mutateAsync({ ...payload,
+        ...(form.autoPlan ? auto : {}),
         ...(delivery.paths.length ? { requiredArtifactPaths: delivery.paths } : {}), ...(form.projectId ? { projectId: form.projectId } : {}), ...(computerId ? { computerId } : {}) });
       dismiss();
     } catch {

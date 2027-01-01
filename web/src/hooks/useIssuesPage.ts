@@ -30,6 +30,7 @@ type IssuesPageSelection = {
   sort: SortState<IssueSortKey> | null;
   page: number;
   lanes: LanePages;
+  folders?: Record<string, number>;
   labels: { missingAgent: string; missingTeam: string; workflow: string; unassigned: string };
 };
 
@@ -43,12 +44,13 @@ export function issueAssignmentLabels(t: TFunction): IssuesPageSelection["labels
 }
 
 function issuesPageOptions({
-  filters, view, queue = "open", group = "project", projectId, workspace, sort, page, lanes, labels,
+  filters, view, queue = "open", group = "project", projectId, workspace, sort, page, lanes, labels, folders,
 }: IssuesPageSelection, query: string) {
   const params = new URLSearchParams({ scope: workspace ? "board" : "issues", layout: view, today: isoToday() });
   if (queue !== "open") params.set("queue", queue);
   if (view === "list") {
     if (group !== "project") params.set("group", group);
+    if (folders) params.set("folders", JSON.stringify(folders));
     if (page > 1) params.set("page", String(page));
     if (workspace && filters.status !== "all") params.set("status", filters.status);
   } else {
@@ -73,9 +75,11 @@ function issuesPageOptions({
   return queryOptions<IssuesResponse>({
     queryKey: [...ISSUES_PAGE_KEY, pathParams] as const,
     staleTime: RELAY_POLL_INTERVALS_MS.tasks,
-    placeholderData: workspace?.computerId ? (previous, previousQuery) => {
+    placeholderData: workspace?.computerId || folders ? (previous, previousQuery) => {
       const previousParams = new URLSearchParams(String(previousQuery?.queryKey.at(-1) ?? ""));
       const currentParams = new URLSearchParams(pathParams);
+      previousParams.delete("folders");
+      currentParams.delete("folders");
       previousParams.delete("unplacedPage");
       currentParams.delete("unplacedPage");
       return previousParams.toString() === currentParams.toString() ? previous : undefined;

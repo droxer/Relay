@@ -6,6 +6,7 @@ A mixin of ``DaemonNodeRegistry``: it shares the registry's state and locks
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from loguru import logger
@@ -42,6 +43,10 @@ from .run_start import (
 from .run_state import (
     _DeliveryRefused,
 )
+
+
+# Allow one default five-minute registration refresh plus probe and delivery time.
+_RETURN_HEALTH_GRACE = timedelta(minutes=6)
 
 
 class AssignmentDeliveryMixin(RegistryState):
@@ -166,6 +171,8 @@ class AssignmentDeliveryMixin(RegistryState):
                 )
             executor_status = (sandbox.get("agents") or {}).get(assignment["executorKind"])
             if assignment["executorKind"] not in AGENT_NAMES or executor_status != "ready":
+                if self._await_return_runtime(run_request, assignment, sandbox, executor_status):
+                    return False
                 raise ValueError(
                     executor_not_ready_message(
                         assignment["executorKind"], executor_status, prefix="Executor "
@@ -198,6 +205,33 @@ class AssignmentDeliveryMixin(RegistryState):
                 run_request, f"Agent placement is no longer eligible: {error}"
             )
             return False
+        return True
+
+    def _await_return_runtime(
+        self, request: dict[str, Any], assignment: dict[str, Any], sandbox: dict[str, Any],
+        status: str | None,
+    ) -> bool:
+        """Keep the delegate's result while its requester recovers, without starting a command."""
+        identity = assignment.get("delegationReturnId")
+        if not identity or status not in ("failed", "unresponsive"):
+            return False
+        kind = assignment["executorKind"]
+        reason = ((sandbox.get("agentDetails") or {}).get(kind) or {}).get("failureReason")
+        if reason not in (None, "network_error", "provider_unavailable", "rate_limited"):
+            return False
+
+        # The reaper revisits unlinked requests. Mark the first observation
+        # atomically so concurrent recovery passes cannot reset the clock or
+        # overwrite other request state. This marker is not carried into a run.
+        key = f"_relay_return_health_wait_at_{identity}"
+        started = request["state"].get(key)
+        if started:
+            return datetime.now(UTC) - datetime.fromisoformat(started) < _RETURN_HEALTH_GRACE
+        if self.daemon_store.mark_run_request_state(request["id"], key):
+            logger.info(
+                "Delegation return waiting for runtime health",
+                session_id=request["sessionId"], run_request_id=request["id"], executor_kind=kind,
+            )
         return True
 
     def _workspace_contended(

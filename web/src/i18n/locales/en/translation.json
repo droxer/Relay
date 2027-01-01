@@ -1,4 +1,10 @@
 {
+  "folders": {
+    "pin": "Pin {{name}}",
+    "unpin": "Unpin {{name}}",
+    "more": "More",
+    "loading": "Loading…"
+  },
   "deliberation": {
     "continue_group": "Continue with group",
     "stop": "Stop discussion",
@@ -5588,6 +5594,14 @@
     "hex_dump_label": "Hexadecimal byte preview"
   },
   "auto_task": {
+    "choose_scope": "Choose a project or computer to get a recommendation.",
+    "required_review": "This plan has no independent review. Change the assignment or confirm that you want to skip review.",
+    "skip_review": "Skip review for this task",
+    "unsupported_review": "This computer does not support read-only review. Change computers or confirm that you want to skip review.",
+    "unsupported_optional": "This computer does not support read-only review. Only the main task will run.",
+    "read_only": "Read-only review",
+    "independent": "Choose a reviewer different from the previous agent.",
+    "inspect": "Review only. Report findings without making changes.",
     "missing_reviewer": "No independent reviewer is available. Starting will run only the main task.",
     "switch": "Change assignment",
     "create_only": "Create only",

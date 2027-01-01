@@ -642,3 +642,63 @@ for (const width of [1280, 390, 320]) {
     await expect(rail.locator(".conversation-row")).toHaveCount(7);
   });
 }
+
+test("Project pins carry from Activity to Tasks and each folder loads independently", async ({ page }) => {
+  await serveRouteWork(page);
+  const tasks = routeProjects.flatMap(project => Array.from({ length: 12 }, (_, i) => ({
+    ...routeTasks[0], id: project.id + i, title: project.name + " " + i, number: i + 1,
+    status: "backlog", projectId: project.id, linkedSessionIds: [],
+  })));
+  await page.route("**/api/v1/tasks?*", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("scope") !== "issues") return route.fallback();
+    const pages = JSON.parse(params.get("folders") ?? "{}");
+    await route.fulfill({ json: {
+      tasks: tasks.filter(task => task.number <= 10 * (pages[task.projectId] ?? 1)),
+      groupTotals: { launch: 12, other: 12 }, issueCount: 24, tags: [],
+    } });
+  });
+  await page.goto("/threads");
+  await page.getByRole("button", { name: "Pin Route launch", exact: true }).click();
+  await expect(page.locator(".conversation-folder-toggle").first()).toContainText("Route launch");
+  await page.goto("/tasks");
+  const groups = page.locator(".issues-group");
+  await expect(groups.first()).toContainText("Route launch");
+  await expect(groups.first().locator(".backlog-row")).toHaveCount(10);
+  await groups.first().getByRole("button", { name: "More", exact: true }).click();
+  await expect(groups.first().locator(".backlog-row")).toHaveCount(12);
+  await expect(groups.last().locator(".backlog-row")).toHaveCount(10);
+  await groups.first().locator("button[aria-expanded]").first().click();
+  await expect(groups.first().locator(".backlog-row")).toHaveCount(0);
+  await groups.first().getByRole("button", { name: "Unpin Route launch" }).click();
+  await expect(groups.last().getByRole("button", { name: "Pin Route launch" })).toBeVisible();
+});
+
+test("Activity discovers a Project outside the head and pages just that folder", async ({ page }) => {
+  await serveRouteWork(page);
+  const rows = (id: string, count: number) => Array.from({ length: count }, (_, i) => ({
+    ...routeThreads[0], id: id + i, projectId: id, title: id + " " + i,
+    updatedAt: new Date(Date.UTC(2026, id === "launch" ? 10 : 9, 28 - i)).toISOString(),
+  }));
+  const head = rows("launch", 20);
+  const older = rows("other", 21);
+  const requests: unknown[] = [];
+  await page.route("**/api/v1/threads?*", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.has("folders")) return route.fulfill({ json: { sessions: head, nextCursor: "older" } });
+    const pages = JSON.parse(params.get("folders")!);
+    requests.push(pages);
+    await route.fulfill({ json: {
+      sessions: [...head.slice(0, 10), ...older.slice(0, (pages.other ?? 1) * 10)],
+      groupTotals: { launch: 20, other: 21 }, nextCursor: null,
+    } });
+  });
+  await page.goto("/threads");
+  const groups = page.locator(".conversation-group");
+  const other = groups.filter({ hasText: "Other project" });
+  await expect(other.locator(".conversation-row")).toHaveCount(10);
+  await other.getByRole("button", { name: "More", exact: true }).click();
+  await expect(other.locator(".conversation-row")).toHaveCount(20);
+  await expect(groups.filter({ hasText: "Route launch" }).locator(".conversation-row")).toHaveCount(10);
+  expect(requests).toEqual([{}, { other: 2 }]);
+});

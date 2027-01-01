@@ -42,8 +42,14 @@ export type TaskBoardFormBase = {
   startedAt?: string;
 };
 
+export type AutoTaskAssignment = {
+  assignedAgentId: string | null;
+  temporaryWorkflowSteps?: import("../types.js").WorkflowStep[];
+};
+
 export type BacklogTaskFormState = TaskBoardFormBase & {
   variant: "backlog";
+  autoPlan?: "auto" | { scope: string; steps: import("../types.js").WorkflowStep[] };
   requiredFiles?: string;
   status: TaskStatus;
   dueDate: string;
@@ -153,7 +159,7 @@ export function taskBoardFormsEqual(a: TaskBoardFormState, b: TaskBoardFormState
     return false;
   }
   if (a.variant === "backlog" && b.variant === "backlog") {
-    return (a.requiredFiles ?? "") === (b.requiredFiles ?? "") && a.status === b.status && a.dueDate === b.dueDate && attachmentsEqual(a.attachments, b.attachments);
+    return a.autoPlan === b.autoPlan && (a.requiredFiles ?? "") === (b.requiredFiles ?? "") && a.status === b.status && a.dueDate === b.dueDate && attachmentsEqual(a.attachments, b.attachments);
   }
   if (a.variant === "routine" && b.variant === "routine") {
     return JSON.stringify(a.routineReporting) === JSON.stringify(b.routineReporting) && triggersEqual(a.routineTriggers, b.routineTriggers) && a.routineState === b.routineState;
@@ -241,6 +247,7 @@ export function clearTaskAssignment(form: TaskBoardFormState): TaskBoardFormStat
   }
   return {
     ...cleared,
+    ...(cleared.autoPlan ? { autoPlan: undefined } : {}),
     status: (cleared.status === "assigned" || cleared.status === "queued") ? "backlog" : cleared.status,
   };
 }

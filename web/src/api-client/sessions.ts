@@ -21,11 +21,12 @@ export type SessionHeadCache = {
 
 export async function listSessionSummaries(
   signal?: AbortSignal,
-  page?: { limit: number; cursor?: string; includeActivity?: boolean; preview?: boolean; projectId?: string; query?: string; kind?: ThreadKindFilter },
+  page?: { folders?: Record<string, number>; limit: number; cursor?: string; includeActivity?: boolean; preview?: boolean; projectId?: string; query?: string; kind?: ThreadKindFilter },
   headCache?: SessionHeadCache,
 ): Promise<SessionSummariesResponse> {
   const params = new URLSearchParams({ view: "summary" });
   if (page) params.set("limit", String(page.limit));
+  if (page?.folders) params.set("folders", JSON.stringify(page.folders));
   if (page?.cursor) params.set("cursor", page.cursor);
   if (page?.includeActivity) params.set("include", "activity");
   if (page?.projectId) params.set("projectId", page.projectId);

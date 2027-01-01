@@ -321,3 +321,49 @@ def test_explicit_delegate_dispatches_selected_agent_then_returns(env):
     client.patch(f"/api/v1/agents/{a['id']}", json={"delegationAgentIds": []})
     assert client.post(url, json={**body, "idempotencyKey": "forbidden"}).status_code in (400, 409)
     assert not app.state.registry.take_commands("node_a", "node_token")
+
+
+@pytest.mark.parametrize("outcome", ["recover", "timeout", "cancel"])
+def test_return_wait_keeps_completed_linked_task_and_only_resumes_requester(env, monkeypatch, outcome):
+    from datetime import timedelta
+    from relay.daemon_registry.dispatch import delivery
+
+    app, client, a, _, first, work = begin_delegation(env)
+    registry = app.state.registry
+    task = client.post("/api/v1/tasks", json={"title": "Original work"}).json()
+    store = app.state.task_store
+    sid = first["sessionId"]
+    store.link_session(task["id"], sid)
+    store.update_task(task["id"], {"status": "done"})
+    original = store.get_task(task["id"])
+
+    complete(app, first, work)
+    [child] = registry.take_commands("node_a", "node_token")
+    registry.update_status("node_a", {"agents": {"codex": "unresponsive"}})
+    if outcome == "timeout":
+        monkeypatch.setattr(delivery, "_RETURN_HEALTH_GRACE", timedelta(0))
+    complete(app, child, {"status": "done", "evidence": ["Tests passed"]})
+    path = "/api/v1/threads?view=summary&limit=20&include=activity"
+
+    def activity():
+        return next(row for row in client.get(path).json()["sessions"] if row["id"] == sid)
+
+    waiting = activity()
+    assert waiting["taskActivity"]["origin"]["status"] == "done"
+    assert waiting["status"] == "running"
+    assert registry.daemon_store.queued_command_count("node_a") == 0
+    if outcome == "cancel":
+        assert client.post(f"/api/v1/threads/{sid}/decisions", json={"kind": "cancel"}).status_code == 200
+    if outcome != "timeout":
+        registry.update_status("node_a", {"agents": {"codex": "ready"}})
+    registry.reap_stale_runs()
+    commands = registry.take_commands("node_a", "node_token")
+    if outcome == "recover":
+        [resume] = commands
+        assert resume["logicalAgentId"] == a["id"]
+        complete(app, resume, {"status": "done", "evidence": ["Verified"]})
+        assert activity()["status"] == "completed"
+    else:
+        assert not any(command["type"] == "run.start" for command in commands)
+        assert activity()["status"] == ("cancelled" if outcome == "cancel" else "failed")
+    assert store.get_task(task["id"]) == original

@@ -13,6 +13,7 @@ import { ListSkeleton } from "./ListSkeleton";
 import { useCallback, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateTaskMutation } from "../hooks/mutations/useTaskMutations";
+import { useFolderPages, useFolderResult, useProjectPins } from "../hooks/useProjectFolders";
 import { useIssuesPage } from "../hooks/useIssuesPage";
 import { useInlineTaskEdits } from "../hooks/useInlineTaskEdits";
 import { projectReadOnly } from "../lib/projectPage";
@@ -198,7 +199,13 @@ function IssuesPageView({
   }), [projectName, logicalAgents, teams, t]);
   const sortColumns = useMemo(() => issueSortColumns(labels), [labels]);
   const { sort, toggleSort, setSort } = useListSort(sortColumns);
+  const byProject = !board && groupBy === "project";
+  const pins = useProjectPins(currentUser.userId ?? currentUser.username);
+  const folderScope = JSON.stringify([filters, queue, projectFilter, sort, groupBy, view, currentUser.userId]);
+  const folders = useFolderPages(folderScope);
+  const [collapsed, setCollapsed] = useState(new Set<string>());
   const { result: issuePage, waitingForSearch } = useIssuesPage({
+    folders: byProject ? folders.pages : undefined,
     filters, view, queue, group: groupBy, projectId: projectFilter, sort, page, lanes: lanePages,
     labels: {
       missingAgent: t("backlog.assignment_unavailable_agent"), missingTeam: t("backlog.assignment_unavailable_team"),
@@ -209,12 +216,14 @@ function IssuesPageView({
   const listRef = useRef<HTMLDivElement>(null);
   const refreshList = providedTasks === undefined
     ? () => issuePage.refetch({ cancelRefetch: false, throwOnError: true }) : onRefresh;
-  const response = waitingForSearch ? undefined : issuePage.data;
+  const folderResult = useFolderResult(folderScope, issuePage.data, byProject && issuePage.isError);
+  const response = waitingForSearch ? undefined : folderResult;
   const resultTags = response?.tags;
   const resultPage = response?.page;
   const resultGroupTotals = response?.groupTotals;
   const resultLanes = response?.lanes;
-  const remote = response?.page !== undefined || response?.lanes !== undefined;
+  const folderView = byProject && !resultPage;
+  const remote = resultGroupTotals !== undefined || response?.page !== undefined || response?.lanes !== undefined;
   const tasks = providedTasks ?? response?.tasks ?? NO_TASKS;
   const hasProjectWorkflowTask = tasks.some(task => Boolean(task.projectId && task.assignedWorkflowId && !predefinedStyle(task.assignedWorkflowId) && !task.assignedTeamId && !task.assignedAgentId));
   const projectWorkflowChoices = useProjectWorkflowChoices(undefined, hasProjectWorkflowTask);
@@ -241,13 +250,18 @@ function IssuesPageView({
     ? response?.counts ?? issueQueueCounts(scoped, queueContext)
     : undefined, [countsKnown, response?.counts, scoped, queueContext]);
   const visible = useMemo(
-    () => remote ? scoped : applySort(issuesInQueue(scoped, queue, queueContext), sortColumns, sort),
-    [scoped, queue, queueContext, sortColumns, sort, remote],
+    () => remote ? scoped : applySort(issuesInQueue(scoped, queue, queueContext), sortColumns, sort ?? (folderView ? { key: "updated", direction: "desc" } : null)),
+    [folderView, scoped, queue, queueContext, sortColumns, sort, remote],
   );
   const listPage = useMemo(() => resultPage
     ? describePage(visible, resultPage, ISSUE_PAGE_SIZE)
     : paginate(visible, page, ISSUE_PAGE_SIZE), [visible, page, resultPage]);
-  const groups = useMemo(() => groupIssues(listPage.items, groupBy, labels), [listPage.items, groupBy, labels]);
+  const groups = useMemo(() => {
+    if (!folderView) return groupIssues(listPage.items, groupBy, labels);
+    return groupIssues(visible, groupBy, labels)
+      .sort((a, b) => pins.rank(a.key) - pins.rank(b.key))
+      .map(group => ({ ...group, tasks: collapsed.has(group.key) ? [] : group.tasks.slice(0, folders.limit(group.key)) }));
+  }, [folderView, visible, listPage.items, groupBy, labels, pins, collapsed, folders]);
   const groupTotals = useMemo(
     () => resultGroupTotals ? new Map(Object.entries(resultGroupTotals))
       : new Map(groupIssues(visible, groupBy, labels).map((group) => [group.key, group.tasks.length])),
@@ -267,8 +281,8 @@ function IssuesPageView({
   /* Selection follows what is on screen in either view, so "select all" then
      Delete cannot reach a card on a lane page the reader never saw. */
   const onScreen = useMemo(
-    () => (board ? TASK_FLOW_STAGES.flatMap((status) => pagedLanes[status].items) : listPage.items),
-    [board, pagedLanes, listPage.items],
+    () => (board ? TASK_FLOW_STAGES.flatMap((status) => pagedLanes[status].items) : groups.flatMap(group => group.tasks)),
+    [board, pagedLanes, groups],
   );
   const visibleIds = useMemo(() => {
     const readOnlyProjects = new Set(
@@ -485,6 +499,16 @@ function IssuesPageView({
           ) : (
             <div className="backlog-rows issues-rows" data-density="compact">
               <IssuesTable
+                folders={folderView ? {
+                  pins, collapsed, more: folders.more,
+                  busy: group => issuePage.isPlaceholderData && group.tasks.length < folders.limit(group.key),
+                  toggle: id => setCollapsed(current => {
+                    const next = new Set(current);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  }),
+                } : undefined}
                 groups={groups}
                 groupBy={groupBy}
                 groupTotals={groupTotals}
@@ -504,7 +528,7 @@ function IssuesPageView({
                 edits={phone ? null : inlineEdits}
                 roster={{ agents: logicalAgents, teams }}
               />
-              <Pagination page={listPage} onPageChange={setPage} label={t("issues.title")} />
+              {!folderView && <Pagination page={listPage} onPageChange={setPage} label={t("issues.title")} />}
             </div>
           )}
 
@@ -554,6 +578,7 @@ function IssuesPageView({
 
         {form ? (
           <TaskDrawer
+            nodes={nodes}
             open={drawerOpen}
             form={form}
             formBaseline={formBaseline}
@@ -574,7 +599,7 @@ function IssuesPageView({
             onClose={() => { void requestClose(); }}
             onClosed={release}
             onChange={(next) => { if (next.variant === "backlog") setForm(next); }}
-            onSubmit={(event) => void submit(event)}
+            onSubmit={(event, auto) => void submit(event, auto)}
             onDelete={form.id ? () => { void remove(); } : undefined}
             layer={drawerRecordId ? 1 : 0}
           />

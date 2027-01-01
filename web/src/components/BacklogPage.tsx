@@ -471,6 +471,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
 
         {form ? (
           <TaskDrawer
+            nodes={nodes}
             open={drawerOpen}
             form={form}
             formBaseline={formBaseline}
@@ -491,7 +492,7 @@ export function BacklogPage({ readOnly = false, projectId, computerId, projects 
             onChange={(next) => {
               if (next.variant === "backlog") setForm(next);
             }}
-            onSubmit={(event) => void submitTask(event)}
+            onSubmit={(event, auto) => void submitTask(event, auto)}
             onDelete={form.id ? () => { void deleteBacklog(); } : undefined}
             layer={drawerRecordId ? 1 : 0}
           />
