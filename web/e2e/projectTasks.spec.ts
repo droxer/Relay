@@ -730,8 +730,9 @@ for (const width of [1440, 390]) {
     await expect(aside.getByText("interface", { exact: true })).toBeVisible();
     const definition = panel.getByRole("tab", { name: "Definition", exact: true });
     await definition.click();
-    await expect(panel.getByRole("tabpanel")).toContainText(task.description);
-    await expect(panel.getByRole("tabpanel")).not.toContainText("Task owner");
+    const definitionPanel = panel.getByRole("tabpanel", { name: "Definition", exact: true });
+    await expect(definitionPanel).toContainText(task.description);
+    await expect(definitionPanel).not.toContainText("Task owner");
     const bodyBox = await panel.locator(".workspace-body").boundingBox();
     const asideBox = await aside.boundingBox();
     expect(bodyBox).toBeTruthy();
