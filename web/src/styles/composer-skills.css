@@ -175,7 +175,7 @@
    font family, padding, or insert glyphs, or the mirror drifts off the caret. */
 .composer-skill-token {
   border-radius: var(--r-1);
-  background: color-mix(in oklab, var(--signature) 12%, transparent);
+  background: var(--mention-fill);
   box-shadow: inset 0 0 0 var(--sp-hairline) color-mix(in oklab, var(--signature) 34%, transparent);
 }
 

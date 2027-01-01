@@ -50,33 +50,6 @@
   color: var(--mention-ink-hover);
 }
 
-/* Required `/skill` command chip inside a sent turn (Option A): inline
-   monospace pill with the Skill book icon and hairline ring so it reads
-   distinct from `@Agent` (no box) and `#task` (solid sans wash). */
-.msg-skill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  margin-inline: var(--stroke-w);
-  padding: var(--stroke-w) var(--sp-1-5) var(--stroke-w) var(--sp-1);
-  border-radius: var(--r-1);
-  background: color-mix(in oklab, var(--signature) 12%, transparent);
-  box-shadow: inset 0 0 0 var(--sp-hairline) color-mix(in oklab, var(--signature) 34%, transparent);
-  color: var(--mention-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-code);
-  font-weight: 500;
-  letter-spacing: var(--track-0);
-  line-height: var(--leading-snug);
-  vertical-align: -1.5px;
-  overflow-wrap: anywhere;
-}
-
-.msg-skill svg {
-  flex: none;
-  opacity: 0.92;
-}
-
 /* The words of a message before the markdown pipeline has loaded
    (LazyMarkdown). Line breaks as the agent wrote them, the paragraph type it
    will keep, and no margins of its own — it is replaced in place. */

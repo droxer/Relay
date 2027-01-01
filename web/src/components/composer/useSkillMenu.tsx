@@ -1,9 +1,9 @@
-import "../../styles/features/composer-skills.css";
-import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { invocableSkills, type InvocableSkill } from "../../api";
 import { useKeyChange } from "../../hooks/useKeyChange";
-import { ICON, NavSkills } from "../icons";
+
+const SkillMenuPopup = lazy(() => import("./SkillMenuPopup"));
 
 export function useSkillMenu(
   text: string, setText: (value: string) => void, input: RefObject<HTMLTextAreaElement | null>,
@@ -29,6 +29,10 @@ export function useSkillMenu(
   const fragment = tokens.pop() ?? "";
   const open = caret !== null && text !== dismissed && fragment.startsWith("/") && !fragment.startsWith("//")
     && tokens.every(token => /^\/[a-z0-9._/-]+$/.test(token));
+  const hasSlash = text.includes("/");
+  useEffect(() => {
+    if (open || hasSlash) void import("../../styles/features/composer-skills.css");
+  }, [open, hasSlash]);
   const scope = open ? JSON.stringify([...new Set(recipients.filter(Boolean))]) : "";
   useKeyChange(text, () => { dismiss(null); setIndex(0); });
   useKeyChange(scope + ":" + projectId, () => { setItems(null); setFailed(false); setIndex(0); });
@@ -75,43 +79,20 @@ export function useSkillMenu(
     : items ? { tone: "empty" as const, label: t("composer.skill_empty") }
     : { tone: "loading" as const, label: t("composer.skill_loading") };
   const menu = open && (
-    <div className={task ? "skill-menu-inline" : undefined} data-skills="">
-      <div className="skill-menu-head">
-        <span>{title}</span>
-        {matches.length > 0 && (
-          <span className="skill-menu-hint" aria-hidden="true">{t("composer.skill_hint")}</span>
-        )}
-      </div>
-      {status ? (
-        <div className="skill-menu-status" data-tone={status.tone} role="status">{status.label}</div>
-      ) : null}
-      <div role="listbox" id={id} aria-label={title} className="skill-menu-list">
-        {matches.map((item, i) => (
-          <button
-            type="button"
-            role="option"
-            tabIndex={-1}
-            key={item.slug}
-            id={id + i}
-            ref={i === active ? selected : undefined}
-            aria-selected={i === active}
-            data-selected={i === active}
-            className="skill-option"
-            onPointerEnter={() => setIndex(i)}
-            onMouseDown={event => event.preventDefault()}
-            onClick={() => pick(item)}
-          >
-            <span className="skill-option-icon" aria-hidden="true">
-              <NavSkills size={ICON.sm} />
-            </span>
-            <span className="skill-option-copy">
-              <span className="skill-option-slug" translate="no">{item.slug}</span>
-              {item.description ? <span className="skill-option-desc">{item.description}</span> : null}
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <Suspense fallback={null}>
+      <SkillMenuPopup
+        id={id}
+        title={title}
+        hint={t("composer.skill_hint")}
+        task={task}
+        status={status}
+        matches={matches}
+        active={active}
+        selectedRef={selected}
+        onHover={setIndex}
+        onPick={pick}
+      />
+    </Suspense>
   );
   function handleTaskKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229

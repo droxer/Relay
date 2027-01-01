@@ -1,4 +1,5 @@
 import "../styles/features/message-meta.css";
+import "../styles/features/msg-skill.css";
 import "../styles/features/markdown.css";
 import "../styles/features/syntax.css";
 import { isValidElement, memo, useContext, useEffect, useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
