@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 import { revokeSkill, revokeSkillAssignment } from "../api";
 import type { UserAgent } from "../types";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { TonePill } from "./StatusPill";
 import { USER_AGENT_RECORD_QUERY_KEY } from "../hooks/useUserAgents";
 import { SKILLS_QUERY_KEY } from "../hooks/useSkills";
 import { SkillPreviewDrawer } from "./SkillPreviewDrawer";
@@ -100,7 +100,7 @@ export function AgentSkillsPanel({ agent, canEdit = false }: AgentSkillsPanelPro
                         </span>
                       )}
                       {skill.available === false ? (
-                        <Badge variant="danger">{t("skills.unavailable")}</Badge>
+                        <TonePill tone="bad" label={t("skills.unavailable")} />
                       ) : null}
                     </span>
                     {skill.description ? (

@@ -67,11 +67,13 @@
   flex-shrink: 0;
 }
 
-/* Unassigned slot — dashed placeholder, no readiness pip. */
+/* Unassigned slot — quiet recessed ring, no readiness pip. Keeps tables
+   visually calm when many rows are unassigned. */
 .agent-state--empty {
+  border-radius: var(--r-full);
   background: transparent;
   box-shadow: none;
-  border: var(--well-dashed);
+  border: var(--hairline-soft);
 }
 
 .agent-state--empty::after {
@@ -83,8 +85,7 @@
   width: var(--dot-sm);
   height: var(--dot-sm);
   border-radius: var(--r-full);
-  background: var(--ink-4);
-  opacity: var(--opacity-ghost);
+  background: var(--line-strong);
 }
 
 /* ── Priority glyph — rank, not status ──────────────────────────────────
@@ -242,7 +243,7 @@
 .routine-state {
   --state-accent: var(--ink-3);
   --tone: var(--state-accent);
-  gap: var(--sp-2);
+  gap: var(--sp-1);
   color: var(--ink-2);
 }
 

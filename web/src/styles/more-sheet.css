@@ -196,13 +196,15 @@
   color: var(--ink-3);
 }
 
+.more-sheet-row[aria-current="page"],
 .more-sheet-row[aria-current="page"] > svg:first-child {
-  color: var(--ink-1);
+  color: var(--mineral);
+  font-weight: 600;
 }
 
 .more-sheet-check {
   flex: none;
-  color: var(--action);
+  color: var(--signature);
 }
 
 /* Setup progress sits in the icon column, as a count. */

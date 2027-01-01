@@ -74,7 +74,7 @@
 }
 
 .skills-sub-card:hover {
-  border-color: var(--field-border-hover);
+  border-color: var(--line-strong);
 }
 
 .skills-sub-card[data-selected="true"] {

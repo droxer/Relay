@@ -1,7 +1,3 @@
-/* The rail chip: a square like its footer neighbours whose face is the
-   progress fraction itself — an icon under a badge read as neither. A
-   neutral control fill marks it apart from the bare glyph buttons around it;
-   accent would read as the active nav item, which it never is. */
 .sidenav-btn.sidenav-onboarding {
   background: var(--control-fill);
   color: var(--ink-2);
@@ -12,30 +8,62 @@
   color: var(--ink-1);
 }
 
+.sidenav-onboarding-top { display: contents; }
+
 .sidenav-onboarding-count {
   font: var(--type-micro);
   letter-spacing: var(--type-micro-track);
 }
 
-.sidenav-onboarding-label {
-  display: none;
+.sidenav-onboarding-label,
+.sidenav-onboarding-track { display: none; }
+
+.sidenav-onboarding-track {
+  width: 100%;
+  height: var(--sp-1);
+  border-radius: var(--r-full);
+  background: var(--surface-2);
+  overflow: hidden;
 }
 
-/* Open rail: the chip leaves the square row for a labelled row of its own
-   above it — "Get started" and the fraction — so the squares keep their room
-   and the fraction finally says what it counts. Collapsed it stays a square. */
+.sidenav-onboarding-track > span {
+  display: block;
+  height: 100%;
+  background: var(--signature);
+}
+
 .sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn.sidenav-onboarding {
   order: -1;
   flex: 1 0 100%;
-  /* The row caps every square at --control-h-xs (sidenav.css); a labelled
-     row has to lift that cap or its words spill over the squares beside it. */
   max-width: none;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1-5);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--hairline);
+  background: var(--surface-1);
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn.sidenav-onboarding:hover {
+  border-color: var(--line-strong);
+}
+
+.sidenav-panel[data-expanded="true"] .sidenav-onboarding-top {
+  display: flex;
+  width: 100%;
+  align-items: center;
   justify-content: space-between;
-  padding-inline: var(--sp-2);
+  gap: var(--sp-2);
 }
 
 .sidenav-panel[data-expanded="true"] .sidenav-onboarding-label {
   display: inline;
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
+  color: var(--ink-1);
 }
+
+.sidenav-panel[data-expanded="true"] .sidenav-onboarding-count { color: var(--mineral); }
+
+.sidenav-panel[data-expanded="true"] .sidenav-onboarding-track { display: block; }

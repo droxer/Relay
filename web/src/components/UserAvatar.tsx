@@ -37,7 +37,7 @@ export function UserAvatar({ displayName, running, tone, size, name }: UserAvata
       }
     : { "aria-hidden": "true" as const };
   return (
-    <span className={classes} style={style} {...accessibility}>
+    <span className={classes} style={style} data-has-status={running || Boolean(tone) ? "true" : undefined} {...accessibility}>
       {initials}
     </span>
   );

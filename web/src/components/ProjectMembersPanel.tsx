@@ -179,7 +179,7 @@ function ProjectCrew({
           <WorkspaceEmpty
             title={t("project.profile_empty")}
             hint={t("project.profile_empty_hint")}
-            mark={<ProjectMark />}
+            mark={<ProjectMark size={ICON.xl} />}
           />
           {onAddMember ? (
             <div className="project-profile-empty-action">

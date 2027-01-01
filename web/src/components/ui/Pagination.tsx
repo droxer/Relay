@@ -62,6 +62,7 @@ export function Pagination<T>({
         <Button
           type="button"
           variant="ghost"
+          size="icon-dense"
           className="list-pager-step"
           disabled={page.page <= 1}
           onClick={() => onPageChange(page.page - 1)}
@@ -78,7 +79,8 @@ export function Pagination<T>({
             <Button
               key={entry}
               type="button"
-              variant="ghost"
+              variant={entry === page.page ? "default" : "ghost"}
+              size="dense"
               className="list-pager-page"
               data-active={entry === page.page ? "true" : "false"}
               aria-current={entry === page.page ? "page" : undefined}
@@ -92,6 +94,7 @@ export function Pagination<T>({
         <Button
           type="button"
           variant="ghost"
+          size="icon-dense"
           className="list-pager-step"
           disabled={page.page >= page.pageCount}
           onClick={() => onPageChange(page.page + 1)}

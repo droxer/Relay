@@ -51,10 +51,6 @@
   letter-spacing: var(--type-page-track);
 }
 
-.home-page .home-section-tab[aria-selected="true"] {
-  color: var(--mineral);
-}
-
 .home-brief {
   display: flex;
   flex-wrap: wrap;

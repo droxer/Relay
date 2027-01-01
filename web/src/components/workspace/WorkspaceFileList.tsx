@@ -161,11 +161,11 @@ export function WorkspaceFileList({
         <ListSkeleton compact label={t("workspace.loading_files")} />
       ) : message ? (
         <div className="workspace-file-error">
-          <WorkspaceEmpty title={message} mark={<WorkspaceFile size={ICON.lg} />} announce />
+          <WorkspaceEmpty title={message} mark={<WorkspaceFile size={ICON.xl} />} announce />
           {sharedUnavailable ? <Button type="button" variant="outline" size="dense" onClick={onRetry}>{t("workspace.retry")}</Button> : null}
         </div>
       ) : data && !data.exists && !tabRoot ? (
-        <WorkspaceEmpty title={t("workspace.files_unavailable")} mark={<WorkspaceFile size={ICON.lg} />} announce />
+        <WorkspaceEmpty title={t("workspace.files_unavailable")} mark={<WorkspaceFile size={ICON.xl} />} announce />
       ) : entries.length ? (
         <ul className="workspace-pick-list">
           {entries.map((entry) => (
@@ -182,7 +182,7 @@ export function WorkspaceFileList({
       ) : (
         <WorkspaceEmpty
           title={emptyMessage}
-          mark={<WorkspaceFile size={ICON.lg} />}
+          mark={<WorkspaceFile size={ICON.xl} />}
           announce
         />
       )}

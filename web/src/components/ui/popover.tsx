@@ -31,6 +31,8 @@ function PopoverContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        collisionPadding={8}
+        collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
         className="isolate z-(--z-float)"
       >
         {/* Same chrome as the select and menu popups: the float tier, so a
@@ -39,7 +41,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-(--z-float) flex w-72 origin-(--transform-origin) flex-col gap-2 rounded-lg bg-popover p-3 text-dense text-popover-foreground shadow-(--shadow-2) outline-hidden transition-[opacity,transform] duration-(--t-fast) ease-(--ease) data-[open]:opacity-100 data-[closed]:scale-95 data-[closed]:opacity-0",
+            "z-(--z-float) flex max-h-(--available-height) w-72 origin-(--transform-origin) flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg bg-popover p-3 text-dense text-popover-foreground shadow-(--shadow-2) outline-hidden transition-[opacity,transform] duration-(--t-fast) ease-(--ease) data-[open]:opacity-100 data-[closed]:scale-95 data-[closed]:opacity-0",
             className
           )}
           {...props}

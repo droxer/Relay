@@ -30,6 +30,7 @@
   background: transparent;
   color: var(--ink-3);
   cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
 .view-toggle-btn:not([data-active="true"]):hover {

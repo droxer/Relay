@@ -80,7 +80,10 @@ html[data-theme="light"] :is(
   .teams-page,
   .skills-page,
   .channels-page,
-  .route-not-found
+  .route-not-found,
+  .chat-panel,
+  .project-workspace-page,
+  .thread-space-panel
 ) {
   margin: 0;
   height: 100%;
@@ -99,48 +102,12 @@ html[data-theme="light"] .thread-panel {
   overflow: hidden;
 }
 
-html[data-theme="light"] :is(.chat-panel, .project-workspace-page) {
-  margin: 0;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  background: var(--surface-sheet);
-  overflow: hidden;
-}
-
-html[data-theme="light"] .thread-space-panel {
-  margin: 0;
-  height: 100%;
-  border: 0;
-  border-left: var(--hairline-soft);
-  border-radius: 0;
-  background: var(--surface-sheet);
-}
-
-html[data-theme="light"] .messenger-shell[data-task-thread="true"] .chat-panel {
-  border-left: 0;
-  border-radius: 0;
-}
-
-html[data-theme="light"] .messenger-shell[data-space="open"] .chat-panel {
-  margin-right: 0;
-  border-right: 0;
-  border-radius: 0;
-}
-
-html[data-theme="light"] .messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .chat-panel {
-  border-left: 0;
-  border-radius: 0;
-}
+html[data-theme="light"] :is(.chat-panel, .project-workspace-page) { overflow: hidden; }
+html[data-theme="light"] .thread-space-panel { border-left: var(--hairline-soft); }
 
 /* Nested panes stay flush with no inner frame. */
-html[data-theme="light"] .messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .thread-panel,
-html[data-theme="light"] :is(.agents-page, .teams-page, .skills-page, .backlog-page, .routine-page) .workspace-page,
-html[data-theme="light"] :is(.computer-workspace, .project-workspace-page) :is(.backlog-page, .routine-page) {
-  margin: 0;
-  height: 100%;
+html[data-theme="light"] .messenger-shell[data-space="open"]:where(:not([data-threadlist="open"])) .thread-panel {
   border: 0;
-  border-radius: 0;
 }
 
 /* Dark theme continuous ruled ground: keep split panes separated by soft hairlines. */
@@ -152,11 +119,6 @@ html[data-theme="light"] .page-header {
   --surface-header-bg: var(--surface-1);
 }
 
-/* Node cards use admin-v2-nodes.css for tone rail, radius, and raised fill. */
-
-/* Node cards keep their per-status tone bars from admin-v2-nodes.css
-   (.adm-node-card.tone-*::before). Lane heads carry no rail — the base
-   theme removed it and atelier agrees. */
 .workspace-pane-head,
 .workspace-activity-head,
 .backlog-lane-head,
@@ -169,91 +131,18 @@ html[data-theme="light"] .page-header {
   border-radius: var(--r-2);
 }
 
-/* Drawer/overlay chrome (.adm-drawer-*, .adm-form-section, .adm-assign-node,
-   .adm-placement-item, .adm-agent-toggle-item, .adm-copy-pill, .pref-*) is
-   owned by admin-v2-drawers.css / admin-v2-provision.css / admin-v2-node-agents.css /
-   preferences.css — this sheet previously re-chromed them from here (softened
-   header hairlines, re-filled form sections, duplicated the copy pill), which
-   violated the ownership rule above and forked the drawer grammar in two files. */
-
-/* The login screen owns its entire look in login.css (theme-aliased
-   --lg-* ramp, serif headline, underline inputs) — do not re-wash it here. */
-
-/* Below 1200px responsive.css drops the thread rail even when data-threadlist
-   is open, so the chat canvas takes the left edge of the workspace. */
 @media (max-width: 1200px) {
-  html[data-theme="light"] .messenger-shell[data-space="open"]:where([data-threadlist="open"]) .thread-panel {
-    margin: 0;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-  }
-
-  html[data-theme="light"] .messenger-shell[data-space="open"]:where([data-threadlist="open"]) .chat-panel {
-    border-left: 0;
-    border-radius: 0;
-  }
+  html[data-theme="light"] .messenger-shell[data-space="open"]:where([data-threadlist="open"]) .thread-panel { border: 0; }
 }
 
-/* Below 900px responsive.css turns the space panel into a full-viewport
-   overlay and restores the thread rail beside the chat canvas. */
 @media (max-width: 900px) {
-  html[data-theme="light"] .thread-space-panel,
-  html[data-theme="dark"] .thread-space-panel {
-    margin: 0;
-    height: auto;
-    border: 0;
-    border-radius: 0;
-  }
-
-  html[data-theme="light"] .messenger-shell[data-space="open"] .thread-panel {
-    margin: 0;
-    height: 100%;
-    border: 0;
-    border-right: var(--hairline-soft);
-    border-radius: 0;
-  }
-
-  html[data-theme="light"] .messenger-shell[data-space="open"] .chat-panel {
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-  }
-
-  html[data-theme="light"] .messenger-shell[data-task-thread="true"]:where([data-space="open"]) .chat-panel {
-    border-left: 0;
-    border-radius: 0;
-  }
+  .thread-space-panel { height: auto; border: 0; }
+  html[data-theme="light"] .messenger-shell[data-space="open"] .thread-panel { border-right: var(--hairline-soft); }
 }
 
-/* Mobile — edge-to-edge workspace */
 @media (max-width: 820px) {
-  html[data-theme="light"] :is(
-    .home-page,
-    .sec-shell,
-    .backlog-page,
-    .routine-page,
-    .computer-workspace,
-    .workspace-page,
-    .computer-page,
-    .connections-page,
-    .agents-page,
-    .teams-page,
-    .skills-page,
-    .channels-page,
-    .route-not-found,
-    .thread-panel,
-    .chat-panel,
-    .project-workspace-page
-  ),
-  html[data-theme="light"] .messenger-shell[data-space="open"] .thread-panel,
-  html[data-theme="light"] .messenger-shell[data-space="open"] .chat-panel,
-  html[data-theme="light"] .messenger-shell[data-task-thread="true"] .chat-panel {
-    margin: 0;
-    height: 100%;
-    border: 0;
-    border-radius: 0;
-  }
+  html[data-theme="light"] .thread-panel,
+  html[data-theme="light"] .messenger-shell[data-space="open"] .thread-panel { border: 0; }
 
   .mobile-topbar button.active {
     background: var(--action-soft);

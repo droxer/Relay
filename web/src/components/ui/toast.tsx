@@ -6,10 +6,10 @@ import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import {
   ICON,
   ActionRemove,
-  NavRefresh,
   StatusError,
   StatusInfo,
   StatusOk,
@@ -151,15 +151,15 @@ function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null
 
   if (type === "success") {
-    icon = <StatusOk size={ICON.sm} aria-hidden="true" />
+    icon = <StatusOk size={ICON.sm} className="text-success" aria-hidden="true" />
   }
 
   if (type === "info") {
-    icon = <StatusInfo size={ICON.sm} aria-hidden="true" />
+    icon = <StatusInfo size={ICON.sm} className="text-info" aria-hidden="true" />
   }
 
   if (type === "warning") {
-    icon = <StatusWarn size={ICON.sm} aria-hidden="true" />
+    icon = <StatusWarn size={ICON.sm} className="text-warning" aria-hidden="true" />
   }
 
   if (type === "error") {
@@ -167,7 +167,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   }
 
   if (type === "loading") {
-    icon = <NavRefresh size={ICON.sm} className="spin" aria-hidden="true" />
+    icon = <Spinner aria-hidden="true" />
   }
 
   if (!icon) {

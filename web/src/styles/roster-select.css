@@ -49,6 +49,10 @@
   box-shadow: var(--ring-hairline);
 }
 
+.roster-tab:not([aria-checked="true"]):hover {
+  background: var(--control-fill-hover);
+}
+
 .roster-tab:hover,
 .roster-tab[aria-checked="true"] {
   color: var(--ink-1);

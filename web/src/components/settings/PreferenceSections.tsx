@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Language, Theme } from "../../lib/appStorage";
 import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
+import { ICON } from "../icons";
 
 const LANGUAGES: { code: Language; label: string; native: string }[] = [
   { code: "en",    label: "English",            native: "English"   },
@@ -27,7 +28,7 @@ const LANGUAGE_BADGES: Record<Language, string> = {
 function PrefSelectedCheck() {
   return (
     <span className="pref-option-check" aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 14 14" fill="none">
+      <svg width={ICON.xs} height={ICON.xs} viewBox="0 0 14 14" fill="none" focusable="false">
         <circle cx="7" cy="7" r="7" fill="var(--action)" />
         <path d="M4 7l2 2 4-4" stroke="var(--on-action)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>

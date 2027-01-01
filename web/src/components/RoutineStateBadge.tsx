@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { RoutineListState } from "../lib/routine";
 import { RoutineStateIcon } from "./RoutineStateIcon";
+import { ICON } from "./icons";
 import { Badge } from "@/components/ui/badge";
 
 /**
@@ -25,7 +26,7 @@ export function RoutineStateBadge({ state, always = false }: { state: RoutineLis
      is the chrome without an opinion about colour. */
   return (
     <Badge variant="state" className="routine-state" data-state={state}>
-      <RoutineStateIcon state={state} />
+      <RoutineStateIcon state={state} size={ICON.xs} />
       {t(`routine.states.${state}`)}
     </Badge>
   );

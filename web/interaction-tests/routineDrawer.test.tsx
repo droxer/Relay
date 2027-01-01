@@ -362,7 +362,7 @@ it("opts a Project Automation into relevant reports through its inherited Channe
     const { routineReporting } = routineMutationFields(latest(), initial);
     fireEvent.click(screen.getByText(/reports.title/));
     expect(routineReporting).toMatchObject({ enabled: true, notifyChannels: true, mode: "relevant", notifyOnFailure: true, notifyOnStart: false });
-    fireEvent.click(screen.getByLabelText("reports.exceptions"));
+    fireEvent.click(screen.getByRole("radio", { name: "reports.exceptions" }));
     expect(latest().routineReporting?.mode).toBe("exceptions");
     expect(routineMutationFields(latest(), latest())).not.toHaveProperty("routineReporting");
   } finally {

@@ -176,7 +176,7 @@ export function AgentDetailPage({
         )}
         topbarTitle={agent.displayName}
         titleVariant="record"
-        titleAs="h1"
+        titleAs="h2"
         layout="stacked"
         toolbar={(
           <TabsList className="workspace-page-tabs" stripKey={pageTab} aria-label={t("agents_page.detail_sections")}>

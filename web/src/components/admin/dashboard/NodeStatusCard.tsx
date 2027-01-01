@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { ActionPrompt, ICON } from "../../icons";
 import {
   Card,
   CardDescription,
@@ -88,7 +89,7 @@ export function NodeStatusCard({ nodes, queued, onManageNodes, className }: Node
         </CardDescription>
         <Button variant="ghost" size="dense" className="h-auto min-h-(--control-h-xs) max-w-full whitespace-normal" onClick={onManageNodes}>
           {t("admin.control_panel.manage_fleet")}
-          <span aria-hidden="true">↗</span>
+          <ActionPrompt size={ICON.xs} aria-hidden="true" />
         </Button>
       </CardFooter>
     </Card>

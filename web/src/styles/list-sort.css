@@ -8,16 +8,7 @@
    styles only what sits INSIDE that cell. Adding a width here would
    reintroduce exactly the head/row drift backlog-list.css warns about. */
 
-/* The column header is a quiet caption, not a row of labels as loud as the
-   data — on every table, not only the task lists. The admin user, computer
-   and invitation tables used to keep the primitive's 14px ink header, so the
-   same console read with two header voices depending on the page. */
-th[data-slot="table-head"] {
-  height: var(--control-h-sm);
-  color: var(--ink-4);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
-}
+/* TableHead in ui/table.tsx owns the 32px muted caption role directly. */
 
 .list-sort-button {
   /* The head cell already carries the micro-caps role; the button inherits

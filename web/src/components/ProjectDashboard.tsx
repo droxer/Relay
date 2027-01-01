@@ -16,7 +16,8 @@ import {
 } from "../lib/projectDashboard";
 import { taskRef } from "../lib/taskRef";
 import type { ProjectDashboardSummary, ProjectRecord, RelayTaskListItem } from "../types";
-import { ICON, NavProjects, StatusOk } from "./icons";
+import { ICON, StatusOk } from "./icons";
+import { ProjectMark } from "./ProjectMark";
 import { ProjectGoalField } from "./ProjectFormFields";
 import { formatDueDate } from "../lib/workspaceFormat";
 import { WorkspaceEmpty } from "./workspace/WorkspacePrimitives";
@@ -70,7 +71,7 @@ export function ProjectDashboard({ steward, review, proposals, planning, confirm
         <WorkspaceEmpty
           title={t("project.dashboard_empty")}
           hint={t("project.dashboard_empty_hint")}
-          mark={<span className="project-mark" aria-hidden="true"><NavProjects size={ICON.md} /></span>}
+          mark={<ProjectMark size={ICON.xl} />}
         />
         <Button type="button" variant="outline" size="dense" onClick={onOpenBoard}>
           {t("project.dashboard_open_board")}

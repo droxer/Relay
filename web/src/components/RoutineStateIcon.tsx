@@ -17,13 +17,14 @@ const STATE_ICON = {
 } satisfies Record<RoutineListState | "all", typeof AutomationAll>;
 
 /** Filter symbols stay recognizable even when a section has no records. */
-export function RoutineStateIcon({ state, empty = false }: {
+export function RoutineStateIcon({ state, empty = false, size = ICON.md }: {
   state: RoutineListState | "all";
   empty?: boolean;
+  size?: number;
 }) {
   return (
     <span className="routine-state-icon" data-state={state} data-empty={empty || undefined} aria-hidden="true">
-      {createElement(STATE_ICON[state], { size: ICON.md })}
+      {createElement(STATE_ICON[state], { size })}
     </span>
   );
 }

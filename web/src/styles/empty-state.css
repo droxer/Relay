@@ -35,6 +35,10 @@
   place-items: center;
   width: var(--avatar-xl);
   height: var(--avatar-xl);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-list);
+  box-shadow: inset 0 0 0 3px var(--surface-sheet);
   color: var(--ink-2);
 }
 

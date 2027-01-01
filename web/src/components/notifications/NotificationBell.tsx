@@ -26,6 +26,8 @@ export type NotificationBellProps = {
   onOpenSettings: () => void;
   /** The trigger's chrome: a rail square on desktop, a top-bar glyph on phones. */
   className?: string;
+  /** Icon size matched to host chrome (ICON.lg in SideNav footer, ICON.md in mobile top bar). */
+  iconSize?: number;
   variant?: "ghost" | "icon";
   side?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
@@ -48,6 +50,7 @@ export function NotificationBell({
   settingsHref,
   onOpenSettings,
   className,
+  iconSize = ICON.md,
   variant = "ghost",
   side = "bottom",
   align = "end",
@@ -103,7 +106,7 @@ export function NotificationBell({
             aria-label={label}
             {...triggerProps}
           >
-            <NavNotifications size={ICON.md} aria-hidden="true" />
+            <NavNotifications size={iconSize} aria-hidden="true" />
             {badge ? <span className="count-badge notif-bell-badge tnum" aria-hidden="true">{badge}</span> : null}
           </Button>
         }
@@ -260,7 +263,7 @@ function NotificationItem({ notice, href, stamp, onOpen, onDismiss }: {
         title={t("notifications.dismiss")}
         onClick={onDismiss}
       >
-        <ActionRemove size={ICON.sm} aria-hidden="true" />
+        <ActionRemove size={ICON.xs} aria-hidden="true" />
       </Button>
     </li>
   );

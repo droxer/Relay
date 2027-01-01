@@ -9,6 +9,8 @@ import { DetailSkeleton } from "../DetailSkeleton";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { TonePill } from "../StatusPill";
+import { RelayEmptyState } from "../RelayEmptyState";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ConnectionProviderMark } from "../connections/ConnectionProviderMark";
 import { ICON, NavConnections, NavMore } from "../icons";
@@ -115,10 +117,15 @@ export function ConnectionsSection() {
         <h2 id="your-connections">{t("connections.yours")}</h2>
         <Badge size="compact" className="tnum">{records.length}</Badge>
       </div>
-      {!records.length && <div className="connections-empty">
-        <NavConnections size={ICON.xl} aria-hidden="true" />
-        <div><h3>{t("connections.none_connected")}</h3><p>{t("connections.empty")}</p></div>
-      </div>}
+      {!records.length && (
+        <RelayEmptyState
+          className="connections-empty"
+          illustration={<span className="relay-empty-avatar"><NavConnections size={ICON.xl} /></span>}
+          title={t("connections.none_connected")}
+          body={t("connections.empty")}
+          headingLevel={3}
+        />
+      )}
       {records.map(connection => <div className="connection-row connection-saved-row" key={connection.id}>
         <div className="connection-overview">
           <ConnectionProviderMark provider={connection.provider} size={ICON.xl} className="connection-provider-mark" />
@@ -127,7 +134,7 @@ export function ConnectionsSection() {
             {(connection.identity !== connection.label) &&
               <span className="pref-option-sub">{connection.identity}</span>}
             <div className="connection-status-line"><span>{providers.data?.providers.find(p => p.id === connection.provider)?.name ?? connection.provider}</span>
-              <Badge variant={connection.status === "connected" ? "success" : "warning"}>{t(`connections.status.${connection.status}`)}</Badge></div>
+              <TonePill tone={connection.status === "connected" ? "good" : "warn"} label={t(`connections.status.${connection.status}`)} /></div>
           </div>
         </div>
         <div className="connection-actions flex flex-wrap gap-(--sp-2) connection-saved-actions">

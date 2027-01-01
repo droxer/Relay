@@ -13,7 +13,8 @@ import type { ChatIntegration, ProjectListItem } from "../../types";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { TonePill } from "../StatusPill";
-import { ActionRemove, ActionSearch, AVATAR, ICON, RowOpen, StatusWarn } from "../icons";
+import { RelayEmptyState } from "../RelayEmptyState";
+import { ActionRemove, ActionSearch, AVATAR, ICON, NavChannels, RowOpen, StatusWarn } from "../icons";
 import { ProviderAvatar, providerLabel, statusTone } from "./ChannelPrimitives";
 
 export interface ChannelFilter {
@@ -224,13 +225,16 @@ export function ChannelList({ integrations, filter, onFilter, onSelect }: {
           </ul>
         </div>
       ) : (
-        <div className={styles.emptyFilter}>
-          <p role="status">{bindingUnknown && filter.search ? t(directory.isError ? "admin.v2.chat_binding_unavailable" : "admin.v2.chat_projects_loading") : t("admin.v2.chat_no_results")}</p>
-          {hasFilters ? (
-            <Button variant="outline" size="sm" onClick={() => onFilter({ provider: "all", search: "" })}>
-              {t("admin.v2.chat_reset")}
-            </Button>
-          ) : null}
+        <div className={styles.emptyFilter} role="status">
+          <RelayEmptyState
+            illustration={<span className="relay-empty-avatar"><NavChannels size={ICON.xl} /></span>}
+            title={bindingUnknown && filter.search ? t(directory.isError ? "admin.v2.chat_binding_unavailable" : "admin.v2.chat_projects_loading") : t("admin.v2.chat_no_results")}
+            actions={hasFilters ? (
+              <Button variant="outline" size="sm" onClick={() => onFilter({ provider: "all", search: "" })}>
+                {t("admin.v2.chat_reset")}
+              </Button>
+            ) : undefined}
+          />
         </div>
       )}
     </section>
