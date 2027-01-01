@@ -41,6 +41,13 @@ def start_work(env, entry):
     return task, command
 
 
+def executing(registry, node, command):
+    registry.handle_event(node["id"], {
+        "type": "run.executing", "commandId": command["id"], "leaseId": command["leaseId"],
+        "runId": command["runId"], "sessionId": command["sessionId"], "agent": command["agent"],
+    }, f"token_{node['id']}")
+
+
 def finish(app, node, command, work):
     event = {"type": "run.completed", "commandId": command["id"], "runId": command["runId"],
              "sessionId": command["sessionId"], "agent": command["agent"], "exitCode": 0,
@@ -73,10 +80,7 @@ def test_project_work_delegates_and_returns_only_among_members(project_context, 
     assert child["sessionId"] == first["sessionId"]
     path = f"/api/v1/threads/{first['sessionId']}?view=workflow"
     assert client.get(path).json()["taskTransfers"][0]["stage"] == "queued"
-    app.state.registry.handle_event(node["id"], {
-        "type": "run.executing", "commandId": child["id"], "leaseId": child["leaseId"],
-        "runId": child["runId"], "sessionId": child["sessionId"], "agent": child["agent"],
-    }, f"token_{node['id']}")
+    executing(app.state.registry, node, child)
     [transfer] = client.get(path).json()["taskTransfers"]
     assert transfer["kind"] == "delegate"
     assert transfer["role"] == "implementer"
@@ -95,10 +99,7 @@ def test_project_work_delegates_and_returns_only_among_members(project_context, 
     assert returned["stage"] == "returned"
     assert returned["evidence"] == ["Tests pass"]
     assert thread["taskTransfers"] == client.get(path).json()["taskTransfers"]
-    app.state.registry.handle_event(node["id"], {
-        "type": "run.executing", "commandId": resumed["id"], "leaseId": resumed["leaseId"],
-        "runId": resumed["runId"], "sessionId": resumed["sessionId"], "agent": resumed["agent"],
-    }, f"token_{node['id']}")
+    executing(app.state.registry, node, resumed)
     assert client.get(path).json()["taskTransfers"][0]["stage"] == "reassigned"
     finish(app, node, resumed, {"status": "done", "evidence": ["Verified tests"]})
     assert client.get(path).json()["taskTransfers"][0]["stage"] == "reported_done"
@@ -291,3 +292,39 @@ def test_project_explicit_delegate_preserves_task_and_role(project_context):
     [resume] = app.state.registry.take_commands(node["id"], f"token_{node['id']}")
     assert resume["logicalAgentId"] == lead["id"]
     assert "Reviewed" in str(resume["state"]["work_predecessor_results"])
+
+
+@pytest.mark.parametrize("reason", [None, "network_error", "login_required"])
+def test_delegation_return_runtime_health(project_context, reason):
+    app, _, node, _, lead, worker = project_context
+    registry = app.state.registry
+    task, first = start_work(project_context, "manual")
+    executing(registry, node, first)
+    finish(app, node, first, delegation(worker))
+    [child] = registry.take_commands(node["id"], f"token_{node['id']}")
+    executing(registry, node, child)
+    kind = first["agent"]
+    agents = registry.get(node["id"])["agents"]
+    registry.update_status(node["id"], {
+        "agents": {**agents, kind: "failed"},
+        "agentDetails": {kind: {"failureReason": reason} if reason else {}},
+    })
+    finish(app, node, child, {"status": "done", "evidence": ["Tests pass"]})
+    session = app.state.session_store.get_session(first["sessionId"])
+    assert [run["status"] for run in session["agentRuns"]] == ["completed", "completed"]
+    if reason == "login_required":
+        assert session["status"] == "failed"
+        assert app.state.task_store.get_task(task["id"])["status"] == "blocked"
+        return
+    assert session["status"] == "running", session.get("finalOutcome")
+    assert registry.daemon_store.queued_command_count(node["id"]) == 0
+    registry.update_status(node["id"], {"agents": agents, "agentDetails": {}})
+    registry.reap_stale_runs()
+    [resumed] = registry.take_commands(node["id"], f"token_{node['id']}")
+    assert resumed["logicalAgentId"] == lead["id"]
+    executing(registry, node, resumed)
+    finish(app, node, resumed, {"status": "done", "evidence": ["Verified tests"]})
+    session = app.state.session_store.get_session(first["sessionId"])
+    assert session["status"] == "completed"
+    assert [run["logicalAgentId"] for run in session["agentRuns"]] == [lead["id"], worker["id"], lead["id"]]
+    assert app.state.task_store.get_task(task["id"])["status"] == "done"
