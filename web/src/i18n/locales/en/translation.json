@@ -2886,6 +2886,7 @@
     "hide_preview": "Hide",
     "loading_preview": "Loading preview…",
     "plan_loading": "Loading…",
+    "unavailable_resources": "Couldn’t load preview resources: {{names}}",
     "preview_unavailable": "Couldn’t load the preview.",
     "preview_too_large": "This file is too large to preview.",
     "preview_empty": "This artifact is empty.",

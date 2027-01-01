@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { DetailSkeleton } from "../DetailSkeleton";
 import type { RelayArtifact } from "relay-core";
 
+import { blobToDataUrl } from "../../lib/blobToDataUrl";
 import { readArtifactBlob } from "../../api";
 import {
   artifactFileName,
@@ -28,6 +29,7 @@ import { NotebookPreview } from "../preview/NotebookPreview";
 import { OfficePreview } from "../preview/OfficePreview";
 import { DelimitedTablePreview } from "../preview/TablePreview";
 import type { ArtifactView } from "./ArtifactViewToggle";
+import { ThreadHtmlPreview } from "./ThreadHtmlPreview";
 import { PdfFrame } from "./PdfFrame";
 import { Button } from "@/components/ui/button";
 
@@ -67,18 +69,6 @@ function renderBody(artifact: RelayArtifact, text: string, view: ArtifactView) {
 // scripts, no same-origin access — the document can only lay itself out.
 function SandboxedHtml({ html, title }: { html: string; title: string }) {
   return <iframe className="artifact-frame-preview" title={title} sandbox="" srcDoc={html} />;
-}
-
-/** Reads bytes as a `data:` URL of the given type. Not an object URL: those
- *  must be revoked, and a revoke tied to an effect cleanup fires under Strict
- *  Mode's double-invoke while the frame is still showing it. */
-function blobToDataUrl(blob: Blob, type: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read the file."));
-    reader.readAsDataURL(new Blob([blob], { type }));
-  });
 }
 
 function ArtifactPreviewError({ error, onRetry }: { error?: unknown; onRetry: () => void }) {
@@ -182,12 +172,16 @@ function ArtifactBinaryPreview({
  *  code files get syntax-highlighted CodeView; everything else falls back to
  *  plain text. */
 function WorkspaceFileContent({
+  sessionId,
+  htmlFiles,
   artifact,
   text,
   view,
 }: {
   artifact: RelayArtifact;
   text: string;
+  sessionId: string;
+  htmlFiles?: RelayArtifact[];
   view: ArtifactView;
 }) {
   const name = artifactFileName(artifact);
@@ -206,7 +200,11 @@ function WorkspaceFileContent({
     const src = artifactSvgSrc(text);
     return src ? <ArtifactPreviewImage key={artifact.id} src={src} title={artifact.title} isSvg /> : null;
   }
-  if (renderMode === "html") return <SandboxedHtml html={text} title={artifact.title} />;
+  if (renderMode === "html") {
+    return htmlFiles
+      ? <ThreadHtmlPreview key={artifact.id} html={text} artifact={artifact} sessionId={sessionId} files={htmlFiles} />
+      : <SandboxedHtml html={text} title={artifact.title} />;
+  }
   if (renderMode === "markdown") return <Markdown text={text} variant="document" />;
   if (renderMode === "table") return <DelimitedTablePreview text={text} name={name} />;
   if (renderMode === "json") return <JsonPreview text={text} name={name} />;
@@ -219,12 +217,14 @@ function WorkspaceFileContent({
 }
 
 function WorkspaceFileBody({
+  htmlFiles,
   artifact,
   sessionId,
   view,
 }: {
   artifact: RelayArtifact;
   sessionId: string;
+  htmlFiles?: RelayArtifact[];
   view: ArtifactView;
 }) {
   const { t } = useTranslation();
@@ -280,7 +280,7 @@ function WorkspaceFileBody({
     }
     return (
       <div className="artifact-viewer-body">
-        <WorkspaceFileContent artifact={artifact} text={query.data} view={view} />
+        <WorkspaceFileContent sessionId={sessionId} htmlFiles={htmlFiles} artifact={artifact} text={query.data} view={view} />
       </div>
     );
   }
@@ -297,12 +297,14 @@ function WorkspaceFileBody({
 }
 
 export function ArtifactBody({
+  htmlFiles,
   artifact,
   sessionId,
   view = "preview",
 }: {
   artifact: RelayArtifact;
   sessionId: string;
+  htmlFiles?: RelayArtifact[];
   /** Defaults to the rendered reading; callers that offer a view switch pass
    *  the user's choice through. */
   view?: ArtifactView;
@@ -312,7 +314,7 @@ export function ArtifactBody({
   const query = useArtifactBody(sessionId, artifact.id, { enabled: !isWorkspaceFile });
 
   if (isWorkspaceFile) {
-    return <WorkspaceFileBody artifact={artifact} sessionId={sessionId} view={view} />;
+    return <WorkspaceFileBody htmlFiles={htmlFiles} artifact={artifact} sessionId={sessionId} view={view} />;
   }
 
   if (query.isFetching && !query.data) {
