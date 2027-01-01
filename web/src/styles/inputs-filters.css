@@ -139,9 +139,7 @@
   flex: none;
 }
 
-.compact-filter[data-active="true"],
-.thread-kind-filter-item[data-pressed],
-.thread-filter-chips button {
+.compact-filter[data-active="true"] {
   background: var(--action-soft);
   color: var(--ink-1);
 }
@@ -157,15 +155,8 @@
   border-radius: var(--r-full);
 }
 
-.thread-filter-chips button {
-  min-width: 0;
-  max-width: 100%;
-  height: var(--control-h-2xs);
-  padding-inline: var(--sp-2);
-}
-
 @media (forced-colors: active), (prefers-contrast: more) {
-  .compact-filter[data-active="true"], .thread-kind-filter-item[data-pressed], .thread-filter-chips button {
+  .compact-filter[data-active="true"] {
     outline: var(--stroke-w) solid Highlight;
   }
   .compact-filter[data-active="true"]::after {
@@ -174,7 +165,7 @@
 }
 
 @media (pointer: coarse), (max-width: 820px) {
-  #thread-panel .list-filter-search, .compact-filter, .thread-filter-chips button, .thread-filter-panel button, .thread-list-controls button, .backlog-display-panel button {
+  .compact-filter, .backlog-display-panel button {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }

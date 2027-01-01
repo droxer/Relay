@@ -6,6 +6,8 @@ import {
   ActionRemove,
   REUI_GLYPHS,
   ActivityInbox,
+  NavThreads,
+  StatusOk,
   DisclosureChevron,
   FolderOpen,
   WorkspaceFolder,
@@ -44,7 +46,6 @@ import { ListSkeleton } from "./ListSkeleton";
 import { PullToRefresh } from "./PullToRefresh";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { FilterSelect } from "./FiltersBar";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { THREAD_KIND_FILTER_ALL, THREAD_KIND_FILTERS, type ThreadKindFilter } from "../lib/threadKindFilter";
 import {
   THREAD_PROJECT_FILTER_ALL,
@@ -336,7 +337,7 @@ export function ThreadListPanel({
               {total !== null && <span className="conversation-group-count muted-micro tnum">{total}</span>}
             </div>
           )}
-          <ul id={panelId} className="conversation-rows" aria-label={label} hidden={!expanded}>
+          <ul id={panelId} className={`conversation-rows min-w-0 list-none p-0 m-0${expanded ? " flex flex-col" : ""}`} aria-label={label} hidden={!expanded}>
             {expanded && shown.map(({ item, tone: rowTone }) => (
               <ThreadRow
                 key={item.session.id}
@@ -359,7 +360,7 @@ export function ThreadListPanel({
         </div>
       );
     }),
-    limited.hasMore ? <div key={`more-${limit}`} ref={sentinelRef} className="conversation-rail-sentinel" aria-hidden="true" /> : null,
+    limited.hasMore ? <div key={`more-${limit}`} ref={sentinelRef} className="h-1 flex-none" aria-hidden="true" /> : null,
     byProject && paging?.folders?.retry ? (
       <Button key="retry" variant="ghost" onClick={paging.folders.retry}>{t("workspace.retry")}</Button>
     ) : !limited.hasMore && paging?.hasMore && !(byProject && (paging.folders?.totals || paging.folders?.pending))
@@ -372,7 +373,7 @@ export function ThreadListPanel({
     // treatment the agent roster and teams table get.
     <aside
       id="thread-panel"
-      className="thread-panel"
+      className="thread-panel relative grid min-w-0 min-h-0"
       data-empty={(directoryMode === "projects" && directoryState === "empty") || undefined}
       aria-label={t(directoryMode === "projects" ? "project.projects" : "nav.threads")}
       tabIndex={-1}
@@ -409,7 +410,7 @@ export function ThreadListPanel({
           );
         })()}
       />
-      <div className={directoryMode === "threads" ? "list-filter-bar flex-wrap" : "list-filter-bar"} data-chips={directoryMode === "threads" && filterCount > 0}>
+      <div className={directoryMode === "threads" ? "list-filter-bar flex-wrap" : "list-filter-bar"} data-chips={projectFiltered}>
         <SearchInput
           className="list-filter-search"
           iconSize={ICON.sm}
@@ -446,21 +447,22 @@ export function ThreadListPanel({
               </PopoverContent>
             </Popover>
             <div className="thread-list-controls flex w-full flex-wrap items-center justify-between gap-1">
-              <ToggleGroup
-                className="thread-kind-filter"
-                aria-label={t("thread.kind_filter_label")}
-                value={[kindFilter]}
-                onValueChange={(next) => {
-                  const picked = next[0];
-                  if (picked) onKindFilterChange(picked as ThreadKindFilter);
-                }}
-              >
-                {THREAD_KIND_FILTERS.map((kind) => (
-                  <ToggleGroupItem key={kind} value={kind} className="thread-kind-filter-item secondary-label px-2 rounded-sm">
-                    {t(`thread.kind_filter_${kind}`)}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+              <div className="thread-kind-filter flex gap-1.5" role="group" aria-label={t("thread.kind_filter_label")}>
+                {THREAD_KIND_FILTERS.map((kind) => {
+                  const active = kindFilter === kind;
+                  const Icon = kind === "tasks" ? StatusOk : NavThreads;
+                  return (
+                    <Button key={kind} type="button" variant="outline" size="sm"
+                      className="thread-kind-filter-item secondary-label rounded-full gap-1 px-2"
+                      aria-pressed={active}
+                      onClick={() => onKindFilterChange(active ? THREAD_KIND_FILTER_ALL : kind)}>
+                      <Icon size={ICON.sm} aria-hidden="true" />
+                      {t(`thread.kind_filter_${kind}`)}
+                      {active && <ActionRemove size={ICON.xs} aria-hidden="true" />}
+                    </Button>
+                  );
+                })}
+              </div>
               <FilterSelect<"project" | "activity">
                 name="thread-group-by"
                 label={t("issues.group_by")}
@@ -470,25 +472,17 @@ export function ThreadListPanel({
                   { value: "project", label: t("thread.by_project") },
                   { value: "activity", label: t("thread.by_activity") },
                 ]}
-                className="thread-group-select"
+                className="thread-group-select border-transparent px-1"
                 size="sm"
               />
             </div>
-            {filterCount > 0 && (
+            {projectFiltered && (
               <div className="list-filter-chips thread-filter-chips">
-                {kindFiltered && (
-                  <Button type="button" variant="ghost" aria-label={t("thread.remove_filter", { name: t(`thread.kind_filter_${kindFilter}`) })}
-                    onClick={() => onKindFilterChange(THREAD_KIND_FILTER_ALL)}>
-                    {t(`thread.kind_filter_${kindFilter}`)} <ActionRemove size={ICON.xs} aria-hidden="true" />
-                  </Button>
-                )}
-                {projectFiltered && (
-                  <Button type="button" variant="ghost" aria-label={t("thread.remove_filter", { name: projectFilterLabel })}
-                    onClick={() => onProjectFilterChange(THREAD_PROJECT_FILTER_ALL)}>
-                    <span className="truncate">{projectFilterLabel}</span>
-                    <ActionRemove size={ICON.xs} aria-hidden="true" />
-                  </Button>
-                )}
+                <Button type="button" variant="ghost" className="min-w-0 max-w-full" aria-label={t("thread.remove_filter", { name: projectFilterLabel })}
+                  onClick={() => onProjectFilterChange(THREAD_PROJECT_FILTER_ALL)}>
+                  <span className="truncate">{projectFilterLabel}</span>
+                  <ActionRemove size={ICON.xs} aria-hidden="true" />
+                </Button>
               </div>
             )}
           </>
@@ -498,9 +492,7 @@ export function ThreadListPanel({
           carries this exact name, and two landmarks with one name are ones a
           screen reader cannot tell apart. */}
       <div
-        // project-directory widens the row gap for folder blocks; in threads
-        // mode the list must keep conversation-list's tight single-line gap.
-        className={directoryMode === "projects" ? "conversation-list project-directory" : "conversation-list"}
+        className={`conversation-list flex flex-1 flex-col min-h-0 overflow-y-auto gap-1 pt-2 px-3 pb-8${directoryMode === "projects" ? " project-directory" : ""}`}
         ref={listRef}
       >
         {directoryMode === "threads" && listOnScreen && paging?.refresh
@@ -509,13 +501,13 @@ export function ThreadListPanel({
           const selection = selectedProjectId === project.id ? "selected" : null;
           const memberLabel = t("project.member_count", { count: projectIndexRow(project).memberCount });
           return (
-          <section key={project.id} className={`project-folder${selection ? ` ${selection}` : ""}${project.archivedAt ? " archived" : ""}`}>
+          <section key={project.id} className={`project-folder min-w-0${selection ? ` ${selection}` : ""}${project.archivedAt ? " archived" : ""}`}>
             {/* The folder header is a rail row like any other — `.rail-row` +
                 data-selected is the one place the wash and the leading accent
                 are defined (tokens/base.css), shared with thread, agent and
                 team rows. */}
             <div
-              className="project-folder-header rail-row"
+              className="project-folder-header rail-row relative flex items-center gap-1"
               data-selected={selection === "selected" ? "true" : "false"}
             >
               <Button
@@ -527,10 +519,10 @@ export function ThreadListPanel({
                 aria-label={`${project.name} · ${memberLabel}`}
                 onClick={() => onSelectProject(project.id)}
               >
-                <span className="project-folder-icon" aria-hidden="true"><ProjectMark size={ICON.md} /></span>
-                <span className="project-folder-name">{project.name}</span>
+                <span className="project-folder-icon grid place-items-center" aria-hidden="true"><ProjectMark size={ICON.md} /></span>
+                <span className="project-folder-name min-w-0 truncate">{project.name}</span>
                 {/* Keep the roster count visible on touch and pointer layouts. */}
-                <span className="project-folder-meta" aria-hidden="true">
+                <span className="project-folder-meta min-w-0 overflow-hidden text-ellipsis" aria-hidden="true">
                   {memberLabel}
                 </span>
                 {/* State only when it adds something. Active is the resting
@@ -712,7 +704,7 @@ function OlderThreadsLoader({ paging, loadedCount }: { paging: ThreadListPaging;
       type="button"
       variant="ghost"
       size="sm"
-      className="conversation-rail-more"
+      className="flex-none justify-start text-muted-foreground"
       disabled={paging.loading}
       aria-busy={paging.loading || undefined}
       onClick={load}
