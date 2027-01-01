@@ -65,8 +65,8 @@ it("persists only a recent contiguous event window and preserves its sequence of
     id: String(index), type: "user.message", sessionId: "many", text: String(index), timestamp: "2026-12-17",
   }));
   const recent = persistentThreadWindow(full)!;
-  expect(recent.snapshot.events).toHaveLength(200);
-  expect(recent.snapshot.eventStart).toBe(400);
+  expect(recent.snapshot.events).toHaveLength(320);
+  expect(recent.snapshot.eventStart).toBe(280);
   expect(recent.snapshot.events.at(-1)?.id).toBe("499");
   expect(full.snapshot.events).toHaveLength(500);
 });

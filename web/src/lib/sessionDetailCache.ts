@@ -2,10 +2,10 @@ import type { RelaySession } from "../types.ts";
 import { sessionGuard } from "../api-client/responseShape.ts";
 
 export type CachedSessionDetail = { snapshot: RelaySession; hydratedAt: number };
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const THREAD_CACHE_MS = 24 * 60 * 60 * 1000;
 const MAX_SERIALIZED_LENGTH = 2_000_000;
-const MAX_ENTRY_LENGTH = 200_000;
-const MAX_RECENT_EVENTS = 200;
+const MAX_ENTRY_LENGTH = 400_000;
+const MAX_RECENT_EVENTS = 320;
 const storageKey = (owner: string) => `relay.thread-details.v1:${owner}`;
 const pending = new Map<string, Map<string, CachedSessionDetail>>();
 let writeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -56,7 +56,7 @@ export function readSessionDetails(owner: string): CachedSessionDetail[] {
     if (!Array.isArray(rows)) return [];
     const now = Date.now();
     return rows.slice(0, 8).filter((row): row is CachedSessionDetail => {
-      if (!row || !Number.isFinite(row.hydratedAt) || row.hydratedAt > now || now - row.hydratedAt >= MAX_AGE_MS) return false;
+      if (!row || !Number.isFinite(row.hydratedAt) || row.hydratedAt > now || now - row.hydratedAt >= THREAD_CACHE_MS) return false;
       try { sessionGuard(row.snapshot); return true; } catch { return false; }
     });
   } catch { return []; }

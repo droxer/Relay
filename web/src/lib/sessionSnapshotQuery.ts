@@ -1,7 +1,8 @@
+import { THREAD_CACHE_MS } from "./sessionDetailCache";
 import type { QueryClient } from "@tanstack/react-query";
 import { fetchSessionSnapshot, sessionSnapshotKey } from "./sessionSnapshotRequest";
 export { fetchSessionSnapshot } from "./sessionSnapshotRequest";
-import { readOlderTranscript } from "../api-client/sessions";
+import { readOlderTranscript, type TranscriptPage } from "../api-client/sessions";
 import type { RelaySession } from "../types";
 import { applySessionEventUnchecked, applySessionEventsUnchecked } from "./sessionEvents";
 import { SESSIONS_QUERY_KEY, mergeSessionSnapshotIntoSessions, observedSessionEventCount, summaryEventCountOf } from "./sessionPollMerge";
@@ -21,12 +22,20 @@ export async function refreshSessionAfterWrite(client: QueryClient, sessionId: s
   }
 }
 
+const transcriptPageKey = (id: string, before: number) => ["transcript-history", id, before] as const;
+
+export function cachedTranscriptPage(client: QueryClient, id: string, before: number) {
+  const state = client.getQueryState<TranscriptPage>(transcriptPageKey(id, before));
+  if (!state || state.isInvalidated || Date.now() - state.dataUpdatedAt >= THREAD_CACHE_MS) return;
+  return state.data;
+}
+
 export function fetchTranscriptPage(client: QueryClient, sessionId: string, before: number) {
   return client.fetchQuery({
-    queryKey: ["transcript-history", sessionId, before],
+    queryKey: transcriptPageKey(sessionId, before),
     queryFn: ({ signal }) => readOlderTranscript(sessionId, before, signal),
-    staleTime: 60_000,
-    gcTime: 2 * 60_000,
+    staleTime: THREAD_CACHE_MS,
+    gcTime: THREAD_CACHE_MS,
     retry: false,
   });
 }
