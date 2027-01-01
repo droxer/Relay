@@ -82,3 +82,48 @@ it("stops after two automatic history pages and still accepts an explicit load",
   expect(hook.result.current.canLoadAutomatically).toBe(true);
   client.clear();
 });
+
+it("uses consecutive cached pages before offering a network read and preserves the automatic read budget", async () => {
+  const client = new QueryClient();
+  client.setQueryData(SESSIONS_QUERY_KEY, [{ id: "cached", eventStart: 3, events: [] }]);
+  for (const before of [3, 2]) {
+    client.setQueryData(["transcript-history", "cached", before], {
+      eventStart: before - 1, eventCount: before, events: [{ id: String(before - 1) }],
+    });
+  }
+  client.setQueryData(["transcript-history", "other", 1], { eventStart: 0, eventCount: 1, events: [] });
+  vi.mocked(readOlderTranscript).mockReset();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const hook = renderHook(() => useOlderTranscript("cached", 3), { wrapper });
+  const hold = vi.fn();
+  for (const before of [3, 2]) {
+    expect(hook.result.current.eventStart).toBe(before);
+    expect(hook.result.current.hasCachedPage).toBe(true);
+    await act(async () => { await hook.result.current.load(hold, true); });
+  }
+  expect(hook.result.current.hasCachedPage).toBe(false);
+  expect(hook.result.current.canLoadAutomatically).toBe(true);
+  expect(hold).toHaveBeenCalledTimes(2);
+  expect(readOlderTranscript).not.toHaveBeenCalled();
+  expect(client.getQueryData(threadHistoryKey("cached"))).toEqual({
+    eventStart: 1, events: [{ id: "1" }, { id: "2" }],
+  });
+  hook.unmount(); client.clear();
+});
+
+it("treats stale and invalidated history pages as cache misses", async () => {
+  const client = new QueryClient();
+  const key = ["transcript-history", "expired", 1];
+  const page = { eventStart: 0, eventCount: 1, events: [{ id: "0" }] };
+  client.setQueryData(key, page, { updatedAt: Date.now() - 86_400_000 });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const hook = renderHook(() => useOlderTranscript("expired", 1), { wrapper });
+  expect(hook.result.current.hasCachedPage).toBe(false);
+  client.setQueryData(key, page, { updatedAt: Date.now() - 23 * 60 * 60_000 });
+  hook.rerender();
+  expect(hook.result.current.hasCachedPage).toBe(true);
+  await client.invalidateQueries({ queryKey: key });
+  hook.rerender();
+  expect(hook.result.current.hasCachedPage).toBe(false);
+  hook.unmount(); client.clear();
+});

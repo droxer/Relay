@@ -12,31 +12,30 @@ from starlette.responses import JSONResponse
 from ..conditional_get import etag_matches, request_validator, weak_etag
 from ...persistence.session.protocol import SessionStore
 
-_WINDOW_LIMIT = 160
-_WINDOW_BYTES = 384 * 1024
-_COMPACT_WINDOW_BYTES = 128 * 1024
+# Maximum event count and payload bytes, respectively.
+HISTORY_WINDOW = (160, 384 * 1024)
+BROWSER_WINDOW = (320, 256 * 1024)
+_WRITE_WINDOW = (160, 128 * 1024)
 _KNOWN_ARTIFACTS = re.compile(r"([0-9]{1,10}):([0-9a-f]{64})")
 _KNOWN_EVENTS = re.compile(r"([0-9]{1,10}):([0-9]{1,10}):([0-9a-f]{64})")
 
 
 def read_transcript_page(
-    store: SessionStore, header: dict[str, Any], before: str | None, *, compact: bool = False,
+    store: SessionStore, header: dict[str, Any], before: str | None, *, window: tuple[int, int],
 ) -> dict[str, Any]:
     end = int(header["eventCount"])
     if before is not None:
         if not re.fullmatch(r"[0-9]{1,10}", before) or not 0 < int(before) <= end:
             raise HTTPException(400, "Invalid transcript page boundary.")
         end = int(before)
-    start, events = store.read_transcript_page(
-        header["id"], before=end, limit=_WINDOW_LIMIT,
-        max_bytes=_COMPACT_WINDOW_BYTES if compact and before is None else _WINDOW_BYTES,
-    )
+    limit, max_bytes = window
+    start, events = store.read_transcript_page(header["id"], before=end, limit=limit, max_bytes=max_bytes)
     return {"eventStart": start, "eventCount": end, "events": events}
 
 
 def workflow_transcript(store: SessionStore, snapshot: dict[str, Any]) -> dict[str, Any]:
     """Return a bounded response for a Workflow mutation's current snapshot."""
-    page = read_transcript_page(store, snapshot, None, compact=True)
+    page = read_transcript_page(store, snapshot, None, window=_WRITE_WINDOW)
     if page["eventStart"] == 0:
         # A complete response uses the same shape as the Thread record.
         page.pop("eventStart")
@@ -133,7 +132,7 @@ def compact_mutation_snapshot(
 ) -> dict[str, Any]:
     if "eventCount" not in session:
         session = {**session, "eventCount": len(session["events"])}
-    tail = read_transcript_page(store, session, None, compact=True)
+    tail = read_transcript_page(store, session, None, window=_WRITE_WINDOW)
     # Mutation responses merge into the live view. Older transcript pages
     # remain reachable by sequence.
     snapshot = transcript_projection(session, compact=True)

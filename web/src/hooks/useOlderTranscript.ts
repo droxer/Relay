@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { readThreadDetail, threadHistoryKey, type ThreadHistory } from "../lib/threadDetailQuery";
 import { useThreadHistory } from "./useThreadDetail";
-import { fetchTranscriptPage } from "../lib/sessionSnapshotQuery";
+import { cachedTranscriptPage, fetchTranscriptPage } from "../lib/sessionSnapshotQuery";
 
 const AUTOMATIC_PAGE_LIMIT = 2;
 
@@ -14,6 +14,8 @@ function oldestEventStart(detailStart: number, history?: ThreadHistory) {
 export function useOlderTranscript(sessionId: string | undefined, detailStart: number) {
   const client = useQueryClient();
   const history = useThreadHistory(sessionId);
+  const eventStart = oldestEventStart(detailStart, history);
+  const cachedPage = sessionId && eventStart > 0 ? cachedTranscriptPage(client, sessionId, eventStart) : undefined;
   const active = useRef(sessionId);
   const [budget, setBudget] = useState({ sessionId, reads: 0 });
   if (budget.sessionId !== sessionId) setBudget({ sessionId, reads: 0 });
@@ -32,29 +34,30 @@ export function useOlderTranscript(sessionId: string | undefined, detailStart: n
     const getBefore = () => oldestEventStart(readThreadDetail(client, sessionId)?.eventStart ?? 0, getHistory());
     const before = getBefore();
     if (!before) return;
-    if (automatic && !canLoadAutomatically) return;
+    if (cachedPage && cachedPage.eventCount !== before) return;
+    if (!cachedPage && automatic && !canLoadAutomatically) return;
     requests.current.add(sessionId);
     setPendingIds(new Set(requests.current));
     setFailedId(undefined);
     try {
-      const page = await fetchTranscriptPage(client, sessionId, before);
+      const page = cachedPage ?? await fetchTranscriptPage(client, sessionId, before);
       if (active.current !== sessionId || getBefore() !== before) return;
       beforeInsert();
       client.setQueryData<ThreadHistory>(threadHistoryKey(sessionId), previous => ({
         eventStart: page.eventStart,
         events: [...page.events, ...(previous?.events ?? [])],
       }));
-      setBudget(previous => ({ sessionId, reads: automatic ? previous.reads + 1 : 0 }));
+      if (!cachedPage) setBudget(previous => ({ sessionId, reads: automatic ? previous.reads + 1 : 0 }));
     } catch {
       if (active.current === sessionId) setFailedId(sessionId);
     } finally {
       requests.current.delete(sessionId);
       setPendingIds(new Set(requests.current));
     }
-  }, [client, sessionId, canLoadAutomatically]);
+  }, [client, sessionId, canLoadAutomatically, cachedPage]);
 
   return {
-    load, eventStart: oldestEventStart(detailStart, history), canLoadAutomatically,
+    load, eventStart, canLoadAutomatically, hasCachedPage: !!cachedPage,
     pending: !!sessionId && pendingIds.has(sessionId), failed: !!sessionId && failedId === sessionId,
   };
 }

@@ -462,7 +462,7 @@ export function ThreadsView({
   const taskStatusActions = useTaskStatusActions(lifecycle.task?.id);
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false);
   const {
-    load: loadEarlier, eventStart, pending: earlierPending, failed: earlierFailed, canLoadAutomatically,
+    load: loadEarlier, eventStart, pending: earlierPending, failed: earlierFailed, canLoadAutomatically, hasCachedPage,
   } = useOlderTranscript(transcriptVisible ? activeSessionId : undefined, activeSession?.eventStart ?? 0);
   const hasEarlierMessages = eventStart > 0;
   // One reply can fill the event window, leaving the opening prompt on the
@@ -471,7 +471,7 @@ export function ThreadsView({
     && !displayMessages.some(message => message.kind === "user" && !message.live && message.id !== pendingUserMessage?.id);
   const restoringOpening = hasEarlierMessages && canLoadAutomatically && !earlierFailed
     && (displayMessages.length === 0 || missingPrompt);
-  const showEarlierMessages = hasEarlierMessages && !restoringOpening;
+  const showEarlierMessages = hasEarlierMessages && !restoringOpening && !hasCachedPage;
   const { start: transcriptStart, sentinelRef, reveal } = useTranscriptWindow(
     activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition, transcriptFollowingLatest,
     transcriptVisible && showEarlierMessages && !earlierFailed ? loadEarlier : undefined,
@@ -580,7 +580,8 @@ export function ThreadsView({
     }
   }, [composerRef]);
   const initialThreadLoadError = transcriptPending ? threadLoadError : null;
-  const needsFirstMessages = transcriptVisible && !transcriptPending && restoringOpening && !earlierPending;
+  const needsFirstMessages = transcriptVisible && !transcriptPending && !earlierPending
+    && (restoringOpening || (transcriptStart === 0 && hasCachedPage));
   useEffect(() => {
     if (needsFirstMessages) void loadEarlier(readingPosition.hold, true);
   }, [needsFirstMessages, eventStart, loadEarlier, readingPosition.hold]);

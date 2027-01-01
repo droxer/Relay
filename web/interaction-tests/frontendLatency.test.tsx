@@ -170,10 +170,12 @@ it("evicts persisted details after access is revoked", async () => {
   await act(async () => {});
   flushSessionDetails();
   expect(readSessionDetails("alice")).toHaveLength(1);
+  client.setQueryData(["transcript-history", "older", 1], { eventStart: 0, events: [] });
   vi.mocked(getSession).mockRejectedValue(Object.assign(new Error("Forbidden"), { status: 403 }));
   await act(async () => { view.result.current.retry(); });
   expect(view.result.current.ready).toBe(false);
   expect(readSessionDetails("alice")).toEqual([]);
+  expect(client.getQueryData(["transcript-history", "older", 1])).toBeUndefined();
   view.unmount(); client.clear(); sessionStorage.clear();
 });
 
@@ -188,7 +190,9 @@ it("keeps HTTP validators while streaming and evicts them after leaving the Thre
     expect(getSession).toHaveBeenCalledTimes(1);
     expect(client.getQueryData(snapshotKey)).toBeDefined();
     view.unmount();
-    await act(() => vi.advanceTimersByTimeAsync(125_000));
+    await act(() => vi.advanceTimersByTimeAsync(86_399_999));
+    expect(client.getQueryData(snapshotKey)).toBeDefined();
+    await act(() => vi.advanceTimersByTimeAsync(1));
     expect(client.getQueryData(snapshotKey)).toBeUndefined();
   } finally {
     view.unmount();

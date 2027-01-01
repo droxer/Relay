@@ -1,10 +1,11 @@
+import { THREAD_CACHE_MS } from "./sessionDetailCache";
 import type { QueryClient } from "@tanstack/react-query";
 import type { RelaySession, SessionSummary } from "../types";
 import { mergeSessionSummaries, observedSessionEventCount, SESSIONS_QUERY_KEY, summaryEventCountOf } from "./sessionPollMerge";
 
 export const THREAD_DETAIL_KEY = ["thread-detail"] as const;
 export const THREAD_HISTORY_KEY = ["thread-history"] as const;
-export const THREAD_DETAIL_GC_MS = 2 * 60_000;
+export const THREAD_DETAIL_GC_MS = THREAD_CACHE_MS;
 export const threadDetailKey = (id: string | undefined) => [...THREAD_DETAIL_KEY, id] as const;
 export const threadHistoryKey = (id: string | undefined) => [...THREAD_HISTORY_KEY, id] as const;
 export type ThreadHistory = { eventStart: number; events: RelaySession["events"] };
@@ -62,6 +63,7 @@ export function publishThreadDirectory(client: QueryClient, session: RelaySessio
 export function removeThreadDetail(client: QueryClient, id: string): void {
   client.removeQueries({ queryKey: threadDetailKey(id), exact: true });
   client.removeQueries({ queryKey: threadHistoryKey(id), exact: true });
+  client.removeQueries({ queryKey: ["transcript-history", id] });
   client.removeQueries({ queryKey: ["session-snapshot", id], exact: true });
   client.removeQueries({ queryKey: ["relay", "session-hydration", id], exact: true });
 }

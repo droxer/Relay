@@ -17,7 +17,7 @@ The thread directory does not implicitly open a remembered thread. Only an
 explicit thread URL hydrates detail or starts its SSE tail. `useSessionDetail`
 reuses hydrated QueryClient entries and a bounded, account-scoped
 `sessionStorage` cache (`lib/sessionDetailCache.ts`) across reloads in the same
-tab. Persistence coalesces in a later task, keeps at most 200 recent events at
+tab. Persistence coalesces in a later task, keeps at most 320 recent events at
 a turn boundary, and rejects an oversized turn before serialization. Stale
 details still reconcile through the existing fallback intervals.
 Once auth confirms the Account, a cold Thread link starts its initial snapshot
@@ -32,8 +32,8 @@ When a long window moves, `relayTail` can verify the overlapping events.
 Only an exact match permits the client to insert that cached range between
 the returned events. Changed history falls back to the full recent window.
 The selected Thread retains its HTTP validators while SSE is active. After
-navigation the unobserved snapshot expires after two minutes.
-The browser requests a compact recent window
+navigation the unobserved snapshot expires after 24 hours.
+The browser requests a recent window of up to 320 events and 256 KiB
 held separately from the session advanced by SSE. Reconciliation bridges at
 most two missing pages before adopting a newer contiguous window. A separate
 two-page budget finds readable messages in a file-only tail or restores the
@@ -43,7 +43,9 @@ the reader can request any remaining history. Earlier windows load as the
 reader scrolls near the oldest visible messages or uses the load button. They
 live under `thread-history` and combine with the selected `thread-detail` only
 for transcript projection; they never enter the directory or the streamed event
-array. Inactive detail/history entries expire after two minutes. Directory
+array. Inactive detail and history entries expire after 24 hours. Before showing
+the load button, reuse any valid page cached for the same Thread and cursor
+within the last 24 hours. Access denial and deletion evict these pages. Directory
 records keep only summary fields, and pure output deltas do not invalidate the
 directory. For sequence streams with `catchup=snapshot`, a backlog larger
 than a page triggers a `snapshot` control frame without advancing the

@@ -168,6 +168,25 @@ def test_thread_detail_revalidates_without_storing_transcripts_in_http_cache(mon
     assert "etag" not in rejected.headers
 
 
+def test_compact_read_doubles_event_capacity_only_for_the_recent_window(monkeypatch, tmp_path):
+    client = _client(monkeypatch, tmp_path)
+    thread_id = client.post("/api/v1/threads", json={"taskGoal": "Many short events"}).json()["id"]
+    store = client.app.state.session_store
+    for index in range(500):
+        event = relay_event("agent.output", thread_id, {
+            "runId": "agent", "agent": "codex", "stream": "stdout", "text": str(index), "sequence": index,
+        })
+        store.append_event(thread_id, event, hydrate_events=False)
+
+    path = f"/api/v1/threads/{thread_id}?view=transcript&window=compact"
+    recent = client.get(path).json()
+    assert len(recent["events"]) == 320
+    older = client.get(f"{path}&before={recent['eventStart']}").json()
+    assert len(older["events"]) == 160
+    assert older["eventCount"] == recent["eventStart"]
+    assert [event["sequence"] for event in older["events"] + recent["events"]] == list(range(20, 500))
+
+
 def test_cold_transcript_load_reads_a_bounded_tail_and_pages_back(monkeypatch, tmp_path):
     client = _client(monkeypatch, tmp_path)
     thread_id = client.post("/api/v1/threads", json={"taskGoal": "Long running thread"}).json()["id"]
@@ -192,8 +211,9 @@ def test_cold_transcript_load_reads_a_bounded_tail_and_pages_back(monkeypatch, t
     legacy = client.get(path)
     tail = client.get(f"{path}&window=compact")
     assert tail.status_code == 200
-    assert len(tail.content) < 150_000
-    assert len(tail.content) < len(legacy.content) // 2
+    assert len(tail.json()["events"]) == 5
+    assert len(tail.content) < 275_000
+    assert len(tail.content) < len(legacy.content)
     page = tail.json()
     assert legacy.json()["agentRuns"][0]["brief"] == "Dispatch-only instructions"
     assert "brief" not in page["agentRuns"][0]

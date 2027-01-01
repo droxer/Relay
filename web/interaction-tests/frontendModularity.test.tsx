@@ -50,10 +50,16 @@ it("releases inactive Thread detail and older pages even while the directory rem
     client.setQueryData(["relay", "sessions"], [{ id: "a", events: [] }]);
   });
   hook.unmount();
-  await act(() => vi.advanceTimersByTimeAsync(THREAD_DETAIL_GC_MS + 1));
+  const directory = renderHook(() => queryHooks.useQuery({ queryKey: ["relay", "sessions"], enabled: false }), { wrapper });
+  expect(THREAD_DETAIL_GC_MS).toBe(86_400_000);
+  await act(() => vi.advanceTimersByTimeAsync(THREAD_DETAIL_GC_MS - 1));
+  expect(client.getQueryData(threadDetailKey("a"))).toBeDefined();
+  expect(client.getQueryData(threadHistoryKey("a"))).toBeDefined();
+  await act(() => vi.advanceTimersByTimeAsync(2));
   expect(client.getQueryData(threadDetailKey("a"))).toBeUndefined();
   expect(client.getQueryData(threadHistoryKey("a"))).toBeUndefined();
   expect(client.getQueryData(["relay", "sessions"])).toBeDefined();
+  directory.unmount();
   client.clear();
 });
 

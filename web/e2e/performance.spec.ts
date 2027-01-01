@@ -822,7 +822,7 @@ test("scrolling up through turns not yet laid out keeps every step where the rea
   await expect(page.locator(".agent-code").first()).toContainText("turn0");
 });
 
-test("a cold conversation opens on its latest window and requests older messages on demand", async ({ page }) => {
+async function openPagedHistory(page: Page, waitForHistory?: Promise<void>) {
   // Keep the button in view. Scrolling up to click it also prefetches history
   // and can consume the first failure before the click reaches the button.
   await page.setViewportSize({ width: 1280, height: 1000 });
@@ -843,10 +843,11 @@ test("a cold conversation opens on its latest window and requests older messages
       if (url.searchParams.get("before")) {
         historyReads++;
         expect(url.searchParams.get("before")).toBe(String(eventStart));
-        if (historyReads === 1) {
+        if (!waitForHistory && historyReads === 1) {
           await route.fulfill({ status: 503, json: { detail: "Try again" } });
           return;
         }
+        await waitForHistory;
         body = { eventStart: 0, eventCount: eventStart, events: thread.events.slice(0, eventStart) };
       } else {
         body = {
@@ -864,6 +865,11 @@ test("a cold conversation opens on its latest window and requests older messages
   const older = page.getByRole("button", { name: "Load earlier messages" });
   await expect(older).toBeInViewport({ ratio: 1 });
   expect({ historyReads, queueReads }).toEqual({ historyReads: 0, queueReads: 0 });
+  return { older, output, historyReads: () => historyReads };
+}
+
+test("a cold conversation opens on its latest window and requests older messages on demand", async ({ page }) => {
+  const { older, output, historyReads } = await openPagedHistory(page);
   await older.click();
   await expect(page.locator(".transcript-history [role=alert]")).toBeVisible();
   await older.click();
@@ -871,7 +877,37 @@ test("a cold conversation opens on its latest window and requests older messages
   await expect(output.first()).toContainText("turn0");
   await expect(output.last()).toContainText("turn1");
   await expect(older).toHaveCount(0);
-  expect(historyReads).toBe(2);
+  expect(historyReads()).toBe(2);
+});
+
+test("returning to a Thread restores a page cached while away without flashing the load button", async ({ page }) => {
+  const history = Promise.withResolvers<void>();
+  const { older, output, historyReads } = await openPagedHistory(page, history.promise);
+  const response = page.waitForResponse(r => r.url().includes("before=3"));
+  await older.click();
+  await expect.poll(historyReads).toBe(1);
+  await page.getByRole("link", { name: /^Home/ }).first().click();
+  await expect(page).toHaveURL(/\/home$/);
+  history.resolve();
+  await (await response).finished();
+  await page.evaluate(() => {
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && (node.matches(".transcript-history") || node.querySelector(".transcript-history"))) {
+            document.body.dataset.historyFlashed = "true";
+          }
+        }
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true });
+  });
+  await page.goBack();
+  await expect(output).toHaveCount(2);
+  await expect(output.first()).toContainText("turn0");
+  await expect(older).toHaveCount(0);
+  expect(await page.locator("body").getAttribute("data-history-flashed")).toBeNull();
+  expect(historyReads()).toBe(1);
 });
 
 for (const scenario of ["complete", "split", "retry"] as const) {

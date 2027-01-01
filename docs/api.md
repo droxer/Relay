@@ -578,9 +578,9 @@ events. A null cursor marks the oldest page.
 The browser hydrates individual threads with
 `GET /api/v1/threads/{id}?view=transcript&window=compact`. It receives the
 thread fields and a recent event window starting at the zero-based `eventStart`.
-At most 160 events are read. The compact window budgets 128 KiB for events and
-omits execution briefs from the snapshot. The default window and history pages
-budget 384 KiB for events. Every window admits its newest event, even if that
+The compact browser read budgets 320 events and 256 KiB and omits execution
+briefs from the snapshot. The default window and history pages budget 160 events
+and 384 KiB. Compact mutation responses retain the 160-event, 128 KiB budget. Every window admits its newest event, even if that
 event exceeds the budget. `eventCount` is the exclusive end sequence. Send
 `before=<eventStart>` to get the preceding window. A subsequent snapshot request can send
 `relayEvents=<start>:<count>:<eventsRevision>` or the equivalent header

@@ -49,7 +49,7 @@ from ..projects.access import (
 from ..schemas import ThreadCreateBody, ThreadCreateBodyDep, openapi_body
 from .full_snapshot import FULL_SNAPSHOT_EVENT_THRESHOLD, full_thread_response
 from .projections import ensure_session_managed_affinity, with_chat_providers
-from .transcript import compact_mutation_snapshot, read_transcript_page, transcript_response
+from .transcript import BROWSER_WINDOW, HISTORY_WINDOW, compact_mutation_snapshot, read_transcript_page, transcript_response
 from .workflow_decisions import assert_workflow_owner_session
 
 router = APIRouter()
@@ -233,7 +233,8 @@ def get_session(
     compact = request.query_params.get("window") == "compact"
     large_history = not transcript and session["eventCount"] >= FULL_SNAPSHOT_EVENT_THRESHOLD
     if transcript:
-        page = read_transcript_page(ctx.session_store, session, before, compact=compact)
+        window = BROWSER_WINDOW if compact and before is None else HISTORY_WINDOW
+        page = read_transcript_page(ctx.session_store, session, before, window=window)
         if before is not None:
             return page
         session = {**session, **page}

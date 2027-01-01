@@ -1,3 +1,4 @@
+import { THREAD_CACHE_MS } from "./sessionDetailCache";
 import type { QueryClient } from "@tanstack/react-query";
 import { getSession, type SessionSnapshotCache } from "../api";
 import type { RelaySession } from "../types";
@@ -32,7 +33,7 @@ export function sessionSnapshotOptions(client: QueryClient, sessionId: string) {
       const snapshot = await getSession(sessionId, signal, cache);
       return { ...cache, snapshot };
     },
-    gcTime: 2 * 60_000,
+    gcTime: THREAD_CACHE_MS,
     structuralSharing: false,
     retry: false,
   };

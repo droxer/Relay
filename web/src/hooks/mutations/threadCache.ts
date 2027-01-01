@@ -31,7 +31,6 @@ export const cacheSessionDeletions = (queryClient: QueryClient, results: Readonl
       removeThreadDetail(queryClient, id);
       queryClient.removeQueries({ queryKey: [...THREAD_TASKS_QUERY_KEY, id] });
       queryClient.removeQueries({ queryKey: [...THREAD_QUEUE_QUERY_KEY, id] });
-      queryClient.removeQueries({ queryKey: ["transcript-history", id] });
       queryClient.removeQueries({ queryKey: taskWorkflowSessionQueryKey(id) });
     } else if (current) queryClient.setQueryData(threadDetailKey(id), {
       ...current, execution, deletionRequestedAt: current.deletionRequestedAt ?? requestedAt,
