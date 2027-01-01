@@ -8,7 +8,7 @@ import { WORKSPACE_ACTIVITY_QUERY_KEY } from "../useWorkspaceActivity";
 
 export const invalidateSessions = (queryClient: QueryClient) => {
   void queryClient.invalidateQueries({ queryKey: HOME_STATS_QUERY_KEY });
-  return queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY, exact: true });
+  return queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
 };
 
 export const invalidateWorkspaceActivity = (queryClient: QueryClient) => queryClient.invalidateQueries({ queryKey: WORKSPACE_ACTIVITY_QUERY_KEY });

@@ -41,6 +41,7 @@ import { useStableCallback as useStableEvent } from "./hooks/useStableCallback";
 import { useClientMounted } from "./hooks/useClientMounted";
 import { useActiveSession } from "./hooks/useActiveSession";
 import { useThreadGoalMatches } from "./hooks/useThreadGoalMatches";
+import { useThreadFolders } from "./hooks/useThreadFolders";
 import { useThreadDirectory } from "./hooks/useThreadDirectory";
 import { THREAD_PROJECT_FILTER_ALL, type ThreadProjectFilter } from "./lib/threadProjectFilter";
 import { THREAD_KIND_FILTER_ALL, type ThreadKindFilter } from "./lib/threadKindFilter";
@@ -251,9 +252,12 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   // The logged-in user's threads are the
   // sessions they own. The backend already owner-scopes /api/v1/threads, so this is
   // just the non-archived sessions sorted most-recent first.
+  const threadFolders = useThreadFolders(sessions,
+    hasMoreSessions && (surface === "main" || (surface === "projects" && !projectRailVisible)),
+    threadKindFilter, threadQuery);
   const myThreads = useMemo(
-    () => myThreadSessions(sessions, selectedUser),
-    [sessions, selectedUser],
+    () => myThreadSessions(threadFolders.sessions, selectedUser),
+    [threadFolders.sessions, selectedUser],
   );
   const homeToday = isoToday(new Date(useMinuteClock()));
   // Home's queue, computed once: Home renders it and the rail badges it.
@@ -980,6 +984,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             initializingThread={requiresRuntimeSelection}
             threadsLoading={(sessionsLoading || Boolean(requestedSessionId && !activeSession)) && !composingNew}
             threadPaging={{
+              folders: threadFolders.controls,
               hasMore: hasMoreSessions,
               loading: loadingMoreSessions,
               failed: moreSessionsFailed,

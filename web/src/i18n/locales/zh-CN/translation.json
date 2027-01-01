@@ -1,4 +1,10 @@
 {
+  "folders": {
+    "pin": "置顶 {{name}}",
+    "unpin": "取消置顶 {{name}}",
+    "more": "更多",
+    "loading": "加载中…"
+  },
   "deliberation": {
     "continue_group": "继续群组讨论",
     "stop": "停止讨论",

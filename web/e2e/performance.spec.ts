@@ -743,23 +743,23 @@ test("identical polls do not re-render the app or the thread rail", async ({ pag
   await expect.poll(() => taskListReads).toBe(1);
 });
 
-test("the thread rail mounts a bounded window and grows as it scrolls", async ({ page }) => {
+test("the thread rail mounts ten recent rows and grows on request", async ({ page }) => {
   await mockApi(page);
   await page.goto(`${workPath}/threads`);
   const rows = page.locator(".thread-panel .conversation-name");
   await expect(rows.first()).toBeVisible();
-  const initial = await rows.count();
-  expect(initial, "rows mounted for 400 threads").toBeLessThanOrEqual(100);
-
-  const list = page.locator(".thread-panel .conversation-list");
-  await list.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  await expect.poll(() => rows.count()).toBeGreaterThan(initial);
+  await expect(rows).toHaveCount(10);
+  await page.locator(".thread-panel").getByRole("button", { name: "More", exact: true }).click();
+  await expect(rows).toHaveCount(20);
 });
 
 test("a selected thread deep in the rail is mounted and can load the remaining threads", async ({ page }) => {
   await mockApi(page);
   await page.goto("/threads/s-350");
   await expect(page.locator('.thread-panel .conversation-row [aria-current="page"]')).toContainText("Thread number 350");
+  await expect(page.locator(".thread-panel .conversation-name")).toHaveCount(11);
+  await page.locator('[name="thread-group-by"]').click();
+  await page.getByRole("option", { name: "Status and time" }).click();
   await page.locator(".thread-panel .conversation-list").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });

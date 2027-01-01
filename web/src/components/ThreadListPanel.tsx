@@ -11,6 +11,9 @@ import {
   WorkspaceFolder,
   ICON,
 } from "./icons";
+import { FolderMore, ProjectPin } from "./ProjectFolderControls";
+import { useFolderPages, useProjectPins } from "../hooks/useProjectFolders";
+import type { useThreadFolders } from "../hooks/useThreadFolders";
 import { PageHeader } from "./PageHeader";
 import { ProjectMark } from "./ProjectMark";
 import { ResizeHandle } from "@/components/ui/ResizeHandle";
@@ -103,6 +106,7 @@ function useCollapsedProjects(threads: ThreadItem[], selectedId?: string) {
 
 /** The thread list's older pages, held by the app's thread query. */
 export type ThreadListPaging = {
+  folders?: ReturnType<typeof useThreadFolders>["controls"];
   hasMore: boolean;
   loading: boolean;
   failed: boolean;
@@ -114,6 +118,7 @@ export type ThreadListPaging = {
 // is owner-scoped by the backend, so it only ever shows the current user's
 // work. “New thread” starts a fresh thread without archiving the rest.
 export function ThreadListPanel({
+  account = "",
   workspaceNavigation,
   directoryMode,
   threads,
@@ -146,6 +151,7 @@ export function ThreadListPanel({
   paging,
 }: {
   workspaceNavigation?: ReactNode;
+  account?: string;
   directoryMode: "threads" | "projects";
   threads: ThreadItem[];
   threadsLoading?: boolean;
@@ -230,9 +236,13 @@ export function ThreadListPanel({
     if (projectFiltered) onProjectFilterChange(THREAD_PROJECT_FILTER_ALL);
     if (kindFiltered) onKindFilterChange(THREAD_KIND_FILTER_ALL);
   }
-  const railWindow = useRailWindow(threads, tasks, now, selectedSessionId, `${projectFilter}\n${kindFilter}\n${query}`);
+  const pins = useProjectPins(account);
+  const resetKey = JSON.stringify([projectFilter, kindFilter, query]);
+  const localFolders = useFolderPages(resetKey);
+  const folders = paging?.folders ?? localFolders;
   const [groupBy, setGroupBy] = useState<"project" | "activity">("project");
   const byProject = directoryMode === "threads" && groupBy === "project";
+  const railWindow = useRailWindow(threads, tasks, now, selectedSessionId, resetKey, byProject);
   const { collapsed, toggle } = useCollapsedProjects(threads, directoryMode === "threads" ? selectedSessionId : undefined);
   const listId = useId();
   const forceExpanded = Boolean(query.trim()) || projectFiltered;
@@ -265,11 +275,12 @@ export function ThreadListPanel({
     ] as const;
     const displayGroups = byProject
       ? Array.from(groupThreadRowsByProject(sections), ([id, rows]) => ({
-          key: id ? `project:${id}` : "no-project",
+          key: id ? `project:${id}` : "no-project", rank: pins.rank(id ?? ""),
           label: id ? rows[0].item.projectName ?? projects.find(project => project.id === id)?.name ?? id
             : t("thread.project_filter_none"),
-          tone: undefined, total: null, rows,
-        }))
+          tone: undefined, total: paging?.folders?.totals?.[id ?? "none"] ?? rows.length,
+          rows: rows.sort((a, b) => b.item.session.updatedAt.localeCompare(a.item.session.updatedAt)),
+        })).sort((a, b) => a.rank - b.rank)
       : sections.map(({ items, ...section }) => ({
           ...section, rows: items.map(item => ({ item, tone: section.tone })),
         }));
@@ -278,7 +289,16 @@ export function ThreadListPanel({
       const expanded = !byProject || forceExpanded || !collapsed.has(key);
       const panelId = byProject ? `${listId}-${encodeURIComponent(key)}` : undefined;
       const containsSelected = !expanded && rows.some(({ item }) => item.session.id === selectedSessionId);
-      const priority = rows[0].tone;
+      const projectId = rows[0].item.session.projectId;
+      const folderId = projectId || "none";
+      const shown = byProject ? rows.slice(0, folders.limit(folderId)) : rows;
+      // Keep an explicitly opened deep link discoverable without mounting all
+      // intervening pages. It rejoins its chronological slot on expansion.
+      if (byProject && selectedSessionId && shown.length < rows.length) {
+        const selected = rows.find(row => row.item.session.id === selectedSessionId);
+        if (selected && !shown.includes(selected)) shown.push(selected);
+      }
+      const priority = rows.find(row => row.tone === "attn")?.tone ?? rows.find(row => row.tone === "run")?.tone;
       const summary = !expanded && (priority === "attn" || priority === "run")
         ? t(priority === "attn" ? "thread.project_attention" : "thread.project_running", {
             count: rows.filter(row => row.tone === priority).length,
@@ -288,8 +308,8 @@ export function ThreadListPanel({
       return (
         <div key={key} className="conversation-group" data-tone={tone} data-folder-group={byProject || undefined}>
           {byProject ? (
-            <h3>
-              <button type="button" className="conversation-folder-toggle flex w-full items-center gap-1.5 rounded-sm px-2 text-start"
+            <h3 className="flex items-center">
+              <button type="button" className="conversation-folder-toggle flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 text-start"
                 aria-expanded={expanded}
                 aria-controls={panelId} aria-disabled={forceExpanded || undefined}
                 data-contains-selected={containsSelected || undefined}
@@ -304,8 +324,9 @@ export function ThreadListPanel({
                     {summary}
                   </span>
                 )}
-                <span className="conversation-group-count muted-micro tnum">{rows.length}</span>
+                <span className="conversation-group-count muted-micro tnum">{total}</span>
               </button>
+              {projectId && <ProjectPin id={projectId} name={label} pins={pins} />}
             </h3>
           ) : (
             <div className="conversation-group-label flex items-baseline gap-2 px-1 pb-1.5 text-xs font-medium text-muted-foreground">
@@ -316,7 +337,7 @@ export function ThreadListPanel({
             </div>
           )}
           <ul id={panelId} className="conversation-rows" aria-label={label} hidden={!expanded}>
-            {expanded && rows.map(({ item, tone: rowTone }) => (
+            {expanded && shown.map(({ item, tone: rowTone }) => (
               <ThreadRow
                 key={item.session.id}
                 item={item}
@@ -332,12 +353,17 @@ export function ThreadListPanel({
               />
             ))}
           </ul>
+          {byProject && expanded && Math.max(total ?? 0, rows.length) > shown.length && (
+            <FolderMore busy={paging?.folders?.busy && rows.length < folders.limit(folderId)} onClick={() => folders.more(folderId)} />
+          )}
         </div>
       );
     }),
     limited.hasMore ? <div key={`more-${limit}`} ref={sentinelRef} className="conversation-rail-sentinel" aria-hidden="true" /> : null,
-    // Every loaded row is mounted: the next rows are on the server.
-    !limited.hasMore && paging?.hasMore ? <OlderThreadsLoader key="older-loader" paging={paging} loadedCount={threads.length} /> : null];
+    byProject && paging?.folders?.retry ? (
+      <Button key="retry" variant="ghost" onClick={paging.folders.retry}>{t("workspace.retry")}</Button>
+    ) : !limited.hasMore && paging?.hasMore && !(byProject && (paging.folders?.totals || paging.folders?.pending))
+      ? <OlderThreadsLoader key="older-loader" paging={paging} loadedCount={threads.length} /> : null];
   };
 
   return (
@@ -617,7 +643,7 @@ export function ThreadListPanel({
  * page when the reset key changes (search query, quick filters), since a
  * filter is a new list.
  */
-function useRailWindow(items: ThreadItem[], tasks: readonly RelayTaskListItem[], now: number, selectedSessionId: string | undefined, resetKey: string) {
+function useRailWindow(items: ThreadItem[], tasks: readonly RelayTaskListItem[], now: number, selectedSessionId: string | undefined, resetKey: string, byProject: boolean) {
   const [pages, setPages] = useState(1);
   useKeyChange(resetKey, () => setPages(1));
 
@@ -630,7 +656,7 @@ function useRailWindow(items: ThreadItem[], tasks: readonly RelayTaskListItem[],
     return [...groups.needsYou, ...groups.running, ...groups.queued, ...groups.idle]
       .findIndex((item) => item.session.id === selectedSessionId);
   }, [groups, selectedSessionId]);
-  const limit = Math.max(pages * RAIL_PAGE_SIZE, railLimitFor(selectedIndex, RAIL_PAGE_SIZE));
+  const limit = byProject ? items.length : Math.max(pages * RAIL_PAGE_SIZE, railLimitFor(selectedIndex, RAIL_PAGE_SIZE));
   const limited = useMemo(() => limitThreadGroups(groups, limit), [groups, limit]);
 
   const observer = useRef<IntersectionObserver | null>(null);

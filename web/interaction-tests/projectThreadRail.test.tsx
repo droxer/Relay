@@ -183,3 +183,32 @@ it('keeps No project independent and works when session storage is blocked', () 
     write.mockRestore();
   }
 });
+
+it('loads ten recent Threads per Project and remembers pins by account', () => {
+  const threads = ['p', 'q'].flatMap(projectId => Array.from({ length: 22 }, (_, index) => ({
+    projectName: projectId,
+    session: { ...sessions[0], projectId, id: projectId + index, title: projectId + index,
+      updatedAt: new Date(Date.UTC(2026, 10, index + 1)).toISOString() },
+  })));
+  const props = { account: 'folder-test', threads };
+  const view = render(panel('/threads', 'outside', props));
+  const groups = () => screen.getAllByRole('list');
+  const sizes = () => groups().map(group => group.childElementCount);
+  expect(sizes()).toEqual([10, 10]);
+  expect(screen.getByText('p21')).toBeTruthy();
+  expect(screen.queryByText('p0')).toBeNull();
+  fireEvent.click(screen.getAllByText('folders.more')[0]);
+  expect(sizes()).toEqual([20, 10]);
+  fireEvent.click(screen.getAllByText('folders.more')[0]);
+  expect(sizes()).toEqual([22, 10]);
+  expect(screen.getAllByText('folders.more')).toHaveLength(1);
+  fireEvent.click(screen.getAllByRole('button', { name: 'folders.pin' })[1]);
+  expect(groups()[0].getAttribute('aria-label')).toBe('q');
+  view.unmount();
+  const next = render(panel('/threads', 'outside', props));
+  expect(groups()[0].getAttribute('aria-label')).toBe('q');
+  next.unmount();
+  render(panel('/threads', 'outside', { ...props, account: 'different' }));
+  expect(groups()[0].getAttribute('aria-label')).toBe('p');
+  localStorage.removeItem('relay.pinnedProjects.folder-test');
+});

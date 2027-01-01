@@ -849,6 +849,7 @@ export function ThreadsView({
   return (
     <ProjectTaskReferences.Provider value={references}>
       {!taskThread && <ThreadListPanel
+        account={currentUser.userId ?? currentUser.username}
         workspaceNavigation={workspaceNavigation}
         directoryMode={directoryMode}
         threads={filteredThreads}
