@@ -1672,7 +1672,11 @@ requires capacity again.
 `POST /tasks` and `POST /tasks/runs` accept `temporaryWorkflowSteps` from
 the owner for a non-routine Task with a Project or Computer. Supply 1–64
 ordered steps with `id`, `name`, `agentId`, `instructions` and optional
-`requiresApproval` and `acceptanceCriteria`. Omit other assignments,
+`requiresApproval` and `acceptanceCriteria`. A noninitial step may specify
+`executionMode: "review"` with a different Agent from the preceding step.
+This requires a BoxLite Computer with `parallel-workflow`. The independent
+review reads an isolated snapshot and must return a passing verdict for
+the Workflow to advance. Omit other assignments,
 collaboration style and session creation. Auto suggestions are resolved
 before the request. A direct recommendation uses `assignedAgentId`.
 

@@ -5475,6 +5475,14 @@
     "hex_dump_label": "十六進位位元組預覽"
   },
   "auto_task": {
+    "choose_scope": "請選擇專案或電腦以取得建議。",
+    "required_review": "目前方案沒有獨立複核。請變更指派，或確認略過複核。",
+    "skip_review": "本次略過複核",
+    "unsupported_review": "此電腦不支援唯讀複核。請更換電腦，或確認略過複核。",
+    "unsupported_optional": "此電腦不支援唯讀複核。開始後僅執行主要任務。",
+    "read_only": "唯讀複核",
+    "independent": "複核人須與上一步的智慧體不同。",
+    "inspect": "僅審查並回報發現，不要修改。",
     "missing_reviewer": "沒有可獨立複核的智能體。開始後僅執行主要任務。",
     "switch": "切換指派",
     "create_only": "僅建立",

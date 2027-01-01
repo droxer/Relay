@@ -109,3 +109,53 @@ def test_temporary_dispatch_rechecks_project_membership(monkeypatch):
         started = client.post(f"/api/v1/tasks/{response.json()['id']}/runs", json={})
         assert 'team_workflow_project_not_member' in started.text
         assert not app.state.registry.take_commands(node['id'], 'token_node_here')
+
+
+def test_temporary_review_requires_independent_agent_and_isolated_verdict(monkeypatch):
+    from test_parallel_workflows import configure
+    from test_workflow_progression import decision, finish, take
+
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        node = configure(app, node, payload)
+        author, reviewer = payload["memberAgentIds"]
+        work = {"id": "work", "name": "Build", "agentId": author, "instructions": "Implement"}
+        review = {"id": "review", "name": "Check", "agentId": reviewer, "instructions": "Inspect",
+                  "executionMode": "review"}
+        body = {"title": "Build and review", "projectId": project["id"]}
+        for invalid in ([review], [work, {**review, "agentId": author}],
+                        [work, {**review, "executionMode": "parallel"}]):
+            response = client.post("/api/v1/tasks", json={**body, "temporaryWorkflowSteps": invalid})
+            assert response.status_code == 400, response.text
+        response = client.post("/api/v1/tasks/runs", json={**body, "temporaryWorkflowSteps": [work, review]})
+        assert response.status_code == 202, response.text
+        task = response.json()["task"]
+        definition = materialize_task_events(task["events"])["temporaryWorkflow"]
+        assert definition["workflowSteps"][1]["executionMode"] == "review"
+        registry = app.state.registry
+        first, = take(registry, node)
+        finish(registry, node, first, {})
+        check, = take(registry, node)
+        assert check["workflowIsolation"]["snapshot"] == "review"
+        assert "reviewVerdict" in check["state"]["workflow_expected_outputs"]
+        finish(registry, node, check, {})
+        current = app.state.session_store.get_session(first["sessionId"])
+        assert current["workflowRuns"][0]["status"] == "blocked"
+        response = client.post(f"/api/v1/threads/{current['id']}/workflow-decisions", json=decision(current, "retry"))
+        assert response.status_code == 200, response.text
+        check, = take(registry, node)
+        finish(registry, node, check, {"reviewVerdict": "revise", "reviewFeedback": "Fix tests"})
+        current = app.state.session_store.get_session(first["sessionId"])
+        assert current["workflowRuns"][0]["status"] == "blocked"
+        assert not take(registry, node)
+        response = client.post(f"/api/v1/threads/{current['id']}/workflow-decisions",
+                               json={**decision(current, "rework"), "redoStepId": "work"})
+        assert response.status_code == 200, response.text
+        retry, = take(registry, node)
+        assert "Fix tests" in retry["state"]["assignment_brief"]
+        assert retry["logicalAgentId"] == author
+        finish(registry, node, retry, {})
+        second, = take(registry, node)
+        assert second["workflowIsolation"]["revision"] != check["workflowIsolation"]["revision"]
+        finish(registry, node, second, {"reviewVerdict": "pass"})
+        session = app.state.session_store.get_session(first["sessionId"])
+        assert session["workflowRuns"][0]["status"] == "completed"
