@@ -290,6 +290,24 @@ describe("ProjectMessagesAccumulator", () => {
     });
   });
 
+  it("hides only the automatic Send now cancellation, including on replay", () => {
+    const decision = (id: string, note: string): RelaySession["events"][number] => ({
+      id, type: "human.decision", sessionId: "ses_1", timestamp,
+      decision: { id, kind: "cancel", createdAt: timestamp, note },
+    });
+    const events: RelaySession["events"] = [
+      decision("auto", "Send queued message first."),
+      { id: "next", type: "user.message", sessionId: "ses_1", timestamp, text: "Use staging" },
+      decision("manual", "Cancelled by user."),
+    ];
+    const projection = new ProjectMessagesAccumulator();
+    assert.equal(projection.update(session(events.slice(0, 1)), t).some(m => m.id === "auto"), false);
+    for (const messages of [projection.update(session(events), t), projectMessages(session(events), t)]) {
+      assert.deepEqual(messages.slice(1).map(m => m.id), ["next", "manual"]);
+      assert.ok(messages.some(m => m.kind === "system" && m.id === "manual" && m.detail === "message.cancelled"));
+    }
+  });
+
   it("shows a message sent into a running turn as the person's, marked live", () => {
     const projected = new ProjectMessagesAccumulator().update(session([
       { id: "ev_out", type: "agent.output", sessionId: "ses_1", timestamp, runId: "run_1", agent: "codex", stream: "stdout", text: "Working." },

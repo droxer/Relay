@@ -12,6 +12,15 @@ function renderInDialog(ui: React.ReactElement) {
 }
 
 describe("Thread internal UI polish", () => {
+  it("renders a delivered live message like an ordinary user message", () => {
+    const message = { kind: "user", id: "u1", timestamp, text: "Use staging" } as const;
+    const view = renderInDialog(<MessageBlock message={message} sessionId="ses_1" />);
+    const ordinary = view.container.textContent;
+    expect(ordinary).toContain(message.text);
+    view.rerender(<DialogProvider><MessageBlock message={{ ...message, live: true }} sessionId="ses_1" /></DialogProvider>);
+    expect(view.container.textContent).toBe(ordinary);
+  });
+
   it("renders leading @agent mentions in user messages with emphasized .msg-mention spans", async () => {
     const message: DerivedMessage = {
       kind: "user",

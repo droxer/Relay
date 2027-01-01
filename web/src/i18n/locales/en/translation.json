@@ -2986,7 +2986,6 @@
   },
   "message": {
     "user_label": "You",
-    "sent_live": "Sent while it worked",
     "user_avatar": "Y",
     "agent_header": "{{user}}",
     "started": "{{agent}} started",

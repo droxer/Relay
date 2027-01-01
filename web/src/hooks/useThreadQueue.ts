@@ -14,7 +14,8 @@ import { clearPendingThreadMessage, usePendingThreadMessage, type PendingQueueMe
 /** The message on its way out: claimed for a new turn, or handed to the live run and not yet answered. */
 function outgoingMessageId(state: QueueState, now = Date.now()): string | undefined {
   if (state.sending) return state.sending;
-  return state.live && Date.parse(state.live.until) > now ? state.live.id : undefined;
+  if (state.live) return Date.parse(state.live.until) > now ? state.live.id : undefined;
+  return state.sendRequested ? state.messages[0]?.id : undefined;
 }
 type QueueChange = {
   queueKey: string;
@@ -47,7 +48,7 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
   const key = [...THREAD_QUEUE_QUERY_KEY, threadId ?? null];
   const mutationKey = [...key, "change"];
   const pending = useIsMutating({ mutationKey, exact: true }) > 0;
-  const { mutateAsync: mutateQueue } = useMutation({
+  const { mutateAsync: mutateQueue, variables, isPending } = useMutation({
     mutationKey,
     networkMode: "always",
     mutationFn: ({ threadId, action, id, text, address }: QueueChange) => apiJson<QueueState>(
@@ -203,11 +204,13 @@ export function useThreadQueue({ queueKey, threadId, running, awaitsPerson, comp
     change("revise", id, text, { revision }), [change]);
   const steer = useCallback(async (id: string) => { await change(running ? "steer" : "promote", id); }, [change, running]);
   const sendNow = (text: string, address: QueueAddress) => enqueue(text, address, true);
+  const sendingId = isPending && variables.queueKey === queueKey && (variables.action === "steer" || variables.action === "promote")
+    ? variables.id : outgoingMessageId(state);
   return { messages: state.messages, enqueue, sendNow,
     failed: state.error && state.error !== "live_delivery_unknown" ? state.messages[0]?.id : undefined,
     messageRetry, steer, edit, revise, remove,
     removedAt: state.removed?.removedAt, undoRemove,
-    pending, paused: state.paused, sending: outgoingMessageId(state), waiting: awaitsPerson && !running,
+    pending, paused: state.paused, sending: sendingId, waiting: awaitsPerson && !running,
     error: error ? t(error) : state.error ? t(state.error === "live_delivery_unknown" ? "queue.errors.live_delivery_unknown" : "queue.errors.dispatch") : query.isError ? t("queue.errors.unavailable") : null,
     resume: () => { void change("resume"); } };
 }

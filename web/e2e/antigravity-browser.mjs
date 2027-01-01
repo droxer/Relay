@@ -23,7 +23,8 @@ try {
     await page.getByRole("button", { name: /to queue for the next turn/ }).click();
     await page.getByRole("button", { name: "Send queued message 1 to the working agent now", exact: true }).click();
     const liveMessage = page.locator(".msg-user").filter({ hasText: value });
-    await expect(liveMessage).toContainText("Sent while it worked");
+    await expect(liveMessage).toBeVisible();
+    await expect(liveMessage).not.toContainText("Sent while it worked");
   } else if (action === "deny") {
     const deny = page.locator(".permission-prompt").getByRole("button", { name: "Deny", exact: true });
     await expect(deny).toBeVisible();
