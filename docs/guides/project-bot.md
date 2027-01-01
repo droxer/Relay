@@ -390,9 +390,17 @@ for a distinct deliverable and link its prerequisites as needed.
 An unaddressed action in a Project Conversation goes to the bot when one
 is configured. Address a worker directly for a separate conversation.
 For a group discussion, invite the bot and the Agents together. A targeted
-question from the bot uses a tool-free turn on supported Computers. The bot
-cannot send execution directly to another Agent from a conversation. If its own
-runtime fails, Relay does not transfer the bot's work to a specialist.
+question from the bot uses a tool-free turn on supported Computers. For a short action, ask the bot alone. For example, “Have a specialist
+reproduce the login failure and check the result.” On a Computer supporting
+Direct Delegation and work results, the bot can delegate to an eligible
+Project Agent in this Thread without creating a Task. The Agent can use
+tools and change files within its permissions. The bot resumes with the
+result or blocker and checks the evidence. Each round allows two sequential
+delegations. A delegate cannot delegate again.
+
+Keep tracked work in Tasks. Group discussions, reviews and background
+reports cannot initiate Bot delegation. If the bot's own runtime fails,
+Relay does not transfer its work to a specialist.
 Agents executing a Task can still collaborate within that Task.
 
 ## Task supervision

@@ -2,6 +2,7 @@ from copy import deepcopy
 
 import pytest
 
+from relay.collaboration.conversation.bot_routing import bot_delegate_turn
 from relay.collaboration.work import validate_work_result
 from relay.collaboration.policy import next_work_transition, decide_failure, select_handoff_target
 from relay.collaboration.delegation import compile_delegation
@@ -92,6 +93,37 @@ def test_compilation_refuses_unauthorized_or_cross_computer_target(target):
 def test_direct_delegation_does_not_replace_team_or_discussion_contracts(patch):
     with pytest.raises(ValueError, match="individual action"):
         compile_delegation([{"assignmentId": "a1", "agentId": "a", **patch}], 0, proposal(), [])
+
+
+def bot_action():
+    return {
+        "projectManager": {"agentId": "a"}, "botDirectDelegation": True,
+        "source": "message", "purpose": "accomplish", "workScope": {"kind": "thread"},
+    }
+
+
+@pytest.mark.parametrize("patch", [
+    {"botDirectDelegation": False}, {"source": "automation_report"}, {"source": "recovery"},
+    {"workScope": {"kind": "task"}}, {"purpose": "review"}, {"deliberation": {"mode": "open"}},
+    {"projectSetup": {"draft": True}}, {"teamSnapshot": {"teamId": "team"}},
+])
+def test_bot_cannot_delegate_outside_an_eligible_action(patch):
+    with pytest.raises(ValueError, match="Coordinate execution through Tasks"):
+        compile_delegation([{"assignmentId": "a1", "agentId": "a", "daemonNodeId": "node"}], 0,
+                           proposal(), [{"agentId": "b", "daemonNodeId": "node"}], manifest={**bot_action(), **patch})
+
+
+def test_only_the_recorded_bot_delegate_can_run():
+    planned, receipt = compile_delegation(
+        [{"assignmentId": "a1", "agentId": "a", "daemonNodeId": "node"}], 0,
+        proposal(), [{"agentId": "b", "daemonNodeId": "node"}], manifest=bot_action(),
+    )
+    child = planned[1]
+    manifest = {**bot_action(), "source": "direct_delegation", "delegation": receipt}
+    assert bot_delegate_turn(child, manifest)
+    assert not bot_delegate_turn(child, bot_action())
+    for key in ("assignmentId", "agentId", "delegationId", "delegatedByAgentId"):
+        assert not bot_delegate_turn({**child, key: "other"}, manifest)
 
 
 def test_handoff_ranks_specialties_and_refuses_unrelated_work():

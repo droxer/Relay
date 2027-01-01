@@ -26,7 +26,9 @@ from ...projects.context import (
 from ..scheduling import tool_free_runtimes
 from ...core.model_policy import UNSUPPORTED_REASONING_EFFORT, supports_assignment_effort
 from ...core.models import ROLE_SDLC_STAGE
-from ...collaboration.conversation.bot_routing import BOT_TASK_GUIDANCE, bot_consultation, is_bot_turn, task_advice
+from ...collaboration.conversation.bot_routing import (
+    BOT_DELEGATION_GUIDANCE, BOT_TASK_GUIDANCE, bot_can_delegate, bot_consultation, is_bot_turn, task_advice,
+)
 from ...core.project_roles import project_reader_context
 from ...core.daemon_capabilities import (
     DAEMON_CAPABILITY_AGENT_MODEL,
@@ -372,8 +374,6 @@ def _project_state(
         },
     )
     if project_brief:
-        if is_bot_turn(assignment, manifest):
-            project_brief += "\n" + BOT_TASK_GUIDANCE
         if next_state.get("project_manager"):
             project_brief += (
                 "\nFor direct questions, answer from available evidence. If other Agents should weigh in, "
@@ -516,11 +516,12 @@ def _work_protocol_state(
             if a.get("executorKind") in allowed
         )
         if peers:
-            next_state["project_brief"] = (next_state.get("project_brief") or BOT_TASK_GUIDANCE) + (
+            next_state["project_brief"] = (next_state.get("project_brief") or "") + (
                 "\nFor advice only, use work.messages with kind question and toAgentId. Eligible peers are " + peers
             )
     if (
-        not bot_turn and request_state.get(WORK_PROTOCOL) and not request_state.get(DELEGATION_REFUSAL)
+        (not bot_turn or bot_can_delegate(manifest)) and request_state.get(WORK_PROTOCOL)
+        and not request_state.get(DELEGATION_REFUSAL)
         and not assignment.get("delegatedByAgentId")
         and sum(bool(item.get("delegatedByAgentId")) and not item.get("consultation")
                 for item in assignments) < MAX_DELEGATIONS
@@ -533,6 +534,9 @@ def _work_protocol_state(
             }
             for item in manifest.get("delegationCandidates") or []
         ]
+    if bot_turn:
+        guidance = BOT_DELEGATION_GUIDANCE if next_state.get("delegation_candidates") else BOT_TASK_GUIDANCE
+        next_state["project_brief"] = (next_state.get("project_brief") or "") + "\n" + guidance
     if assignment.get("delegationReturnId"):
         next_state["delegation_return"] = "The delegated turn has ended. Inspect its attributed predecessor report and workspace changes. You own the original outcome."
     if request_state.get(DELEGATION_REFUSAL):

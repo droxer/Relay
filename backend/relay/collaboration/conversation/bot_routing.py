@@ -10,6 +10,36 @@ BOT_TASK_GUIDANCE = (
     "If tools are unavailable, report the blocker. Never delegate execution directly or do it yourself."
 )
 
+BOT_DELEGATION_GUIDANCE = (
+    "For short, user-requested work in this Thread, you may use work.delegation with a listed Agent. "
+    "Check its evidence and report the outcome or blockers. Do not edit files yourself. "
+    "For existing or tracked work, check relay_list_tasks and relay_get_task and use relay_start_task. "
+    "Never bypass Task prerequisites, verification or owner approval."
+)
+
+
+def bot_can_delegate(manifest: dict[str, Any]) -> bool:
+    return bool(
+        manifest.get("botDirectDelegation") is True
+        and manifest.get("source") in ("message", "direct_delegation", "direct_consultation")
+        and manifest.get("purpose") == "accomplish"
+        and (manifest.get("workScope") or {}).get("kind") == "thread"
+        and not (manifest.get("deliberation") or manifest.get("projectSetup") or manifest.get("teamSnapshot"))
+    )
+
+
+def bot_delegate_turn(assignment: dict[str, Any], manifest: dict[str, Any]) -> bool:
+    receipt = manifest.get("delegation") or {}
+    requester = assignment.get("delegatedByAgentId")
+    return bool(
+        bot_can_delegate(manifest) and manifest.get("source") == "direct_delegation"
+        and requester and requester == (manifest.get("projectManager") or {}).get("agentId")
+        and requester == receipt.get("requestedByAgentId")
+        and assignment.get("agentId") == receipt.get("targetAgentId")
+        and assignment.get("assignmentId") == receipt.get("childAssignmentId")
+        and receipt.get("id") and assignment.get("delegationId") == receipt["id"]
+    )
+
 
 def is_bot_turn(assignment: dict[str, Any], manifest: dict[str, Any], *, requester_id: str | None = None) -> bool:
     """Pinned identity survives reassignment, retries and older manager snapshots."""
