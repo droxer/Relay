@@ -1,10 +1,13 @@
 import type { ReactNode, Dispatch, SetStateAction } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActionAdd,
   ActionRemove,
   REUI_GLYPHS,
+  ActivityInbox,
+  DisclosureChevron,
+  FolderOpen,
   WorkspaceFolder,
   ICON,
 } from "./icons";
@@ -45,6 +48,58 @@ import {
   type ThreadProjectFilter,
   type ThreadProjectOption,
 } from "../lib/threadProjectFilter";
+
+const collapsedProjectsKey = "relay.threadList.collapsedProjects";
+
+function readCollapsedProjects(): Set<string> {
+  try {
+    const keys: unknown = JSON.parse(sessionStorage.getItem(collapsedProjectsKey) ?? "[]");
+    if (Array.isArray(keys)) return new Set(keys.filter(key => typeof key === "string"));
+  } catch {
+    // Storage can be unavailable in a private tab.
+  }
+  return new Set();
+}
+
+function useCollapsedProjects(threads: ThreadItem[], selectedId?: string) {
+  const [collapsed, setCollapsed] = useState(readCollapsedProjects);
+  const [pending, setPending] = useState(selectedId);
+  useKeyChange(selectedId, setPending);
+
+  // A deep link may arrive before its row. Reveal it once, so subsequent
+  // polling and clearing a search respect a manual collapse.
+  if (pending && pending === selectedId) {
+    const selected = threads.find(item => item.session.id === pending);
+    if (selected) {
+      setPending(undefined);
+      const id = selected.session.projectId;
+      const key = id ? `project:${id}` : "no-project";
+      if (collapsed.has(key)) {
+        const next = new Set(collapsed);
+        next.delete(key);
+        setCollapsed(next);
+      }
+    }
+  }
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(collapsedProjectsKey, JSON.stringify([...collapsed]));
+    } catch {
+      // Keep the in-memory selection when storage is blocked.
+    }
+  }, [collapsed]);
+
+  function toggle(key: string) {
+    setCollapsed(current => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+  return { collapsed, toggle };
+}
 
 /** The thread list's older pages, held by the app's thread query. */
 export type ThreadListPaging = {
@@ -177,6 +232,10 @@ export function ThreadListPanel({
   }
   const railWindow = useRailWindow(threads, tasks, now, selectedSessionId, `${projectFilter}\n${kindFilter}\n${query}`);
   const [groupBy, setGroupBy] = useState<"project" | "activity">("project");
+  const byProject = directoryMode === "threads" && groupBy === "project";
+  const { collapsed, toggle } = useCollapsedProjects(threads, directoryMode === "threads" ? selectedSessionId : undefined);
+  const listId = useId();
+  const forceExpanded = Boolean(query.trim()) || projectFiltered;
   const activityGroups = useMemo(
     () => groupThreadsByActivity(railWindow.groups.idle.items, now),
     [railWindow.groups.idle.items, now],
@@ -204,7 +263,7 @@ export function ThreadListPanel({
         key, tone: "idle" as const, label: t(`thread.activity_group.${key}`), items, total: null,
       })),
     ] as const;
-    const displayGroups = groupBy === "project"
+    const displayGroups = byProject
       ? Array.from(groupThreadRowsByProject(sections), ([id, rows]) => ({
           key: id ? `project:${id}` : "no-project",
           label: id ? rows[0].item.projectName ?? projects.find(project => project.id === id)?.name ?? id
@@ -214,33 +273,68 @@ export function ThreadListPanel({
       : sections.map(({ items, ...section }) => ({
           ...section, rows: items.map(item => ({ item, tone: section.tone })),
         }));
-    return [...displayGroups.map(({ key, tone, label, rows, total }) => rows.length > 0 ? (
-      <div key={key} className="conversation-group" data-tone={tone}>
-        <div className="conversation-group-label">
-          <span>{label}</span>
-          {/* The group's full count, not the mounted rows — the rail mounts a
-              window and grows it as the reader scrolls. */}
-          {total !== null && <span className="conversation-group-count tnum">{total}</span>}
+    return [...displayGroups.map(({ key, tone, label, rows, total }) => {
+      if (!rows.length) return null;
+      const expanded = !byProject || forceExpanded || !collapsed.has(key);
+      const panelId = byProject ? `${listId}-${encodeURIComponent(key)}` : undefined;
+      const containsSelected = !expanded && rows.some(({ item }) => item.session.id === selectedSessionId);
+      const priority = rows[0].tone;
+      const summary = !expanded && (priority === "attn" || priority === "run")
+        ? t(priority === "attn" ? "thread.project_attention" : "thread.project_running", {
+            count: rows.filter(row => row.tone === priority).length,
+          })
+        : null;
+      const Mark = key === "no-project" ? ActivityInbox : expanded ? FolderOpen : WorkspaceFolder;
+      return (
+        <div key={key} className="conversation-group" data-tone={tone} data-folder-group={byProject || undefined}>
+          {byProject ? (
+            <h3>
+              <button type="button" className="conversation-folder-toggle flex w-full items-center gap-1.5 rounded-sm px-2 text-start"
+                aria-expanded={expanded}
+                aria-controls={panelId} aria-disabled={forceExpanded || undefined}
+                data-contains-selected={containsSelected || undefined}
+                onClick={() => { if (!forceExpanded) toggle(key); }}>
+                <DisclosureChevron size={ICON.xs} aria-hidden="true"
+                  className={`shrink-0 text-muted-foreground transition-transform duration-(--t-fast) ease-(--ease) ${expanded ? "rotate-90" : ""}`} />
+                <Mark size={ICON.md} aria-hidden="true" className={key === "no-project" ? "inbox shrink-0 text-muted-foreground" : "shrink-0 text-body"} />
+                <span className="strong-caption truncate flex-1 min-w-0" title={label}>{label}</span>
+                {summary && (
+                  <span className="conversation-status inline-flex items-center gap-1 text-xs tnum" data-tone={priority}>
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                    {summary}
+                  </span>
+                )}
+                <span className="conversation-group-count muted-micro tnum">{rows.length}</span>
+              </button>
+            </h3>
+          ) : (
+            <div className="conversation-group-label flex items-baseline gap-2 px-1 pb-1.5 text-xs font-medium text-muted-foreground">
+              <span className="wrap-anywhere">{label}</span>
+              {/* The group's full count, not the mounted rows — the rail mounts a
+                  window and grows it as the reader scrolls. */}
+              {total !== null && <span className="conversation-group-count muted-micro tnum">{total}</span>}
+            </div>
+          )}
+          <ul id={panelId} className="conversation-rows" aria-label={label} hidden={!expanded}>
+            {expanded && rows.map(({ item, tone: rowTone }) => (
+              <ThreadRow
+                key={item.session.id}
+                item={item}
+                tone={rowTone}
+                groupedByProject={byProject}
+                layout="full"
+                selected={selectedSessionId === item.session.id}
+                runStartingInTranscript={selectedRunStarting && selectedSessionId === item.session.id}
+                onSelect={selectThread}
+                onRename={renameThread}
+                onClose={closeThread}
+                now={now}
+              />
+            ))}
+          </ul>
         </div>
-        <ul className="conversation-rows" aria-label={label}>
-          {rows.map(({ item, tone: rowTone }) => (
-            <ThreadRow
-              key={item.session.id}
-              item={item}
-              tone={rowTone}
-              groupedByProject={groupBy === "project"}
-              layout="full"
-              selected={selectedSessionId === item.session.id}
-              runStartingInTranscript={selectedRunStarting && selectedSessionId === item.session.id}
-              onSelect={selectThread}
-              onRename={renameThread}
-              onClose={closeThread}
-              now={now}
-            />
-          ))}
-        </ul>
-      </div>
-    ) : null),
+      );
+    }),
     limited.hasMore ? <div key={`more-${limit}`} ref={sentinelRef} className="conversation-rail-sentinel" aria-hidden="true" /> : null,
     // Every loaded row is mounted: the next rows are on the server.
     !limited.hasMore && paging?.hasMore ? <OlderThreadsLoader key="older-loader" paging={paging} loadedCount={threads.length} /> : null];
@@ -289,7 +383,7 @@ export function ThreadListPanel({
           );
         })()}
       />
-      <div className="list-filter-bar" data-chips={directoryMode === "threads" && filterCount > 0}>
+      <div className={directoryMode === "threads" ? "list-filter-bar flex-wrap" : "list-filter-bar"} data-chips={directoryMode === "threads" && filterCount > 0}>
         <SearchInput
           className="list-filter-search"
           iconSize={ICON.sm}
@@ -325,7 +419,7 @@ export function ThreadListPanel({
                 </Button>
               </PopoverContent>
             </Popover>
-            <div className="thread-list-controls">
+            <div className="thread-list-controls flex w-full flex-wrap items-center justify-between gap-1">
               <ToggleGroup
                 className="thread-kind-filter"
                 aria-label={t("thread.kind_filter_label")}
@@ -336,7 +430,7 @@ export function ThreadListPanel({
                 }}
               >
                 {THREAD_KIND_FILTERS.map((kind) => (
-                  <ToggleGroupItem key={kind} value={kind} className="thread-kind-filter-item">
+                  <ToggleGroupItem key={kind} value={kind} className="thread-kind-filter-item secondary-label px-2 rounded-sm">
                     {t(`thread.kind_filter_${kind}`)}
                   </ToggleGroupItem>
                 ))}

@@ -44,6 +44,7 @@ import {
   FileDiff,
   FileText,
   FolderClosed,
+  FolderOpen as LucideFolderOpen,
   FolderPlus,
   Forward,
   GitBranch,
@@ -289,6 +290,8 @@ export const AutomationPaused = withStandardStroke(Pause, "AutomationPaused");
 // artifact strip must not picture the same object two ways. `FileText`
 // (ruled lines) is reserved for written prose, i.e. the summary artifact.
 export const WorkspaceFile = withStandardStroke(File, "WorkspaceFile");
+export const FolderOpen = withStandardStroke(LucideFolderOpen, "FolderOpen");
+export const ActivityInbox = withStandardStroke(Inbox, "ActivityInbox");
 export const WorkspaceFolder = withStandardStroke(FolderClosed, "WorkspaceFolder");
 export const ViewBoard = withStandardStroke(Columns3, "ViewBoard");
 export const ViewList = withStandardStroke(Rows3, "ViewList");
