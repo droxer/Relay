@@ -34,7 +34,7 @@ from store_fixtures import drain_artifact_indexing
 from relay.core.ids import new_database_id
 from store_fixtures import make_task_store
 from relay.sessions.controller import SessionController
-from relay.sessions.handoff_files import handoff_checkpoint_file, handoff_file
+from relay.sessions.handoff_files import handoff_file
 from sqlalchemy import event, select, update
 
 
@@ -3202,10 +3202,10 @@ def test_daemon_multi_agent_same_turn_shares_full_handoff_context() -> None:
 
             state = second_command["state"]
             assert "future_transient_field" not in state
-            assert "prior_conversation" not in state
+            assert "prior_agent_bridge" not in state
             assert (
-                state["prior_agent_bridge"]
-                == "[Previous from @claude]\nimplementation note"
+                state["prior_conversation"]
+                == "[Conversation so far]\n\n[Assistant @claude]\nimplementation note"
             )
             registry.handle_event(
                 "sbx_alice",
@@ -3223,10 +3223,10 @@ def test_daemon_multi_agent_same_turn_shares_full_handoff_context() -> None:
             [third_command] = registry.take_commands("sbx_alice", "node_token")
 
             state = third_command["state"]
-            assert "prior_conversation" not in state
-            assert state["prior_agent_bridge"] == (
-                "[Previous from @claude]\nimplementation note\n\n"
-                "[Previous from @codex]\nreview note"
+            assert "prior_agent_bridge" not in state
+            assert state["prior_conversation"] == (
+                "[Conversation so far]\n\n[Assistant @claude]\nimplementation note\n\n"
+                "[Assistant @codex]\nreview note"
             )
 
     asyncio.run(run_flow())
@@ -5838,14 +5838,6 @@ def test_handoff_notes_are_named_per_thread_on_a_shared_node_workspace() -> None
     assert handoff_file("ses_beta", "node-root") == ".relay/threads/ses_beta/HANDOFF.md"
 
 
-def test_handoff_checkpoint_sits_beside_its_notes() -> None:
-    assert handoff_checkpoint_file("HANDOFF.md") == "HANDOFF.json"
-    assert handoff_checkpoint_file("HANDOFF-ses_alpha.md") == "HANDOFF-ses_alpha.json"
-    # A context accepted before the rename looks where that agent was told to write.
-    assert handoff_checkpoint_file("PROGRESS.md") == "PROGRESS.md.handoff.json"
-    assert handoff_checkpoint_file("PROGRESS-ses_alpha.md") == "PROGRESS-ses_alpha.md.handoff.json"
-
-
 @pytest.mark.parametrize("records_dir", ["threads", ".threads", ".relay/threads"])
 def test_task_and_chat_runs_have_a_shared_checkpoint_path(records_dir: str) -> None:
     async def run_flow() -> None:
@@ -8230,7 +8222,7 @@ def test_capacity_wait_of_next_assignment_does_not_create_orphan(store_factory, 
     ("assignments", "broken"),
     [
         # The next member cannot be staged.
-        ([{"agent": "codex"}, {"agent": "codex"}], "dispatch.preparation.compute_prior_agent_bridge"),
+        ([{"agent": "codex"}, {"agent": "codex"}], "dispatch.preparation.compute_conversation_history"),
         # The finished member was last and the round cannot close.
         ([{"agent": "codex"}], "runs.completion.completion_blockers"),
     ],

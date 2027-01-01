@@ -400,4 +400,4 @@ def test_handoff_receipt_records_the_source_thread_boundary(monkeypatch):
         assert context["sourceRunId"] == first["runId"]
         assert context["sourceEventCount"] == len(before["events"])
         assert context["sourceEventId"] == before["events"][-1]["id"]
-        assert context["receipt"]["source"]["sessionEventId"] == context["sourceEventId"]
+        assert "receipt" not in context

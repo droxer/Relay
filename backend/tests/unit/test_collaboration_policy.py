@@ -522,3 +522,14 @@ def test_member_stop_survives_missing_work_and_invalid_optional_evidence():
                 )
                 assert stopped.next_index is None
                 assert stopped.state[ROUND_RESULT_STATE_KEY] == verdict
+
+
+def test_pending_output_keeps_the_team_handoff_guard():
+    from relay.daemon_registry.runs.finalization import decide_completed_turn
+
+    decision = decide_completed_turn(
+        _request(), {"exitCode": 0, "outputTruncated": True},
+        reports_round_result=True, reported_round_result=None,
+    )
+    assert decision.rejected_reason == "truncated"
+    assert result_requires_attention(_request(), decision.rejected_reason)

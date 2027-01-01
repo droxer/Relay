@@ -1,9 +1,4 @@
-"""Compute the prior-agent bridge string for a multi-agent session.
-
-When a session contains runs from multiple agents, the daemon prompt for the
-next agent gets a short prepended block summarizing completed current-turn
-agent runs' last assistant text.
-"""
+"""Extract attributed Agent output and locate conversation boundaries."""
 
 from __future__ import annotations
 
@@ -13,7 +8,6 @@ from collections.abc import Iterator
 from typing import Any, Protocol
 
 from ..persistence.session.prompt_history import DeferredAgentLog
-from .handoff_files import HANDOFF_FILE, has_run_notes
 
 
 class ArtifactReader(Protocol):
@@ -25,8 +19,6 @@ _ASSISTANT_SPLIT = re.compile(r"^● ", re.MULTILINE)  # "● "
 _CONTINUITY_STATUSES = {None, "completed", "failed", "cancelled"}
 _OUTPUT_TAIL_LINES = 20
 _OUTPUT_TAIL_CHARS = 1200
-_MAX_BRIDGE_CHARS = 16000
-_MAX_BRIDGE_BLOCKS = 24
 
 
 def extract_last_assistant_text(transcript: str) -> str | None:
@@ -256,60 +248,3 @@ def run_marker(session: dict[str, Any], run: dict[str, Any]) -> tuple[str, int]:
         if event.get("type") == "agent.completed" and event.get("runId") == run_id:
             return (event.get("timestamp") or timestamp, index)
     return (timestamp, -1)
-
-
-def compute_prior_agent_bridge(
-    session: dict[str, Any],
-    agent: str,
-    store: ArtifactReader,
-    *,
-    progress_file: str = HANDOFF_FILE,
-) -> str | None:
-    """Build the bridge string for the next run of ``agent`` on ``session``.
-
-    When the latest run left no notes, share current-turn reports up to the prompt
-    budget, including runs from the same agent. Older turns remain in
-    ``prior_conversation``.
-    """
-    runs = session.get("agentRuns") or []
-    latest_user = latest_user_turn_marker(session)
-    prior_runs = [
-        r
-        for r in runs
-        if include_run_in_continuity(r) and (not latest_user or run_marker(session, r) > latest_user)
-    ]
-    if not prior_runs or has_run_notes(session, prior_runs[-1].get("id"), progress_file):
-        return None
-
-    blocks: list[str] = []
-    truncated = len(prior_runs) > _MAX_BRIDGE_BLOCKS
-    used = 0
-    for run in reversed(prior_runs[-_MAX_BRIDGE_BLOCKS:]):
-        body = agent_log_for_run(session, run, store)
-        text = run_continuity_text(run, body)
-        blocks.append(f"[Previous from @{run.get('agent')}{run_continuity_suffix(run)}]\n{text or '<no output>'}")
-        used += len(blocks[-1]) + (2 if len(blocks) > 1 else 0)
-        if used > _MAX_BRIDGE_CHARS:
-            truncated = True
-            break
-
-    if not truncated:
-        return "\n\n".join(reversed(blocks))
-    marker = (
-        "[Earlier agent context omitted. If this assignment depends on that context, "
-        f"consult the shared handoff notes ({progress_file}) if present and prior run logs.]"
-    )
-    budget = _MAX_BRIDGE_CHARS - len(marker) - 2
-    kept: list[str] = []
-    for block in blocks:
-        remaining = budget - sum(len(item) + 2 for item in kept)
-        if len(kept) >= _MAX_BRIDGE_BLOCKS or remaining <= 0:
-            break
-        if len(block) > remaining:
-            if not kept:
-                header, _, body = block.partition("\n")
-                prefix = header + "\n[Earlier content omitted]\n"
-                kept.append(prefix + body[-(remaining - len(prefix)):])
-            break
-        kept.append(block)
-    return "\n\n".join([marker, *reversed(kept)])

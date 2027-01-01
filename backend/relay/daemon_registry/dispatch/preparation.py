@@ -22,7 +22,7 @@ from ...core.models import AGENT_ROLE_LEVELS, ROLE_SDLC_STAGE
 from ...core.next_steps import NEXT_STEPS_RELATIVE_PATH
 from ...skills.rules import skill_commands
 from ...core.workspace_layout import workspace_artifacts_dir
-from ...sessions.bridge import compute_prior_agent_bridge, run_marker
+from ...sessions.bridge import run_marker
 from ...sessions.conversation import compute_conversation_history, compute_conversation_since
 from ...sessions.handoff import compute_prior_handoff_note
 from ...sessions.handoff_files import handoff_file
@@ -278,7 +278,7 @@ class RunPreparationMixin(RegistryState):
         *,
         task: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        """Progress file, agent bridge, conversation, and handoff note for a run without handoff context."""
+        """Progress file, conversation, and handoff note for a run without handoff context."""
         # Chat can grow into substantial work too. Provide a stable path on
         # every run; the prompt asks agents to consult it when earlier progress matters.
         progress_file = handoff_file(
@@ -291,15 +291,7 @@ class RunPreparationMixin(RegistryState):
         # Workflow steps already have scoped instructions, outputs and review feedback.
         if assignment.get("workflowStepId"):
             return next_state
-        bridge = compute_prior_agent_bridge(
-            session_snapshot,
-            assignment["executorKind"],
-            self.store,
-            progress_file=progress_file,
-        )
-        if bridge:
-            next_state["prior_agent_bridge"] = bridge
-        conversation = compute_conversation_history(session_snapshot, self.store, progress_file=progress_file)
+        conversation = compute_conversation_history(session_snapshot, self.store, progress_file=progress_file, include_current=True)
         if conversation:
             next_state["prior_conversation"] = conversation
         handoff_note = compute_prior_handoff_note(

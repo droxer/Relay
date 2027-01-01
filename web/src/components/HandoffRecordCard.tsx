@@ -1,13 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useHandoffRecord } from "../hooks/useHandoffRecord";
 import {
-  recordChanges,
-  recordClaims,
-  recordCounts,
   recordFreshness,
   recordIsSameRevision,
   recordOwnerAgentId,
@@ -29,8 +26,6 @@ type HandoffRecordCardProps = {
   /** Why the last queue change failed, in the reader's language. */
   submitError?: string | null;
 };
-
-const SECTIONS = ["completed", "pending", "blockers", "failedApproaches", "verification"] as const;
 
 /**
  * The thread's handoff record, as one expandable card under the transcript.
@@ -76,8 +71,6 @@ export function HandoffRecordCard({
 
   const ownerAgentId = recordOwnerAgentId(session);
   const ownerName = ownerAgentId ? agentNames?.[ownerAgentId] ?? ownerAgentId : undefined;
-  const counts = recordCounts(record);
-  const claims = recordClaims(record);
   const freshness = recordFreshness(record);
   // Only a live read the Computer actually answered counts as live; a refusal
   // is reported as a refusal, never as an empty record.
@@ -85,11 +78,6 @@ export function HandoffRecordCard({
   const liveRefused = live?.live && live.live.status !== "ok" ? live.live.status : null;
   const conflict = base !== null && record !== undefined && !recordIsSameRevision(base, record);
   const notesChanged = Boolean(record?.notes.sha256 && record.notes.sha256 !== submitted?.base?.notes.sha256);
-  const changes = useMemo(
-    () => recordChanges(submitted?.base ?? undefined, record),
-    [submitted, record],
-  );
-
   const openEditor = useCallback(() => {
     setDraft((current) => current ?? recordUpdateRequest(record, t));
     setBase(record ?? null);
@@ -133,16 +121,6 @@ export function HandoffRecordCard({
     <details className="handoff-record">
       <summary>
         <span className="handoff-record-title">{t("handoff_record.title", { agent: ownerName ?? "" })}</span>
-        {claims ? <span className="handoff-record-status">
-          {t("handoff_record.summary", {
-            completed: counts.completed,
-            pending: counts.pending,
-            blockers: counts.blockers,
-          })}
-        </span> : null}
-        {claims?.nextAction ? (
-          <span className="handoff-record-next">{t("handoff_record.next_action", { next: claims.nextAction })}</span>
-        ) : null}
       </summary>
 
       <div className="handoff-record-body">
@@ -154,25 +132,8 @@ export function HandoffRecordCard({
         {loading ? <p role="status">{t("handoff_record.loading")}</p> : null}
         {failed ? <p role="alert">{t("handoff_record.load_failed")}</p> : null}
         {!loading && !failed && freshness === "missing" ? <p>{t("handoff_record.missing")}</p> : null}
-        {!loading && !failed && freshness === "stale" ? <p>{t("handoff_record.stale")}</p> : null}
         {!loading && !failed && freshness === "partial" ? <p>{t("handoff_record.partial")}</p> : null}
         {!loading && !failed && freshness === "unreadable" ? <p>{t("handoff_record.unreadable")}</p> : null}
-
-        {claims ? (
-          <>
-            <p className="handoff-record-source">{t("handoff_record.claims_source")}</p>
-            {SECTIONS.map((section) => {
-              const items = claims[section];
-              if (!Array.isArray(items) || items.length === 0) return null;
-              return (
-                <section key={section}>
-                  <h3>{t(`handoff_record.section_${section}`)}</h3>
-                  <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
-                </section>
-              );
-            })}
-          </>
-        ) : null}
 
         <div className="handoff-record-actions flex flex-wrap gap-(--sp-2)">
           <Button type="button" variant="outline" size="xs"
@@ -256,21 +217,7 @@ export function HandoffRecordCard({
             <p>{t("handoff_record.request_submitted", { agent: submitted.agent })}</p>
             <pre className="handoff-record-raw">{submitted.text}</pre>
             <h3>{t("handoff_record.change_summary")}</h3>
-            {changes.length === 0 ? <p>{t(notesChanged ? "handoff_record.change_notes" : "handoff_record.change_none")}</p> : (
-              <ul>
-                {changes.map((change) => (
-                  <li key={change.key}>
-                    {t("handoff_record.change_item", {
-                      section: t(change.key === "nextAction"
-                        ? "handoff_record.next_action_label"
-                        : `handoff_record.section_${change.key}`),
-                      before: String(change.before),
-                      after: String(change.after),
-                    })}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <p>{t(notesChanged ? "handoff_record.change_notes" : "handoff_record.change_none")}</p>
           </div>
         ) : null}
 

@@ -3668,14 +3668,10 @@ def test_handoff_context_survives_prepared_retry_and_reports_real_execution(
     assert response.status_code == 202, response.text
     stored = response.json()["collaborationRounds"][-1]["handoffContext"]
     assert stored == frozen
-    assert stored["receipt"]["contract"] == {
-        "name": "relay.handoff.receipt",
-        "version": 1,
-    }
+    assert stored["contract"]["version"] == 4
+    assert "receipt" not in stored
     if task:
-        assert (
-            stored["receipt"]["workDefinition"]["requirements"] == task["description"]
-        )
+        assert stored["requirements"] == task["description"]
     assert stored["targetAgentId"] == reviewer["id"]
     assert stored["decisionId"] == response.json()["decisions"][-1]["id"]
     registry = client.app.state.registry
@@ -3764,7 +3760,7 @@ def test_compact_recovery_preserves_receipt_and_pages_older_output(recovery_team
     assert full.json()["agentRuns"][0]["agentLog"] == "● ready for review"
 
 
-@pytest.mark.parametrize("variant,accepted", [("legacy", True), ("v2", True), ("missing", False), ("future", False)])
+@pytest.mark.parametrize("variant,accepted", [("legacy", True), ("v2", True), ("v3", True), ("missing", False), ("future", False)])
 def test_receipt_dispatch_version_compatibility(recovery_team_thread, monkeypatch, variant, accepted):
     from relay.collaboration import request as round_request
 
@@ -3777,13 +3773,19 @@ def test_receipt_dispatch_version_compatibility(recovery_team_thread, monkeypatc
             context["progressFile"] = f"threads/{session['id']}/HANDOFF.md"
         if variant == "legacy":
             context["contract"]["version"] = 1
-            context.pop("receipt")
-        elif variant == "v2":
-            context["contract"]["version"] = 2
+        elif variant in ("v2", "v3"):
+            context["contract"]["version"] = 2 if variant == "v2" else 3
+            context["receipt"] = {
+                "contract": {"name": "relay.handoff.receipt", "version": 1},
+                "workDefinition": {"objective": context["objective"], "currentRequest": "",
+                                   "requirements": "", "handoffInstruction": ""},
+                "targetAssignmentId": context["assignmentId"],
+                "workspace": {"layout": context["workspaceLayout"], "subpath": context["workspaceSubpath"], "artifacts": []},
+            }
         elif variant == "missing":
-            context.pop("receipt")
+            context.pop("workspaceEvidence")
         else:
-            context["receipt"]["contract"]["version"] = 99
+            context["contract"]["version"] = 99
         return context
 
     monkeypatch.setattr(round_request, "capture_handoff_context", versioned)
@@ -3941,11 +3943,11 @@ def test_handoff_validation_binds_receipt_evidence(recovery_team_thread, monkeyp
 
     def captured(*args, **kwargs):
         context = capture(*args, **kwargs)
-        context["receipt"]["workspace"]["artifacts"] = evidence
+        context["workspaceEvidence"]["artifacts"] = evidence
         if mismatch == "assignment":
-            context["receipt"]["targetAssignmentId"] = "different"
+            context["assignmentId"] = "different"
         if mismatch == "workspace":
-            context["receipt"]["workspace"]["layout"] = "node-root"
+            context["workspaceLayout"] = "node-root"
         return context
 
     monkeypatch.setattr(round_request, "capture_handoff_context", captured)

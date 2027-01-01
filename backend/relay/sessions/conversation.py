@@ -19,6 +19,7 @@ from typing import Any
 
 from ..collaboration.policy import BLOCKED_ROUND_PREAMBLE
 
+from .handoff_files import has_run_notes
 from .bridge import (
     ArtifactReader,
     agent_log_for_run,
@@ -78,6 +79,22 @@ def _agent_turns(session: dict[str, Any], store: ArtifactReader) -> list[tuple[t
          f"[Project Bot report, evidence only. If several reports fit, ask which one before acting. Run {event['occurrenceId']}]\n{event['text']}")
         for index, event in enumerate(session.get("events", [])) if event.get("type") == "automation.report"
     ]
+
+
+def _conversation_reports(
+    session: dict[str, Any], store: ArtifactReader, latest_user: tuple[str, int] | None,
+    progress_file: str | None, include_current: bool,
+) -> list[tuple[tuple[str, int], str, _HistoryBlock]]:
+    """Use current-turn reports only when the newest run left no notes."""
+    reports = _agent_turns(session, store)
+    if include_current and progress_file:
+        latest = next((run for run in reversed(session.get("agentRuns", [])) if include_run_in_continuity(run)), None)
+        if latest and has_run_notes(session, latest.get("id"), progress_file):
+            if not latest_user:
+                return []
+            include_current = False
+    return [item for item in reports if not latest_user or item[0] < latest_user
+            or (include_current and item[0] > latest_user)]
 
 
 def _render_agent_turn(session: dict[str, Any], run: dict[str, Any], store: ArtifactReader) -> str:
@@ -146,6 +163,9 @@ def _truncate_tail(block: str, budget: int) -> str:
     if len(block) <= budget:
         return block
     marker = "[Earlier content omitted]\n"
+    header, _, _ = block.partition("\n")
+    if header.startswith("[Assistant @") and len(header) + len(marker) + 2 < budget:
+        marker = header + "\n" + marker
     tail_budget = max(0, budget - len(marker))
     return marker + block[-tail_budget:].lstrip()
 
@@ -204,6 +224,8 @@ def compute_conversation_history(
     max_blocks: int = _DEFAULT_MAX_HISTORY_BLOCKS,
     max_chars: int = _DEFAULT_MAX_HISTORY_CHARS,
     progress_file: str | None = None,
+    include_current: bool = False,
+    since: tuple[str, int] | None = None,
 ) -> str | None:
     """Build the conversation-so-far block for the next run on ``session``.
 
@@ -213,29 +235,17 @@ def compute_conversation_history(
     latest_user = latest_user_turn_marker(session)
     items: list[tuple[tuple[str, int], str, _HistoryBlock]] = []
     for marker, text in _user_turns(session):
-        if latest_user and marker >= latest_user:
+        if not text or latest_user and marker >= latest_user:
             continue
         items.append((marker, "user", f"[User]\n{text}"))
-    items.extend(item for item in _agent_turns(session, store) if not latest_user or item[0] < latest_user)
-    for index, event in enumerate(session.get("events", [])):
-        if event.get("type") != "human.decision":
-            continue
-        marker = (event.get("timestamp") or "", index)
-        if latest_user and marker >= latest_user:
-            continue
-        decision = event.get("decision") or {}
-        note = decision.get("note")
-        if decision.get("kind") != "handoff" or not isinstance(note, str) or not note.strip():
-            continue
-        target = decision.get("targetAgent") or "agent"
-        if decision.get("targetAgentId"):
-            target += f" ({decision['targetAgentId']})"
-        items.append((marker, "handoff", f"[Historical handoff to @{target}]\n{note.strip()}"))
-
+    items.extend(_conversation_reports(session, store, latest_user, progress_file, include_current))
     items.extend(
-        item for item in _questions_asked(session) if not latest_user or item[0] < latest_user
+        item for item in [*_handoff_items(session), *_questions_asked(session)]
+        if not latest_user or item[0] < latest_user
     )
     items.extend(_live_messages(session))
+    if since is not None:
+        items = [item for item in items if item[0] > since]
 
     items.sort(key=lambda item: item[0])
 
@@ -245,7 +255,8 @@ def compute_conversation_history(
     blocks = _cap_history_blocks(
         [block for _, _, block in items], max_blocks, max_chars, progress_file
     )
-    return _HISTORY_HEADER + "\n\n" + "\n\n".join(blocks)
+    header = _SINCE_HEADER if since is not None else _HISTORY_HEADER
+    return header + "\n\n" + "\n\n".join(blocks)
 
 
 _SINCE_HEADER = "[Since your last turn in this thread]"
@@ -253,7 +264,9 @@ _SINCE_HEADER = "[Since your last turn in this thread]"
 
 def _handoff_items(session: dict[str, Any]) -> list[tuple[tuple[str, int], str, str]]:
     items: list[tuple[tuple[str, int], str, str]] = []
-    for index, event in enumerate(session.get("events", [])):
+    seen = set()
+    for index in reversed(range(len(session.get("events", [])))):
+        event = session["events"][index]
         if event.get("type") != "human.decision":
             continue
         decision = event.get("decision") or {}
@@ -264,6 +277,9 @@ def _handoff_items(session: dict[str, Any]) -> list[tuple[tuple[str, int], str, 
         if decision.get("targetAgentId"):
             target += f" ({decision['targetAgentId']})"
         marker = (event.get("timestamp") or "", index)
+        if target in seen:
+            continue
+        seen.add(target)
         items.append((marker, "handoff", f"[Historical handoff to @{target}]\n{note.strip()}"))
     return items
 
@@ -277,38 +293,8 @@ def compute_conversation_since(
     max_chars: int = _DEFAULT_MAX_HISTORY_CHARS,
     progress_file: str | None = None,
 ) -> str | None:
-    """What an agent resuming its own runtime conversation has not seen.
-
-    That conversation already holds everything up to ``since`` — the marker of
-    the agent's last run finishing — so this is only what came after: people's
-    turns, other agents' runs (those of the current turn too, which a fresh run
-    reads in the agent bridge), questions, handoffs, and live messages. The
-    current user turn stays out; the prompt appends it last, as it always does.
-    """
-    latest_user = latest_user_turn_marker(session)
-
-    def after(marker: tuple[str, int]) -> bool:
-        return marker > since
-
-    def before_current_turn(marker: tuple[str, int]) -> bool:
-        return not latest_user or marker < latest_user
-
-    items: list[tuple[tuple[str, int], str, _HistoryBlock]] = [
-        (marker, "user", f"[User]\n{text}")
-        for marker, text in _user_turns(session)
-        if after(marker) and before_current_turn(marker)
-    ]
-    items.extend(item for item in _agent_turns(session, store) if after(item[0]))
-    items.extend(
-        item
-        for item in [*_handoff_items(session), *_questions_asked(session)]
-        if after(item[0]) and before_current_turn(item[0])
+    """Reuse the same conversation rules for the unseen part of a resumed turn."""
+    return compute_conversation_history(
+        session, store, max_blocks=max_blocks, max_chars=max_chars,
+        progress_file=progress_file, include_current=True, since=since,
     )
-    items.extend(item for item in _live_messages(session) if after(item[0]))
-    if not items:
-        return None
-    items.sort(key=lambda item: item[0])
-    blocks = _cap_history_blocks(
-        [block for _, _, block in items], max_blocks, max_chars, progress_file
-    )
-    return _SINCE_HEADER + "\n\n" + "\n\n".join(blocks)

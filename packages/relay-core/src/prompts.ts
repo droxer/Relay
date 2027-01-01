@@ -1,4 +1,3 @@
-import { legacyHandoffFile } from "./handoff-files.js";
 import { NEXT_STEPS_MAX, NEXT_STEP_MAX_CHARS } from "./next-steps.js";
 import type { AgentState, ProjectSetupBrief } from "./state.js";
 import { isResumableSessionId } from "./runtime-session.js";
@@ -393,19 +392,12 @@ function promptPreludes(state: AgentState): string[] {
     preludes.push(["[Repair]", state.repair_note].join("\n"));
   }
   if (state.progress_file) {
-    const legacyNotes = legacyHandoffFile(state.progress_file);
     preludes.push(
       [
         "[Handoff notes]",
         `\`${state.progress_file}\` in the workspace is the durable status and progress record.`,
         "Skip the handoff lookup on a fresh thread with no earlier work. For self-contained questions, answer from the conversation without reading or writing handoff notes.",
         "Read the record before continuing or taking over work that depends on earlier progress. This includes automation runs that depend on previous occurrences.",
-        ...(state.legacy_progress_file ? [
-          `If you need the record and \`${state.progress_file}\` is missing, look for the previous record \`${state.legacy_progress_file}\` and its PROGRESS-named predecessor. Carry relevant progress into the current record when updating it.`,
-        ] : []),
-        ...(legacyNotes
-          ? [`If you need the record and \`${state.progress_file}\` is missing, look for its former name \`${legacyNotes}\`. Carry relevant progress into the current record when updating it.`]
-          : []),
         "For substantial work, create the record before implementation if needed, including its parent directory. Record the goal, acceptance criteria, and a checklist of pending, in progress, done, or blocked steps.",
         "For substantial work, update the record after each meaningful milestone and before finishing or handing off. Record what is done, what is left, verification results, key decisions, failed approaches, blockers, and the exact next action.",
         "Keep one concise, current Markdown record. Replace outdated progress instead of appending a transcript. Include relevant paths and the observed revision when useful.",

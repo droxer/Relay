@@ -50,16 +50,16 @@ def test_parallel_attempts_join_once_and_finish_after_review(monkeypatch):
         synthesis, = take(registry, node)
         assert synthesis["state"]["progress_file"].endswith("/HANDOFF.md")
         assert "prior_agent_bridge" not in synthesis["state"]
-        assert "from first" in synthesis["state"]["assignment_brief"]
-        assert "from second" in synthesis["state"]["assignment_brief"]
+        assert synthesis["state"]["assignment_brief"].count("from first") == 1
+        assert synthesis["state"]["assignment_brief"].count("from second") == 1
         current = app.state.session_store.get_session(session["id"])["workflowRuns"][0]
         manifest = parallel_output_manifest(current, current["assignments"][2])
         assert manifest["conflicts"] == ["Design"]
-        assert {item["content"] for item in manifest["outputs"]["Design"]} == {"from first", "from second"}
-        assert {item["source"]["assignmentId"] for item in manifest["outputs"]["Design"]} == {
+        assert {item["outputs"]["Design"] for item in manifest["sources"]} == {"from first", "from second"}
+        assert {item["assignmentId"] for item in manifest["sources"]} == {
             first["assignmentId"], second["assignmentId"],
         }
-        assert all(item["evidence"] for item in manifest["outputs"]["Design"])
+        assert all(item["evidence"] for item in manifest["sources"])
         assert "Never silently overwrite" in synthesis["state"]["assignment_brief"]
         assert "workflowIsolation" not in synthesis
         finish(registry, node, synthesis, {"Design": "combined result"})
@@ -340,13 +340,13 @@ def test_failed_branch_retry_joins_current_version_with_successful_sibling(monke
         synthesis, = take(registry, node)
         run = app.state.session_store.get_session(session["id"])["workflowRuns"][0]
         manifest = parallel_output_manifest(run, run["assignments"][2])
-        versions = manifest["outputs"]["Design"]
+        versions = manifest["sources"]
         assert manifest["conflicts"] == ["Design"]
-        assert {item["content"] for item in versions} == {"reusable sibling", "valid retry"}
-        assert {item["source"]["assignmentId"] for item in versions} == {
+        assert {item["outputs"]["Design"] for item in versions} == {"reusable sibling", "valid retry"}
+        assert {item["assignmentId"] for item in versions} == {
             first["assignmentId"], retried["assignmentId"],
         }
-        assert sorted(item["source"]["workflowAttempt"] for item in versions) == [1, 2]
+        assert sorted(item["workflowAttempt"] for item in versions) == [1, 2]
         assert "invalid failed output" not in synthesis["state"]["assignment_brief"]
         assert "workflowIsolation" not in synthesis
         finish(registry, node, synthesis, {"Design": "resolved"})

@@ -3,71 +3,22 @@
 Only persisted artifact bytes are read here; the live tree is never opened on
 the backend host and the daemon's paths are never touched. Everything this
 module returns is attributed evidence: a snapshot describes what a run
-reported, never what the workspace holds right now, and a checkpoint's claims
-are never completion. A live read is the caller's job, through the daemon.
+reported, never what the workspace holds right now, and old JSON is raw text.
+A live read is the caller's job, through the daemon.
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Callable
 from typing import Any
 
 from ..core.workspace_artifacts import is_workspace_artifact
-from .handoff_files import (
-    handoff_checkpoint_file,
-    legacy_handoff_checkpoint_file,
-    records_handoff_files,
-)
+from .handoff_files import historical_checkpoints, records_handoff_files
 
 # Characters kept per file for display. A longer record is cut short, never
 # silently: `truncated` says so.
 CONTENT_LIMIT = 32 * 1024
-
-# Historical checkpoints remain readable but never drive execution.
-CHECKPOINT_LIMIT = 8192
-_LIST_FIELDS = (
-    "completed",
-    "pending",
-    "blockers",
-    "failedApproaches",
-    "verification",
-    "dirtyFiles",
-)
-
-
-def _legacy_checkpoint(content: bytes | None, assignment_id: str | None) -> dict[str, Any]:
-    if content is None:
-        return {"status": "snapshot_missing"}
-    if len(content) > CHECKPOINT_LIMIT:
-        return {"status": "invalid"}
-    try:
-        data = json.loads(content)
-    except (ValueError, UnicodeDecodeError, RecursionError):
-        return {"status": "invalid"}
-    if not isinstance(data, dict):
-        return {"status": "invalid"}
-    if not assignment_id or data.get("assignmentId") != assignment_id:
-        return {"status": "stale"}
-    claims: dict[str, Any] = {"assignmentId": assignment_id}
-    for key in _LIST_FIELDS:
-        value = data.get(key, [])
-        if (
-            not isinstance(value, list)
-            or len(value) > 24
-            or any(not isinstance(item, str) or len(item) > 1000 for item in value)
-        ):
-            return {"status": "invalid"}
-        if key in data:
-            claims[key] = value
-    for key in ("nextAction", "workspaceRevision"):
-        value = data.get(key)
-        if value is not None:
-            if not isinstance(value, str) or len(value) > 1000:
-                return {"status": "invalid"}
-            claims[key] = value
-    return {"status": "recorded", "claims": claims}
 
 
 def record_identity(
@@ -88,21 +39,9 @@ def record_identity(
 def record_paths(
     session_id: str, task: dict[str, Any] | None = None
 ) -> dict[str, tuple[str, ...]]:
-    """Every name this thread's notes and checkpoint may carry, newest first.
-
-    The checkpoint is named beside its notes, including the pre-rename name a
-    run dispatched before the rename may have written.
-    """
+    """Historical JSON is only read beside this scope's Markdown files."""
     notes = records_handoff_files(session_id, task=task)
-    checkpoints: list[str] = []
-    for path in notes:
-        for candidate in (
-            handoff_checkpoint_file(path),
-            legacy_handoff_checkpoint_file(path),
-        ):
-            if candidate and candidate not in checkpoints:
-                checkpoints.append(candidate)
-    return {"notes": notes, "checkpoint": tuple(checkpoints)}
+    return {"notes": notes, "checkpoint": historical_checkpoints(notes)}
 
 
 def _newest_artifact(
@@ -189,15 +128,6 @@ def read_record(
     )
     notes = _content_entry(notes_artifact, notes_bytes)
     checkpoint = _content_entry(checkpoint_artifact, checkpoint_bytes)
-    if checkpoint["status"] == "recorded":
-        verified = _legacy_checkpoint(
-            checkpoint_bytes, (latest_run or {}).get("assignmentId")
-        )
-        checkpoint = {
-            **checkpoint,
-            "status": verified["status"],
-            "claims": verified.get("claims"),
-        }
     return {
         "sessionId": session["id"],
         "scope": scope,

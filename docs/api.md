@@ -937,19 +937,15 @@ Manual and scheduler dispatch callbacks also check their claim, owner, and task
 status under the task write lock, so delayed bookkeeping cannot reopen completed
 work or overwrite a replacement's result.
 
-New handoff rounds include optional `handoffContext` with contract
-`relay.handoff.context` version 3 (legacy versions 1 and 2 remain readable). It contains the receiving assignment and
-logical agent, linked decision, source event boundary, bounded objective/note
-and prior-context excerpts, and run/artifact/handoff-notes references (`progressFile`). Retrying
-an accepted operation preserves that context even if the thread later changes.
-Versions 2 and 3 require `handoffContext.receipt`, using
-`relay.handoff.receipt` version 1. The receipt preserves the work scope, verbatim
-task requirements or initial thread objective, current request, and handoff
-instruction. Requirements are never truncated: a combined protected-text budget
-of 16,000 characters is enforced before admission. The serialized receipt has a
-separate 32,000-character ceiling, in addition to the existing 24,000-character
-history budget. An oversized new handoff returns a conflict requiring narrower
-work; prepared retries reuse the accepted receipt without recapturing it.
+New handoff rounds use `relay.handoff.context` version 4. The context freezes
+the receiving assignment, source event boundary, current objective, directed
+instruction, distinct original objective, Task requirements, records path,
+workspace binding and `workspaceEvidence`. It omits the nested receipt and the
+historical `runIds`, `artifactIds` and `missingRunIds` lists. Protected text
+is limited to 16,000 characters, conversation context to 24,000 and the
+serialized capture to 56,000. An oversized request is refused before admission.
+Retries reuse the captured context. Versions 1–3 remain readable, including
+the version 1 receipt required for versions 2 and 3.
 
 For substantial work, Agents maintain one `HANDOFF.md` in the Thread Records
 directory. Automation occurrences share the Automation's notes. The current
@@ -960,17 +956,15 @@ replayed as new requests.
 
 The backend automatically captures up to 24 source-run workspace artifacts,
 prioritizing the notes. Hashes identify stored bytes when available. The
-receiver sees work requirements without the serialized receipt. New receipts
-omit the optional legacy `checkpoint`. Previously captured receipts remain
-valid. Historical `HANDOFF.json` files can still be inspected in the record
-API. Neither file authorizes a transition or proves acceptance.
+receiver sees the work requirements. The record API returns historical
+`HANDOFF.json` as raw text without parsing or computing claims. Neither file authorizes a transition or proves acceptance.
 
-Version 3 requires the daemon's `handoff-validation` capability. The backend
+Versions 3 and 4 require the daemon's `handoff-validation` capability. The backend
 binds `run.start.handoffValidation` (`relay.handoff.validation` version 1) to the
-receipt's receiving assignment, workspace layout/subpath, and artifact references.
+context's receiving assignment, workspace layout/subpath, and artifact references.
 A daemon without the capability fails the handoff without publishing a command.
-Upgrade backend replicas and daemons before creating version 3 handoffs. Old
-backends reject version 3 rather than silently dropping the required validation.
+Upgrade all dispatch workers before admitting version 4 handoffs. Older
+workers reject unknown context versions. Drain version 4 handoffs before rollback.
 Previously prepared version 1/2 contexts retain their original behavior.
 
 The daemon validates under its physical workspace gate, before receiver
@@ -980,7 +974,7 @@ bounded regular files (2 MiB per file, at most 24 references). Changed, missing,
 oversized, or unsafe files stop the command with `handoff_validation_failed`.
 Relative-path traversal and symlinks are rejected; no file contents or host paths
 are returned in the failure. Nothing is restored or overwritten. Review changed
-work before requesting a new run; replaying the same receipt cannot bless drift.
+work before requesting a new run; replaying the same context cannot bless drift.
 
 Null hashes and absent notes remain explicitly unverified, not successful
 whole-workspace verification. The receiver prompt records matched/unavailable

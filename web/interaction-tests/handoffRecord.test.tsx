@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { HandoffRecordCard } from "../src/components/HandoffRecordCard";
-import type { HandoffRecord, HandoffRecordClaims } from "../src/lib/handoffRecord";
+import type { HandoffRecord } from "../src/lib/handoffRecord";
 import type { RelaySession } from "../src/types";
 
 const api = vi.hoisted(() => ({
@@ -22,18 +22,7 @@ beforeEach(() => {
 const NOTES_PATH = ".relay/threads/thread-1/HANDOFF.md";
 const CHECKPOINT_PATH = ".relay/threads/thread-1/HANDOFF.json";
 
-function claims(overrides: Partial<HandoffRecordClaims> = {}): HandoffRecordClaims {
-  return {
-    assignmentId: "a2",
-    completed: ["API implemented"],
-    pending: ["Failure tests"],
-    blockers: ["Missing fixture"],
-    failedApproaches: [],
-    verification: ["unit tests passed"],
-    nextAction: "Add failure tests",
-    ...overrides,
-  };
-}
+const historicalText = JSON.stringify({ assignmentId: "a2", completed: ["API implemented"] });
 
 function record(overrides: Partial<HandoffRecord> = {}): HandoffRecord {
   return {
@@ -55,8 +44,7 @@ function record(overrides: Partial<HandoffRecord> = {}): HandoffRecord {
       artifactId: "art-checkpoint",
       runId: "run-1",
       sha256: "sha-checkpoint",
-      content: JSON.stringify(claims()),
-      claims: claims(),
+      content: historicalText,
     },
     latestRun: { id: "run-2", assignmentId: "a2", agentId: "agent-x", status: "completed" },
     live: null,
@@ -94,19 +82,17 @@ function renderCard(props: Partial<React.ComponentProps<typeof HandoffRecordCard
   return { ...view, onSubmitUpdate };
 }
 
-it("expands into done, pending, blockers and the next step, and shows the raw files", async () => {
+it("expands to raw files without interpreting historical claims", async () => {
   api.snapshot.mockResolvedValue(record());
   renderCard();
 
-  expect(await screen.findByText("API implemented")).toBeTruthy();
-  const summary = screen.getByText("handoff_record.summary").closest("summary")!;
+  expect(await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" })).toBeTruthy();
+  const summary = screen.getByText("handoff_record.title").closest("summary")!;
   expect(summary.parentElement?.getAttribute("open")).toBeNull();
   fireEvent.click(summary);
   expect(summary.parentElement?.getAttribute("open")).not.toBeNull();
 
-  expect(screen.getByText("Failure tests")).toBeTruthy();
-  expect(screen.getByText("Missing fixture")).toBeTruthy();
-  expect(screen.getByText("handoff_record.next_action")).toBeTruthy();
+  expect(screen.queryByText("API implemented")).toBeNull();
   expect(screen.getByText("handoff_record.source_snapshot")).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.raw_notes" }));
@@ -132,8 +118,7 @@ it("keeps stale JSON readable without marking current Markdown stale", async () 
       status: "stale",
       path: CHECKPOINT_PATH,
       sha256: "sha-checkpoint",
-      content: JSON.stringify(claims()),
-      claims: null,
+      content: historicalText,
     },
   }));
   renderCard();
@@ -202,7 +187,7 @@ it("keeps a snapshot and a live read apart, and reports a live failure", async (
   }));
   renderCard();
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.live_read" }));
   expect(await screen.findByText(/# Live file/)).toBeTruthy();
   expect(screen.getAllByText("handoff_record.source_live").length).toBeGreaterThan(0);
@@ -220,7 +205,7 @@ it("reports a live read the Computer refused instead of an empty record", async 
   }));
   renderCard();
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.live_read" }));
 
   expect(await screen.findByText("handoff_record.live_failed")).toBeTruthy();
@@ -232,7 +217,7 @@ it("submits an editable update request to the record's owner and reports a reque
   api.snapshot.mockResolvedValue(record());
   const { onSubmitUpdate } = renderCard();
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
   const draft = screen.getByLabelText("handoff_record.request_label") as HTMLTextAreaElement;
   expect(draft.value).toContain("handoff_record.request_intro");
@@ -251,42 +236,11 @@ it("submits an editable update request to the record's owner and reports a reque
   expect(screen.queryByText("handoff_record.request_failed")).toBeNull();
 });
 
-it("summarizes what changed once a later read shows a different record", async () => {
-  api.snapshot.mockResolvedValue(record());
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const onSubmitUpdate = vi.fn().mockResolvedValue(true);
-  render(
-    <QueryClientProvider client={client}>
-      <HandoffRecordCard session={session()} agentNames={{ "agent-x": "Gauss" }} onSubmitUpdate={onSubmitUpdate} />
-    </QueryClientProvider>,
-  );
-
-  await screen.findByText("API implemented");
-  fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
-  fireEvent.change(screen.getByLabelText("handoff_record.request_label"), { target: { value: "Update it" } });
-  fireEvent.click(screen.getByRole("button", { name: "handoff_record.update_submit" }));
-  await waitFor(() => expect(onSubmitUpdate).toHaveBeenCalled());
-  expect(screen.getByText("handoff_record.change_none")).toBeTruthy();
-
-  api.snapshot.mockResolvedValue(record({
-    notes: { ...record().notes, sha256: "sha-notes-2" },
-    checkpoint: {
-      ...record().checkpoint,
-      sha256: "sha-checkpoint-2",
-      claims: claims({ completed: ["API implemented", "Failure tests"], pending: [], nextAction: "Release" }),
-    },
-  }));
-  await client.invalidateQueries({ queryKey: ["thread-handoff-record"] });
-
-  await waitFor(() => expect(screen.getAllByText("handoff_record.change_item").length).toBeGreaterThan(0));
-  expect(screen.queryByText("handoff_record.change_none")).toBeNull();
-});
-
 it("keeps the draft when the queue refuses the request", async () => {
   api.snapshot.mockResolvedValue(record());
   const { onSubmitUpdate } = renderCard({ onSubmitUpdate: vi.fn().mockResolvedValue(false), submitError: "queue.errors.changed" });
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
   const draft = screen.getByLabelText("handoff_record.request_label") as HTMLTextAreaElement;
   fireEvent.change(draft, { target: { value: "Keep this text" } });
@@ -302,7 +256,7 @@ it("offers no update request on a read-only thread", async () => {
   api.snapshot.mockResolvedValue(record());
   renderCard({ readOnly: true });
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   const open = screen.getByRole("button", { name: "handoff_record.update" });
   expect((open as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(open);
@@ -315,7 +269,7 @@ it("refuses to guess an owner when no run names a logical agent", async () => {
     session: session({ agentRuns: [{ id: "run-1", agent: "codex", status: "completed" }] as never }),
   });
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
   expect(screen.getByText("handoff_record.request_no_owner")).toBeTruthy();
   expect((screen.getByRole("button", { name: "handoff_record.update_submit" }) as HTMLButtonElement).disabled).toBe(true);
@@ -326,7 +280,7 @@ it("says a request sent during a run joins the queue", async () => {
   api.snapshot.mockResolvedValue(record());
   renderCard({ running: true });
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
   expect(screen.getByText("handoff_record.request_running")).toBeTruthy();
 });
@@ -340,7 +294,7 @@ it("holds a draft back when the record changed while it was being written", asyn
     </QueryClientProvider>,
   );
 
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
   const draft = screen.getByLabelText("handoff_record.request_label");
   fireEvent.change(draft, { target: { value: "My update" } });
@@ -368,7 +322,7 @@ it("reads the record of the thread it is on, and keeps an automation's scope vis
       <HandoffRecordCard session={session()} agentNames={{ "agent-x": "Gauss" }} onSubmitUpdate={vi.fn()} />
     </QueryClientProvider>,
   );
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
   expect(screen.getByLabelText("handoff_record.request_label")).toBeTruthy();
 
@@ -406,7 +360,7 @@ it("renders nothing for a thread that has never run", () => {
 it("rechecks the snapshot at submission and preserves a conflicting edit", async () => {
   api.snapshot.mockResolvedValue(record());
   const { onSubmitUpdate } = renderCard();
-  await screen.findByText("API implemented");
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update" }));
   const field = screen.getByLabelText("handoff_record.request_label") as HTMLTextAreaElement;
   fireEvent.change(field, { target: { value: "Keep this note" } });

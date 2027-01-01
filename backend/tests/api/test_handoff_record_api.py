@@ -71,7 +71,7 @@ def test_owner_reads_the_recorded_snapshot(env) -> None:
     assert record["notes"]["status"] == "recorded"
     assert record["notes"]["content"].startswith("# Handoff")
     assert record["checkpoint"]["status"] == "recorded"
-    assert record["checkpoint"]["claims"]["pending"] == ["Ship it"]
+    assert "Ship it" in record["checkpoint"]["content"]
     assert record["live"] is None
 
 

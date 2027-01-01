@@ -98,7 +98,7 @@ def test_runtime_handoff_keeps_the_event_boundary_without_reading_all_output(env
     )
     assert handoff["sourceEventCount"] == index
     assert handoff["sourceEventId"] == running["events"][index - 1]["id"]
-    assert handoff["receipt"]["source"]["sessionEventId"] == handoff["sourceEventId"]
+    assert "receipt" not in handoff
     [rewind_index] = [
         index for index, event in enumerate(running["events"])
         if event["type"] == "agent.stream.rewound" and event["runId"] == first["runId"]

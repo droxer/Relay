@@ -150,18 +150,13 @@ async function executeInWorkspace(
       logger.warn("thread records migration failed", { sandboxId, error: (error as Error).message });
     }
   }
-  const recordsId = threadWorkspaces.ensureRecords(threadWorkspace, artifactsDir, recordsDir, state.progress_file);
+  const recordsId = threadWorkspaces.ensureRecords(threadWorkspace, artifactsDir, recordsDir, state.progress_file, command.workspaceLayout === "thread");
   if (artifactsDir === null) {
     delete state.artifacts_dir;
     state.deliverables_in_workspace = true;
   } else {
     state.artifacts_dir = artifactsDir;
     delete state.deliverables_in_workspace;
-  }
-  if (state.progress_file === `${recordsDir}/${command.sessionId}/HANDOFF.md`) {
-    state.legacy_progress_file = command.workspaceLayout === "thread"
-      ? "HANDOFF.md"
-      : `HANDOFF-${command.sessionId}.md`;
   }
   // Discard control state from an interrupted previous run before execution.
   consumeRoundResult(threadWorkspace.hostPath, undefined, roundResultPath);

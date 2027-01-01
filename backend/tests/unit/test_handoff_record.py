@@ -73,7 +73,7 @@ def test_paths_follow_the_thread_and_the_automation() -> None:
     )
 
 
-def test_recorded_snapshot_exposes_validated_claims() -> None:
+def test_recorded_snapshot_exposes_only_raw_json() -> None:
     session = _session(
         artifacts=[
             _artifact("notes", ".relay/threads/thread-1/HANDOFF.md"),
@@ -99,11 +99,11 @@ def test_recorded_snapshot_exposes_validated_claims() -> None:
     assert record["notes"]["content"].startswith("# Handoff")
     assert record["notes"]["sha256"]
     assert record["checkpoint"]["status"] == "recorded"
-    assert record["checkpoint"]["claims"]["nextAction"] == "Add failure tests"
+    assert "claims" not in record["checkpoint"]
     assert record["latestRun"]["id"] == "run-2"
 
 
-def test_checkpoint_written_for_another_assignment_is_stale_without_claims() -> None:
+def test_checkpoint_written_for_another_assignment_has_no_claims() -> None:
     session = _session(
         artifacts=[
             _artifact("notes", ".relay/threads/thread-1/HANDOFF.md"),
@@ -115,8 +115,8 @@ def test_checkpoint_written_for_another_assignment_is_stale_without_claims() -> 
         "checkpoint": json.dumps({"assignmentId": "a1", "completed": ["Earlier work"]}).encode(),
     }
     record = _read(session, content)
-    assert record["checkpoint"]["status"] == "stale"
-    assert record["checkpoint"]["claims"] is None
+    assert record["checkpoint"]["status"] == "recorded"
+    assert "claims" not in record["checkpoint"]
     # The bytes stay readable; only the claims are withheld.
     assert "Earlier work" in record["checkpoint"]["content"]
 
@@ -129,7 +129,7 @@ def test_invalid_checkpoint_and_unreadable_notes_are_named_not_guessed() -> None
         ]
     )
     record = _read(session, {"notes": b"# Handoff", "checkpoint": b"{not json"})
-    assert record["checkpoint"]["status"] == "invalid"
+    assert record["checkpoint"]["content"] == "{not json"
     assert record["notes"]["status"] == "recorded"
 
     # An indexed record with no persisted bytes is known to exist, not read.
@@ -245,6 +245,6 @@ def test_reported_run_artifacts_are_read_from_the_store() -> None:
             assert record["notes"]["status"] == "recorded"
             assert record["notes"]["content"] == "# Handoff"
             assert record["checkpoint"]["status"] == "recorded"
-            assert record["checkpoint"]["claims"]["pending"] == ["Ship it"]
+            assert "Ship it" in record["checkpoint"]["content"]
 
     asyncio.run(flow())

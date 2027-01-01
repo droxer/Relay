@@ -7,8 +7,7 @@ import type { RelaySession } from "../types.js";
  *
  * Two sources, never merged: `snapshot` is what this thread's runs reported
  * (persisted artifact bytes), `live` is what the thread's Computer holds right
- * now. Neither is completion, and a checkpoint's claims are the agent's own
- * words, not acceptance.
+ * now. Historical JSON is displayed only as raw text.
  */
 export type HandoffRecordFileStatus =
   | "recorded"
@@ -22,18 +21,6 @@ export type HandoffRecordFileStatus =
   | "unsupported"
   | "not-created";
 
-export type HandoffRecordClaims = {
-  assignmentId?: string;
-  completed?: string[];
-  pending?: string[];
-  blockers?: string[];
-  failedApproaches?: string[];
-  verification?: string[];
-  dirtyFiles?: string[];
-  nextAction?: string;
-  workspaceRevision?: string;
-};
-
 export type HandoffRecordFile = {
   status: HandoffRecordFileStatus | string;
   path?: string | null;
@@ -44,7 +31,6 @@ export type HandoffRecordFile = {
   bytes?: number;
   content?: string | null;
   truncated?: boolean;
-  claims?: HandoffRecordClaims | null;
 };
 
 export type HandoffRecordLive = {
@@ -64,41 +50,13 @@ export type HandoffRecord = {
   live: HandoffRecordLive | null;
 };
 
-/** The claims a record may show: only a validated, current checkpoint has any. */
-export function recordClaims(record: HandoffRecord | undefined): HandoffRecordClaims | null {
-  if (!record || record.checkpoint.status !== "recorded") return null;
-  return record.checkpoint.claims ?? null;
-}
-
-export type RecordCounts = {
-  completed: number;
-  pending: number;
-  blockers: number;
-  failedApproaches: number;
-  verification: number;
-};
-
-/** Counts from the validated claims; unknown sections count as zero, never as done. */
-export function recordCounts(record: HandoffRecord | undefined): RecordCounts {
-  const claims = recordClaims(record);
-  const count = (items: string[] | undefined) => (Array.isArray(items) ? items.length : 0);
-  return {
-    completed: count(claims?.completed),
-    pending: count(claims?.pending),
-    blockers: count(claims?.blockers),
-    failedApproaches: count(claims?.failedApproaches),
-    verification: count(claims?.verification),
-  };
-}
-
 /** What the person must be told before reading the record as current. */
-export type RecordFreshness = "current" | "missing" | "stale" | "partial" | "unreadable";
+export type RecordFreshness = "current" | "missing" | "partial" | "unreadable";
 
 export function recordFreshness(record: HandoffRecord | undefined): RecordFreshness {
   if (!record) return "missing";
   const { notes, checkpoint } = record;
   if (notes.content) return "current";
-  if (checkpoint.status === "stale") return "stale";
   if (checkpoint.content) return "partial";
   return notes.status === "missing" && checkpoint.status === "missing" ? "missing" : "unreadable";
 }
@@ -121,32 +79,6 @@ export function recordOwnerAgentId(session: RelaySession | undefined): string | 
 export function recordUpdateRequest(record: HandoffRecord | undefined, t: TFunction): string {
   const notes = record?.paths.notes[0] ?? "HANDOFF.md";
   return `${t("handoff_record.request_intro")}\n- ${notes}\n\n${t("handoff_record.request_prompt")}\n`;
-}
-
-/** One changed section between the record a request was based on and the new one. */
-export type RecordChange = { key: string; before: number | string; after: number | string };
-
-/**
- * What changed between two reads of the same record.
- *
- * Compares claims section by section; an empty list means nothing the card
- * shows has changed, never that the record was verified.
- */
-export function recordChanges(before: HandoffRecord | undefined, after: HandoffRecord | undefined): RecordChange[] {
-  if (!before || !after) return [];
-  const sections = ["completed", "pending", "blockers", "failedApproaches", "verification"] as const;
-  const changes: RecordChange[] = [];
-  const beforeCounts = recordCounts(before);
-  const afterCounts = recordCounts(after);
-  for (const section of sections) {
-    if (beforeCounts[section] !== afterCounts[section]) {
-      changes.push({ key: section, before: beforeCounts[section], after: afterCounts[section] });
-    }
-  }
-  const beforeNext = recordClaims(before)?.nextAction ?? "";
-  const afterNext = recordClaims(after)?.nextAction ?? "";
-  if (beforeNext !== afterNext) changes.push({ key: "nextAction", before: beforeNext, after: afterNext });
-  return changes;
 }
 
 /** Whether the record a request was written against is still the one on file. */
