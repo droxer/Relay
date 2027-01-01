@@ -248,14 +248,13 @@
   min-height: 0;
 }
 
-/* The preview has the drawer's width; a document keeps its measure and sits
-   in the middle of it rather than against the list. */
-.record-artifacts-preview .artifact-viewer-body > .doc-prose {
-  margin-inline: auto;
+/* Opening a row gives the whole record to the reader. Returning keeps the
+   existing list mounted with its scroll position and version filter. */
+.record-artifacts.is-reading {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-/* Side by side there is nothing to go back to. */
-.record-artifacts-preview .file-pane-back {
+.record-artifacts.is-reading > .record-artifacts-list {
   display: none;
 }
 
@@ -270,13 +269,8 @@
     border-right: 0;
   }
 
-  .record-artifacts:not(.is-reading) > :not(.record-artifacts-list),
-  .record-artifacts.is-reading > .record-artifacts-list {
+  .record-artifacts:not(.is-reading) > :not(.record-artifacts-list) {
     display: none;
-  }
-
-  .record-artifacts-preview .file-pane-back {
-    display: inline-flex;
   }
 }
 

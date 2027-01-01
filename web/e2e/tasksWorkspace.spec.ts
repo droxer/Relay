@@ -117,7 +117,7 @@ for (const width of [320, 390, 820]) {
     const preview = drawer.locator(".artifact-preview-body");
     await expect(drawer.getByRole("heading", { name: /AI 每日更新/ })).toBeVisible();
     await expect.poll(async () => {
-      const [body, frame] = await Promise.all([preview.boundingBox(), drawer.boundingBox()]);
+      const [body, frame] = await Promise.all([drawer.locator(".file-reader").boundingBox(), drawer.boundingBox()]);
       return body && frame ? Math.abs(body.y + body.height - frame.y - frame.height) : Infinity;
     }).toBeLessThan(3);
     const actions = drawer.locator(".artifact-preview-actions");
@@ -132,12 +132,8 @@ for (const width of [320, 390, 820]) {
     await page.getByRole("menuitem", { name: "Run now", exact: true }).press("Escape");
     await drawer.getByRole("button", { name: "Source", exact: true }).click();
     await expect(drawer.locator(".code-view")).toContainText("# AI 每日更新");
-    if (width <= 640) {
-      await drawer.getByRole("button", { name: "Back to files", exact: true }).click();
-      await expect(drawer.getByRole("button", { name: new RegExp(name) })).toBeFocused();
-    } else {
-      await expect(drawer.getByRole("button", { name: new RegExp(name) })).toBeVisible();
-    }
+    await drawer.getByRole("button", { name: "Back to files", exact: true }).click();
+    await expect(drawer.getByRole("button", { name: new RegExp(name) })).toBeFocused();
     await context.close();
   });
 }

@@ -2170,10 +2170,8 @@ test("an open file gets one chrome row, level with the conversation beside it", 
      under a second bar — two rows of chrome in a column that can be 288px wide,
      with the panel's content sitting a whole header below the transcript's. The
      file's own header is now the panel's only chrome: back and close at the two
-     ends of its first line, level with the conversation's header. In a pane
-     under 640px (this one is ~384px) the file's actions take a second line
-     (artifact.css, the artifact-preview container query): kept in one row they
-     squeezed the filename to nothing and clipped Download off the edge. */
+     ends of its first line, level with the conversation's header. Narrow
+     panels dock the file actions beside navigation at the bottom. */
   const page = await openPage(browser, "/threads/review-thread", false, { "relay-web.sidenavExpanded": "true" }, {
     artifacts: [{
       id: "art-1", sessionId: "review-thread", kind: "plan", title: "AI-NEWS-2026-09-19.md",
@@ -2197,12 +2195,15 @@ test("an open file gets one chrome row, level with the conversation beside it", 
     header.boundingBox(), page.locator(".chat-header").boundingBox(),
   ]);
   expect(backBox!.x).toBeLessThan(closeBox!.x);
-  // Back and close share the first line, which starts level with the chat
-  // header; the actions line, when the pane is narrow, only ever adds below.
+  // Back and close share the first line, level with the chat header.
   const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
   expect(Math.abs(middle(backBox!) - middle(closeBox!))).toBeLessThanOrEqual(2);
   expect(Math.round(headerBox!.y)).toBe(Math.round(chatHeaderBox!.y));
   expect(Math.round(headerBox!.height)).toBeGreaterThanOrEqual(Math.round(chatHeaderBox!.height));
+  await header.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.locator(".reader-fullscreen")).toHaveCSS("width", "1400px");
+  await page.keyboard.press("Escape");
+  await expect(header).toBeVisible();
   await page.context().close();
 });
 
@@ -2332,10 +2333,7 @@ test("dragging a roster remembers the width for every list rail", { tag: "@layou
   await page.context().close();
 });
 
-test("a task's file preview keeps its header actions inside it on a phone", async ({ browser }) => {
-  /* The narrow-pane rules (artifact.css, the artifact-preview container query)
-     once sat above the base header rule, so its fixed height and padding won
-     and the wrapped actions line was cut off by the header's overflow:hidden. */
+test("a task file keeps its reading controls reachable on a phone", async ({ browser }, testInfo) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const fileName = "release-verification-and-quarterly-production-rollout-handoff.md";
@@ -2348,9 +2346,16 @@ test("a task's file preview keeps its header actions inside it on a phone", asyn
     let body: unknown = { sessions: [], agents: [], teams: [], nodes: [computer], projects: [{ id: "launch", name: "Launch", enabled: true, members: [], ownerUserId: "review-user", computerId: "c", createdAt: stamp, updatedAt: stamp }], tasks: [shipped], sandboxes: [], skills: [], files: [], entries: [] };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: USER };
     if (path.endsWith("/tasks/ship")) body = shipped;
-    if (path.endsWith("/tasks/ship/artifacts")) body = { artifacts: [{ id: "notes", sessionId: "run", kind: "workspace_file", title: fileName, path: `artifacts/${fileName}`, contentType: "text/markdown", bytes: 100, createdAt: stamp }] };
+    if (path.endsWith("/tasks/ship/artifacts")) body = { artifacts: [
+      { id: "notes", sessionId: "run", kind: "workspace_file", title: fileName, path: `artifacts/${fileName}`, contentType: "text/markdown", bytes: 100, createdAt: stamp },
+      { id: "code", sessionId: "run", kind: "workspace_file", title: "search.ts", path: "artifacts/search.ts", contentType: "text/plain", bytes: 200, createdAt: stamp },
+    ] };
     if (path.endsWith("/threads/run/artifacts/notes")) {
-      await route.fulfill({ status: 200, contentType: "text/plain", body: "# Release notes\n\nReady to ship." });
+      await route.fulfill({ contentType: "text/plain", body: "# Release notes\n\n" + "Ready to ship.\n\n".repeat(100) });
+      return;
+    }
+    if (path.endsWith("/threads/run/artifacts/code")) {
+      await route.fulfill({ contentType: "text/plain", body: "/* " + "long ".repeat(40) + "\nend */\nconst result = 12;" });
       return;
     }
     if (path.endsWith("/events")) body = { events: [] };
@@ -2364,9 +2369,35 @@ test("a task's file preview keeps its header actions inside it on a phone", asyn
   await expect(header).toBeVisible();
   const title = header.getByText(fileName, { exact: true });
   expect(await title.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-  const [headerBox, downloadBox] = await Promise.all([header.boundingBox(), header.locator("a[download]").boundingBox()]);
-  expect(downloadBox!.y + downloadBox!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height + 1);
-  expect(downloadBox!.x + downloadBox!.width).toBeLessThanOrEqual(headerBox!.x + headerBox!.width + 1);
+  const body = drawer.locator(".artifact-preview-body");
+  await expect(body.locator(".doc-prose")).toBeVisible();
+  await body.evaluate(element => { element.scrollTop = 320; });
+  await expect(header.locator("a[download]")).toBeInViewport();
+  await header.getByRole("button", { name: "Source" }).click();
+  await expect(body.locator(".code-view")).toBeVisible();
+  const download = await header.locator("a[download]").boundingBox();
+  const previous = await drawer.getByRole("button", { name: "Previous file" }).boundingBox();
+  expect(download!.x + download!.width).toBeLessThanOrEqual(previous!.x);
+  await header.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect.poll(() => body.evaluate(el => el.scrollTop)).toBe(320);
+  await header.getByRole("button", { name: "Full screen" }).click();
+  const full = page.locator(".reader-fullscreen");
+  await expect(full).toBeVisible();
+  await expect.poll(() => full.locator(".artifact-preview-body").evaluate(el => el.scrollTop)).toBe(320);
+  await full.getByRole("button", { name: "Next file" }).click();
+  await expect(full.locator(".reader-line")).toHaveCount(3);
+  await page.screenshot({ path: testInfo.outputPath("reader-code.png") });
+  const code = full.locator(".code-view-scroll");
+  expect(await code.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await full.getByRole("button", { name: "Wrap lines" }).click();
+  await expect(full.locator(".code-gutter")).toHaveText("1\n2\n3");
+  await full.getByRole("button", { name: "Previous file" }).click();
+  await expect.poll(() => full.locator(".artifact-preview-body").evaluate(el => el.scrollTop)).toBe(320);
+  await page.keyboard.press("Escape");
+  await expect(full).toHaveCount(0);
+  await expect.poll(() => body.evaluate(el => el.scrollTop)).toBe(320);
+  await drawer.getByRole("button", { name: "Back to files" }).click();
+  await expect(drawer.getByRole("button", { name: new RegExp(fileName) })).toBeFocused();
   await context.close();
 });
 

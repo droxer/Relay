@@ -1,6 +1,7 @@
 import "../styles/features/workspace-files.css";
 import "../styles/features/syntax.css";
-import { useMemo } from "react";
+import { WrapContext, WrappedCode } from "./artifact/ReaderCode";
+import { useContext, useMemo } from "react";
 
 import { useHighlightedHtml } from "../hooks/useHighlightedHtml";
 
@@ -18,6 +19,7 @@ export {
 
 /** Syntax-highlighted code block with a line-number gutter. */
 export function CodeView({ code, language }: { code: string; language?: string | null }) {
+  const { wrap } = useContext(WrapContext);
   const source = code.replace(/\n$/, "");
   const html = useHighlightedHtml(source, language);
   const gutter = useMemo(
@@ -28,14 +30,20 @@ export function CodeView({ code, language }: { code: string; language?: string |
   return (
     <div className="code-view">
       {language ? <span className="code-view-lang">{language}</span> : null}
-      <div className="code-view-scroll">
-        <pre className="code-gutter" aria-hidden="true">
-          {gutter}
-        </pre>
-        <pre className="code-body">
-          <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
-        </pre>
-      </div>
+      {wrap ? (
+        <div className="code-view-scroll is-wrapped">
+          <WrappedCode html={html} />
+        </div>
+      ) : (
+        <div className="code-view-scroll">
+          <pre className="code-gutter" aria-hidden="true">
+            {gutter}
+          </pre>
+          <pre className="code-body">
+            <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
+          </pre>
+        </div>
+      )}
     </div>
   );
 }

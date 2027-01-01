@@ -2830,6 +2830,11 @@
   "artifact": {
     "action_copy": "Copy",
     "copy_failed": "Could not copy the artifact. Download it or open the file and copy it manually.",
+    "expand_reader": "Full screen",
+    "exit_reader": "Exit full screen",
+    "previous_file": "Previous file",
+    "next_file": "Next file",
+    "wrap_lines": "Wrap lines",
     "action_download": "Download",
     "copied": "Copied",
     "kind": {

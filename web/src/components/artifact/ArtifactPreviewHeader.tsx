@@ -2,9 +2,10 @@ import { useState, useCallback, useEffect, useRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { RelayArtifact } from "relay-core";
 import { readArtifactText } from "../../api";
-import { artifactDownloadName, artifactFileName, artifactRawHref, artifactShowsKind } from "../../lib/artifactPreview";
+import { artifactPreviewMode, artifactDownloadName, artifactFileName, artifactRawHref, artifactShowsKind } from "../../lib/artifactPreview";
 import { ArtifactKindIcon } from "./ArtifactKindIcon";
-import { ICON } from "../icons";
+import { ReaderSizeButton, WrapButton } from "./FileReaderPane";
+import { ICON, ActionCopy, ActionImport, CheckIcon } from "../icons";
 import { ArtifactViewToggle, type ArtifactView } from "./ArtifactViewToggle";
 import { FilePaneBack } from "../workspace/FilePaneBack";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,8 @@ export function ArtifactPreviewHeader({
   const showKind = artifactShowsKind(artifact.kind);
   const kindLabel = t(`artifact.kind.${artifact.kind}`, { defaultValue: artifact.kind });
   const rawHref = artifactRawHref(sessionId, artifact.id);
-  const canCopy = TEXT_KINDS.has(artifact.kind);
+  const canCopy = TEXT_KINDS.has(artifact.kind) || (artifact.kind === "workspace_file"
+    && ["text", "html"].includes(artifactPreviewMode(artifact)));
 
   useEffect(() => () => { if (resetTimerRef.current) clearTimeout(resetTimerRef.current); }, []);
 
@@ -87,7 +89,7 @@ export function ArtifactPreviewHeader({
           <ArtifactKindIcon kind={artifact.kind} name={artifactFileName(artifact)} contentType={artifact.contentType} size={ICON.sm} />
         </span>
         <div className="artifact-preview-file">
-          <span className="artifact-preview-header-title">{artifact.title}</span>
+          <span className="artifact-preview-header-title" title={artifact.title}>{artifact.title}</span>
           {earlierVersion ? <span className="artifact-preview-version">{t("artifact.earlier_version")}</span> : null}
         </div>
       </div>
@@ -101,22 +103,27 @@ export function ArtifactPreviewHeader({
             the same action is one control wherever a file is open. */}
         {canCopy ? (
           <Button variant="ghost"
-            size="dense"
+            size="icon-dense"
             type="button"
+            tooltip={copied ? t("artifact.copied") : t("artifact.action_copy")}
             onClick={handleCopy}
             aria-label={copied ? t("artifact.copied") : t("artifact.action_copy")}
           >
-            {copied ? t("artifact.copied") : t("artifact.action_copy")}
+            {copied ? <CheckIcon size={ICON.sm} /> : <ActionCopy size={ICON.sm} />}
           </Button>
         ) : null}
         <Button variant="ghost"
-          size="dense"
+          size="icon-dense"
+          aria-label={t("artifact.action_download")}
+          tooltip={t("artifact.action_download")}
           nativeButton={false}
           render={<a href={rawHref} download={artifactDownloadName(artifact.title)} />}
         >
-          {t("artifact.action_download")}
+          <ActionImport size={ICON.sm} />
         </Button>
       </div>
+      <WrapButton />
+      <ReaderSizeButton />
       {/* Outside the actions group so a narrow header can keep it on the
           name's line while the actions wrap below (artifact.css). */}
       {onClose ? <OverlayCloseButton className="overlay-close artifact-preview-close" label={t("sheet.close")} onClick={onClose} /> : null}

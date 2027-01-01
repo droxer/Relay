@@ -45,13 +45,18 @@ it("renders SVG bytes in an isolated image and keeps source available", async ()
 
 it("offers working preview/source controls in the task file pane", async () => {
   const client = new QueryClient();
+  const select = vi.fn();
   const { container } = render(<QueryClientProvider client={client}>
-    <RecordArtifactPreview artifact={{ ...artifact("application/octet-stream"), sessionId: "thread" }} onBack={vi.fn()} />
+    <RecordArtifactPreview artifact={{ ...artifact("application/octet-stream"), sessionId: "thread" }}
+      ids={["svg", "notes"]} positions={new Map()} select={select} onBack={vi.fn()} />
   </QueryClientProvider>);
   await screen.findByRole("img", { name: "Flow diagram" });
   fireEvent.click(screen.getByRole("button", { name: "artifact.view_source" }));
   expect(screen.queryByRole("img")).toBeNull();
   expect(container.querySelector("code")?.textContent).toBe(svg);
+  expect(container.querySelector("script")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "artifact.next_file" }));
+  expect(select).toHaveBeenCalledWith("notes");
   fireEvent.click(screen.getByRole("button", { name: "artifact.view_preview" }));
   expect(screen.getByRole("img", { name: "Flow diagram" })).toBeTruthy();
   client.clear();

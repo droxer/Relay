@@ -43,11 +43,13 @@ function formatRowSize(bytes: number | undefined, kind: string, t: TFunction, lo
 const NEW_ITEM_HIGHLIGHT_MS = 600;
 
 export function ThreadSpaceList({
+  scrollTopRef,
   items,
   showProducer,
   selectedId,
   onSelect,
 }: {
+  scrollTopRef: { current: number };
   items: SpaceItem[];
   showProducer: boolean;
   selectedId: string | null;
@@ -85,7 +87,10 @@ export function ThreadSpaceList({
   }, [items]);
 
   return (
-    <div className="thread-space-list" role="list" aria-label={t("space.list_label")}>
+    <div className="thread-space-list"
+      ref={node => { if (node) node.scrollTop = scrollTopRef.current; }}
+      onScroll={event => { scrollTopRef.current = event.currentTarget.scrollTop; }}
+      role="list" aria-label={t("space.list_label")}>
       {items.map((item) => {
         const { artifact } = item;
         const time = formatRowTime(artifact.createdAt, i18n.language || undefined);

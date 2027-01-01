@@ -169,19 +169,6 @@
   min-height: 0;
 }
 
-.thread-space-preview:has(> .thread-space-list) {
-  grid-template-rows: auto fit-content(30%) minmax(0, 1fr);
-}
-
-.thread-space-preview > .thread-space-list {
-  border-bottom: var(--hairline);
-}
-
-.thread-space-preview .artifact-preview-body {
-  min-height: 0;
-  overflow-y: auto;
-}
-
 /* Collapsed thread rail (space open, list not re-opened): the grid track is
    0, so clip the panel's content and drop its hairline instead of letting it
    spill into the transcript column. */
