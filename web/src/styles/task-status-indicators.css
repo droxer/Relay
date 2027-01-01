@@ -37,7 +37,7 @@
   bottom: -3px;
   width: var(--dot-lg);
   height: var(--dot-lg);
-  border: 2px solid var(--agent-pip-surface, var(--surface-0));
+  border: 1.5px solid var(--agent-pip-surface, var(--surface-0));
   border-radius: var(--r-full);
   background: var(--tone, var(--ink-4));
 }
@@ -109,7 +109,7 @@
 }
 
 .priority-bars > i {
-  width: 3px;
+  width: 2px;
   border-radius: calc(var(--r-1) / 4);
   background: var(--line-strong);
 }
@@ -172,6 +172,11 @@
   background: var(--mark-accent);
 }
 
+[data-slot="badge"] > .state-mark {
+  width: var(--dot-sm);
+  height: var(--dot-sm);
+}
+
 /* A standalone pip carries its own tone: the component emits the canonical
    .tone-* class on this same element, so the mark reads the driver's --tone
    (tokens/base.css) instead of naming a hue for the seventh time. A mark
@@ -211,9 +216,9 @@
   position: absolute;
   inset: 0;
   border-radius: var(--r-full);
-  border: 1.5px solid var(--mark-accent);
-  opacity: 0.4;
-  transform: scale(1.6);
+  border: var(--stroke-w) solid var(--mark-accent);
+  opacity: 0.32;
+  transform: scale(1.55);
   pointer-events: none;
 }
 

@@ -104,19 +104,19 @@
     position: absolute;
     inset: 0;
     border-radius: var(--r-full);
-    border: 1.5px solid var(--live);
+    border: 1px solid var(--live);
     opacity: var(--opacity-ghost);
     transform: scale(1.5);
     pointer-events: none;
   }
 
   .dotQueued {
-    border: 1.5px solid var(--ink-3);
+    border: 1px solid var(--ink-3);
     background: transparent;
   }
 
   .dotPending {
-    border: 1.5px solid var(--line-1);
+    border: 1px solid var(--line-1);
     background: transparent;
   }
 }

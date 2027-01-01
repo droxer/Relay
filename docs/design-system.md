@@ -439,7 +439,7 @@ tab icon uses blue only during a run.
 
 **Every live dot shares the same halo.** State marks, running dots, avatar
 presence, and the dashboard's running count wear a calm, still hairline
-`--live` ring (`opacity: 0.4; transform: scale(1.6)`) so working state is
+`--live` ring (`opacity: 0.32; transform: scale(1.55)`) so working state is
 told by shape as well as hue without competing pulsing loops across a busy
 workspace. The thread-rail pip omits the outer halo because its subline is
 `overflow: hidden` and would slice the ring. Larger live objects (the

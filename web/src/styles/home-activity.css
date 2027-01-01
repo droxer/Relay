@@ -64,7 +64,7 @@
   margin: 0;
   padding: var(--sp-4) 0 var(--sp-1);
   color: var(--ink-1);
-  font: var(--type-label-strong);
+  font: var(--type-label);
   letter-spacing: var(--type-label-track);
 }
 
