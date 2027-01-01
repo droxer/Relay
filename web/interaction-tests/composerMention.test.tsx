@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
 import { Composer, type ComposerHandle } from "../src/components/composer/Composer";
+import { useMentionAutocomplete } from "../src/hooks/useMentionAutocomplete";
 import type { MentionCandidate } from "../src/lib/mentions";
 import type { AgentTeam, UserAgent } from "../src/types";
 
@@ -453,4 +454,23 @@ it("offers only skills shared by the addressed agents", async () => {
     fireEvent.keyDown(field, { key: "Enter" });
     expect(field.value).toBe("@Ada @Alan /review ");
   } finally { load.mockRestore(); }
+});
+
+it("preserves typing that arrives before the accepted mention restores its caret", () => {
+  const field = document.createElement("textarea");
+  const { result } = renderHook(() => useMentionAutocomplete({
+    text: "@Ad", candidates: CANDIDATES, textareaRef: { current: field },
+    setText: value => { field.value = value; },
+  }));
+  act(() => result.current.onCaretChange(3));
+  const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+  try {
+    act(() => result.current.pick(CANDIDATES[0]));
+    expect(field.value).toBe("@Ada ");
+    field.value += "and";
+    act(() => frame.mock.calls[0][0](0));
+    expect(field.selectionStart).toBe(field.value.length);
+  } finally {
+    frame.mockRestore();
+  }
 });
