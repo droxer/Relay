@@ -2904,7 +2904,6 @@
   },
   "message": {
     "user_label": "你",
-    "sent_live": "在執行中傳送",
     "user_avatar": "我",
     "agent_header": "{{user}}",
     "started": "{{agent}} 已啟動",

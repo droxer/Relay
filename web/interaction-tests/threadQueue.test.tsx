@@ -241,6 +241,26 @@ it("revalidates the linked Task when the paused message queue resumes", async ()
   expect(hook.client.getQueryState(sessionsKey)?.isInvalidated).toBe(true);
 });
 
+it("shows the selected message as sending through the stop-and-send handoff", async () => {
+  const first = { id: "q1", text: "Later" };
+  const selected = { id: "q2", text: "Use staging" };
+  saved.messages.push(first, selected);
+  const hook = open();
+  await waitFor(() => expect(hook.result.current.messages).toHaveLength(2));
+  const request = Promise.withResolvers<QueueState>();
+  vi.mocked(apiJson).mockReturnValueOnce(request.promise);
+  let send!: Promise<void>;
+  act(() => { send = hook.result.current.steer(selected.id); });
+  await waitFor(() => expect(hook.result.current.sending).toBe(selected.id));
+  await act(async () => {
+    request.resolve({ messages: [selected, first], paused: false, sendRequested: true });
+    await send;
+  });
+  expect(hook.result.current.sending).toBe(selected.id);
+  act(() => { hook.client.setQueryData([...THREAD_QUEUE_QUERY_KEY, "thread"], { messages: [first], paused: false }); });
+  await waitFor(() => expect(hook.result.current.sending).toBeUndefined());
+});
+
 it("shows a message handed to the live run as sending until its computer answers", async () => {
   const until = new Date(Date.now() + 60_000).toISOString();
   vi.mocked(apiJson).mockResolvedValue({ messages: [{ id: "q1", text: "Use staging" }], paused: false, live: { id: "q1", until } } as any);

@@ -63,11 +63,6 @@
     margin-inline-start: var(--sp-2);
   }
 
-  .msg-user > .msg-user-note {
-    grid-column: 2;
-    padding-inline-end: 0;
-  }
-
   .msg-user-foot {
     grid-column: 2;
     justify-self: start;

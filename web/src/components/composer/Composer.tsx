@@ -313,14 +313,17 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   // thread's in-flight lock and sending never needs to remount the composer.
   const sendScope = draftKey ?? "__default__";
   const sendingKeys = useRef(new Set<string>());
-  const [submittingKeys, setSubmittingKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const submitting = submittingKeys.has(sendScope);
+  type Submission = "default" | "immediate";
+  const [submissions, setSubmissions] = useState<ReadonlyMap<string, Submission>>(() => new Map());
+  const submitting = submissions.has(sendScope);
+  const sendingNow = submissions.get(sendScope) === "immediate";
+  const sendNowLabel = t(sendingNow ? "composer.sending" : "queue.send_now");
   const sendPending = submitting || queuePending;
-  const setScopeSubmitting = (scope: string, active: boolean) => {
-    setSubmittingKeys((current) => {
-      if (current.has(scope) === active) return current;
-      const next = new Set(current);
-      if (active) next.add(scope);
+  const setScopeSubmitting = (scope: string, mode?: Submission) => {
+    setSubmissions((current) => {
+      if (current.get(scope) === mode) return current;
+      const next = new Map(current);
+      if (mode) next.set(scope, mode);
       else next.delete(scope);
       return next;
     });
@@ -378,7 +381,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     }
     const scope = sendScope;
     sendingKeys.current.add(scope);
-    setScopeSubmitting(scope, true);
+    setScopeSubmitting(scope, immediate ? "immediate" : "default");
     try {
       if (enqueue) {
         const address = resolveThreadMessageAddress({
@@ -422,7 +425,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
       return false;
     } finally {
       sendingKeys.current.delete(scope);
-      if (mounted.current) setScopeSubmitting(scope, false);
+      if (mounted.current) setScopeSubmitting(scope);
     }
   };
 
@@ -430,14 +433,14 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     if (sendingKeys.current.has(sendScope) || message.busy) return;
     const scope = sendScope;
     sendingKeys.current.add(scope);
-    setScopeSubmitting(scope, true);
+    setScopeSubmitting(scope, "default");
     try {
       if (await message.retry() && mounted.current && currentDraft.current.key === draftKey) {
         for (const id of message.attachmentIds ?? []) imageInput.remove(id);
       }
     } finally {
       sendingKeys.current.delete(scope);
-      if (mounted.current) setScopeSubmitting(scope, false);
+      if (mounted.current) setScopeSubmitting(scope);
     }
   };
 
@@ -840,9 +843,9 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
             {canQueue && !groupChat && !workflowControls && (
               <Button type="button" size="sm" className="composer-send-now"
                 disabled={sendPending || parsed.blocked || !onSendNow}
-                aria-label={t("queue.send_now")} tooltip={t("queue.steer_hint")}
+                aria-label={sendNowLabel} aria-busy={sendingNow || undefined} tooltip={t("queue.steer_hint")}
                 onClick={() => void triggerSend({ immediate: true })}>
-                {t("queue.send_now")}
+                {sendNowLabel}
               </Button>
             )}
           </div>

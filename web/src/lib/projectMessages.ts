@@ -823,6 +823,8 @@ export class ProjectMessagesAccumulator {
         return true;
       }
       case "human.decision":
+        // Both Send now fallback paths record this internal stop in the event log.
+        if (event.decision.kind === "cancel" && event.decision.note === "Send queued message first.") return false;
         this.out.push({
           kind: "system",
           id: event.id,

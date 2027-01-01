@@ -403,12 +403,15 @@ it("queues a named reply only for the mentioned Agent during a consultation", as
 
 it("sends now to the selected agent while Enter still queues", async () => {
   const onQueue = vi.fn(async () => true);
-  const onSendNow = vi.fn(async () => true);
+  const receipt = Promise.withResolvers<boolean>();
+  const onSendNow = vi.fn(() => receipt.promise);
   const { field } = setup({ running: true, onQueue, onSendNow });
   fireEvent.change(field, { target: { value: "@Alan Check now" } });
   await userEvent.click(screen.getByRole("button", { name: "queue.send_now" }));
   expect(onSendNow).toHaveBeenCalledWith("@Alan Check now", { addressAgentIds: ["a2"] });
   expect(onQueue).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "composer.sending", busy: true })).toBeTruthy();
+  await act(async () => { receipt.resolve(true); });
   expect(field.value).toBe("");
   await userEvent.type(field, "Later{Enter}");
   expect(onQueue).toHaveBeenCalledTimes(1);

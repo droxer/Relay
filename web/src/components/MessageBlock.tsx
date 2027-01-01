@@ -387,7 +387,6 @@ export const MessageBlock = memo(function MessageBlock({
             ))}</div> : null}
           </div>
         </div>
-        {message.live ? <p className="msg-user-note">{t("message.sent_live")}</p> : null}
         <div className="msg-user-foot">
           <UserMessageCopy text={displayUserText} />
           <MsgTime value={message.timestamp} />
