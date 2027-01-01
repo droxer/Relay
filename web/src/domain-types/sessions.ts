@@ -56,6 +56,7 @@ export interface SessionSummary {
 }
 
 export interface SessionSummariesResponse {
+  groupTotals?: Record<string, number>;
   sessions: SessionSummary[];
   /** Where the next, older page starts; `null` (or absent, from an older
    *  backend) on the last page. Opaque: pass it back as `cursor`. */

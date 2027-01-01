@@ -1,4 +1,10 @@
 {
+  "folders": {
+    "pin": "Pin {{name}}",
+    "unpin": "Unpin {{name}}",
+    "more": "More",
+    "loading": "Loading…"
+  },
   "deliberation": {
     "continue_group": "Continue with group",
     "stop": "Stop discussion",

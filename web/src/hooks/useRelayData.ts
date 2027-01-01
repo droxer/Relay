@@ -320,7 +320,7 @@ export function useRelayData(
       // An initial request without cached data would otherwise be reused
       // even when it began before the Task change committed.
       for (const queryKey of projections) {
-        const filters = { queryKey, exact: true };
+        const filters = { queryKey, exact: queryKey !== SESSIONS_KEY };
         void queryClient.cancelQueries({ ...filters, predicate: query => query.state.data === undefined });
         void queryClient.invalidateQueries(filters);
       }
@@ -417,7 +417,7 @@ export function useRelayData(
   }, [token, enabled, queryClient]);
 
   const refreshSessions = useCallback(() => queryClient.refetchQueries(
-    { queryKey: SESSIONS_KEY, exact: true, type: "active" },
+    { queryKey: SESSIONS_KEY, type: "active" },
     { cancelRefetch: false, throwOnError: true },
   ), [queryClient]);
 

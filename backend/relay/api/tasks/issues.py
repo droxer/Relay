@@ -11,6 +11,7 @@ from fastapi import HTTPException, Request, Response
 from ...core.issue_listing import ISSUE_GROUPS, ISSUE_LANES, ISSUE_PRIORITIES, ISSUE_QUEUES, ISSUE_SORTS, ISSUE_STATUSES, IssueListRequest
 from ...security.actor import Actor
 from ..deps import AppContext
+from ..folder_pages import folder_pages
 from .payloads import public_task
 from .list_revision import read_task_directory
 from .prerequisites import with_dependency_summaries, with_waiting_on
@@ -62,9 +63,13 @@ def read_issue_page(
         raise HTTPException(400, "Invalid Computer id.")
     if workspace_board and bool(project_id) == bool(computer_id):
         raise HTTPException(400, "Specify one Project or Computer for the Task board.")
+    group = choice("group", ISSUE_GROUPS, "project")
+    folders = folder_pages(request) if not workspace_board and layout == "list" and group == "project" else None
+    if folders is not None and not sort:
+        sort = "-updated"
     query = IssueListRequest(
         owner=actor["userId"], today=today, layout=layout,
-        queue=choice("queue", ISSUE_QUEUES, "open"), group=choice("group", ISSUE_GROUPS, "project"),
+        queue=choice("queue", ISSUE_QUEUES, "open"), group=group, folders=folders,
         project_id=project_id, sort=sort if sort.lstrip("-") in ISSUE_SORTS else "",
         computer_id=computer_id, workspace_board=workspace_board,
         status=choice("status", ISSUE_STATUSES) if workspace_board else "",

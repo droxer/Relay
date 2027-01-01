@@ -135,3 +135,5 @@
     color: var(--ink-3);
   }
 }
+
+.issues-table .issues-more > td { position: static; }

@@ -336,6 +336,15 @@ time. The rail and Workspace Activity opt into `relayPreview=1`, which caps
 `taskGoal` at 512 characters and sets `taskGoalTruncated` when shortened.
 Detail reads retain the entire prompt.
 
+The global Thread summary with `include=activity` and no cursor or Project
+filter, and the global Issues list grouped by Project, accept an optional
+`folders` query parameter. Its value is a JSON map of Project IDs to positive
+page numbers. Use `{}` for ten recent rows per folder or `{"none":2}` to
+include twenty rows without a Project and ten in each other folder.
+The response includes `groupTotals` for every matching folder. Archived
+Threads are excluded. Explicit Task sorting overrides last-update order.
+Omitting `folders` preserves the standard cursor or numbered page response.
+
 The signed-in browser can send `POST /api/v1/threads/summary-lookup` with
 `ids` (1–50 Thread IDs) to refresh older active rows. With a nonempty
 `query`, the response contains only matching IDs from a case-insensitive

@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from .task_listing import task_list_assignee, task_list_text_order, task_list_window
+from .listing.windows import project_window, task_list_window
+from .task_listing import task_list_assignee, task_list_text_order
 
 ISSUE_QUEUES = ("needs_me", "untriaged", "blocked", "running", "overdue", "open", "done", "cancelled")
 ISSUE_LANES = ("backlog", "assigned", "queued", "running", "review", "done", "cancelled")
@@ -32,6 +33,7 @@ class IssueListRequest:
     unplaced_page: int = 1
     sort: str = ""
     page: int = 1
+    folders: Mapping[str, int] | None = None
     lanes: Mapping[str, int] = field(default_factory=dict)
     query: str = ""
     tag: str = ""
@@ -238,6 +240,8 @@ def issue_window(rows: list[IssueRow], request: IssueListRequest) -> tuple[list[
     metadata: dict[str, Any] = {"issueCount": len(rows), "counts": counts, "tags": list(tags.values())}
     if request.layout == "board":
         visible, metadata["lanes"] = _lane_window(ordered, request)
+    elif request.folders is not None:
+        visible, metadata["groupTotals"] = project_window(ordered, request.folders)
     else:
         visible, metadata["page"] = task_list_window(ordered, request.page, 50)
         group_totals = Counter(_group(row, request) for row in ordered)

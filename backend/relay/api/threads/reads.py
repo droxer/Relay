@@ -11,6 +11,7 @@ from typing import Any, TypedDict
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
+from ...persistence.folder_pages import thread_folders
 from ...persistence.sql import names_no_uuid_row
 from ...persistence.task.list_revision import thread_activity_revision
 from ...persistence.workspace import THREAD_GOAL_PREVIEW_LENGTH, ThreadListFilter, ThreadSummaryPosition
@@ -20,6 +21,7 @@ from ..actors import get_session_header_for_actor, request_actor, request_actor_
 from ..bodies import JsonBodyDep
 from ..conditional_get import CACHE_CONTROL, etag_matches, request_validator, weak_etag
 from ..deps import AppContext, AppContextDep
+from ..folder_pages import folder_pages
 from ..projects.access import owned_workspace_project
 from ..record_cursor import decode_record_cursor, decode_thread_summary_cursor, encode_record_cursor
 from .activity import apply_thread_list_activity, read_thread_list_activity
@@ -107,6 +109,15 @@ def list_sessions(request: Request, ctx: AppContextDep) -> dict[str, Any] | Resp
     if summary_view and request.query_params.get("relayPreview") == "1":
         thread_filter = replace(thread_filter or ThreadListFilter("", "all"), preview=True)
     scope: ThreadListScope = {"project_id": project_id, "thread_filter": thread_filter}
+    if summary_view and include_activity and project_id is None and not cursor:
+        pages = folder_pages(request)
+        if pages is not None:
+            ids, totals = thread_folders(ctx.task_store.engine, actor["userId"], pages, _project_thread_filter(request))
+            if not ids:
+                return {"sessions": [], "groupTotals": {}, "nextCursor": None}
+            scope["thread_filter"] = replace(thread_filter or ThreadListFilter("", "all"), ids=tuple(ids))
+            payload = _session_summary_page(ctx, actor, len(ids), None, True, scope)
+            return {**payload, "groupTotals": totals}
     if summary_view:
         before = decode_thread_summary_cursor(cursor) if cursor else None
         reuse = before is None and limit <= 20 and request.query_params.get("relayRows") == "1"

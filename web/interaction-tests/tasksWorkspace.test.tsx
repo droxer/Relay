@@ -88,9 +88,26 @@ it("shows a project filter even for an empty project and preserves the search wh
   expect(within(screen.getByRole("region", { name: "issues.title" })).getByRole("link", { name: "Ship" })).toBeTruthy();
 });
 
+it("selects only the visible Tasks across expanded Project folders", () => {
+  const work = Array.from({ length: 25 }, (_, index) => task(`Task ${index}`, index < 21 ? "p" : "q"));
+  show(undefined, work);
+  const table = screen.getByRole("table", { name: "issues.title" });
+  const count = () => table.querySelectorAll(".backlog-row").length;
+  expect(count()).toBe(14);
+  fireEvent.click(within(table).getByText("folders.more"));
+  expect(count()).toBe(24);
+  fireEvent.click(within(table).getByRole("button", { name: /Launch/ }));
+  expect(count()).toBe(4);
+  fireEvent.click(within(table).getByRole("checkbox", { name: "issues.select_all" }));
+  expect(within(table).getAllByRole("checkbox", { checked: true })).toHaveLength(5);
+  fireEvent.click(within(table).getByRole("button", { name: /Launch/ }));
+  expect(count()).toBe(24);
+  expect(within(table).getAllByRole("checkbox", { checked: true })).toHaveLength(4);
+});
+
 it("paginates the flat list and selects only the tasks visible on the current page", () => {
   const work = Array.from({ length: 55 }, (_, index) => task(`Task ${index}`, index < 51 ? "p" : "q"));
-  window.history.replaceState({}, "", "/tasks?page=2");
+  window.history.replaceState({}, "", "/tasks?group=none&page=2");
   show(undefined, work);
   const board = screen.getByRole("region", { name: "issues.title" });
   expect(titleLinks(within(board).getAllByRole("link"))).toHaveLength(5);

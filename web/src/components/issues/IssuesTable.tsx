@@ -2,6 +2,9 @@
 
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { FolderMore, ProjectPin } from "../ProjectFolderControls";
+import { DisclosureChevron, FolderOpen, WorkspaceFolder, ICON } from "../icons";
+import type { ProjectPins } from "../../hooks/useProjectFolders";
 import { GitHubIssueRef } from "../GitHubIssueSource";
 import { TaskTagList } from "../TaskTags";
 import { cn } from "@/lib/utils";
@@ -43,6 +46,7 @@ export interface IssueRowContext {
  * model does not express, and sorting is already the page's (URL-backed).
  */
 export function IssuesTable({
+  folders,
   groups,
   groupBy,
   groupTotals,
@@ -58,6 +62,13 @@ export function IssuesTable({
 }: {
   /** The current page, banded. */
   groups: IssueGroup[];
+  folders?: {
+    pins: ProjectPins;
+    collapsed: Set<string>;
+    toggle: (key: string) => void;
+    more: (key: string) => void;
+    busy: (group: IssueGroup) => boolean;
+  };
   groupBy: IssueGroupBy;
   /** Each band's WHOLE size across pages — what a band reports. */
   groupTotals: ReadonlyMap<string, number>;
@@ -120,14 +131,26 @@ export function IssuesTable({
               data-intake={groupBy === "project" && group.key === NO_GROUP ? "true" : undefined}>
               <TableCell className="w-4 task-col-select" aria-hidden="true" />
               <TableCell colSpan={columnCount - 1}>
-                <span className="issues-band-inner inline-cluster min-w-0">
+                {folders ? (
+                  <div className="flex items-center gap-2">
+                    <button type="button" className="issues-band-inner inline-cluster min-w-0 flex-1 text-start pointer-coarse:min-h-11"
+                      aria-expanded={!folders.collapsed.has(group.key)} onClick={() => folders.toggle(group.key)}>
+                      <DisclosureChevron size={ICON.xs} aria-hidden="true" className={folders.collapsed.has(group.key) ? "" : "rotate-90"} />
+                      {folders.collapsed.has(group.key) ? <WorkspaceFolder size={ICON.md} /> : <FolderOpen size={ICON.md} />}
+                      <span className="list-group-name primary-label">{bandLabel(group)}</span>
+                      <span className="list-group-count tnum secondary-label">{groupTotals.get(group.key)}</span>
+                      {group.key === NO_GROUP && <span className="issues-band-hint">{t("issues.intake_hint")}</span>}
+                    </button>
+                    {group.key !== NO_GROUP && <ProjectPin id={group.key} name={group.label} pins={folders.pins} />}
+                  </div>
+                ) : <span className="issues-band-inner inline-cluster min-w-0">
                   {groupBy === "status" ? <TaskStatusIcon status={group.key as TaskStatus} /> : null}
                   <span className="list-group-name primary-label">{bandLabel(group)}</span>
                   <span className="list-group-count tnum secondary-label">{groupTotals.get(group.key) ?? group.tasks.length}</span>
                   {groupBy === "project" && group.key === NO_GROUP ? (
                     <span className="issues-band-hint">{t("issues.intake_hint")}</span>
                   ) : null}
-                </span>
+                </span>}
               </TableCell>
             </TableRow>
           )}
@@ -220,6 +243,13 @@ export function IssuesTable({
               </TableRow>
             );
           })}
+          {folders && !folders.collapsed.has(group.key) && (groupTotals.get(group.key) ?? 0) > group.tasks.length && (
+            <TableRow className="issues-band issues-more">
+              <TableCell colSpan={columnCount}>
+                <FolderMore busy={folders.busy(group)} onClick={() => folders.more(group.key)} />
+              </TableCell>
+            </TableRow>
+          )}
         </TableBody>
       ))}
     </Table>

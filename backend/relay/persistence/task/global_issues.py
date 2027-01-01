@@ -9,6 +9,7 @@ from sqlalchemy import Integer, Text, and_, case, cast, false, func, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
 from ...core.issue_listing import ISSUE_LANES, ISSUE_PRIORITIES, ISSUE_STATUSES, IssueListRequest
+from ..folder_pages import folder_window
 from ..tables.projects import projects
 from .issue_search import issue_search_matches
 
@@ -202,6 +203,9 @@ def global_issue_window(conn: Any, tasks: Any, request: IssueListRequest) -> tup
         ids, lanes = _board_window(conn, scope, filtered, order, request)
         return ids, {**metadata, "lanes": lanes}
 
+    if request.folders is not None:
+        ids, groups = folder_window(conn, rows, [filtered], order, request.folders)
+        return ids, {**metadata, "groupTotals": groups}
     size = 50
     page = _page(totals.get(key, 0), request.page, size)
     if not page["total"]:

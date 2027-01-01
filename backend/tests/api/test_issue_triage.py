@@ -291,3 +291,22 @@ def test_new_automation_requires_a_valid_computer_identity(triage_context, ident
     })
     assert response.status_code == 409, response.text
     assert response.json()["detail"] == "task_workspace_required"
+
+
+@pytest.mark.parametrize("tag", ["", "folder"])
+def test_issue_folders_page_after_filtering(triage_context, tag):
+    _app, client, _node, project, _lead = triage_context
+    older = _issue(client, projectId=project["id"], tags=["folder"])
+    for index in range(12):
+        _issue(client, title=f"Task {index}", tags=["folder"])
+    path = "/api/v1/tasks"
+    params = {"view": "summary", "scope": "issues", "layout": "list"}
+    first = client.get(path, params={**params, "folders": "{}", "tag": tag}).json()
+    assert first["groupTotals"] == {"none": 12, project["id"]: 1}
+    assert len(first["tasks"]) == 11
+    assert older["id"] in {row["id"] for row in first["tasks"]}
+    assert [row["title"] for row in first["tasks"] if not row.get("projectId")] == [
+        f"Task {i}" for i in range(11, 1, -1)
+    ]
+    more = client.get(path, params={**params, "folders": '{"none":2}', "tag": tag}).json()
+    assert len(more["tasks"]) == 13
