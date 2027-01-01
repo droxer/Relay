@@ -2815,6 +2815,7 @@
     "hide_preview": "收起",
     "loading_preview": "正在載入預覽…",
     "plan_loading": "正在載入…",
+    "unavailable_resources": "預覽無法載入以下資源：{{names}}",
     "preview_unavailable": "無法載入預覽。",
     "preview_too_large": "檔案過大，無法預覽。",
     "preview_empty": "此產物為空。",

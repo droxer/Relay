@@ -2126,6 +2126,54 @@ for (const presentation of artifactPresentations.filter(({ width, touch }) => wi
   }
 });
 
+for (const touch of [false, true]) test(`thread HTML runs automatically in isolation on ${touch ? "phone" : "desktop"}`, async ({ browser }) => {
+  const file = (id: string, title: string, contentType: string, agentRunId = "run-1") => ({
+    id, sessionId: session.id, kind: "workspace_file", title, path: `artifacts/${title}`, contentType, createdAt: stamp, agentRunId,
+  });
+  const artifacts = [
+    file("report", "report.html", "text/html"), file("app", "app.js", "text/javascript"),
+    file("theme", "theme.css", "text/css"), file("logo", "logo.svg", "image/svg+xml"),
+    file("previous", "old.js", "text/javascript", "older"),
+  ];
+  const page = await openPage(browser, "/threads/review-thread", touch, undefined, { artifacts, artifactCount: artifacts.length });
+  const reads: string[] = [];
+  const bodies: Record<string, string> = {
+    report: `<!doctype html><link rel="stylesheet" href="./theme.css"><img src="logo.svg">
+      <button onclick="this.textContent='Clicked'">Waiting</button>
+      <script>try { parent.document.title = 'unsafe' } catch { document.body.dataset.isolated = 'yes' }</script>
+      <script src="./app.js?v=1"></script><script src="old.js"></script>`,
+    app: "document.querySelector('button').textContent = 'Ready'",
+    theme: "button { color: rgb(7, 42, 33) }",
+    logo: '<svg xmlns="http://www.w3.org/2000/svg" width="42" height="24"/>',
+  };
+  await page.route(`**/threads/${session.id}/artifacts/*`, route => {
+    const id = route.request().url().split("/").pop()!;
+    reads.push(id);
+    return route.fulfill({ body: bodies[id] ?? "" });
+  });
+  await expect(page.locator(".msg-agent")).toBeVisible();
+  await page.getByRole("button", { name: "Toggle the files panel" }).click();
+  const drawer = page.locator(".thread-space-panel");
+  await drawer.locator('[data-artifact-id="report"]').click();
+  const iframe = drawer.locator("iframe");
+  await expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+  const frame = iframe.contentFrame();
+  await expect(frame.locator("body")).toHaveAttribute("data-isolated", "yes");
+  await expect(frame.locator("img")).toHaveJSProperty("naturalWidth", 42);
+  const button = frame.getByRole("button");
+  await expect(button).toHaveText("Ready");
+  await expect(button).toHaveCSS("color", "rgb(7, 42, 33)");
+  await button.click();
+  await expect(button).toHaveText("Clicked");
+  await expect(drawer.getByText(/Couldn’t load preview resources: old.js/)).toBeVisible();
+  expect(reads.sort()).toEqual(["app", "logo", "report", "theme"]);
+  await drawer.getByRole("button", { name: "Source", exact: true }).click();
+  await expect(iframe).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(button).toHaveText("Ready");
+  await page.context().close();
+});
+
 for (const presentation of artifactPresentations) test(`artwork preview retries and fits on ${presentation.name} (${presentation.theme})`, async ({ browser }, testInfo) => {
   const file = {
     id: "release-artwork", sessionId: session.id, kind: "workspace_file", title: "release-artwork.svg",

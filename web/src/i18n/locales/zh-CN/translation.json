@@ -2815,6 +2815,7 @@
     "hide_preview": "收起",
     "loading_preview": "正在加载预览…",
     "plan_loading": "正在加载…",
+    "unavailable_resources": "预览未能加载以下资源：{{names}}",
     "preview_unavailable": "无法加载预览。",
     "preview_too_large": "文件过大，无法预览。",
     "preview_empty": "此产物为空。",

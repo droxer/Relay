@@ -310,7 +310,11 @@ export function ThreadSpacePanel({
                 />
               )}>
               <div className="artifact-preview-body">
-                <ArtifactBody artifact={selected.artifact} sessionId={selectedSession} view={view} />
+                <ArtifactBody artifact={selected.artifact} sessionId={selectedSession} view={view}
+                  htmlFiles={renderMode === "html" ? selectableItems
+                    .map(item => item.artifact)
+                    .filter(file => ("sessionId" in file ? file.sessionId : sessionId) === selectedSession)
+                    : undefined} />
               </div>
             </FileReaderPane>
           ) : !fileRunId && onRetryTaskFiles ? (
