@@ -153,10 +153,14 @@ a Workflow, or an approval. The same eligibility checks apply. The message
 round records the delegation and starts with the delegate. The requester
 then verifies the result. Changing the target changes the retry identity.
 
-A Project Bot as requester returns HTTP 409 with `project_bot_task_required`.
-No delegate is dispatched. For existing work, use `relay_get_task` and
-`relay_start_task` with the saved Task ID. A Bot's `work.delegation` result
-gets one corrective turn. A second attempt ends the round. Answer-only
+An explicit `delegateAgentId` with a Project Bot as requester returns HTTP
+409 with `project_bot_task_required`. Instead, send an individual
+`accomplish` message to the Bot without that field. The Bot can return
+`work.delegation` for a bounded contribution in the same Thread. The
+manifest pins eligibility with `botDirectDelegation` for this action and
+its returns. A refused delegation gives the Bot one corrective turn.
+Another attempt after refusal ends the round. For existing work, use
+`relay_get_task` and `relay_start_task` with the saved Task ID. Answer-only
 consultations and group discussions remain available. A targeted bot
 consultation requires tool-free report support. Without it Relay returns
 control to the bot without dispatching a worker.

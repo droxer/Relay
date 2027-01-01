@@ -1,4 +1,4 @@
-"""A Project Bot coordinates work through Tasks, even on delegation-capable nodes."""
+"""Project Bot action, consultation and Task boundaries."""
 import json
 
 import pytest
@@ -41,17 +41,41 @@ def test_explicit_bot_delegation_requires_task(routing):
     assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
 
 
-def test_bot_delegation_retries_only_the_bot_with_task_guidance(routing):
+def test_bot_delegates_twice_in_thread_and_checks_results(routing):
+    app, client, node, thread, bot, worker = routing
+    assert manager._say(client, thread, "Check tests", bot["id"], "coordinate").status_code == 202
+    command = manager._take_command(app, node)
+    for i in range(2):
+        assert [item["agentId"] for item in command["state"]["delegation_candidates"]] == [worker["id"]]
+        assert "work.delegation" in command["state"]["project_brief"]
+        finish(app, node, command, delegation(worker))
+        child = manager._take_command(app, node)
+        assert child["sessionId"] == thread and child["logicalAgentId"] == worker["id"]
+        assert not child["state"].get("project_manager")
+        assert child["state"]["project_reader"]["agentId"] == worker["id"]
+        assert not child["state"].get("delegation_candidates")
+        evidence = f"Passed check {i}"
+        finish(app, node, child, {"status": "done", "evidence": [evidence]})
+        command = manager._take_command(app, node)
+        assert command["logicalAgentId"] == command["state"]["project_manager"]["agentId"] == bot["id"]
+        assert evidence in str(command["state"]["work_predecessor_results"])
+    assert not command["state"].get("delegation_candidates")
+    finish(app, node, command, {"status": "done", "evidence": ["Verified"]})
+    assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
+
+
+def test_invalid_bot_delegation_retries_only_the_bot_with_task_guidance(routing):
     app, client, node, thread, bot, worker = routing
     response = manager._say(client, thread, "Implement the change", bot["id"], "coordinate")
     assert response.status_code == 202, response.text
     first = manager._take_command(app, node)
-    assert not first["state"].get("delegation_candidates")
+    assert first["state"].get("delegation_candidates")
     assert "relay_get_task" in first["state"]["project_brief"]
-    finish(app, node, first, delegation(worker))
+    finish(app, node, first, delegation(bot))
     retry = manager._take_command(app, node)
     assert retry["logicalAgentId"] == bot["id"]
     assert "relay_start_task" in retry["state"]["delegation_return"]
+    assert not retry["state"].get("delegation_candidates")
     finish(app, node, retry, delegation(worker))
     assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
 
@@ -63,7 +87,7 @@ def test_refused_bot_can_start_and_monitor_the_existing_task_once(routing):
         "title": "Write tests", "projectId": project_id, "assignedAgentId": worker["id"],
     }).json()
     assert manager._say(client, thread, "Write tests", bot["id"], "coordinate").status_code == 202
-    finish(app, node, manager._take_command(app, node), delegation(worker))
+    finish(app, node, manager._take_command(app, node), delegation(bot))
     retry = manager._take_command(app, node)
     assert retry["logicalAgentId"] == bot["id"]
     token = credential(app, node, retry)
@@ -80,7 +104,7 @@ def test_refused_bot_can_start_and_monitor_the_existing_task_once(routing):
         assert not app.state.registry.take_commands(node["id"], f"token_{node['id']}")
 
 
-def test_bot_can_still_ask_a_question(routing):
+def test_bot_can_consult_then_delegate_and_receive_a_failure(routing):
     app, client, node, thread, bot, worker = routing
     response = manager._say(client, thread, "Check the risks", bot["id"], "consult")
     assert response.status_code == 202, response.text
@@ -98,6 +122,14 @@ def test_bot_can_still_ask_a_question(routing):
     resumed = manager._take_command(app, node)
     assert resumed["logicalAgentId"] == bot["id"]
     assert "Check upgrades." in resumed["state"]["consultation_return"]
+    assert resumed["state"]["delegation_candidates"][0]["agentId"] == worker["id"]
+    finish(app, node, resumed, delegation(worker))
+    child = manager._take_command(app, node)
+    assert child["logicalAgentId"] == worker["id"] and not child["state"].get("automation_report")
+    manager._complete(app, node, child, thread, exit_code=1)
+    returned = manager._take_command(app, node)
+    assert returned["logicalAgentId"] == bot["id"]
+    assert "blocked" in str(returned["state"]["work_predecessor_results"])
 
 
 def register(app, node, *, results=("work-results", "round-result"), reports=("automation-report",)):
@@ -146,6 +178,32 @@ def test_consultation_never_falls_back_to_execution(routing):
     resumed = manager._take_command(app, node)
     assert resumed["logicalAgentId"] == bot["id"]
     assert "relay_get_task" in resumed["state"]["consultation_return"]
+
+
+def test_bot_handover_blocks_staged_delegate(setup_env, monkeypatch):
+    app, client, node, project, bot, worker = setup_env
+    manager._assign(client, project, bot)
+    manager._join(setup_env, worker)
+    register(app, node)
+    thread = client.post(f"/api/v1/projects/{project['id']}/manager/conversation").json()["threadId"]
+    response = client.post(f"/api/v1/threads/{thread}/messages", json={
+        "text": "Check the tests", "intent": "accomplish",
+    })
+    assert response.status_code == 202, response.text
+    first = manager._take_command(app, node)
+    registry = app.state.registry
+    store = registry.daemon_store
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "publish_command", lambda *args, **kwargs: None)
+        finish(app, node, first, delegation(worker))
+    request = store.active_run_request_for_session_any_node(thread)
+    staged = store.pending_command_for_run_request(request["id"])
+    assert staged["status"] == "pending" and staged["command"]["logicalAgentId"] == worker["id"]
+    manager._assign(client, project, worker)
+    registry.reap_stale_runs(force=True)
+    resumed = manager._take_command(app, node)
+    assert resumed["logicalAgentId"] == bot["id"]
+    assert "project_bot_changed" in str(resumed["state"]["work_predecessor_results"])
 
 
 def test_recovery_rechecks_bot_role_after_delegation_was_staged(setup_env, monkeypatch):

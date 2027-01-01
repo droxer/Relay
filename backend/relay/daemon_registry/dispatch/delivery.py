@@ -18,7 +18,7 @@ from ...collaboration.models import (
 )
 from ...core.ids import new_database_id, new_relay_id, now_iso
 from ...core.models import AGENT_NAMES
-from ...collaboration.conversation.bot_routing import bot_consultation, is_bot_turn, task_advice
+from ...collaboration.conversation.bot_routing import bot_consultation, bot_delegate_turn, is_bot_turn, task_advice
 from ...core.project_roles import private_bot, project_bot_id, project_member_ids
 from ...core.runtime_status import executor_not_ready_message
 from ...core.task_verification import CHECK_FIELD, CHECK_STATE_KEY
@@ -355,14 +355,16 @@ class AssignmentDeliveryMixin(RegistryState):
         with self.dispatch_lock, self.dispatch_scope([request["nodeId"]]), store_transaction(self.daemon_store.engine):
             consultation = (not runtime_handoff and bot_consultation(assignment, manifest)
                             and (command.get("state") or {}).get("automation_report") is True)
+            bot_delegate = bool(project_id and not task_id and bot_delegate_turn(assignment, manifest))
             refusal = self._publication_refusal(
-                project_id, agent_id, requester_id, task_id=task_id, coordinator=coordinator, consultation=consultation,
+                project_id, agent_id, requester_id, task_id=task_id, coordinator=coordinator,
+                consultation=consultation, bot_delegate=bot_delegate,
                 advising=bool(project_id and consultation and task_id and task_advice(assignment, manifest)
                               and manifest["workScope"].get("taskId") == task_id),
                 invited_guest=bool(coordinator and agent_id not in project_member_ids(manifest["projectSnapshot"])),
             )
             pinned_bot = requester_id and is_bot_turn(assignment, manifest, requester_id=requester_id)
-            if not refusal and (mixed_work or (pinned_bot and not consultation)):
+            if not refusal and not bot_delegate and (mixed_work or (pinned_bot and not consultation)):
                 refusal = "project_bot_task_required"
             if not (task_handoff or runtime_handoff):
                 if refusal:
@@ -393,7 +395,8 @@ class AssignmentDeliveryMixin(RegistryState):
 
     def _publication_refusal(
         self, project_id: str | None, agent_id: str | None, requester_id: str | None, *, task_id: str | None,
-        coordinator: str | None = None, invited_guest: bool = False, consultation: bool = False, advising: bool = False,
+        coordinator: str | None = None, invited_guest: bool = False, consultation: bool = False,
+        advising: bool = False, bot_delegate: bool = False,
     ) -> str | None:
         project = None
         if project_id:
@@ -402,7 +405,9 @@ class AssignmentDeliveryMixin(RegistryState):
                 return "project_unavailable"
             if coordinator and project_bot_id(project) != coordinator:
                 return "project_bot_changed"
-            if requester_id and requester_id == project.get("botAgentId") and not consultation:
+            if bot_delegate and requester_id != project_bot_id(project):
+                return "project_bot_changed"
+            if requester_id and requester_id == project.get("botAgentId") and not (consultation or bot_delegate):
                 return "project_bot_task_required"
             if advising and (not private_bot(project, agent_id) or project.get("taskRecoveryMode") == "notify"):
                 return "project_bot_changed"
@@ -415,7 +420,7 @@ class AssignmentDeliveryMixin(RegistryState):
             if not self.delegation_publication_validator or not agent_id:
                 return "Delegation requires logical agent validation."
             try:
-                bot = private_bot(project, agent_id if advising else requester_id) if consultation else None
+                bot = private_bot(project, agent_id if advising else requester_id) if consultation or bot_delegate else None
                 self.delegation_publication_validator(requester_id, agent_id, bot)
             except ValueError as error:
                 return str(error)

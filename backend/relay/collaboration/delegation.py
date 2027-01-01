@@ -4,7 +4,7 @@ from copy import deepcopy
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from .conversation.bot_routing import BOT_TASK_GUIDANCE, is_bot_turn
+from .conversation.bot_routing import BOT_TASK_GUIDANCE, bot_can_delegate, is_bot_turn
 from .contracts import text_list
 
 MAX_DELEGATIONS = 2
@@ -35,7 +35,7 @@ def compile_delegation(
     candidates: list[dict[str, Any]], *, manifest: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     requester = assignments[index]
-    if is_bot_turn(requester, manifest or {}):
+    if is_bot_turn(requester, manifest or {}) and not bot_can_delegate(manifest or {}):
         raise ValueError(BOT_TASK_GUIDANCE)
     request = delegation_request(proposal)
     count = sum(bool(item.get("delegatedByAgentId")) and not item.get("consultation") for item in assignments)

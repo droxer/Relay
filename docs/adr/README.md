@@ -42,3 +42,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-038](038-guidance-follow-up.md) | Follow up on Task guidance using subsequent execution evidence |
 | [ADR-039](039-temporary-task-workflows.md) | Auto assignment and Task-local temporary Workflows |
 | [ADR-040](040-markdown-handoff.md) | One Markdown record for Agent handoff |
+| [ADR-041](041-project-bot-direct-delegation.md) | Project Bot Direct Delegation in individual conversations |

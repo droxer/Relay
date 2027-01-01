@@ -211,6 +211,8 @@ class RunTransitionMixin(RegistryState):
         index = run_request.get("currentIndex", 0)
         parent = state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}
         try:
+            if state.get(DELEGATION_REFUSAL) and parent.get("botDirectDelegation"):
+                raise ValueError(state[DELEGATION_REFUSAL])
             planned, receipt = compile_delegation(assignments, index, proposal, parent.get("delegationCandidates") or [], manifest=parent)
             if not self.logical_assignment_validator:
                 raise ValueError("Delegation requires logical agent validation.")
@@ -229,6 +231,7 @@ class RunTransitionMixin(RegistryState):
             ),
             "parentRoundId": parent.get("roundId"), "workScope": parent.get("workScope", {"kind": "thread"}),
             "humanStarted": is_human_started_round(parent), "delegation": receipt,
+            **({"botDirectDelegation": True} if parent.get("botDirectDelegation") else {}),
             **({"taskAdvisor": parent["taskAdvisor"]} if parent.get("taskAdvisor") else {}),
             "delegationCandidates": parent.get("delegationCandidates") or [],
         }
@@ -311,6 +314,7 @@ class RunTransitionMixin(RegistryState):
             "workScope": parent.get("workScope", {"kind": "thread"}),
             "humanStarted": is_human_started_round(parent),
             "consultation": receipt,
+            **({"botDirectDelegation": True} if parent.get("botDirectDelegation") else {}),
             **({"taskAdvisor": parent["taskAdvisor"]} if parent.get("taskAdvisor") else {}),
             "delegationCandidates": parent.get("delegationCandidates") or [],
         }

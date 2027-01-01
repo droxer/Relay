@@ -98,6 +98,9 @@ class RoundRequestMixin(ConductorState):
             # A setup draft keeps its own workflow, without the manager tools.
             manifest = {**{k: v for k, v in manifest.items() if k != "projectManager"}, "projectSetup": intent.project_setup}
         manifest.update(scope_fields)
+        if (candidates and manifest.get("projectManager") and intent.source == "message"
+                and intent.purpose == "accomplish" and not task_id and not config):
+            manifest["botDirectDelegation"] = True
         handoff_context = self._handoff_context(
             intent, session, fingerprint, resolved[0], task_id, round_id
         )

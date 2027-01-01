@@ -104,7 +104,7 @@ class RunTargetValidationMixin(NodeBackendState):
                 members = project_member_ids(project) if project else set()
                 if agent_id not in members or requester_id not in members:
                     raise ValueError("project_agent_not_member")
-            requester = private_bot(project, requester_id) if assignment.get("consultation") else None
+            requester = private_bot(project, requester_id)
             _assert_delegation_grant(requester or self.agent_store.get_agent(requester_id), agent)
         if agent.get("toolPolicy"):
             raise ValueError(

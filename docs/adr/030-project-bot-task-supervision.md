@@ -7,6 +7,8 @@ supersedes the automatic retry restriction only for explicitly enabled Task reco
 
 [ADR-032](032-project-bot-execution.md) extends supervision and owner notifications.
 
+[ADR-041](041-project-bot-direct-delegation.md) allows bounded Direct Delegation in individual Project Conversation actions.
+
 ## Context
 
 The [discussion mailbox](029-project-bot-discussion-messages.md) closes
