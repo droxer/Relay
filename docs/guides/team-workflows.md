@@ -18,15 +18,26 @@ must support those steps. A Team definition remains reusable after each run.
 ## Quick Task and Auto
 
 In the Task tab of a new Thread, type the goal and choose the Project or
-Computer. Auto considers available Agents and their roles. For example, an
+Computer. In the **New task** drawer, choose **Auto** in the assignment
+menu to get the same recommendation. The drawer still opens with its
+original assignment. Auto considers available Agents and their roles. For example, an
 API permissions fix can go to a backend engineer followed by an independent
 reviewer. This is a local text and role match. If no specialist matches,
 Auto looks for a full-stack engineer or implementer and otherwise leaves
 the Task unassigned. A review-only request needs a reviewer, security
-specialist or tester. If no independent reviewer is available for a
-follow-up, Auto warns that only the primary Agent will run. An explicit
-request to skip review suppresses the suggested follow-up. This does not
-change any saved Workflow, approval gate or acceptance requirement. Use the assignment menu to
+specialist or tester.
+
+A follow-up review uses a different Agent and an isolated workspace
+snapshot. The Computer needs BoxLite and the parallel Workflow capability.
+A missing verdict or a request for changes stops the Workflow. Choose
+rework to send findings back to an earlier step.
+
+If review is unavailable and you explicitly requested it, change the
+assignment or confirm **Skip review for this task** before creating the
+Task. When Auto suggested the review based on risk, you can proceed
+after a warning. An explicit request to skip review suppresses the
+suggestion. Saved Workflows, approval gates and acceptance requirements
+stay unchanged. Use the assignment menu to
 choose an Agent or saved Workflow, or to leave the Task unassigned.
 
 Open the one-line plan to change Agents and instructions, add or remove steps,

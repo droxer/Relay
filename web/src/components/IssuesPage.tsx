@@ -578,6 +578,7 @@ function IssuesPageView({
 
         {form ? (
           <TaskDrawer
+            nodes={nodes}
             open={drawerOpen}
             form={form}
             formBaseline={formBaseline}
@@ -598,7 +599,7 @@ function IssuesPageView({
             onClose={() => { void requestClose(); }}
             onClosed={release}
             onChange={(next) => { if (next.variant === "backlog") setForm(next); }}
-            onSubmit={(event) => void submit(event)}
+            onSubmit={(event, auto) => void submit(event, auto)}
             onDelete={form.id ? () => { void remove(); } : undefined}
             layer={drawerRecordId ? 1 : 0}
           />

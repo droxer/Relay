@@ -3475,15 +3475,76 @@ test("a single Project Bot task refreshes in place on a narrow phone", async ({ 
 });
 
 for (const touch of [false, true]) {
+  const agents = ["backend_engineer", "reviewer"].map((role, index) => ({
+    id: "auto-" + index, displayName: index ? "Grace" : "Ada", defaultRole: role,
+    executorKind: "claude", enabled: true, availability: "ready", supervisorUserId: USER.id,
+    placements: [{ computerId: "node:layout", desiredState: "active" }],
+  }));
+
+  test(`New task drawer submits the Auto plan on ${touch ? "phone" : "desktop"}`, async ({ browser }, testInfo) => {
+    test.skip(!touch && Boolean(testInfo.project.name));
+    const page = await openPage(browser, "/computers/node%3Alayout/tasks", touch, undefined, undefined, {
+      user: { ...USER, onboarding: { introSeenAt: stamp, dismissedAt: stamp } }, agents,
+      nodes: [{ ...computer, sandboxMode: "boxlite", capabilities: ["parallel-workflow"] }],
+    });
+    try {
+      await page.getByRole("button", { name: "New task", exact: true }).first().click();
+      const drawer = page.getByRole("dialog", { name: "New task", exact: true });
+      await drawer.getByRole("textbox", { name: "Goal", exact: true }).fill("Refactor API and review");
+      const picker = drawer.locator(".task-assignment-field [data-slot=select-trigger]");
+      await expect(picker).not.toContainText("Auto");
+      await picker.click();
+      await page.getByRole("option", { name: /Auto/ }).click();
+      await expect(picker).toContainText("Auto");
+      const summary = drawer.locator(".quick-task-summary");
+      await expect(summary).toContainText("Ada → Grace (Read-only review)");
+      await summary.click();
+      const sheet = page.getByRole("dialog", { name: "Execution plan" });
+      await sheet.getByRole("checkbox").check();
+      await sheet.getByRole("button", { name: "Apply to this task" }).click();
+      await expect(sheet).toBeHidden();
+      const request = page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname.endsWith("/tasks"));
+      await drawer.getByRole("button", { name: "Create task", exact: true }).click();
+      expect((await request).postDataJSON()).toMatchObject({
+        computerId: "node:layout", assignedAgentId: null,
+        temporaryWorkflowSteps: [{ agentId: "auto-0" }, { agentId: "auto-1", executionMode: "review", requiresApproval: true }],
+      });
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  test(`Explicit review needs confirmation on an unsupported ${touch ? "phone" : "desktop"} setup`, async ({ browser }, testInfo) => {
+    test.skip(!touch && Boolean(testInfo.project.name));
+    const page = await openPage(browser, "/threads/new", touch, undefined, undefined, {
+      user: { ...USER, onboarding: { introSeenAt: stamp, dismissedAt: stamp } },
+      agents,
+      nodes: [{ ...computer, sandboxMode: "none" }],
+    });
+    try {
+      if (touch) await page.setViewportSize({ width: 320, height: 640 });
+      await page.getByRole("tab", { name: "Task", exact: true }).click();
+      const title = page.locator(".quick-task-title");
+      await title.fill("Update API and review");
+      const skip = page.getByRole("checkbox", { name: "Skip review for this task" });
+      const start = page.locator(".quick-task-start-btn");
+      await expect(start).toBeDisabled();
+      await expect(skip).toBeInViewport();
+      await skip.check();
+      await expect(start).toBeEnabled();
+      await title.fill("Refactor API and review");
+      await expect(skip).not.toBeChecked();
+      await expect(start).toBeDisabled();
+    } finally {
+      await page.context().close();
+    }
+  });
+
   test(`Auto proposes a temporary workflow in a compact ${touch ? "phone" : "desktop"} summary`, async ({ browser }, testInfo) => {
     test.skip(!touch && Boolean(testInfo.project.name));
-    const agents = ["backend_engineer", "reviewer"].map((role, index) => ({
-      id: "auto-" + index, displayName: index ? "Grace" : "Ada", defaultRole: role,
-      executorKind: "claude", enabled: true, availability: "ready", supervisorUserId: USER.id,
-      placements: [{ computerId: "node:layout", desiredState: "active" }],
-    }));
     const page = await openPage(browser, "/threads/new", touch, undefined, undefined, {
       user: { ...USER, onboarding: { introSeenAt: stamp, dismissedAt: stamp } }, agents,
+      nodes: [{ ...computer, sandboxMode: "boxlite", capabilities: ["parallel-workflow"] }],
     });
     await page.getByRole("tab", { name: "Task", exact: true }).click();
     const title = page.locator(".quick-task-title");
@@ -3495,7 +3556,7 @@ for (const touch of [false, true]) {
     await page.locator(".quick-task-title").fill("Fix API permission checks");
     const summary = page.locator(".quick-task-summary");
     const sheet = page.getByRole("dialog", { name: "Execution plan" });
-    await expect(summary).toContainText("Ada → Grace");
+    await expect(summary).toContainText("Ada → Grace (Read-only review)");
     await expect(page.locator(".quick-task-plan")).toHaveCount(0);
     await summary.click();
     if (!touch) {

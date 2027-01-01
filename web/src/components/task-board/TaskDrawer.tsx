@@ -2,6 +2,9 @@
 
 import "../../styles/features/form-options.css";
 import "../../styles/features/task-drawer.css";
+import "../../styles/features/quick-task-composer.css";
+import { useAutoTaskPlan, type TemporaryPlan } from "../composer/useAutoTaskPlan";
+import { TaskPlan } from "../composer/TaskPlan";
 
 import { RequiredFilesField } from "./RequiredFilesField";
 import { parseRequiredFiles } from "../../lib/taskDelivery";
@@ -58,7 +61,7 @@ import { Switch } from "@/components/ui/switch";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useSkillMenu } from "../composer/useSkillMenu";
 import { Textarea } from "@/components/ui/textarea";
-import type { AgentTeam, UserAgent, ProjectListItem, RoutineTrigger, TaskPriority } from "../../types";
+import type { DaemonNodeMonitorRecord, AgentTeam, UserAgent, ProjectListItem, RoutineTrigger, TaskPriority } from "../../types";
 import { TASK_PRIORITIES } from "../../lib/backlog";
 import { taskAssignmentOptions } from "../../lib/taskAssignment";
 import {
@@ -67,6 +70,7 @@ import {
   taskAssignmentUnchanged,
   taskAssignmentValue,
   teamAssignmentPatch,
+  type AutoTaskAssignment,
   type BacklogTaskFormState,
   type RoutineTaskFormState,
   type TaskBoardFormState,
@@ -85,6 +89,7 @@ type TaskDrawerProps = {
   logicalAgents: UserAgent[];
   teams?: AgentTeam[];
   projects?: ProjectListItem[];
+  nodes?: DaemonNodeMonitorRecord[];
   /** Every tag already in use on the page, offered while typing one. */
   tagSuggestions?: readonly string[];
   onCreateProject?: () => void;
@@ -97,7 +102,7 @@ type TaskDrawerProps = {
   initialFocus?: "title" | "assignment";
   onClose: () => void;
   onChange: (next: TaskBoardFormState) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>, auto?: AutoTaskAssignment) => void;
   onDelete?: () => void;
   /** Fires after the drawer's exit animation completes — release form state here. */
   onClosed?: () => void;
@@ -216,6 +221,7 @@ export function TaskDrawer({
   logicalAgents,
   teams = [],
   projects: suppliedProjects = [],
+  nodes,
   tagSuggestions,
   onCreateProject,
   saving,
@@ -256,6 +262,7 @@ export function TaskDrawer({
      the drawer opens on another record or switches between Project and
      standalone scope. */
   const [kindChoice, setKindChoice] = useState<AssignmentKind>("agent");
+  const [editor, setEditor] = useState<TemporaryPlan>();
   const [assignmentOpen, setAssignmentOpen] = useState(false);
   const assignmentKind: AssignmentKind = form.assignedWorkflowId && !form.assignedTeamId
     ? "workflow"
@@ -280,6 +287,7 @@ export function TaskDrawer({
   // A saved record opens its options because changing them is a common edit.
   const [moreOpen, setMoreOpen] = useState(Boolean(form.id));
   useKeyChange(`${open}:${form.id ?? ""}`, () => {
+    setEditor(undefined);
     setKindChoice("agent");
     setAssignmentOpen(false);
     setAttachmentsUploading(false);
@@ -301,7 +309,7 @@ export function TaskDrawer({
     : t(form.variant === "routine" ? "routine.create" : "backlog.create_task");
 
   function updateBase(patch: Partial<TaskBoardFormState>): void {
-    onChange({ ...form, ...patch } as TaskBoardFormState);
+    onChange({ ...form, ...(creatingTask && "assignedAgentId" in patch ? { autoPlan: undefined } : {}), ...patch } as TaskBoardFormState);
   }
 
   function assignWorkflow(assignedWorkflowId: string): void {
@@ -339,14 +347,16 @@ export function TaskDrawer({
       focusTarget?.focus();
       return;
     }
-    if (access.warning || !validConnectionGrants(form.connectionGrants) || attachmentsUploading
+    if (autoBlocked || access.warning || !validConnectionGrants(form.connectionGrants) || attachmentsUploading
       || delivery.error || workflowIssue || (form.assignedAgentId && !selectedAgent)) {
       const alert = event.currentTarget.querySelector<HTMLElement>('[role="alert"], [aria-invalid="true"]');
       alert?.scrollIntoView?.({ block: "nearest" });
       alert?.focus();
       return;
     }
-    onSubmit(event);
+    if (autoPlan) {
+      onSubmit(event, { assignedAgentId: directAgentId, ...(temporarySteps && { temporaryWorkflowSteps: temporarySteps }) });
+    } else onSubmit(event);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>): void {
@@ -369,7 +379,16 @@ export function TaskDrawer({
   const selectedAgent = agentOptions.find((agent) => agent.id === form.assignedAgentId);
   const selectedTeam = teamOptions.find((team) => team.id === form.assignedTeamId);
   const selectedWorkflow = activeWorkflowQuery.data?.workflows.find(workflow => workflow.id === form.assignedWorkflowId);
-  const participants = selectedWorkflow?.stepAgentIds ?? selectedTeam?.memberAgentIds;
+  const autoPlan = creatingTask ? form.autoPlan : undefined;
+  const custom = autoPlan === "auto" ? undefined : autoPlan;
+  const targetComputer = form.projectId ? project?.computerId : form.computerId;
+  const { scopeKey, plan, candidates, reviewNotice, planBlocked, directAgentId, temporarySteps, hasReview, supportsReview } = useAutoTaskPlan({
+    draft: form, auto: autoPlan === "auto", custom, project, computerId: targetComputer, agentOptions,
+    assigneeUserId: form.assigneeUserId, runtimeNodes: nodes, busy,
+  });
+  const editing = editor?.scope === scopeKey ? editor.steps : undefined;
+  const autoBlocked = Boolean(autoPlan && (!targetComputer || editing || planBlocked || (hasReview && !supportsReview)));
+  const participants = autoPlan ? plan.map(step => step.agentId) : selectedWorkflow?.stepAgentIds ?? selectedTeam?.memberAgentIds;
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const skills = useSkillMenu(form.description, description => updateBase({ description }), descriptionRef,
     participants ?? [form.assignedAgentId || null], form.projectId ?? undefined, true);
@@ -427,7 +446,11 @@ export function TaskDrawer({
         summaryId={assignmentSummaryId}
         autoFocus={initialFocus === "assignment"}
         compact={creatingTask}
-        value={creatingTask && form.assignedWorkflowId && !form.assignedTeamId ? `workflow:${form.assignedWorkflowId}` : taskAssignmentValue(form)}
+        onAuto={creatingTask ? () => updateBase({
+          assignedAgent: "", assignedAgentId: "", assignedTeamId: "", assignedWorkflowId: "",
+          collaborationStyle: null, autoPlan: "auto",
+        }) : undefined}
+        value={autoPlan ? "__auto__" : creatingTask && form.assignedWorkflowId && !form.assignedTeamId ? `workflow:${form.assignedWorkflowId}` : taskAssignmentValue(form)}
         agents={agentOptions}
         teams={teamOptions}
         hideAgents={false}
@@ -506,6 +529,7 @@ export function TaskDrawer({
         if (projectId === form.projectId) return;
         onChange({
           ...clearTaskAssignment(form),
+          ...(autoPlan ? { autoPlan: "auto" as const } : {}),
           ...(form.variant === "backlog" && form.id ? { status: projectId || form.status !== "assigned" ? form.status : "backlog" } : {}),
           projectId,
           ...(form.variant === "routine" ? { routineReporting: undefined } : {}),
@@ -558,7 +582,7 @@ export function TaskDrawer({
           <Button type="button" variant="ghost" size="cta" onClick={onClose} disabled={busy}>
             {t("dialog.cancel")}
           </Button>
-          <Button type="submit" form={formId} variant="default" size="cta" loading={saving} disabled={deleting || attachmentsUploading || Boolean(workflowIssue || delivery.error)}>
+          <Button type="submit" form={formId} variant="default" size="cta" loading={saving} disabled={deleting || attachmentsUploading || autoBlocked || Boolean(workflowIssue || delivery.error)}>
             {saving ? t("admin.saving") : submitLabel}
           </Button>
           {creatingTask ? null : (
@@ -644,6 +668,23 @@ export function TaskDrawer({
           </Field>
         ) : null}
         {showAssignment ? assignmentField : null}
+        {creatingTask && autoPlan && (
+          <div className="task-drawer-auto">
+            {!targetComputer ? <p className="adm-form-hint">{t("auto_task.choose_scope")}</p>
+              : custom && custom.scope !== scopeKey ? <p role="alert">{t("auto_task.scope")}</p>
+              : editing || plan.length ? (
+                <TaskPlan steps={editing ?? plan} summary={plan} agents={candidates} custom={Boolean(custom)}
+                  assignment={null} disabled={busy} editing={Boolean(editing)}
+                  onEdit={steps => setEditor(steps ? { scope: scopeKey, steps } : undefined)}
+                  onApply={steps => {
+                    onChange({ ...form, autoPlan: { scope: scopeKey, steps } });
+                    setEditor(undefined);
+                  }} />
+              ) : form.title.trim() ? <p className="adm-form-hint">{t("auto_task.unavailable")}</p> : null}
+            {hasReview && !supportsReview && <p role="alert">{t("workflow.parallel_computer_unsupported")}</p>}
+            {reviewNotice}
+          </div>
+        )}
         {creatingTask && form.assignedWorkflowId && !form.assignedTeamId ? (
           activeWorkflowQuery.isError ? <div role="alert" tabIndex={-1}>
             <p>{t("workflow.load_failed")}</p>

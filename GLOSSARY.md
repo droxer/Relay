@@ -256,7 +256,8 @@ proposal or reviewing a later edit. Relay checks it again when starting the
 Workflow Run. An explicit change of assignment removes that confirmation.
 
 **Auto**:
-The Quick Task assignment option that recommends an eligible Agent or a
+The assignment option in Quick Task and the new Task drawer that
+recommends an eligible Agent or a
 Temporary Workflow from the Task text and available roles. The owner sees
 the proposed assignment before creating the Task and may override it.
 

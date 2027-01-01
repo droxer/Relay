@@ -7,6 +7,7 @@ import { TaskDrawer } from "../src/components/task-board/TaskDrawer";
 import { emptyBacklogForm, emptyRoutineForm, type TaskBoardFormState } from "../src/lib/taskBoardForm";
 import type { AgentTeam, CurrentUser, ProjectRecord, ProjectWorkflowChoice, StandaloneWorkflowChoice, UserAgent } from "../src/types";
 
+vi.unmock("@/components/ui/dialog");
 vi.mock("@/components/ui/Drawer", () => ({ Drawer: ({ children, footer }: any) => <div>{children}{footer}</div> }));
 vi.mock("../src/components/task-board/TaskTagsField", () => ({ TaskTagsField: () => null }));
 vi.mock("../src/components/connections/ConnectionGrantField", () => ({ ConnectionGrantField: () => null }));
@@ -40,7 +41,7 @@ function mount(
   function Editor() {
     const [form, setForm] = useState(initial);
     return <TaskDrawer open form={form} formBaseline={initial.id ? initial : null} projects={[project]} logicalAgents={agents} teams={teams} saving={false}
-      title="Edit" subtitle="" projectChoice="optional" onClose={vi.fn()} onChange={setForm} onSubmit={() => submit(form)} />;
+      title="Edit" subtitle="" projectChoice="optional" onClose={vi.fn()} onChange={setForm} onSubmit={(_, auto) => auto ? submit(form, auto) : submit(form)} />;
   }
   const view = render(<QueryClientProvider client={client}><Editor /></QueryClientProvider>);
   return { ...view, submit };
@@ -226,4 +227,42 @@ vi.mock("@/components/ui/select", () => {
     SelectGroup: ({ children }: any) => <div>{children}</div>,
     SelectItem: ({ children, value, disabled }: any) => { const choice = useContext(Context); return <button type="button" role="option" disabled={disabled || choice.disabled} onClick={() => { if (value !== choice.value) choice.onValueChange(value); }}>{children}</button>; },
   };
+});
+
+it("keeps Auto opt-in and submits the Project role shown in the new task drawer", () => {
+  const { container, submit } = mount({ ...emptyBacklogForm(currentUser), projectId: "p", title: "Review API" },
+    undefined, { agents: [{ ...agent, availability: "ready" }] });
+  const picker = screen.getByRole("combobox", { name: "backlog.assignment_label" });
+  expect(picker.textContent).toContain("backlog.assign_later");
+  fireEvent.click(screen.getByRole("option", { name: "auto_task.auto" }));
+  expect(picker.textContent).toContain("auto_task.auto");
+  expect(container.querySelector(".quick-task-summary")?.textContent).toContain("Ada");
+  fireEvent.submit(container.querySelector("form")!);
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ autoPlan: "auto" }), { assignedAgentId: "a" });
+  fireEvent.click(screen.getByRole("option", { name: "backlog.assign_later" }));
+  expect(container.querySelector(".quick-task-summary")).toBeNull();
+  expect(picker.textContent).toContain("backlog.assign_later");
+});
+
+it("blocks Auto without a scope and requires a waiver for an explicit missing review", () => {
+  const { container, submit, unmount } = mount({ ...emptyBacklogForm(currentUser), title: "Fix API and review" });
+  fireEvent.click(screen.getByRole("option", { name: "auto_task.auto" }));
+  expect(screen.getByText("auto_task.choose_scope")).toBeTruthy();
+  fireEvent.submit(container.querySelector("form")!);
+  expect(submit).not.toHaveBeenCalled();
+  unmount();
+  const scoped = mount({ ...emptyBacklogForm(currentUser), computerId: "c", title: "Fix API and review" },
+    undefined, { agents: [{ ...agent, availability: "ready" }] });
+  fireEvent.click(screen.getByRole("option", { name: "auto_task.auto" }));
+  fireEvent.submit(scoped.container.querySelector("form")!);
+  expect(scoped.submit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText("auto_task.skip_review"));
+  fireEvent.submit(scoped.container.querySelector("form")!);
+  expect(scoped.submit).toHaveBeenCalledWith(expect.anything(), { assignedAgentId: "a" });
+});
+
+it.each(["backlog", "routine"] as const)("does not offer Auto on a saved %s", variant => {
+  const form = variant === "backlog" ? emptyBacklogForm(currentUser) : emptyRoutineForm(currentUser);
+  mount({ ...form, id: "saved", projectId: "p", title: "Work" });
+  expect(screen.queryByRole("option", { name: "auto_task.auto" })).toBeNull();
 });

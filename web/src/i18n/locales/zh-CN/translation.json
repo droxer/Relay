@@ -5481,6 +5481,14 @@
     "hex_dump_label": "十六进制字节预览"
   },
   "auto_task": {
+    "choose_scope": "请选择项目或电脑以获取推荐。",
+    "required_review": "当前方案没有独立复核。请更改分配，或确认跳过复核。",
+    "skip_review": "本次跳过复核",
+    "unsupported_review": "此电脑不支持只读复核。请更换电脑，或确认跳过复核。",
+    "unsupported_optional": "此电脑不支持只读复核。开始后仅执行主任务。",
+    "read_only": "只读复核",
+    "independent": "复核人须与上一步的智能体不同。",
+    "inspect": "仅审查并报告发现，不要修改。",
     "missing_reviewer": "没有可独立复核的智能体。开始后仅执行主任务。",
     "switch": "切换分配",
     "create_only": "仅创建",

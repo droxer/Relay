@@ -19,7 +19,9 @@ export function TaskPlan({ steps, summary, agents, editing, custom, disabled, as
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   const approval = steps.some(step => step.requiresApproval);
-  const valid = steps.every(step => step.instructions.trim() && agents.some(agent => agent.id === step.agentId));
+  const independent = steps.every((step, i) => step.executionMode !== "review"
+    || (i > 0 && steps[i - 1].agentId !== step.agentId));
+  const valid = independent && steps.every(step => step.instructions.trim() && agents.some(agent => agent.id === step.agentId));
   function change(index: number, patch: Partial<WorkflowStep>) {
     onEdit(steps.map((step, i) => i === index ? { ...step, ...patch } : step));
   }
@@ -35,6 +37,7 @@ export function TaskPlan({ steps, summary, agents, editing, custom, disabled, as
     {steps.map((step, i) => <div key={step.id} className="flex items-center gap-2 min-w-0">
       <span className="quick-task-plan-number">{i + 1}</span>
       <div className="grid gap-1 flex-1 min-w-0">
+        {step.executionMode === "review" && <strong>{t("auto_task.read_only")}</strong>}
         <select value={step.agentId} aria-label={t("auto_task.agent", { count: i + 1 })}
           onChange={event => {
             const agent = agents.find(a => a.id === event.target.value);
@@ -46,10 +49,10 @@ export function TaskPlan({ steps, summary, agents, editing, custom, disabled, as
         <textarea aria-label={t("auto_task.instructions", { count: i + 1 })} rows={2} maxLength={8000}
           value={step.instructions} onChange={event => change(i, { instructions: event.target.value })} />
       </div>
-      <Button type="button" size="xs" variant="ghost" disabled={steps.length === 1}
+      <Button type="button" size="xs" variant="ghost" disabled={steps.length === 1 || (i === 0 && steps[1]?.executionMode === "review")}
         onClick={() => onEdit(normalize(steps.filter((_, j) => i !== j)))}>{t("auto_task.remove")}</Button>
     </div>)}
-    {!valid && <p role="alert">{t("auto_task.invalid")}</p>}
+    {!valid && <p role="alert">{t(independent ? "auto_task.invalid" : "auto_task.independent")}</p>}
     <Button type="button" size="xs" variant="ghost" className="quick-task-plan-add" disabled={!agents.length || steps.length >= 64}
       onClick={() => {
         const agent = agents.find(a => !steps.some(step => step.agentId === a.id)) ?? agents[0];
@@ -61,15 +64,18 @@ export function TaskPlan({ steps, summary, agents, editing, custom, disabled, as
       <Button type="button" size="sm" disabled={!valid} onClick={() => onApply(normalize(steps))}>{t("auto_task.apply")}</Button>
     </div>
   </section>;
-  const names = summary.map(step => agents.find(a => a.id === step.agentId)?.displayName ?? step.name);
+  const names = summary.map(step => {
+    const name = agents.find(a => a.id === step.agentId)?.displayName ?? step.name;
+    return step.executionMode === "review" ? name + " (" + t("auto_task.read_only") + ")" : name;
+  });
   return <Dialog open={editing} onOpenChange={open => onEdit(open ? summary : null)}>
     <DialogTrigger className="quick-task-summary quick-task-assign-trigger" disabled={disabled}>
-      <strong>{t(custom ? "auto_task.custom" : "auto_task.auto")}</strong>
+      {(assignment || custom) && <strong>{t(custom ? "auto_task.custom" : "auto_task.auto")}</strong>}
       <span className="truncate">{names.join(" → ")}</span>
       <span className="quick-task-summary-arrow" aria-hidden="true">›</span>
     </DialogTrigger>
     {summary.some(step => step.requiresApproval) && <p className="quick-task-notice">{t("auto_task.gate")}</p>}
-    {!editing && !valid && <p role="alert" className="quick-task-notice quick-task-notice--error">{t("auto_task.invalid")}</p>}
+    {!editing && !valid && <p role="alert" className="quick-task-notice quick-task-notice--error">{t(independent ? "auto_task.invalid" : "auto_task.independent")}</p>}
     <DialogPortal>
       <DialogBackdrop className="dialog-backdrop" />
       <DialogViewport className="dialog-viewport">

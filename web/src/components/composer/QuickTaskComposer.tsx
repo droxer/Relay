@@ -40,9 +40,9 @@ import { taskComputerState, waitingForCommands } from "../../lib/taskDispatch";
 import { TASK_PRIORITIES } from "../../lib/backlog";
 import { computerId } from "../../lib/createAgent";
 import { isSubmitChord, submitShortcutLabel } from "../../lib/shortcuts";
-import { recommendTask, taskStep } from "../../lib/autoTask";
+import { useAutoTaskPlan } from "./useAutoTaskPlan";
 import { TaskPlan } from "./TaskPlan";
-import { agentOnComputer, assignmentComputerId, taskAssignmentOptions } from "../../lib/taskAssignment";
+import { assignmentComputerId, taskAssignmentOptions } from "../../lib/taskAssignment";
 import {
   attachmentExtensionLabel,
   createAttachmentQueue,
@@ -322,23 +322,11 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     const editing = editor?.scope === scopeKey ? editor.steps : undefined;
     const custom = draft.temporaryPlan;
     const auto = !draft.deferAssignment && !draft.assignedAgentId && !draft.assignedWorkflowId && !custom;
-    const candidates = useMemo(() => {
-      if (!effectiveComputerId || contextPending || (effectiveProjectId && !effectiveProject)) return [];
-      const roles = new Map(effectiveProject?.members.map(member => [member.agentId, member.role]));
-      return agentOptions.filter(agent => agentOnComputer(agent, effectiveComputerId)
-        && agent.supervisorUserId === assigneeUserId)
-        .map(agent => ({ ...agent, defaultRole: roles.get(agent.id) ?? agent.defaultRole }));
-    }, [effectiveComputerId, contextPending, effectiveProjectId, effectiveProject, agentOptions, assigneeUserId]);
-    const recommendation = useMemo(() => auto && draft.title.trim()
-      ? recommendTask(draft.title + " " + draft.description, candidates)
-      : undefined, [auto, draft.title, draft.description, candidates]);
-    const plan = useMemo(() => custom?.steps ?? (recommendation?.agents ?? [])
-      .map((agent, i) => taskStep(agent, t(i ? "auto_task.review" : "auto_task.work"), i)),
-    [custom, recommendation, t]);
-    const temporarySteps = (custom || plan.length > 1) ? plan : undefined;
-    const directAgentId = draft.assignedAgentId || (!temporarySteps && plan[0]?.agentId) || null;
-    const planBlocked = Boolean(editing || (custom && (custom.scope !== scopeKey ||
-      custom.steps.some(step => !candidates.some(agent => agent.id === step.agentId)))));
+    const { candidates, plan, planBlocked, hasReview, temporarySteps, directAgentId, reviewNotice } = useAutoTaskPlan({
+      draft, auto, custom, project: effectiveProject, agentOptions, assigneeUserId, runtimeNodes,
+      computerId: contextPending || (effectiveProjectId && !effectiveProject) ? undefined : effectiveComputerId,
+      busy: submittingMode !== null, manualAgent: Boolean(selectedAgent),
+    });
     const skills = useSkillMenu(draft.description, description => updateDraft({ description }), descriptionRef,
       selectedWorkflow?.stepAgentIds ?? temporarySteps?.map(step => step.agentId) ?? [directAgentId], effectiveProject?.id, true);
     const selectedWorkflowOption = useMemo(
@@ -355,7 +343,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
       || (activeWorkflowQuery.isFetching && activeWorkflowQuery.isPlaceholderData);
     const selectedWorkflowLoading = Boolean(draft.assignedWorkflowId && workflowQuerySettling);
     const selectedWorkflowLoadFailed = Boolean(draft.assignedWorkflowId && activeWorkflowQuery.isError);
-    const workflowValidationBlocked = selectedWorkflowLoading || selectedWorkflowLoadFailed || planBlocked;
+    const workflowValidationBlocked = selectedWorkflowLoading || selectedWorkflowLoadFailed || Boolean(editing) || planBlocked;
 
     useEffect(() => {
       if (prevScopeRef.current !== scopeKey) {
@@ -405,21 +393,22 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         : standaloneWorkflowSelectionIssue(draft.assignedWorkflowId, standaloneWorkflows);
     }, [draft.assignedWorkflowId, workflowQuerySettling, activeWorkflowQuery.isError, effectiveProject, projectWorkflows, standaloneWorkflows]);
 
+    const requiresIsolation = hasReview || selectedWorkflow?.requiresParallelComputer;
     const workflowNeedsComputerCheck = Boolean(
-      selectedWorkflow?.requiresParallelComputer || selectedWorkflow?.requiresVerificationComputer,
+      requiresIsolation || selectedWorkflow?.requiresVerificationComputer,
     );
     const workflowTargetIdentity = effectiveProject?.computerId ?? effectiveComputerId;
     const workflowIncompatible = useMemo(() => {
       if (!workflowNeedsComputerCheck || !workflowTargetIdentity) return false;
       return !workflowComputerCompatibility(runtimeNodes, workflowTargetIdentity, {
-        parallel: selectedWorkflow?.requiresParallelComputer,
+        parallel: requiresIsolation,
         verification: selectedWorkflow?.requiresVerificationComputer,
       }).compatible;
     }, [
       workflowNeedsComputerCheck,
       workflowTargetIdentity,
       runtimeNodes,
-      selectedWorkflow?.requiresParallelComputer,
+      requiresIsolation,
       selectedWorkflow?.requiresVerificationComputer,
     ]);
 
@@ -943,9 +932,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
             {!editing && !plan.length && (
               <div className="quick-task-picker">{assignmentPicker}</div>
             )}
-            {recommendation?.missingReviewer && (
-              <p className="quick-task-notice" role="status">{t("auto_task.missing_reviewer")}</p>
-            )}
+            {reviewNotice}
             {hasAttachmentsOrDrafts ? (
               <div className="quick-task-chips">
                 {draft.attachments.length > 0 || uploads.length > 0 ? (
@@ -1072,7 +1059,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
               <div className="quick-task-compat">
                 <WorkflowComputerCompatibility
                   identity={workflowTargetIdentity}
-                  parallel={selectedWorkflow?.requiresParallelComputer}
+                  parallel={requiresIsolation}
                   verification={selectedWorkflow?.requiresVerificationComputer}
                   role={workflowIncompatible ? "alert" : "status"}
                 />

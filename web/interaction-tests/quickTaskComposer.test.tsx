@@ -870,6 +870,7 @@ it("enforces delivery validation in quick create and sends normalized paths", as
 });
 
 describe("Auto task plans", () => {
+  const capable = { ...NODE_A, sandboxMode: "boxlite" as const, capabilities: ["parallel-workflow"] };
   const builder = { ...AGENT_A, defaultRole: "backend_engineer" as const };
   const reviewer = { ...AGENT_A, id: "review", displayName: "Review", defaultRole: "reviewer" as const };
   function enter(title: string) {
@@ -910,7 +911,7 @@ describe("Auto task plans", () => {
 
   it("edits a suggested independent check and gates the final step", async () => {
     mocks.createAndStartTask.mockResolvedValue({ task: { id: "multi", number: 2 }, dispatch: { state: "queued" } });
-    renderComposer({ logicalAgents: [reviewer, builder] });
+    renderComposer({ logicalAgents: [reviewer, builder], runtimeNodes: [capable] });
     enter("修复删除任务后 Agent 仍在运行的问题");
     const create = screen.getByRole("button", { name: "auto_task.create_only" }) as HTMLButtonElement;
     fireEvent.click(screen.getByText("auto_task.auto"));
@@ -923,9 +924,65 @@ describe("Auto task plans", () => {
       assignedAgentId: null, assignedWorkflowId: null,
       temporaryWorkflowSteps: [
         expect.objectContaining({ agentId: builder.id, requiresApproval: false }),
-        expect.objectContaining({ agentId: reviewer.id, requiresApproval: true, instructions: "Check cleanup" }),
+        expect.objectContaining({ agentId: reviewer.id, requiresApproval: true, executionMode: "review", instructions: "Check cleanup" }),
       ],
     })));
+  });
+
+  it("does not add implementation instructions when editing a review-only recommendation", () => {
+    renderComposer({ logicalAgents: [builder, reviewer], runtimeNodes: [capable] });
+    enter("只做代码审查，检查这次 API 修复");
+    fireEvent.click(screen.getByText("auto_task.auto"));
+    expect(screen.getByLabelText("auto_task.instructions")).toHaveProperty("value", "auto_task.inspect");
+    expect(screen.getByLabelText("auto_task.agent")).toHaveProperty("value", reviewer.id);
+  });
+
+  it("rejects self-review in the editor", () => {
+    renderComposer({ logicalAgents: [builder, reviewer], runtimeNodes: [capable] });
+    enter("Update API and review");
+    fireEvent.click(screen.getByText("auto_task.auto"));
+    fireEvent.change(screen.getAllByLabelText("auto_task.agent")[1], { target: { value: builder.id } });
+    expect(screen.getByText("auto_task.independent")).toBeTruthy();
+    expect(screen.getByText("auto_task.apply").closest("button")).toHaveProperty("disabled", true);
+  });
+
+  it("requires a fresh waiver for explicit review across buttons and keyboard", async () => {
+    mocks.createTask.mockResolvedValue({ id: "waived", number: 5 });
+    renderComposer({ logicalAgents: [builder], runtimeNodes: [capable] });
+    enter("重构 API 并复核");
+    const create = screen.getByRole("button", { name: "auto_task.create_only" });
+    const start = screen.getByRole("button", { name: "quick_task.create_and_start" });
+    expect(create).toHaveProperty("disabled", true);
+    expect(start).toHaveProperty("disabled", true);
+    fireEvent.submit(create.closest("form")!);
+    fireEvent.keyDown(screen.getByLabelText("quick_task.title_label"), { key: "Enter", ctrlKey: true });
+    expect(mocks.createTask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText("auto_task.skip_review"));
+    expect(start).toHaveProperty("disabled", false);
+    enter("Update API and review");
+    expect(create).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByLabelText("auto_task.skip_review"));
+    fireEvent.click(create);
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({ assignedAgentId: builder.id })));
+  });
+
+  it("does not promise isolated review on an incompatible computer", () => {
+    renderComposer({ logicalAgents: [builder, reviewer] });
+    enter("Update API and review");
+    expect(screen.getByText("auto_task.unsupported_review")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "quick_task.create_and_start" })).toHaveProperty("disabled", true);
+    enter("Fix API permissions");
+    expect(screen.getByRole("button", { name: "quick_task.create_and_start" })).toHaveProperty("disabled", false);
+  });
+
+  it("keeps an explicit check required after removing the reviewer from a custom plan", () => {
+    renderComposer({ logicalAgents: [builder, reviewer], runtimeNodes: [capable] });
+    enter("Update API and review");
+    fireEvent.click(screen.getByText("auto_task.auto"));
+    fireEvent.click(screen.getAllByText("auto_task.remove")[1]);
+    fireEvent.click(screen.getByText("auto_task.apply"));
+    expect(screen.getByRole("button", { name: "quick_task.create_and_start" })).toHaveProperty("disabled", true);
+    expect(screen.getByLabelText("auto_task.skip_review")).toBeTruthy();
   });
 
   it("discards incomplete edits and respects a manual assignment", async () => {

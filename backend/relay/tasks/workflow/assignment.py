@@ -14,9 +14,10 @@ def temporary_assignment(
     if any(body.get(key) for key in ("assignedAgentId", "assignedTeamId", "assignedWorkflowId", "collaborationStyle")):
         raise TaskRequestError(409, "workflow_assignment_conflict")
     steps = body["temporaryWorkflowSteps"]
-    allowed = {"id", "name", "agentId", "instructions", "requiresApproval", "acceptanceCriteria"}
+    allowed = {"id", "name", "agentId", "instructions", "requiresApproval", "acceptanceCriteria", "executionMode"}
     if (not isinstance(steps, list) or not 1 <= len(steps) <= 64
-            or any(not isinstance(step, dict) or step.keys() - allowed for step in steps)):
+            or any(not isinstance(step, dict) or step.keys() - allowed
+                   or ("executionMode" in step and step["executionMode"] != "review") for step in steps)):
         raise TaskRequestError(400, "workflow_fields_invalid")
     try:
         definition = project_workflow_definition(owner, {
