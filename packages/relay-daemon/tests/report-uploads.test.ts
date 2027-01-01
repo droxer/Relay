@@ -78,10 +78,53 @@ test("compress medium report batches only after negotiation and leave small even
     encodings.push(new Headers(init?.headers).get("content-encoding") ?? "identity");
     return new Response();
   }, () => enabled);
-  const body = JSON.stringify({ text: "a".repeat(32 * 1024) });
+  const body = JSON.stringify({ text: "a".repeat(2 * 1024) });
   await upload("/reports", { method: "POST", body });
   enabled = true;
   await upload("/reports", { method: "POST", body });
   await upload("/events", { method: "POST", body: "{}" });
   assert.deepEqual(encodings, ["identity", "gzip", "identity"]);
+});
+
+test("only accepted, identical preview bytes are replaced in a durable terminal report", async () => {
+  const content = "abcd".repeat(64 * 1024);
+  const preview = { type: "run.files", commandId: "c", leaseId: "l", runId: "r", sessionId: "s",
+    generatedFiles: [{ contentBase64: content }] };
+  const terminal = { ...preview, type: "run.completed", agentLog: "finished ✅" };
+  const headers = { "X-Relay-Report-Digest": "a".repeat(64) };
+  for (const status of [200, 400, 412, 415]) {
+    const sent: string[] = [];
+    const upload = serializeReportUploads(async (_, init) => {
+      const mode = new Headers(init?.headers).get("X-Relay-Preview");
+      if (mode === "offer") return new Response(null, { headers: { "X-Relay-Preview": "accepted" } });
+      sent.push(String(init?.body));
+      if (mode === "references" && status === 400) {
+        return Response.json({ detail: "Invalid durable report identity or digest." }, { status });
+      }
+      return new Response(null, { status: mode === "references" ? status : 200 });
+    });
+    await upload("/events", { body: JSON.stringify(preview) });
+    const body = JSON.stringify(terminal);
+    assert.ok((await upload("/events", { headers, body })).ok);
+    assert.ok(sent[0].length < 350);
+    assert.match(JSON.parse(sent[0]).generatedFiles[0].contentBase64, /^@[0-9a-f]{64}$/);
+    assert.deepEqual(sent.slice(1), status === 200 ? [] : [body]);
+    await upload("/events", { headers, body });
+    assert.equal(sent.at(-1), body);
+  }
+});
+
+test("changed files, other leases and unconfirmed previews retain full content", async () => {
+  const preview = { type: "run.files", commandId: "c", leaseId: "l", runId: "r", sessionId: "s",
+    generatedFiles: [{ contentBase64: "A".repeat(8192) }] };
+  for (const variant of ["changed", "lease", "legacy"]) {
+    const upload = serializeReportUploads(async (_, init) => {
+      assert.ok(String(init?.body).length > 8192);
+      return new Response(null, { headers: variant === "legacy" ? {} : { "X-Relay-Preview": "accepted" } });
+    });
+    await upload("/events", { body: JSON.stringify(preview) });
+    await upload("/events", { headers: { "X-Relay-Report-Digest": "a".repeat(64) },
+      body: JSON.stringify({ ...preview, type: "run.completed", leaseId: variant === "lease" ? "other" : "l",
+        generatedFiles: variant === "changed" ? [{ contentBase64: "B".repeat(8192) }] : preview.generatedFiles }) });
+  }
 });

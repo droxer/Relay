@@ -88,3 +88,28 @@ test("slow links borrow from long polls for three successes without extending de
   }
   assert.deepEqual(timing.pollBudget(20000, 12000), { waitMs: 20000, timeoutMs: 25000 });
 });
+
+test("a gap between load samples reuses a connection without a server timeout hint", async t => {
+  const sockets = new Set();
+  const server = createServer((req, res) => {
+    sockets.add(req.socket);
+    res.setHeader("Connection", "keep-alive");
+    res.end("ok");
+  });
+  server.keepAliveTimeout = 25_000;
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const send = createBackendFetch(undefined, { http2: false });
+  const load = async () => {
+    const response = await send(`http://127.0.0.1:${address.port}/daemon-nodes/node/load`, { method: "POST" });
+    assert.equal(response.headers.get("keep-alive"), null);
+    assert.equal(await response.text(), "ok");
+  };
+  await load();
+  await new Promise(resolve => setTimeout(resolve, 5100));
+  await load();
+  assert.equal(sockets.size, 1);
+});

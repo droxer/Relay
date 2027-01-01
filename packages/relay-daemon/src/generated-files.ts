@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
@@ -126,7 +127,7 @@ interface GeneratedFileCandidate {
   snapshotable: boolean;
 }
 
-type GeneratedFileSnapshot = Record<string, { mtimeMs: number; bytes: number }>;
+type GeneratedFileSnapshot = Record<string, { mtimeMs: number; bytes: number; previewHash?: string }>;
 
 interface GeneratedFileScanOptions {
   signal?: AbortSignal;
@@ -357,12 +358,15 @@ export async function diffGeneratedFiles(
     .sort((a, b) => b.mtimeMs - a.mtimeMs);
 
   let contentBudget = GENERATED_FILE_CONTENT_TOTAL_MAX_BYTES;
+  let previewReads = 0;
   const files: DaemonGeneratedFile[] = [];
   for (const item of changed) {
+    const previousHash = before[item.path]?.previewHash;
     if (options.previewCursor) {
-      if (files.length >= 20) break;
+      if (previewReads >= 20) break;
       if (!item.snapshotable || !item.bytes || item.bytes > contentBudget
           || item.bytes > GENERATED_FILE_CONTENT_MAX_BYTES || threadRecordPath(scopedPath(item.relativePath).split("/"))) continue;
+      previewReads++;
       options.previewCursor[item.path] = { mtimeMs: item.mtimeMs, bytes: item.bytes };
     }
     const file: DaemonGeneratedFile = {
@@ -392,6 +396,16 @@ export async function diffGeneratedFiles(
       if (hasLikelySecretContent(body, fileExtension(item.title))) {
         file.snapshotSkipped = "sensitive";
         continue;
+      }
+      if (options.previewCursor) {
+        const hash = createHash("sha256").update(body).digest("hex");
+        options.previewCursor[item.path].previewHash = hash;
+        // Writers often touch or regenerate identical documents. Advance the
+        // cursor without spending another revision or changing the baseline.
+        if (hash === previousHash) {
+          files.pop();
+          continue;
+        }
       }
       file.contentBase64 = body.toString("base64");
       file.bytes = body.length;

@@ -643,7 +643,8 @@ Quarantined heads block their own stream without repeatedly scanning its tail;
 terminal evidence keeps priority and output owners rotate across turns, even
 when their requests fail.
 
-Output normally flushes after 25 ms. While earlier output is unacknowledged,
+The first output batch normally flushes after 25 ms and subsequent batches
+after 100 ms. While earlier output is unacknowledged,
 the daemon coalesces small chunks for at most one second, still flushing at
 256 Ki characters or 1,024 entries. In-memory chunks and writes that have not
 finished flushing remain outside the crash-survival boundary.

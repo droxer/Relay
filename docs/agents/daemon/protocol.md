@@ -17,7 +17,8 @@
 - Daemon backend protocol: `RELAY_DAEMON_HTTP_PROTOCOL` (default HTTP/1.1;
   `http2` opts in) — daemon calls use dedicated dispatchers with an isolated
   HTTP/1.1 command poll pool (`relay-daemon/src/backend-fetch.ts`), never the host's global
-  `fetch` default. With HTTP/2 on, a reset or stalled pool is replaced and
+  `fetch` default. Without a server hint, keep idle connections for 20 seconds
+  to cover the normal load and heartbeat intervals. With HTTP/2 on, a reset or stalled pool is replaced and
   three resets in five minutes fall back to HTTP/1.1 until restart. See
   `docs/guides/daemon-heartbeats.md`.
 
@@ -38,12 +39,26 @@ request is still finishing, ingestion waits up to 150 ms for one successor
 per Computer before returning the existing busy response.
 
 With `gzip-reports`, a daemon can gzip event and batch JSON of at least
-16 KiB when it saves bytes. The digest still covers the original JSON.
+1 KiB when it saves bytes. The digest still covers the original JSON.
 Ingestion bounds both wire and decoded bytes, rejects incomplete or
 concatenated gzip members, and authenticates before decompression. During
 a rolling update an older ingestion service can reject compressed JSON
 with a JSON decoding error or 415. Only then does the daemon try the
 original body once. Application validation failures do not trigger a resend.
+
+Live output waits 25 ms for the first batch and 100 ms for subsequent
+batches. Explicit flushes, size limits and the busy deadline still apply.
+
+A successful `run.files` with `X-Relay-Preview: offer` can return
+`X-Relay-Preview: accepted`. For a durable terminal POST to `/events`, the
+daemon may then send `X-Relay-Preview: references` and replace matching
+Base64 values (at least 4096 characters) with `@` and the lowercase SHA-256
+of the Base64 text. The authenticated worker restores the original bytes
+before checking the digest, enforcing the same expanded size limit.
+The 32 MiB worker cache scopes entries to node, command, lease, session
+and run. Entries expire after ten minutes. A miss (412) or legacy rejection
+falls back to the original report. The outbox, receipt identity, replay
+batches and final artifact indexing retain the complete original payload.
 
 Live delivery and replay share server retry deadlines. Transient failures for
 reports of at least 256 KiB back off exponentially from one second to five

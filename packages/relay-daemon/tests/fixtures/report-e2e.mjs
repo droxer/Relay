@@ -1,6 +1,7 @@
 // Deterministic Agent Runtime for the real-backend report integration tests.
 // Only model execution and deliberate network faults are substituted.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { runRelayDaemon } from '../../dist/index.js';
@@ -37,11 +38,16 @@ function stagedPromptPath(script) {
   return word?.startsWith("'") ? word.slice(1, -1).replaceAll("'\\''", "'") : word;
 }
 
+function reportBody(init) {
+  const compressed = new Headers(init.headers).get('content-encoding') === 'gzip';
+  return JSON.parse(compressed ? gunzipSync(init.body).toString('utf8') : init.body);
+}
+
 const transport = async (url, init) => {
   const path = new URL(String(url)).pathname;
   if (path.endsWith('/commands') || path.endsWith('/heartbeat')) trace('request', { path });
   if ((path.endsWith('/events') || path.endsWith('/reports')) && faults().kind === 'offline-terminal') {
-    const body = JSON.parse(init.body);
+    const body = reportBody(init);
     const events = body.reports?.map(report => JSON.parse(report.body)) ?? [body];
     if (events.some(event => ['run.completed', 'run.cancelled', 'run.failed'].includes(event.type))) {
       trace('offline-terminal');
@@ -60,7 +66,7 @@ const transport = async (url, init) => {
     if (status !== 'stopped') trace('registered', { pid: process.pid, runtimeMetadataPending });
   }
   if (path.endsWith('/events') || path.endsWith('/reports')) {
-    const sent = JSON.parse(init.body);
+    const sent = reportBody(init);
     const reports = path.endsWith('/reports') ? sent.reports : [];
     const result = await response.clone().json().catch(() => ({}));
     trace('response', { path, status: response.status, type: sent.type, receipts: result.receipts, detail: result.detail });

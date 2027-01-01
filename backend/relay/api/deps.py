@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Any
 
@@ -36,6 +36,7 @@ from ..accounts.password_reset import PasswordResetService
 from ..accounts.waitlist import WaitlistService
 from ..accounts.github_connection import GitHubConnectionService
 from ..connections.service import ConnectionService
+from .computers.preview_content import PreviewContent
 
 ChatProbe = Callable[[dict[str, Any]], Awaitable[tuple[bool, str]]]
 ChatProvision = Callable[[dict[str, Any], str], Awaitable[tuple[bool, str]]]
@@ -86,6 +87,7 @@ class AppContext:
     github_connection: GitHubConnectionService | None = None
     connections: ConnectionService | None = None
     decision_email_available: bool = False
+    preview_content: PreviewContent = field(default_factory=PreviewContent, repr=False)
 
 
     @property
