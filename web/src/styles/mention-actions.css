@@ -149,31 +149,29 @@
   align-items: center;
   flex: none;
   padding: var(--sp-0-5) var(--sp-2);
-  border: var(--stroke-w) solid var(--line-1);
+  border: 0;
   border-radius: var(--r-full);
   background: var(--control-fill);
   color: var(--ink-4);
   font: var(--type-meta);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--type-meta-track);
   white-space: nowrap;
 }
 
 .mention-route-pill[data-tone="delegate"] {
-  background: color-mix(in srgb, var(--brand-lead) 12%, transparent);
-  border-color: color-mix(in srgb, var(--brand-lead) 34%, transparent);
+  background: color-mix(in srgb, var(--brand-lead) 8%, transparent);
   color: var(--brand-lead);
 }
 
 .mention-route-pill[data-tone="handoff"] {
-  background: color-mix(in srgb, var(--ink-1) 9%, transparent);
-  border-color: color-mix(in srgb, var(--ink-1) 26%, transparent);
+  background: color-mix(in srgb, var(--ink-1) 8%, transparent);
   color: var(--ink-1);
 }
 
 .mention-route-pill[data-tone="warn"] {
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
-  border-color: color-mix(in srgb, var(--warn) 34%, transparent);
+  --tone: var(--warn);
+  background: var(--tone-tint);
   color: var(--warn-badge);
 }
 

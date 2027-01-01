@@ -164,10 +164,10 @@ tr[data-selected="true"],
    handoff the logo's two chevrons draw.
 
    The host is a pseudo-element laid exactly over its dot (inset: 0, or the
-   dot's own box) carrying `border: 1.5px solid var(--live)`. Only transform
+   dot's own box) carrying `border: 1px solid var(--live)`. Only transform
    and opacity move, so it stays on the compositor across a long list.
-   Its STATIC style is the settled halo (`opacity: 0.4; transform:
-   scale(1.6)`): under reduced motion reduced-motion.css cuts the animation to one
+   Its STATIC style is the settled halo (`opacity: 0.32; transform:
+   scale(1.55)`): under reduced motion reduced-motion.css cuts the animation to one
    instant iteration with no fill, so the ring rests there — "working" is
    still told by shape, not by colour alone. Larger live objects (the
    transcript rail node) keep pulse-ring; this is for dots. */

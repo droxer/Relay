@@ -13,14 +13,14 @@ export function LeadBadge({ compact = false }: { compact?: boolean }) {
     return (
       <Tooltip content={label}>
         <Badge size="compact" variant="info" className="px-1" role="img" aria-label={label} tabIndex={0}>
-          <MarkLead size={ICON.xs} className="fill-current" aria-hidden="true" />
+          <MarkLead size={ICON.xs} aria-hidden="true" />
         </Badge>
       </Tooltip>
     );
   }
   return (
     <Badge variant="info">
-      <MarkLead size={ICON.xs} className="fill-current" aria-hidden="true" />
+      <MarkLead size={ICON.xs} aria-hidden="true" />
       {label}
     </Badge>
   );

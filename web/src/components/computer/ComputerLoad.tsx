@@ -61,7 +61,7 @@ function Sparkline({ values, tone }: { values: readonly number[]; tone: LoadTone
       <line x1="0" y1={height - 0.5} x2={width} y2={height - 0.5} className="computer-load-spark-base" />
       <path d={area} fill={`url(#${gradientId})`} />
       <path d={line} className="computer-load-spark-line" />
-      <circle cx={lastX.toFixed(1)} cy={lastY.toFixed(1)} r="2.2" fill="currentColor" />
+      <circle cx={lastX.toFixed(1)} cy={lastY.toFixed(1)} r="1.75" fill="currentColor" />
     </svg>
   );
 }

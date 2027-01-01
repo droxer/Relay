@@ -139,7 +139,7 @@
   bottom: -1px;
   width: var(--dot-lg);
   height: var(--dot-lg);
-  border: 2px solid var(--agent-pip-surface, var(--surface-sheet));
+  border: 1.5px solid var(--agent-pip-surface, var(--surface-sheet));
   border-radius: var(--r-full);
   background: var(--tone, var(--ink-4));
   z-index: 2;
@@ -162,10 +162,10 @@
   bottom: -1px;
   width: var(--dot-lg);
   height: var(--dot-lg);
-  border: 1.5px solid var(--live);
+  border: 1px solid var(--live);
   border-radius: var(--r-full);
-  opacity: 0.4;
-  transform: scale(1.6);
+  opacity: 0.32;
+  transform: scale(1.55);
   z-index: 1;
 }
 

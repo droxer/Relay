@@ -218,10 +218,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  border: 1.5px solid var(--tone-mark);
+  border: 1px solid var(--tone-mark);
   border-radius: var(--r-full);
-  opacity: 0.4;
-  transform: scale(1.6);
+  opacity: 0.32;
+  transform: scale(1.55);
 }
 
 /* Bad is told by shape, not brightness: at the --dot-sm tier a solid --err

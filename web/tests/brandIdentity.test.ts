@@ -199,8 +199,8 @@ describe("one live beat", () => {
       const rule = readStyle(file).match(selector)?.[1];
       assert.ok(rule, `${file} lost its live dot rule`);
       assert.doesNotMatch(rule, /animation:.*infinite/, `${file}: live dot must stay still`);
-      assert.match(rule, /opacity: 0\.4;/, `${file}: live ring must rest visible`);
-      assert.match(rule, /transform: scale\(1\.6\);/, `${file}: live ring must draw its halo`);
+      assert.match(rule, /opacity: 0\.32;/, `${file}: live ring must rest visible`);
+      assert.match(rule, /transform: scale\(1\.55\);/, `${file}: live ring must draw its halo`);
     }
   });
 

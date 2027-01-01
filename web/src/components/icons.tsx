@@ -135,9 +135,9 @@ import { createElement, forwardRef, type ComponentProps } from "react";
  */
 export type GlyphProps = Pick<LucideProps, "size" | "className">;
 
-export const ICON_STROKE = 1.5;
+export const ICON_STROKE = 1.25;
 
-export const ICON_STROKE_LARGE = 1.25;
+export const ICON_STROKE_LARGE = 1.0;
 
 /**
  * Glyph sizes. The one scale for anything drawn as a square picture: lucide
@@ -200,14 +200,14 @@ export const AVATAR = {
   xl: 56,
 } as const;
 
-// Strokes scale with the 24-unit viewBox. Compensate at small sizes so
-// fine details remain at least one physical pixel wide at 1×.
+// Strokes scale with the 24-unit viewBox. Light optical compensation keeps
+// glyphs around ~0.9–1.05px rendered stroke across UI tiers.
 const smallIconStroke: Partial<Record<number, number>> = {
-  [ICON.xs]: 2.25,
-  [ICON.sm]: 2,
-  [ICON.md]: 1.875,
-  [ICON.lg]: 1.75,
-  [ICON.nav]: 1.75,
+  [ICON.xs]: 1.8,
+  [ICON.sm]: 1.65,
+  [ICON.md]: 1.5,
+  [ICON.lg]: 1.35,
+  [ICON.nav]: 1.25,
 };
 
 function withStandardStroke(Icon: LucideIcon, displayName: string) {

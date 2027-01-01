@@ -64,8 +64,8 @@
 }
 
 .workflow-timeline-step[aria-current="step"] .workflow-timeline-state {
-  font: var(--type-label-strong);
-  letter-spacing: var(--type-label-strong-track);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
 }
 
 /* Index · name · state: the state keeps its column however long the name. */
@@ -118,7 +118,7 @@
   position: absolute;
   inset: calc(-1 * (var(--sp-0-5) + var(--stroke-w)));
   border-radius: var(--r-full);
-  border: 1.5px solid var(--tone);
+  border: 1px solid var(--tone);
   opacity: var(--opacity-ghost);
   pointer-events: none;
 }
