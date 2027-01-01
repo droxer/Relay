@@ -89,6 +89,11 @@
   routing and logs.
 - Claude uses `--output-format stream-json`; render JSONL through
   `JsonLineRenderer` instead of printing raw JSON.
+  Normal Claude runs set `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` by default.
+  Set it to `0` in the daemon environment to opt out. Claude's
+  [print mode](https://code.claude.com/docs/en/agent-teams) runs named agents
+  as ordinary subagents. The daemon projects Agent and legacy Task calls
+  into the same `run.collaboration` events as Codex.
 - Codex uses `exec --json`; render JSONL through `JsonLineRenderer` instead of
   printing raw JSON.
 - Keep terminal output readable: section headers, status labels, aligned startup

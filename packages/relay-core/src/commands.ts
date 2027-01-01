@@ -131,6 +131,14 @@ export function buildClaudeCommand(state: AgentState, workspacePath?: string, _o
   if (state.automation_report) return reportCommand("claude", state, workspacePath, stageInput);
   return buildClaudeInvocation(withResumeNote(claudeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state, workspacePath, stageInput);
 }
+// Scope the experimental setting to Claude work, including the live launcher.
+// Print mode currently runs named agents as ordinary subagents.
+function runClaude(command: string, workspacePath?: string): string {
+  const flag = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS";
+  const enabled = /^(0|false|off)$/i.test(process.env[flag]?.trim() ?? "") ? "0" : "1";
+  return runAsAgent(chainCommands([environmentCommand(flag, enabled, shellQuote), command]), workspacePath);
+}
+
 function buildClaudeInvocation(
   prompt: string,
   state: AgentState,
@@ -164,15 +172,15 @@ function buildClaudeInvocation(
     const target = `${state.input_images[0]!.path}.message.json`;
     argv.push("--input-format", "stream-json");
     const prepare = prepareClaudeImages(prompt, state.input_images, target, stageInput);
-    return runAsAgent(withSkillEnv(chainCommands([prepare, shellCommand(argv, { stdinFile: target })]), state, "CLAUDE_CONFIG_DIR"), workspacePath);
+    return runClaude(withSkillEnv(chainCommands([prepare, shellCommand(argv, { stdinFile: target })]), state, "CLAUDE_CONFIG_DIR"), workspacePath);
   }
   if (stageInput) {
     argv.push("--input-format", "stream-json");
     const stdinFile = stageInput(claudeUserMessage(prompt));
-    return runAsAgent(withSkillEnv(shellCommand(argv, { stdinFile }), state, "CLAUDE_CONFIG_DIR"), workspacePath);
+    return runClaude(withSkillEnv(shellCommand(argv, { stdinFile }), state, "CLAUDE_CONFIG_DIR"), workspacePath);
   }
   argv.push(prompt);
-  return runAsAgent(withSkillEnv(shellCommand(argv), state, "CLAUDE_CONFIG_DIR"), workspacePath);
+  return runClaude(withSkillEnv(shellCommand(argv), state, "CLAUDE_CONFIG_DIR"), workspacePath);
 }
 
 /**
@@ -192,7 +200,7 @@ function buildLiveClaudeInvocation(
   stageInput?: StageAgentInput,
 ): string {
   const argv = [...claudeArgv, "--input-format", "stream-json", "--replay-user-messages"];
-  const run = (input: string[], prepare: string[] = []): string => runAsAgent(
+  const run = (input: string[], prepare: string[] = []): string => runClaude(
     withSkillEnv(
       chainCommands([...prepare, ...envExports(launch.env), shellCommand([launcher.command, ...launcher.args, ...input, "--", ...argv])]),
       state,

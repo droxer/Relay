@@ -193,3 +193,28 @@
   letter-spacing: var(--type-meta-track);
   text-wrap: pretty;
 }
+
+.thread-space-body:has(> .thread-subagents) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.thread-space-body:has(> .thread-subagents):has(> .thread-space-index-status) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.thread-subagents {
+  min-width: 0;
+  max-height: 45dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: var(--hairline);
+}
+.thread-subagents:only-child { max-height: none; }
+.thread-subagents > .agent-activity-header {
+  color: var(--ink-1);
+  font: var(--type-name);
+}
+.thread-subagents h3 {
+  margin: var(--sp-2) 0 var(--sp-1);
+  color: var(--ink-3);
+}
+.thread-subagents :is(summary, button) { min-height: var(--control-h); }

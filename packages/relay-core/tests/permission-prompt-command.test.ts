@@ -121,6 +121,7 @@ const liveLaunch = { ...launch, liveLauncher: { command: "/usr/local/bin/node", 
 
 test("a Claude run that can take live messages starts through the launcher with stream-json input", () => withEnv(LOCAL, () => {
   const command = buildClaudeCommand({ ...initialAgentState("task"), permission_prompt: liveLaunch }, "/work/space");
+  assert.match(command, /export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1/);
   // The launcher reads the broker's address; Claude itself gets it only in its MCP config.
   assert.match(command, /export RELAY_PERMISSION_FILE=\/tmp\/relay-perm-x\/broker\.json && /);
   assert.match(command, /\/usr\/local\/bin\/node \/opt\/relay\/dist\/permission-adapters\/claude-stream\.js --prompt '[^]*' -- claude -p /);
@@ -236,5 +237,16 @@ test("discussion runtimes stage only the topic and keep the pinned model without
           ["read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "command(*)", "unsandboxed(*)", "mcp(*)"]);
       }
     }
+  });
+});
+
+test("Claude defaults to teams for work only and honors opt-out", () => {
+  withEnv(LOCAL, () => {
+    assert.match(buildClaudeCommand(prompted), /export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1/);
+    assert.doesNotMatch(buildClaudeCommand({ ...prompted, automation_report: true }), /EXPERIMENTAL_AGENT_TEAMS/);
+    assert.doesNotMatch(buildCodexCommand(initialAgentState("task")), /EXPERIMENTAL_AGENT_TEAMS/);
+  });
+  withEnv({ ...LOCAL, CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: "0" }, () => {
+    assert.match(buildClaudeCommand(prompted), /export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0/);
   });
 });

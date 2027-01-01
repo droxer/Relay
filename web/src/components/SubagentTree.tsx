@@ -1,3 +1,4 @@
+import "../styles/features/subagent-tree.css";
 import { DisclosureChevron, ICON } from "./icons";
 import { useTranslation } from "react-i18next";
 import { StateMark } from "./StateMark";
@@ -27,7 +28,7 @@ export function SubagentTree({ nodes }: { nodes: CollaborationTreeNode[] }) {
   );
 }
 
-function SubagentNode({ node }: { node: CollaborationTreeNode }) {
+export function SubagentNode({ node }: { node: CollaborationTreeNode }) {
   const { t } = useTranslation();
   const tone = node.status === "completed" || node.status === "shutdown"
     ? "good"

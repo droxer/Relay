@@ -1,4 +1,3 @@
-import "../../styles/features/message-images.css";
 import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
 import { lazy, Suspense, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
