@@ -34,6 +34,7 @@ import { ProjectTaskReferences } from "../markdown/context";
 import { taskRanges } from "../../lib/projectTaskReferences";
 import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
 import { parseMentions, replaceAddressRun, type MentionCandidate } from "../../lib/mentions";
+import { leadingSkillRanges } from "../../lib/skillCommands";
 import { MentionHighlight } from "./MentionHighlight";
 import { Button } from "@/components/ui/button";
 import { MentionPopup } from "./MentionPopup";
@@ -265,6 +266,12 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     if (hasHash) references?.request();
   }, [hasHash, references]);
   const taskTokens = references && hasHash ? taskRanges(composerText, references.index) : [];
+  const skillTokens = useMemo(
+    () => (!parsed.blocked && composerText.includes("/")
+      ? leadingSkillRanges(composerText, parsed.mentions.map((mention) => mention.text))
+      : []),
+    [composerText, parsed.blocked, parsed.mentions],
+  );
   const mentions = useMentionAutocomplete({
     tasks: references?.index,
     text: composerText,
@@ -631,12 +638,12 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
               />
             </Suspense>
           ) : null}
-          {skills.menu && <div className="mention-popup">{skills.menu}</div>}
+          {skills.menu && <div className="mention-popup" data-skills="">{skills.menu}</div>}
           <MentionPopup taskState={mentions.taskOpen ? references?.state : undefined} matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
-          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={(parsed.mentions.length > 0 || taskTokens.length > 0) && !composing ? true : undefined}>
-            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} tasks={taskTokens} />
+          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={(parsed.mentions.length > 0 || taskTokens.length > 0 || skillTokens.length > 0) && !composing ? true : undefined}>
+            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} tasks={taskTokens} skills={skillTokens} />
             {/* The shared Textarea, with the composer's own geometry on top:
                 this field is one of two grid-stacked layers (the other is the
                 mention mirror) and the two must break text identically, so the

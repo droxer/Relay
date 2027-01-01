@@ -1,0 +1,185 @@
+/* ---- slash skills menu & draft token -------------------------------- */
+/* Shares .mention-popup geometry in the composer and keeps the same row
+   contract inside TaskDrawer / QuickTaskComposer inline menus. */
+
+.mention-popup[data-skills] {
+  width: min(440px, calc(100% - 2 * var(--composer-inline)));
+  gap: 0;
+}
+
+.skill-menu-inline {
+  display: flex;
+  max-height: 224px;
+  flex-direction: column;
+  overflow-y: auto;
+  margin-top: var(--sp-1);
+  padding: var(--sp-1-5);
+  border: var(--hairline);
+  border-radius: var(--r-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-2);
+}
+
+.skill-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1-5);
+  margin-bottom: var(--sp-0-5);
+  border-bottom: var(--hairline-soft);
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.skill-menu-hint {
+  flex: none;
+  color: var(--ink-4);
+  white-space: nowrap;
+}
+
+.skill-menu-status {
+  padding: var(--sp-2);
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+.skill-menu-status[data-tone="error"] {
+  color: var(--err);
+}
+
+.skill-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0-5);
+}
+
+.skill-option {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-h);
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1-5) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-1);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.skill-option[data-selected="true"] {
+  background: var(--mention-fill);
+  box-shadow: inset var(--accent-bar-w) 0 0 var(--signature);
+}
+
+.skill-option-icon {
+  display: grid;
+  width: var(--avatar-md);
+  height: var(--avatar-md);
+  flex: none;
+  place-items: center;
+  border-radius: var(--r-2);
+  background: var(--row-hover);
+  color: var(--ink-3);
+  transition:
+    background var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.skill-option[data-selected="true"] .skill-option-icon {
+  background: color-mix(in oklab, var(--signature) 12%, transparent);
+  box-shadow: inset 0 0 0 var(--sp-hairline) color-mix(in oklab, var(--signature) 34%, transparent);
+  color: var(--mention-ink);
+}
+
+.skill-option-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--sp-2);
+  overflow: hidden;
+}
+
+.skill-option-slug {
+  flex: none;
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  font-weight: 500;
+  letter-spacing: var(--track-0);
+  white-space: nowrap;
+}
+
+/* Draw the leading slash decoratively so option textContent stays the raw slug. */
+.skill-option-slug::before {
+  content: "/";
+  opacity: 0.65;
+}
+
+.skill-option[data-selected="true"] .skill-option-slug {
+  color: var(--mention-ink);
+  font-weight: 600;
+}
+
+.skill-option-desc {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--ink-4);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-option[data-selected="true"]::after {
+  content: "↵";
+  margin-left: auto;
+  flex: none;
+  color: var(--mention-ink);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+}
+
+@media (max-width: 640px) {
+  .skill-option-copy {
+    flex-direction: column;
+    gap: var(--sp-0-5);
+  }
+}
+
+@media (pointer: coarse) {
+  .skill-menu-hint,
+  .skill-option[data-selected="true"]::after {
+    display: none;
+  }
+
+  .skill-option {
+    min-height: var(--touch-target);
+  }
+}
+
+/* Draft mirror token for leading `/skill` commands. Metric-safe: never change
+   font family, padding, or insert glyphs, or the mirror drifts off the caret. */
+.composer-skill-token {
+  border-radius: var(--r-1);
+  background: color-mix(in oklab, var(--signature) 12%, transparent);
+  box-shadow: inset 0 0 0 var(--sp-hairline) color-mix(in oklab, var(--signature) 34%, transparent);
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-skill-token {
+  color: var(--mention-ink);
+  text-shadow: 0.25px 0 0 currentColor, -0.25px 0 0 currentColor;
+}

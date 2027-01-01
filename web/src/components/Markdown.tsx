@@ -19,6 +19,7 @@ import { omit } from "../lib/omit";
 import { extensionOf } from "../lib/fileKinds";
 import { artifactFileName, artifactPreviewMode } from "../lib/artifactPreview";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
+import { splitLeadingSkillPrefix } from "../lib/skillCommands";
 import { threadFileLinkPath } from "../lib/threadFileLinks";
 import { MarkdownFileLinks, MarkdownModeProvider, useMarkdownMode } from "./markdown/context";
 import { TaskReferenceText } from "./ProjectTaskReferences";
@@ -26,7 +27,7 @@ import { MarkdownFence } from "./markdown/MarkdownFence";
 import { MarkdownTable } from "./markdown/MarkdownTable";
 import { ArtifactKindIcon, WorkspaceFileIcon } from "./artifact/ArtifactKindIcon";
 import { InlineArtifactImage } from "./artifact/InlineArtifactImage";
-import { ICON } from "./icons";
+import { ICON, NavSkills } from "./icons";
 import { useTranslation } from "react-i18next";
 
 function renderMentionLabel(text: string): ReactNode {
@@ -117,17 +118,65 @@ function highlightInlineMentions(
   return children;
 }
 
+function renderSkillChip(token: string, key: string): ReactNode {
+  return (
+    <span key={key} className="msg-skill" translate="no">
+      <NavSkills size={ICON.xs} aria-hidden="true" />
+      {token}
+    </span>
+  );
+}
+
+function highlightParagraphSkills(
+  children: ReactNode,
+  tokens: readonly string[],
+  allowLeadingElements: boolean,
+): ReactNode {
+  let remaining = [...tokens];
+  let matchedAny = false;
+  let seq = 0;
+  const consume = (node: ReactNode): ReactNode => {
+    if (!remaining.length) return node;
+    if (typeof node === "string") {
+      const segments = splitLeadingSkillPrefix(node, remaining);
+      const count = segments.filter((segment) => segment.skill).length;
+      if (!count) {
+        if (node.trim() !== "") remaining = [];
+        return node;
+      }
+      matchedAny = true;
+      remaining = remaining.slice(count);
+      const tail = segments[segments.length - 1];
+      if (!tail.skill && tail.text.trim() !== "") remaining = [];
+      const prefixKey = `sk-${seq++}-`;
+      return segments.map((segment, index) => (
+        segment.skill ? renderSkillChip(segment.text, `${prefixKey}${index}`) : segment.text
+      ));
+    }
+    if (Array.isArray(node)) {
+      return node.map((item) => consume(item));
+    }
+    if (!matchedAny && allowLeadingElements) return node;
+    remaining = [];
+    return node;
+  };
+  return consume(children);
+}
+
 function MarkdownParagraph({
   children,
   node,
   ...props
 }: ComponentProps<"p"> & { node?: { position?: { start?: { line?: number } } } }) {
-  const { leadingMentions, inlineMentionNames, mentionableNames, onMentionClick } = useMarkdownMode();
+  const { leadingMentions, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick } = useMarkdownMode();
   let content = children;
   if (leadingMentions?.length && node?.position?.start?.line === 1) {
     content = highlightParagraphMentions(content, leadingMentions, mentionableNames, onMentionClick);
   } else if (inlineMentionNames?.length) {
     content = highlightInlineMentions(content, inlineMentionNames, mentionableNames, onMentionClick);
+  }
+  if (leadingSkills?.length && node?.position?.start?.line === 1) {
+    content = highlightParagraphSkills(content, leadingSkills, Boolean(leadingMentions?.length));
   }
   return <p {...props}><TaskReferenceText>{content}</TaskReferenceText></p>;
 }
@@ -379,6 +428,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   live = false,
   demoteHeadings = false,
   leadingMentions,
+  leadingSkills,
   inlineMentionNames,
   mentionableNames,
   onMentionClick,
@@ -387,6 +437,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   live?: boolean;
   demoteHeadings?: boolean;
   leadingMentions?: readonly string[];
+  leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
   onMentionClick?: (displayName: string) => void;
@@ -394,8 +445,8 @@ export const MarkdownContent = memo(function MarkdownContent({
   const normalized = normalizeMathDelimiters(text);
   const rehypePlugins = useMathPlugins(normalized);
   const mode = useMemo(
-    () => ({ live, leadingMentions, inlineMentionNames, mentionableNames, onMentionClick }),
-    [live, leadingMentions, inlineMentionNames, mentionableNames, onMentionClick],
+    () => ({ live, leadingMentions, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick }),
+    [live, leadingMentions, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick],
   );
   return (
     <MarkdownModeProvider value={mode}>

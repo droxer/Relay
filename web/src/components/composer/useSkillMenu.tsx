@@ -1,7 +1,9 @@
+import "../../styles/features/composer-skills.css";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { invocableSkills, type InvocableSkill } from "../../api";
 import { useKeyChange } from "../../hooks/useKeyChange";
+import { ICON, NavSkills } from "../icons";
 
 export function useSkillMenu(
   text: string, setText: (value: string) => void, input: RefObject<HTMLTextAreaElement | null>,
@@ -58,27 +60,54 @@ export function useSkillMenu(
   function handleKey(key: string) {
     if (!open) return false;
     if (key === "Escape") dismiss(text);
-    else if (key === "Enter" && matches[active]) pick(matches[active]);
+    else if ((key === "Enter" || key === "Tab") && matches[active]) pick(matches[active]);
     else if (key === "Enter" && !items && !failed) return true;
+    else if (matches.length && key === "Home") setIndex(0);
+    else if (matches.length && key === "End") setIndex(matches.length - 1);
     else if (matches.length && (key === "ArrowUp" || key === "ArrowDown")) {
       setIndex((active + (key === "ArrowUp" ? -1 : 1) + matches.length) % matches.length);
     } else return false;
     return true;
   }
   const title = t(task ? "composer.skill_task" : "composer.skill_turn");
+  const status = matches.length ? null
+    : failed ? { tone: "error" as const, label: t("composer.skill_error") }
+    : items ? { tone: "empty" as const, label: t("composer.skill_empty") }
+    : { tone: "loading" as const, label: t("composer.skill_loading") };
   const menu = open && (
-    <div className={task ? "max-h-52 overflow-y-auto rounded-md border bg-surface-sheet p-1" : undefined}>
-      <div className="px-2 py-1 text-xs text-muted-foreground" role="status">
-        {matches.length ? title : failed ? t("composer.skill_error") : items ? t("composer.skill_empty") : "…"}
+    <div className={task ? "skill-menu-inline" : undefined} data-skills="">
+      <div className="skill-menu-head">
+        <span>{title}</span>
+        {matches.length > 0 && (
+          <span className="skill-menu-hint" aria-hidden="true">{t("composer.skill_hint")}</span>
+        )}
       </div>
-      <div role="listbox" id={id} aria-label={title}>
+      {status ? (
+        <div className="skill-menu-status" data-tone={status.tone} role="status">{status.label}</div>
+      ) : null}
+      <div role="listbox" id={id} aria-label={title} className="skill-menu-list">
         {matches.map((item, i) => (
-          <button type="button" role="option" tabIndex={-1} key={item.slug} id={id + i}
-            ref={i === active ? selected : undefined} aria-selected={i === active} data-selected={i === active}
-            className="flex w-full min-h-11 items-center gap-3 rounded-md px-2 text-left text-sm hover:bg-row-hover data-[selected=true]:bg-muted"
-            onMouseDown={event => event.preventDefault()} onClick={() => pick(item)}>
-            <span className="truncate font-medium">{item.slug}</span>
-            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{item.description}</span>
+          <button
+            type="button"
+            role="option"
+            tabIndex={-1}
+            key={item.slug}
+            id={id + i}
+            ref={i === active ? selected : undefined}
+            aria-selected={i === active}
+            data-selected={i === active}
+            className="skill-option"
+            onPointerEnter={() => setIndex(i)}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => pick(item)}
+          >
+            <span className="skill-option-icon" aria-hidden="true">
+              <NavSkills size={ICON.sm} />
+            </span>
+            <span className="skill-option-copy">
+              <span className="skill-option-slug" translate="no">{item.slug}</span>
+              {item.description ? <span className="skill-option-desc">{item.description}</span> : null}
+            </span>
           </button>
         ))}
       </div>
@@ -90,7 +119,16 @@ export function useSkillMenu(
     event.preventDefault();
     event.stopPropagation();
   }
-  return { menu, handleKey, handleTaskKey, setCaret, aria: open && matches.length ? {
-    "aria-controls": id, "aria-activedescendant": id + active, "aria-autocomplete": "list" as const,
-  } : {} };
+  return {
+    menu,
+    handleKey,
+    handleTaskKey,
+    setCaret,
+    aria: open && matches.length ? {
+      ...(task ? { role: "combobox" as const, "aria-expanded": true } : {}),
+      "aria-controls": id,
+      "aria-activedescendant": id + active,
+      "aria-autocomplete": "list" as const,
+    } : {},
+  };
 }

@@ -40,6 +40,7 @@ import { AGENT_NAMES } from "../types";
 import { imageForAgentRun, labelForExecutor } from "../lib/agentDisplayNames";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import { extractLeadingMentionTokens } from "../lib/mentions";
+import { extractLeadingSkillTokens } from "../lib/skillCommands";
 import { formatDelegationRequestDisplay } from "../lib/directDelegations";
 import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImage";
@@ -346,6 +347,11 @@ export const MessageBlock = memo(function MessageBlock({
     const tokens = extractLeadingMentionTokens(displayUserText, mentionNames);
     return tokens.length > 0 ? tokens : undefined;
   }, [message, displayUserText, mentionNames]);
+  const leadingSkills = useMemo(() => {
+    if (message.kind !== "user" || !displayUserText.includes("/")) return undefined;
+    const tokens = extractLeadingSkillTokens(displayUserText, leadingMentions);
+    return tokens.length > 0 ? tokens : undefined;
+  }, [message, displayUserText, leadingMentions]);
   if (message.kind === "user" && automationOpening) {
     return <AutomationOpening opening={automationOpening} time={<MsgTime value={message.timestamp} />} />;
   }
@@ -375,6 +381,7 @@ export const MessageBlock = memo(function MessageBlock({
             <MarkdownContent
               text={displayUserText}
               leadingMentions={leadingMentions}
+              leadingSkills={leadingSkills}
               mentionableNames={mentionableNames}
               onMentionClick={mentionableNames ? onMentionAgent : undefined}
             />

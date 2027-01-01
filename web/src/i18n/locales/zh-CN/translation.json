@@ -843,6 +843,8 @@
     "reference_ready": "没有匹配的任务",
     "skill_turn": "技能 · 本次必用",
     "skill_task": "技能 · 每次执行必用",
+    "skill_loading": "正在加载技能…",
+    "skill_hint": "↑↓ · Enter / Tab · Esc",
     "skill_empty": "没有可用技能",
     "skill_error": "无法加载技能",
     "mention_list": "可提及的智能体",
