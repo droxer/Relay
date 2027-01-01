@@ -203,7 +203,8 @@ def decide_completed_turn(
     if uses_work_protocol or reports_round_result:
         # An explicit continuation remains authoritative even when optional
         # evidence is unusable. The envelope still has to belong to this run.
-        direct_continue = status == "continue" and is_direct_task(run_request)
+        direct = is_direct_task(run_request)
+        direct_continue = status == "continue" and direct
         rejected_reason = _result_rejection(
             event, invalid_verdict=reported_round_result is None,
             invalid_work=(
@@ -211,6 +212,10 @@ def decide_completed_turn(
                 and not is_question(round_result) and not direct_continue
             ),
         )
+        # outputTruncated describes live log delivery. A direct Task can
+        # finish from the terminal event alone, without a separate verdict.
+        if not direct and event.get("outputTruncated") and (envelope is None or rejected_reason):
+            rejected_reason = "truncated"
     if rejected_reason:
         work_result = None
         round_result = None
@@ -239,7 +244,7 @@ def _result_rejection(
         return reason if isinstance(reason, str) and reason in ROUND_RESULT_REJECTIONS else "malformed"
     envelope = event.get("roundResult")
     if envelope is None:
-        return "truncated" if event.get("outputTruncated") else None
+        return None
     if not isinstance(envelope, dict):
         return "not_object"
     if "runId" in envelope and envelope["runId"] != event.get("runId"):

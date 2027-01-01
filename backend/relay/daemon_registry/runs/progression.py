@@ -500,10 +500,6 @@ class RunProgressionMixin(RegistryState):
         next_state = _with_next_steps(next_state, event, decision.succeeded)
         reason = decision.rejected_reason
         if reason is not None:
-            # The daemon found a verdict file and refused it; say why on the
-            # task instead of reporting the verdict as simply missing.
-            if event.get("outputTruncated"):
-                reason = "truncated"
             next_state = {**next_state, ROUND_RESULT_REJECTED_STATE_KEY: reason}
         if decision.succeeded and not decision.rejected_reason and not turn.already_recorded:
             self._record_context_suggestions(run_request, event, turn.assignment)
