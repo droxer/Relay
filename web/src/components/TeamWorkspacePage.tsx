@@ -568,7 +568,7 @@ export function TeamWorkspacePage({
             <WorkspaceActivities
               brief={briefQuery.data}
               threadPagination={briefQuery}
-              emptyMark={<IdentityMark kind="team" variant="bare" size={ICON.lg} />}
+              emptyMark={<IdentityMark kind="team" variant="bare" size={ICON.xl} />}
               onOpenThread={onOpenThread}
               agents={team.members}
             />

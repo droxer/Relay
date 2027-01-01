@@ -5,6 +5,7 @@ import { IdentityMark } from "./IdentityMark";
 import { ProfileImage } from "./ProfileImage";
 import { taskAssigneeLabel } from "../lib/taskAssignment";
 import { useTranslation } from "react-i18next";
+import { Tooltip } from "@/components/ui/tooltip";
 import { ICON, NavWorkflows } from "./icons";
 import { predefinedStyle } from "../lib/workflowSelection";
 import { PredefinedWorkflowIcon } from "./workflow/PredefinedWorkflowIcon";
@@ -37,7 +38,7 @@ export function TaskAssignee({
   return (
     <span className="task-assignee" data-unassigned={assigned ? "false" : "true"}>
       {workflow ? (
-        style ? <PredefinedWorkflowIcon style={style} /> : <NavWorkflows size={ICON.sm} aria-label={t("workflow.assigned_workflow")} />
+        style ? <PredefinedWorkflowIcon style={style} size={ICON.md} /> : <NavWorkflows size={ICON.md} aria-label={t("workflow.assigned_workflow")} />
       ) : assigned ? (
         <TaskExecutionBadge task={task} ready={ready} availability={availability} displayName={name} imageUrl={agentImageUrl} />
       ) : (
@@ -83,10 +84,12 @@ function TaskExecutionBadge({
         : t("backlog.not_ready");
     const label = `${t("teams.assignment_badge", { name })} · ${stateLabel}`;
     return (
-      <span className={cn("agent-state", "agent-state--team", tone)} data-availability={availability} title={label}>
-        <ProfileImage src={imageUrl} alt="" fallback={<IdentityMark kind="team" />} />
-        <span className="sr-only">{label}</span>
-      </span>
+      <Tooltip content={label}>
+        <span className={cn("agent-state", "agent-state--team", tone)} data-availability={availability}>
+          <ProfileImage src={imageUrl} alt="" fallback={<IdentityMark kind="team" />} />
+          <span className="sr-only">{label}</span>
+        </span>
+      </Tooltip>
     );
   }
   return <AgentStateBadge agent={task.assignedAgent} ready={ready} availability={availability} name={displayName} imageUrl={imageUrl} />;

@@ -63,7 +63,7 @@ it.each(["ready", "busy", "offline", "pending"] as const)(
       ready={availability === "ready"} availability={availability}
       agentDisplayName="Builders" />);
     expect(container.querySelector(".task-assignee-name")?.textContent).toBe("Builders");
-    expect(container.querySelector(".agent-state")?.getAttribute("title")).toContain(`status.${availability}`);
+    expect(container.querySelector(".agent-state .sr-only")?.textContent).toContain(`status.${availability}`);
   },
 );
 

@@ -36,6 +36,7 @@
 
 .sidenav-header-btn > svg,
 .sidenav-search > svg,
+.sidenav-toggle > svg,
 .sidenav-bottom .sidenav-btn > svg,
 .sidenav-panel[data-expanded="true"] .sidenav-bottom .sidenav-btn > svg {
   width: var(--icon-lg);

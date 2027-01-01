@@ -20,7 +20,7 @@ function OsMark({ os, ...props }: { os: DaemonHostOs } & MarkProps) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
       {os === "windows" ? (
-        <path d="M0 0h11.377v11.372H0zm12.623 0H24v11.372H12.623zM0 12.623h11.377V24H0zm12.623 0H24V24H12.623z" />
+        <path d="M2 2h9.25v9.25H2zm10.75 0H22v9.25h-9.25zM2 12.75h9.25V22H2zm10.75 0H22V22h-9.25z" />
       ) : (
         <path d={os === "macos" ? APPLE_PATH : TUX_PATH} />
       )}

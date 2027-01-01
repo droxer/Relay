@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { lazy, Suspense, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
-import { NavRefresh } from "@/components/icons"
+import { Spinner } from "@/components/ui/spinner"
 
 /* The tooltip brings base-ui's Tooltip and floating-ui with it. Only a button
    that carries a `tooltip` needs them, and none of the signed-out screens do,
@@ -12,7 +12,7 @@ import { NavRefresh } from "@/components/icons"
 const Tooltip = lazy(() => import("@/components/ui/tooltip").then((module) => ({ default: module.Tooltip })))
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-(--t-fast) ease-(--ease) outline-none select-none focus-visible:border-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-(--opacity-disabled) aria-invalid:border-destructive aria-invalid:[outline:var(--focus-outline-danger)] aria-invalid:[outline-offset:var(--focus-offset)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-(--t-fast) ease-(--ease) outline-none select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-(--opacity-disabled) aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -36,11 +36,11 @@ const buttonVariants = cva(
            filter, toolbar and card action read as a filled grey slab. The
            wash is now the hover/open state, which is what it signals. */
         outline:
-          "border-input bg-transparent hover:border-(--control-border-hover) hover:bg-(--control-fill) hover:text-foreground aria-expanded:bg-(--control-fill) aria-expanded:text-foreground",
+          "border-input bg-transparent hover:border-(--control-border-hover) hover:bg-(--control-fill) hover:text-foreground active:bg-(--control-fill-active) aria-expanded:bg-(--control-fill) aria-expanded:text-foreground",
         secondary:
-          "bg-(--control-fill) text-secondary-foreground hover:bg-(--control-fill-hover) aria-expanded:bg-(--control-fill-hover) aria-expanded:text-secondary-foreground",
+          "bg-(--control-fill) text-secondary-foreground hover:bg-(--control-fill-hover) active:bg-(--control-fill-active) aria-expanded:bg-(--control-fill-hover) aria-expanded:text-secondary-foreground",
         ghost:
-          "hover:bg-(--control-fill-hover) hover:text-foreground aria-expanded:bg-(--control-fill-hover) aria-expanded:text-foreground",
+          "hover:bg-(--control-fill-hover) hover:text-foreground active:bg-(--control-fill-active) aria-expanded:bg-(--control-fill-hover) aria-expanded:text-foreground",
         /* Destructive reads in the source system's critical red: a hairline ring
            where ghost has none, --err ink, and a full inversion to the red
            fill with --on-err text on hover/focus. The shape signal (the ring)
@@ -53,14 +53,14 @@ const buttonVariants = cva(
            sizes, inheriting the base control radius (--r-2 / rounded-md). The `danger`
            modifier re-tints it to --err and adds the hairline that keeps the destructive
            signal alive under forced-colors. */
-        icon: "text-(--ink-3) hover:border-(--line-2) hover:bg-(--control-fill-hover) hover:text-(--ink-1)",
+        icon: "text-(--ink-3) hover:border-(--line-2) hover:bg-(--control-fill-hover) hover:text-(--ink-1) active:bg-(--control-fill-active)",
       },
       size: {
         /* All text controls use 14px labels; size changes height and padding.
            Coarse pointers keep the 44px hit area. */
         default:
           "h-(--control-h) gap-1.5 px-4 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
-        xs: "h-(--control-h-2xs) gap-1 px-3 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
+        xs: "h-(--control-h-2xs) gap-1 px-3 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         dense: "h-(--control-h-xs) gap-1 px-4 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         sm: "h-(--control-h-sm) gap-1.5 px-4",
         /* One step ABOVE `default`, on the --control-h-lg rung, for hero and
@@ -74,7 +74,7 @@ const buttonVariants = cva(
            `icon-dense`/`icon-xs` remain the dense tiers for in-row chrome. */
         icon: "size-(--control-h)",
         "icon-xs":
-          "size-(--control-h-2xs) in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
+          "size-(--control-h-2xs) in-data-[slot=button-group]:rounded-md",
         "icon-dense":
           "size-(--control-h-xs) in-data-[slot=button-group]:rounded-md",
         "icon-sm": "size-(--control-h-sm)",
@@ -147,7 +147,7 @@ function Button({
       disabled={disabled || loading}
       {...props}
     >
-      {loading ? <NavRefresh className="spin" aria-hidden="true" /> : null}
+      {loading ? <Spinner aria-hidden="true" /> : null}
       {loading && loadingLabel !== undefined ? loadingLabel : children}
     </ButtonPrimitive>
   )

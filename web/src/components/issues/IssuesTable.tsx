@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { GitHubIssueRef } from "../GitHubIssueSource";
 import { TaskTagList } from "../TaskTags";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { TonePill } from "../StatusPill";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortColumnButton } from "@/components/ui/SortableColumnHeader";
 import { TaskStatusIcon } from "../TaskStatusIcon";
@@ -162,7 +162,7 @@ export function IssuesTable({
                     <a className="backlog-row-title" href={hrefForTaskRecord(task.id)} onClick={(event) => openIssue(event, task.id)}>
                       {task.title}
                     </a>
-                    {intake && task.status !== "done" ? <Badge variant="warning" className="issue-intake-chip">{t("issues.needs_project")}</Badge> : null}
+                    {intake && task.status !== "done" ? <TonePill tone="warn" label={t("issues.needs_project")} className="issue-intake-chip" /> : null}
                     {showStatus && ["review", "blocked", "waiting_for_human", "running", "queued"].includes(task.status) ? (
                       <span className="issue-phone-state" aria-hidden="true">{t(`backlog.statuses.${task.status}`)}</span>
                     ) : null}

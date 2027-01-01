@@ -26,7 +26,7 @@ const alertVariants = cva("text-danger", {
   variants: {
     variant: {
       boxed:
-        "m-0 rounded-md border border-(--tone-line) px-4 py-3 text-dense leading-normal [--tone:var(--err)]",
+        "m-0 rounded-md border border-(--tone-line) bg-(--tone-tint) px-4 py-3 text-dense leading-normal [--tone:var(--err)] [--tone-mark:var(--err-mark)]",
       inline: "m-0 text-dense",
     },
   },

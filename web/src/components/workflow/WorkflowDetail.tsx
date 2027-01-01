@@ -114,9 +114,9 @@ export function WorkflowDetail({
             <span className="workspace-header-title">
               <span className="workspace-header-mark" aria-hidden="true">
                 {detail?.kind === "predefined" && detail.predefined ? (
-                  <PredefinedWorkflowIcon style={detail.predefined.template} />
+                  <PredefinedWorkflowIcon style={detail.predefined.template} size={ICON.md} />
                 ) : (
-                  <NavWorkflows size={ICON.sm} />
+                  <NavWorkflows size={ICON.md} />
                 )}
               </span>
               <span className="workflow-detail-title-text">{workflow.name}</span>

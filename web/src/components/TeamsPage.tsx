@@ -127,6 +127,7 @@ export function TeamsPage({
       id="teams-panel"
       className="teams-page"
       data-view={selectedTeam ? "detail" : "list"}
+      data-empty={teams.length === 0 ? "" : undefined}
       aria-label={t("teams.title")}
       tabIndex={-1}
     >
@@ -134,7 +135,7 @@ export function TeamsPage({
         <PageHeader
           title={t("teams.title")}
           count={teams.length ? t("teams.count", { count: teams.length }) : undefined}
-          titleAs="h2"
+          titleAs="h1"
           titleVariant="title"
           topbarActions={selectedTeam ? "inactive" : true}
           actions={(

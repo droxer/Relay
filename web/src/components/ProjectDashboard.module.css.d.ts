@@ -23,6 +23,7 @@ declare const styles: {
   readonly "sectionTitle": string;
   readonly "suggestion": string;
   readonly "suggestionActions": string;
+  readonly "suggestionCopy": string;
   readonly "suggestionMeta": string;
   readonly "suggestionSource": string;
   readonly "suggestions": string;

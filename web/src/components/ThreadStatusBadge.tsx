@@ -4,7 +4,8 @@ import type { RelaySession } from "../types";
 import { threadAwaitsHuman } from "../lib/awaitingInput";
 import { shownExecutionPhase, type QueueReading } from "../lib/queuedRun";
 import { Badge } from "./ui/badge";
-import { NavThreads } from "./icons";
+import { Tooltip } from "./ui/tooltip";
+import { ICON, NavThreads, StatusError, StatusWarn } from "./icons";
 
 /** Conversation activity, independent of a task's persistent workflow. An
  * answered conversation is ready for another message, rather than done. */
@@ -40,17 +41,23 @@ export function ThreadStatusBadge({ session, compact = false, iconOnly = false, 
     : state === "waiting_for_human" || state === "stopping" ? "warning"
     : state === "running" || state === "starting" || state === "finalizing" ? "live" : "neutral";
   const label = t(threadStatusLabelKey(session, reading));
-  return (
+  const Glyph = iconOnly && variant === "danger"
+    ? StatusError
+    : iconOnly && variant === "warning"
+      ? StatusWarn
+      : NavThreads;
+  const badge = (
     <Badge
       className="thread-status-badge"
       variant={variant}
       size={compact ? "compact" : "default"}
       data-state={state}
       data-icon-only={iconOnly ? "true" : undefined}
-      title={label}
+      title={iconOnly ? undefined : label}
     >
-      <NavThreads aria-hidden="true" />
+      <Glyph size={ICON.xs} aria-hidden="true" />
       {iconOnly ? <span className="sr-only">{label}</span> : label}
     </Badge>
   );
+  return iconOnly ? <Tooltip content={label}>{badge}</Tooltip> : badge;
 }

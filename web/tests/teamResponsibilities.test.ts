@@ -14,7 +14,7 @@ describe("team member responsibility cards", () => {
     // The lead is explicit in member cards; compact marks retain a tooltip.
     assert.match(source, /\{lead \? <LeadBadge \/> : null\}/);
     const badge = await read("web/src/components/LeadBadge.tsx");
-    assert.match(badge, /<MarkLead className="fill-current" aria-hidden="true" \/>/);
+    assert.match(badge, /<MarkLead size=\{ICON\.xs\} className="fill-current" aria-hidden="true" \/>/);
     assert.match(badge, /<Tooltip content=\{label\}>/);
     assert.match(badge, /aria-label=\{label\} tabIndex=\{0\}/);
     assert.match(badge, /\{label\}\s*<\/Badge>/);

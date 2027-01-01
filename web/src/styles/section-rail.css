@@ -112,6 +112,7 @@
 }
 
 .sec-nav-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -127,24 +128,38 @@
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
   text-align: start;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
 .sec-nav-btn:hover {
   color: var(--ink-1);
-  background: var(--surface-2);
+  background: var(--row-hover);
 }
 
-/* Selection is carried by the fill and the ink, not by a heavier face: the
-   row keeps --type-label, the one weight that role owns.
-
-   The fill is --action-soft, the same "you are here" the app rail one hairline
-   to the left uses. It was --surface-2 — byte-identical to the hover fill
-   above, so pointing at any row made it look exactly like the selected one and
-   the rail lost its selection while the pointer was in it. */
+/* Active section aligns with the primary SideNav Mineral Teal grammar:
+   soft mineral wash, mineral ink, and a 2px leading signature marker on
+   vertical desktop rails. */
 .sec-nav-btn[data-active="true"],
 .sec-nav-btn[data-active="true"]:hover {
-  color: var(--ink-1);
-  background: var(--action-soft);
+  color: var(--mineral);
+  background: var(--mineral-selected);
+  font-weight: 600;
+}
+
+.sec-nav-btn[data-active="true"] .sec-nav-count {
+  color: var(--mineral);
+}
+
+@media (width > 1040px) {
+  .sec-nav:not(.sec-nav--tabs) .sec-nav-btn[data-active="true"]::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--sp-1-5);
+    inset-inline-start: 0;
+    width: var(--accent-bar-w);
+    border-radius: var(--r-full);
+    background: var(--signature);
+  }
 }
 
 .sec-nav-label {
@@ -254,12 +269,10 @@
   .sec-nav-label { flex: none; white-space: nowrap; }
   .sec-nav-btn > svg { display: none; }
 
-  /* The current chip takes a neutral fill and full ink — on a strip of
-     chips the accent "you are here" wash read as a pressed button. */
   .sec-nav-btn[data-active="true"],
   .sec-nav-btn[data-active="true"]:hover {
-    color: var(--ink-1);
-    background: var(--control-fill);
+    color: var(--mineral);
+    background: var(--mineral-selected);
   }
 }
 
@@ -307,7 +320,7 @@
 }
 
 .sec-nav--tabs .sec-nav-btn:hover {
-  background: transparent;
+  background: var(--row-hover);
   color: var(--ink-1);
 }
 
@@ -317,11 +330,12 @@
 
 .sec-nav--tabs .sec-nav-btn[data-active="true"],
 .sec-nav--tabs .sec-nav-btn[data-active="true"]:hover {
-  background: transparent;
-  box-shadow: inset 0 -2px 0 var(--signature);
+  background: var(--mineral-selected);
+  color: var(--mineral);
+  font-weight: 600;
 }
 
-.sec-nav--tabs .sec-nav-btn[data-active="true"] .sec-nav-count { color: var(--ink-2); }
+.sec-nav--tabs .sec-nav-btn[data-active="true"] .sec-nav-count { color: var(--mineral); }
 
 .sec-nav--tabs .sec-nav-btn[data-empty="true"] .sec-nav-count { display: none; }
 

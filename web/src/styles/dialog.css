@@ -71,15 +71,7 @@
 
 .dialog-input {
   width: 100%;
-  height: var(--control-h);
-  padding: 0 var(--sp-3);
-  /* Input owns the control border and its focus/invalid states. */
-  border-radius: var(--r-2);
   background: var(--field-on-overlay);
-  color: var(--ink-1);
-  /* The one field text size (14px), the Input primitive's text-sm. */
-  font-size: var(--fs-2);
-  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 
 .dialog-actions {

@@ -24,10 +24,10 @@ const AGENT_PATHS: Record<AgentName, readonly string[]> = {
     "M4.959 4.959H15.521V12H12v3.521H8.48v3.521H4.959ZM8.48 8.48V12H12V8.48Z",
     "M15.521 12h3.521v7.042h-3.521Z",
   ],
-  // Placeholder glyph until OpenCode's vendor mark is supplied: a neutral frame.
+  // OpenCode geometric frame-and-core mark (24x24, evenodd cutout).
   opencode: [
-    "M4 4h16v16H4Z",
-    "M8 8v8h8V8Z",
+    "M5 3.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Zm2.5 4v9h9v-9h-9Z",
+    "M9.75 10h4.5v4h-4.5Z",
   ],
   antigravity: [
     "M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z",
@@ -44,11 +44,12 @@ export function AgentMark({ agent, size = ICON.md, className }: AgentMarkProps) 
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox={agent === "antigravity" ? "0 0 180 180" : "0 0 24 24"}
+      viewBox={agent === "antigravity" ? "12 18 156 156" : "0 0 24 24"}
       width={size}
       height={size}
       className={className}
       aria-hidden="true"
+      focusable="false"
       fill="currentColor"
       fillRule="evenodd"
     >

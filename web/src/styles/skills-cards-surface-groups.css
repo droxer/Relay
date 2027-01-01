@@ -72,8 +72,8 @@
   border-radius: var(--r-1);
   background: transparent;
   color: var(--ink-3);
-  font: var(--type-meta);
-  letter-spacing: var(--type-meta-track);
+  font: var(--type-label);
+  letter-spacing: var(--type-label-track);
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
@@ -119,7 +119,7 @@
 }
 
 .skills-group-card:hover {
-  border-color: var(--field-border-hover);
+  border-color: var(--line-strong);
 }
 
 .skills-group-card[data-current="true"] {
@@ -178,7 +178,7 @@
   flex: none;
   padding: var(--sp-0-5) var(--sp-2);
   border: var(--hairline-soft);
-  border-radius: var(--r-full);
+  border-radius: var(--r-2);
   background: var(--surface-2);
   color: var(--ink-3);
   font: var(--type-meta);
@@ -215,7 +215,7 @@
 
 .skills-group-preview-chip:hover {
   background: var(--surface-3);
-  border-color: var(--field-border-hover);
+  border-color: var(--line-strong);
   color: var(--ink-1);
 }
 

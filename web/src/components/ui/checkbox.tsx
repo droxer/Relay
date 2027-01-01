@@ -1,7 +1,7 @@
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox"
 
 import { cn } from "@/lib/utils"
-import { CheckIcon } from "../icons"
+import { CheckIcon, ICON } from "../icons"
 
 /* Checkbox — base-ui primitive on the shared focus/invalid contract, so
    option rows stop hand-rolling native <input type="checkbox"> (OS chrome,
@@ -22,7 +22,7 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
         data-slot="checkbox-indicator"
         className="flex items-center justify-center text-current"
       >
-        <CheckIcon className="size-3" strokeWidth={2.25} aria-hidden="true" />
+        <CheckIcon size={ICON.xs} aria-hidden="true" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )

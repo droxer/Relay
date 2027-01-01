@@ -130,9 +130,9 @@
   box-shadow: var(--ring-hairline);
 }
 
-/* Status pip — single source of truth on the avatar. Drives all
-   non-running state colors via tone-*; running adds its own pulse on top. */
-.user-avatar::after {
+/* Status pip — single source of truth on the avatar. Only shown when the
+   avatar explicitly carries a live running state or tone. */
+.user-avatar[data-has-status="true"]::after {
   content: "";
   position: absolute;
   right: -1px;
@@ -186,4 +186,16 @@
   border-radius: var(--radius-control);
   background: var(--surface-1);
   color: var(--ink-1);
+}
+
+/* Fallback glyph sizing for SVGs without explicit width or Tailwind size-*
+   so explicit ICON.* props keep their stroke-matched box dimensions. */
+[data-slot="button"] svg:not([width]):not([class*="size-"]) {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+[data-slot="badge"] > svg:not([width]) {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
 }

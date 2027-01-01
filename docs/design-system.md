@@ -841,14 +841,14 @@ tile (`.relay-empty-avatar` in `empty-state.css`), shared by the centered
 
 | Token | Value | Use |
 |---|---|---|
-| `--sidenav-w` | 72px | Collapsed left rail |
+| `--sidenav-w` | 56px | Collapsed left rail |
 | `--sidenav-w-open` | 228px | Expanded left rail |
-| `--thread-w` | 360px | Conversation list pane (floor `--thread-w-min` 240px) |
+| `--thread-w` | 400px | Conversation list pane (floor `--thread-w-min` 240px) |
 | `--space-w` | 384px | Thread space panel (floor `--space-w-min` 288px) |
 | `--chat-w-min` | `min(420px, 48vw)` | Transcript floor |
-| `--thread-measure` | 880px | Transcript/composer column cap, gutters included |
-| `--header-h` | 52px | Shared page/pane header row (`.page-header`, thread space header) |
-| `--page-gutter` | 32px (24px ≤ 820px) | Inline inset for page chrome |
+| `--thread-measure` | 1280px | Transcript/composer column cap, gutters included |
+| `--header-h` | 40px | Shared page/pane header row (`.page-header`, thread space header) |
+| `--page-gutter` | 32px (16px ≤ 820px) | Inline inset for page chrome |
 
 Each resizable column is a floor (`-min`), a preferred width, and a viewport
 cap (`-cap`, e.g. 18vw / 26vw / 30vw); the floors mirror the drag clamps in

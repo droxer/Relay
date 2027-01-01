@@ -512,8 +512,15 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
             onFocus={(e) => showNavTooltip(t("onboarding.chip", onboarding), e.currentTarget, true)}
             onBlur={hideNavTooltip}
           >
-            <span className="sidenav-onboarding-label" aria-hidden="true">{t("onboarding.eyebrow")}</span>
-            <span className="sidenav-onboarding-count" aria-hidden="true">{onboarding.done}/{onboarding.total}</span>
+            <span className="sidenav-onboarding-top" aria-hidden="true">
+              <span className="sidenav-onboarding-label">{t("onboarding.eyebrow")}</span>
+              <span className="sidenav-onboarding-count tnum">{onboarding.done}/{onboarding.total}</span>
+            </span>
+            <span className="sidenav-onboarding-track" aria-hidden="true">
+              <span
+                style={{ width: `${onboarding.total > 0 ? Math.min(100, Math.round((onboarding.done / onboarding.total) * 100)) : 0}%` }}
+              />
+            </span>
             <span className="sr-only">{t("onboarding.chip", onboarding)}</span>
           </Button>
         ) : null}
@@ -521,6 +528,7 @@ export function SideNav({ sidenavExpanded, compactRail = false, setSidenavExpand
           <NotificationBell
             {...notifications}
             className="sidenav-btn"
+            iconSize={ICON.lg}
             side="right"
             align="end"
             triggerProps={{

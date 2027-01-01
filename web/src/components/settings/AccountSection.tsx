@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { AccountAvatar } from "../AccountAvatar";
+import { AVATAR } from "../icons";
 
 const PresetAvatarGrid = lazy(() => import("../PresetAvatarGrid").then(m => ({ default: m.PresetAvatarGrid })));
 
-const IDENTITY_AVATAR_SIZE = 48;
+const IDENTITY_AVATAR_SIZE = AVATAR.xl;
 
 /** Who is signed in: the saved name, never the draft being typed. */
 function AccountIdentity({ user }: { user: CurrentUser }) {

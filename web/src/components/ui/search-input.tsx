@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react"
 
-import { ActionSearch } from "@/components/icons"
+import { ActionSearch, ICON } from "@/components/icons"
 
 /* SearchInput — the icon + type="search" row that every list filter used to
    assemble by hand. Owns the structure and the standard input attributes
@@ -10,7 +10,7 @@ import { ActionSearch } from "@/components/icons"
 function SearchInput({
   className,
   inputClassName,
-  iconSize = 16,
+  iconSize = ICON.sm,
   label,
   ...props
 }: ComponentProps<"input"> & {

@@ -19,7 +19,7 @@ import type {
   ProjectGitHubIssueSyncStatus,
   SaveProjectGitHubIssueSyncInput,
 } from "../types";
-import { Badge } from "@/components/ui/badge";
+import { TonePill } from "./StatusPill";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -29,10 +29,10 @@ export function projectGitHubIssueSyncQueryKey(projectId: string) {
   return ["projects", projectId, "github-issue-sync"] as const;
 }
 
-const STATUS_BADGE_VARIANT: Record<ProjectGitHubIssueSyncStatus, "success" | "warning" | "danger"> = {
-  active: "success",
-  retrying: "warning",
-  paused: "danger",
+const STATUS_TONE: Record<ProjectGitHubIssueSyncStatus, "good" | "warn" | "bad"> = {
+  active: "good",
+  retrying: "warn",
+  paused: "bad",
 };
 
 function isKnownGitHubErrorCode(code: string | undefined): boolean {
@@ -157,7 +157,7 @@ export function ProjectGitHubIssueSyncSection({
     }
   }
 
-  const badgeVariant = sync ? STATUS_BADGE_VARIANT[sync.status] : "neutral";
+  const badgeTone = sync ? STATUS_TONE[sync.status] : "neutral";
   const badgeLabel = sync
     ? t(`project.github_sync.status.${sync.status}`)
     : t("project.github_sync.status.disabled");
@@ -170,7 +170,7 @@ export function ProjectGitHubIssueSyncSection({
             {t("project.github_sync.title")}
           </h2>
           {!syncQuery.isPending && !syncQuery.isError ? (
-            <Badge variant={badgeVariant}>{badgeLabel}</Badge>
+            <TonePill tone={badgeTone} label={badgeLabel} />
           ) : null}
         </div>
         <p className="project-settings-hint body-hint">{t("project.github_sync.description")}</p>
@@ -203,7 +203,7 @@ export function ProjectGitHubIssueSyncSection({
                 <dd>
                   <span translate="no">{boundConnection?.label ?? sync.connectionId}</span>
                   {boundConnectionUnavailable ? (
-                    <Badge variant="warning">{t("github_import.reconnect")}</Badge>
+                    <TonePill tone="warn" label={t("github_import.reconnect")} />
                   ) : null}
                 </dd>
               </div>

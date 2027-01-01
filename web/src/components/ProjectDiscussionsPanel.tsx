@@ -260,7 +260,7 @@ export function ProjectDiscussionsPanel({
           title={t(filtered ? "project.discussions_no_matches" : "project.discussions_empty")}
           hint={filtered ? undefined : t(archived ? "project.discussions_archived" : onNewThread
             ? "project.discussions_empty_hint" : "project.discussions_read_only")}
-          mark={<NavThreads size={ICON.md} aria-hidden="true" />}
+          mark={<NavThreads size={ICON.xl} aria-hidden="true" />}
           actions={emptyActions}
           announce
         />

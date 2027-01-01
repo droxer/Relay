@@ -74,23 +74,25 @@ export function ProjectContextSuggestions({
       <ul className={styles.suggestions}>
         {suggestions.map((suggestion) => (
           <li key={suggestion.id} className={styles.suggestion}>
-            <p className="project-setup-rationale">{suggestion.text}</p>
-            {suggestion.evidence || (onOpenThread && suggestion.threadId) ? (
-              <p className={`project-settings-hint body-hint ${styles.suggestionMeta}`}>
-                {suggestion.evidence ? (
-                  <span>{t("project.context_suggestion_evidence", { evidence: suggestion.evidence })}</span>
-                ) : null}
-                {onOpenThread && suggestion.threadId ? (
-                  <button
-                    type="button"
-                    className={styles.suggestionSource}
-                    onClick={() => onOpenThread(suggestion.threadId)}
-                  >
-                    {t("project.context_suggestion_source")}
-                  </button>
-                ) : null}
-              </p>
-            ) : null}
+            <div className={styles.suggestionCopy}>
+              <p className="project-setup-rationale">{suggestion.text}</p>
+              {suggestion.evidence || (onOpenThread && suggestion.threadId) ? (
+                <p className={`project-settings-hint body-hint ${styles.suggestionMeta}`}>
+                  {suggestion.evidence ? (
+                    <span>{t("project.context_suggestion_evidence", { evidence: suggestion.evidence })}</span>
+                  ) : null}
+                  {onOpenThread && suggestion.threadId ? (
+                    <button
+                      type="button"
+                      className={styles.suggestionSource}
+                      onClick={() => onOpenThread(suggestion.threadId)}
+                    >
+                      {t("project.context_suggestion_source")}
+                    </button>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
             {readOnly ? null : (
               <div className={styles.suggestionActions}>
                 <span className="project-settings-actions flex justify-end gap-(--sp-2)">

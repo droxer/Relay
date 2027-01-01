@@ -369,7 +369,7 @@ export function SkillsCardExplorer({
       <PageHeader
         title={t("skills.title")}
         count={totalSkillsCount ? t("skills.count", { count: totalSkillsCount }) : undefined}
-        titleAs="h2"
+        titleAs="h1"
         titleVariant="title"
         topbarActions
         actions={headerActions}

@@ -1,8 +1,12 @@
 import { useProjectTestReport } from "../../hooks/mutations/useProjectTestReport";
 import { useTranslation } from "react-i18next";
 import type { RoutineReporting } from "relay-core";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { CHANNELS_ENABLED } from "../../lib/features";
 import type { RoutineTaskFormState } from "../../lib/taskBoardForm";
 import type { ProjectListItem } from "../../types";
@@ -39,36 +43,45 @@ export function ReportSettings({ project, form, onChange }: {
     <details>
       <summary className="cursor-pointer font-medium">{t("reports.title")}{settings.enabled ? ` · ${t("reports." + settings.mode)}` : ""}</summary>
       <div className="grid gap-3 py-2">
-        {(!connected || !notify) && <label className="flex items-center gap-2">
-          <input type="checkbox" checked={settings.enabled && !settings.notifyChannels} disabled={muted && !settings.enabled}
-            onChange={event => change({ enabled: event.target.checked, notifyChannels: false })} />
-          {t("reports.relayOnly")}
+        {(!connected || !notify) && <label className="flex items-center gap-2 cursor-pointer">
+          <Checkbox
+            checked={settings.enabled && !settings.notifyChannels}
+            disabled={muted && !settings.enabled}
+            onCheckedChange={checked => change({ enabled: Boolean(checked), notifyChannels: false })}
+          />
+          <span>{t("reports.relayOnly")}</span>
         </label>}
         {settings.enabled && <>
           <fieldset className="grid gap-2">
             <legend className="adm-form-legend">{t("reports.mode")}</legend>
-            {(["always", "relevant", "exceptions"] as const).map(mode =>
-              <label key={mode} className="flex items-center gap-2">
-                <input type="radio" name="report-mode" checked={settings.mode === mode} onChange={() => change({ mode })} />
-                {t("reports." + mode)}
-              </label>)}
+            <RadioGroup
+              aria-label={t("reports.mode")}
+              value={settings.mode}
+              onValueChange={value => change({ mode: value as RoutineReporting["mode"] })}
+            >
+              {(["always", "relevant", "exceptions"] as const).map(mode =>
+                <label key={mode} className="flex items-center gap-2 cursor-pointer">
+                  <RadioGroupItem value={mode} />
+                  <span>{t("reports." + mode)}</span>
+                </label>)}
+            </RadioGroup>
           </fieldset>
           <label className="grid gap-1">
             {t("reports.instructions")}
-            <textarea rows={3} maxLength={2000} className="rounded-md border p-2" value={settings.instructions}
+            <Textarea rows={3} maxLength={2000} value={settings.instructions}
               placeholder={t("reports.example")} onChange={event => change({ instructions: event.target.value })} />
           </label>
           {(["notifyOnFailure", "notifyOnAttention", "notifyOnAutoPause", "notifyOnStart"] as const).map(key =>
-            <label key={key} className="flex items-center gap-2">
-              <input type="checkbox" checked={settings[key]} onChange={event => change({ [key]: event.target.checked })} />
-              {t("reports." + key)}
+            <label key={key} className="flex items-center gap-2 cursor-pointer">
+              <Checkbox checked={settings[key]} onCheckedChange={checked => change({ [key]: Boolean(checked) })} />
+              <span>{t("reports." + key)}</span>
             </label>)}
           {connected && notify && <Button type="button" variant="outline" disabled={muted || test.isPending}
             onClick={() => test.mutate()}>{t("reports.test")}</Button>}
           {test.isSuccess && <span role="status">{test.data.relink.length
             ? test.data.relink.join(", ") + " · " + t("reports.relink")
             : t("reports.queued")}</span>}
-          {test.isError && <span role="alert">{t("reports.error")}</span>}
+          {test.isError && <Alert>{t("reports.error")}</Alert>}
         </>}
       </div>
     </details>

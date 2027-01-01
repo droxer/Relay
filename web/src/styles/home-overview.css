@@ -40,7 +40,7 @@ button.home-runtime-row:hover {
   min-height: var(--control-h-xs);
   padding-inline: var(--sp-3);
   border: var(--hairline);
-  border-radius: var(--r-full);
+  border-radius: var(--r-2);
   background: var(--control-fill);
   color: var(--ink-1);
   font: var(--type-meta);

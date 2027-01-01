@@ -19,6 +19,11 @@
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 
+.relay-search:hover,
+.adm-search:hover {
+  border-color: var(--field-border-hover);
+}
+
 @media (pointer: coarse) {
   .relay-search,
   .adm-search {

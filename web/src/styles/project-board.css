@@ -73,12 +73,6 @@
     border-bottom: 0;
   }
 
-  .computer-tasks .sec-nav--tabs .sec-nav-btn[data-active="true"] {
-    background: transparent;
-    color: var(--ink-1);
-    box-shadow: inset 0 -2px 0 var(--signature);
-  }
-
   .computer-tasks .backlog-rows-head > th { background: var(--surface-0); }
   .computer-tasks .task-table tbody tr { height: var(--sp-8); }
 }
