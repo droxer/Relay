@@ -673,6 +673,8 @@
     "agent_disabled_option": "{{agent}} (disabled)",
     "no_threads": "No activity yet",
     "no_matches": "No activity matches your search",
+    "by_project": "By project",
+    "by_activity": "Status and time",
     "group_needs_you": "Needs attention",
     "group_running": "Running",
     "group_idle": "Idle",

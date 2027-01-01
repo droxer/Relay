@@ -169,7 +169,7 @@
 }
 
 @media (pointer: coarse), (max-width: 820px) {
-  #thread-panel .list-filter-search, .compact-filter, .thread-filter-chips button, .thread-filter-panel button, .backlog-display-panel button {
+  #thread-panel .list-filter-search, .compact-filter, .thread-filter-chips button, .thread-filter-panel button, .thread-list-controls button, .backlog-display-panel button {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }

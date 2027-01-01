@@ -105,7 +105,7 @@ export function useMentionAutocomplete({ text, candidates, tasks, setText, texta
       // otherwise push to the end of the value on the next render.
       requestAnimationFrame(() => {
         const textarea = textareaRef.current;
-        if (!textarea) return;
+        if (!textarea || textarea.value !== applied.text) return;
         textarea.focus();
         textarea.setSelectionRange(applied.caret, applied.caret);
         setCaret(applied.caret);

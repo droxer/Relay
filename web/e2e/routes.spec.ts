@@ -400,8 +400,10 @@ test("all thread routes share list controls, geometry, search and creation", asy
     const measuredRow = rail.locator("li.conversation-row").filter({ has: page.locator('strong[title="Route other-chat"]') });
     await measuredRow.scrollIntoViewIfNeeded();
     await expect(measuredRow).toContainText("Route other-chat");
-    await expect(measuredRow.locator(".conversation-project")).toHaveText("Other project");
-    await expect(rail.getByRole("list", { name: "Last month", exact: true }).locator(".conversation-row")).toHaveCount(7);
+    await expect(rail.getByRole("list", { name: "Other project" })).toContainText("Route other-chat");
+    await expect(rail.getByRole("list", { name: "Route launch" }).locator(".conversation-row")).toHaveCount(3);
+    await expect(rail.getByRole("list", { name: "No project" }).locator(".conversation-row")).toHaveCount(3);
+    await expect(measuredRow.locator(".conversation-project")).toHaveCount(0);
     const layout = await rail.evaluate(element => {
       const style = (selector: string) => {
         const node = selector === ".conversation-row"
@@ -416,6 +418,14 @@ test("all thread routes share list controls, geometry, search and creation", asy
     if (baseline) expect(layout).toEqual(baseline);
     else baseline = layout;
     await rail.screenshot({ path: testInfo.outputPath(`${path.includes("projects") ? "project" : path.includes("computers") ? "task" : "global"}-thread-list.png`) });
+    const grouping = rail.locator('[name="thread-group-by"]');
+    await grouping.click();
+    await page.getByRole("option", { name: "Status and time" }).click();
+    await expect(measuredRow.locator(".conversation-project")).toHaveText("Other project");
+    await expect(rail.getByRole("list", { name: "Last month", exact: true }).locator(".conversation-row")).toHaveCount(7);
+    await grouping.click();
+    await page.getByRole("option", { name: "By project" }).click();
+    await expect(rail.getByRole("list", { name: "Other project" })).toContainText("Route other-chat");
     const trigger = rail.locator(".thread-filter-trigger");
     await trigger.click();
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
@@ -547,8 +557,8 @@ test("thread filters reset together in forced colors", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active", contrast: "more" });
   await page.goto("/threads");
   const trigger = page.locator(".thread-filter-trigger");
-  await trigger.click();
   await page.locator(".thread-kind-filter").getByRole("button", { name: "Tasks" }).click();
+  await trigger.click();
   await page.locator('[name="thread-project-filter"]').click();
   await page.getByRole("option", { name: "Other project" }).click();
   await expect(trigger).toHaveAccessibleName("Filters (2 active)");
@@ -557,4 +567,36 @@ test("thread filters reset together in forced colors", async ({ page }) => {
   await page.locator(".thread-filter-panel > button").last().click();
   await expect(page.locator(".thread-filter-chips")).toHaveCount(0);
   await expect(page.locator(".conversation-row")).toHaveCount(7);
+});
+
+test("activity groups chats and task runs by project through filtering and search", async ({ page }) => {
+  await serveRouteWork(page);
+  await page.route("**/api/**/threads?*", async route => {
+    const sessions = routeThreads.map(session => {
+      const task = routeTasks.find(task => task.linkedSessionIds.includes(session.id));
+      return { ...session, taskActivity: {
+        origin: task ? { kind: "backlog", taskId: task.id, ref: `#${task.number}`, title: task.title, status: task.status } : null,
+        awaitsHuman: false,
+      } };
+    });
+    await route.fulfill({ json: { sessions, hasMore: false } });
+  });
+  await page.goto("/threads");
+  const rail = page.locator("#thread-panel");
+  const kinds = rail.locator(".thread-kind-filter");
+  const launch = rail.getByRole("list", { name: "Route launch" });
+  const unassigned = rail.getByRole("list", { name: "No project" });
+  await expect(launch.locator(".conversation-row")).toHaveCount(3);
+  await kinds.getByRole("button", { name: "Tasks" }).click();
+  await expect(launch.locator(".conversation-row")).toHaveCount(2);
+  await expect(unassigned.locator(".conversation-row")).toHaveCount(2);
+  await expect(rail.getByRole("list", { name: "Other project" })).toHaveCount(0);
+  await kinds.getByRole("button", { name: "Chats" }).click();
+  await expect(launch.locator(".conversation-row")).toHaveCount(1);
+  const search = rail.locator('input[name="thread-search"]');
+  await search.fill("missing-title");
+  await expect(rail.locator(".conversation-group")).toHaveCount(0);
+  await search.fill("");
+  await expect(launch).toContainText("Route project-chat");
+  await expect(unassigned).toContainText("Route chat");
 });

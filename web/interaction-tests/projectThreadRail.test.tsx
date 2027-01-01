@@ -29,7 +29,7 @@ it('shows the Thread list beside an open Project thread instead of Project folde
   expect(within(rail).getByRole('heading', { name: 'nav.threads' })).toBeTruthy();
   for (const session of sessions) expect(within(rail).getByText(session.title!)).toBeTruthy();
   expect(rail.querySelector('.project-folder')).toBeNull();
-  const activity = within(rail).getByRole('list', { name: /^thread\.activity_group\./ });
+  const activity = within(rail).getByRole('list', { name: project.name });
   expect(within(activity).getAllByRole('listitem')).toHaveLength(sessions.length);
 });
 
@@ -57,8 +57,6 @@ it('keeps project conversation creation in the Threads list', () => {
 
 it('offers the task/chat switch on the Threads rail only', () => {
   const view = render(panel('/projects/p/threads/s1'));
-  const trigger = screen.getByRole('button', { name: 'thread.filter_count' });
-  fireEvent.click(trigger);
   const group = screen.getByRole('group', { name: 'thread.kind_filter_label' });
   expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
     'thread.kind_filter_all', 'thread.kind_filter_tasks', 'thread.kind_filter_chats',
@@ -82,7 +80,7 @@ it('answers a project plus kind filter that empties the list with one message an
   expect(onKindFilterChange).toHaveBeenCalledWith('all');
 });
 
-it('renders the older activity group alongside OlderThreadsLoader without duplicate keys', () => {
+it('renders an older project thread alongside OlderThreadsLoader without duplicate keys', () => {
   const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
     const oldSession = {
@@ -93,7 +91,7 @@ it('renders the older activity group alongside OlderThreadsLoader without duplic
       threads: [{ session: oldSession }],
       paging: { hasMore: true, loading: false, failed: false, loadMore: vi.fn() },
     }));
-    expect(screen.getByRole('list', { name: 'thread.activity_group.older' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: project.name })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'thread.load_more' })).toBeTruthy();
     expect(errorSpy).not.toHaveBeenCalled();
   } finally {

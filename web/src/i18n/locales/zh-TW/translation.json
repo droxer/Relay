@@ -657,6 +657,8 @@
     "agent_disabled_option": "{{agent}}（已停用）",
     "no_threads": "尚無活動",
     "no_matches": "沒有符合搜尋條件的活動",
+    "by_project": "按專案",
+    "by_activity": "按狀態和時間",
     "group_needs_you": "待處理",
     "group_running": "執行中",
     "group_idle": "空閒",

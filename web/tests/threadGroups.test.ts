@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { groupThreads, groupThreadsByActivity } from "../src/lib/threadGroups.js";
+import { groupThreadRowsByProject, groupThreads, groupThreadsByActivity } from "../src/lib/threadGroups.js";
 import { mergeSessionSummaries } from "../src/lib/sessionPollMerge.js";
 import type { ThreadItem } from "../src/lib/threads.js";
 import type { AgentName, RelaySession, RelayTaskListItem, SessionSummary } from "../src/types.js";
@@ -198,4 +198,19 @@ describe("groupThreads awaiting an answer", () => {
     // Without the reader's clock the backend phase stands.
     assert.deepEqual(groupThreads([queued]).queued.map((c) => c.session.id), ["q"]);
   });
+});
+
+it("ranks projects by first appearance and keeps each row's tone and identity", () => {
+  const projectItem = (id: string, projectId: string) => {
+    const row = item(id, "completed");
+    return { ...row, session: { ...row.session, projectId }, projectName: "Shared name" };
+  };
+  const groups = groupThreadRowsByProject([
+    { tone: "attn", items: [projectItem("a", "p2")] },
+    { tone: "run", items: [projectItem("b", "p1")] },
+    { tone: "idle", items: [item("c", "completed"), projectItem("d", "p2")] },
+  ]);
+  assert.deepEqual([...groups.keys()], ["p2", "p1", null]);
+  assert.deepEqual(groups.get("p2")?.map(({ item, tone }) => [item.session.id, tone]),
+    [["a", "attn"], ["d", "idle"]]);
 });
