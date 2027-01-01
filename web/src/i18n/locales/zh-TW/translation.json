@@ -2758,6 +2758,11 @@
   },
   "artifact": {
     "action_copy": "複製",
+    "expand_reader": "全螢幕閱讀",
+    "exit_reader": "退出全螢幕",
+    "previous_file": "上一個檔案",
+    "next_file": "下一個檔案",
+    "wrap_lines": "自動換行",
     "action_download": "下載",
     "copied": "已複製",
     "copy_failed": "無法複製產物。請下載或開啟檔案後手動複製。",

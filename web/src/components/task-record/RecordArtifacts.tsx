@@ -37,6 +37,7 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
   artifactsDir?: string | null;
 }) {
   const { t, i18n } = useTranslation();
+  const [positions] = useState(() => new Map<string, number>());
   const [allVersions, setAllVersions] = useState(false);
   /* Keep the pick when returning to the list on a narrow pane. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -141,7 +142,9 @@ export function RecordArtifacts({ taskId, artifactsDir, revision }: {
       </div>
       {selected ? (
         <Suspense fallback={<DetailSkeleton variant="file" label={t("backlog.artifacts_loading")} />}>
-          <RecordArtifactPreview key={selected.id} artifact={selected} onBack={() => setPreviewOpen(false)} />
+          <RecordArtifactPreview key={String(reading)} artifact={selected} positions={positions}
+            ids={artifacts.map(file => file.id)} select={setSelectedId}
+            onBack={reading ? () => setPreviewOpen(false) : undefined} />
         </Suspense>
       ) : null}
     </section>

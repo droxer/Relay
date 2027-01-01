@@ -19,6 +19,8 @@ import {
   type SpaceItem,
   type SpaceTab,
 } from "../../lib/threadSpace";
+import { FileReaderPane } from "../artifact/FileReaderPane";
+import { formatBytes } from "../../lib/workspaceFormat";
 import { ArtifactBody } from "../artifact/ArtifactBody";
 import { ArtifactPreviewHeader } from "../artifact/ArtifactPreviewHeader";
 import type { ArtifactView } from "../artifact/ArtifactViewToggle";
@@ -93,7 +95,9 @@ export function ThreadSpacePanel({
   onResize: (width: number, commit: boolean) => void;
   onResizeActive: (active: boolean) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [positions] = useState(() => new Map<string, number>());
+  const listTop = useRef(0);
   const selected = resolveSelectedSpaceItem(selectableItems, selectedArtifactId);
   const selectedSession = selected?.artifact && "sessionId" in selected.artifact
     && typeof selected.artifact.sessionId === "string" ? selected.artifact.sessionId : sessionId;
@@ -281,31 +285,34 @@ export function ThreadSpacePanel({
               onClose={onClose}
             />
           ) : selected ? (
-            <div className="thread-space-preview">
-              <ArtifactPreviewHeader
-                artifact={selected.artifact}
-                sessionId={selectedSession}
-                focusRef={previewHeaderRef}
-                earlierVersion={earlierVersion}
-                onBack={() => {
-                  setTab("thread");
-                  onSelectArtifact(null);
-                }}
-                onClose={onClose}
-                /* The switch renders in the file's own header, beside its name
-                   — the same row the workspace pane puts it in. A body with
-                   one reading gets no switch. */
-                view={renderMode === "none" ? undefined : view}
-                onViewChange={renderMode === "none" ? undefined : setView}
-              />
-              {!isOverlay && listItems.length > 1 ? (
-                <ThreadSpaceList items={listItems} showProducer={showProducer}
-                  selectedId={selectedArtifactId} onSelect={onSelectArtifact} />
-              ) : null}
+            <FileReaderPane className="thread-space-preview" title={selected.artifact.title}
+              positions={positions} positionKey={JSON.stringify([selectedSession, selectedId, view])}
+              ids={listItems.map(item => item.artifact.id)} current={selected.artifact.id}
+              select={onSelectArtifact}
+              details={[t(taskId ? "space.tab_task" : "space.tab_thread"), formatBytes(selected.artifact.bytes, i18n.language)].filter(Boolean).join(" · ")}
+              header={(
+                <ArtifactPreviewHeader
+                  key={selected.artifact.id}
+                  artifact={selected.artifact}
+                  sessionId={selectedSession}
+                  focusRef={previewHeaderRef}
+                  earlierVersion={earlierVersion}
+                  onBack={() => {
+                    setTab("thread");
+                    onSelectArtifact(null);
+                  }}
+                  onClose={onClose}
+                  /* The switch renders in the file's own header, beside its name
+                     — the same row the workspace pane puts it in. A body with
+                     one reading gets no switch. */
+                  view={renderMode === "none" ? undefined : view}
+                  onViewChange={renderMode === "none" ? undefined : setView}
+                />
+              )}>
               <div className="artifact-preview-body">
                 <ArtifactBody artifact={selected.artifact} sessionId={selectedSession} view={view} />
               </div>
-            </div>
+            </FileReaderPane>
           ) : !fileRunId && onRetryTaskFiles ? (
             <div className="thread-space-empty">
               <p role="alert">{t("backlog.artifacts_error")}</p>
@@ -335,6 +342,7 @@ export function ThreadSpacePanel({
             </div>
           ) : (
             <ThreadSpaceList
+              scrollTopRef={listTop}
               items={listItems}
               showProducer={showProducer}
               selectedId={selectedArtifactId}

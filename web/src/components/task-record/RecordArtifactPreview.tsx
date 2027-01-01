@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FileReaderPane, type ReadingPositions } from "../artifact/FileReaderPane";
+import { useKeyChange } from "../../hooks/useKeyChange";
+import { formatBytes } from "../../lib/workspaceFormat";
 import { ArtifactBody } from "../artifact/ArtifactBody";
 import { ArtifactPreviewHeader } from "../artifact/ArtifactPreviewHeader";
 import type { ArtifactView } from "../artifact/ArtifactViewToggle";
@@ -12,30 +15,43 @@ import type { ArtifactIndexItem } from "../../types";
  *  drawer's own header and body, so a file has one set of controls wherever
  *  it opens. Loaded on first use — the code, PDF, and Markdown viewers behind
  *  the body stay out of the record until a file is shown. */
-export function RecordArtifactPreview({ artifact, onBack }: {
+export function RecordArtifactPreview({ artifact, onBack, positions, ids, select }: {
+  positions: ReadingPositions;
+  ids: string[];
+  select: (id: string) => void;
   artifact: ArtifactIndexItem;
-  /** Back to the list, where the pane is too narrow to show both. */
-  onBack: () => void;
+  onBack?: () => void;
 }) {
-  const { t } = useTranslation();
-  /* Each file opens on its rendered reading: the list keys this pane by
-     artifact, so a new pick starts here rather than in the last one's view. */
+  const { t, i18n } = useTranslation();
+  const header = useRef<HTMLElement>(null);
+  const reading = Boolean(onBack);
+  useEffect(() => {
+    if (reading) header.current?.focus();
+  }, [reading]);
   const [view, setView] = useState<ArtifactView>("preview");
+  useKeyChange(artifact.id, () => setView("preview"));
   const renderMode = artifactRenderMode(artifact);
 
   return (
-    <section className="record-artifacts-preview artifact-preview-pane" aria-label={t("artifact.preview_label")}>
-      <ArtifactPreviewHeader
-        artifact={artifact}
-        sessionId={artifact.sessionId}
-        onBack={onBack}
-        /* A body with one reading gets no switch. */
-        view={renderMode === "none" ? undefined : view}
-        onViewChange={renderMode === "none" ? undefined : setView}
-      />
+    <FileReaderPane className="record-artifacts-preview artifact-preview-pane" title={artifact.title}
+      positions={positions} positionKey={JSON.stringify([artifact.sessionId, artifact.id, view])}
+      ids={ids} current={artifact.id} select={select}
+      details={[t("space.tab_task"), formatBytes(artifact.bytes, i18n.language)].filter(Boolean).join(" · ")}
+      header={(
+        <ArtifactPreviewHeader
+          key={artifact.id}
+          artifact={artifact}
+          sessionId={artifact.sessionId}
+          focusRef={header}
+          onBack={onBack}
+          /* A body with one reading gets no switch. */
+          view={renderMode === "none" ? undefined : view}
+          onViewChange={renderMode === "none" ? undefined : setView}
+        />
+      )}>
       <div className="artifact-preview-body">
         <ArtifactBody artifact={artifact} sessionId={artifact.sessionId} view={view} />
       </div>
-    </section>
+    </FileReaderPane>
   );
 }

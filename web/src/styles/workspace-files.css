@@ -206,6 +206,32 @@
   white-space: pre;
 }
 
+.code-view-scroll.is-wrapped {
+  display: block;
+}
+
+.code-view .code-body.reader-wrapped {
+  padding-inline: 6ch var(--sp-3);
+}
+
+.code-view .reader-wrapped code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reader-line::before {
+  content: attr(data-line);
+  display: inline-block;
+  width: 5ch;
+  margin-inline: -6ch 1ch;
+  font: inherit;
+  font-weight: 400;
+  font-style: normal;
+  color: var(--ink-4);
+  text-align: right;
+  user-select: none;
+}
+
 .html-preview {
   width: 100%;
   min-height: 60vh;

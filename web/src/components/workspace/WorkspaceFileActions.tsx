@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { isRenderableFile } from "../../lib/fileKinds";
 import { ArtifactViewToggle, type ArtifactView } from "../artifact/ArtifactViewToggle";
 import { canDownloadWorkspaceFile, downloadWorkspaceFile } from "./workspaceDownload";
+import { ActionImport, ICON } from "../icons";
 import { Button } from "@/components/ui/button";
 import { useDialogs } from "@/components/ui/DialogProvider";
 
@@ -35,7 +36,9 @@ export function WorkspaceFileActions({
   data,
   view,
   onViewChange,
+  compact = false,
 }: {
+  compact?: boolean;
   name: string;
   data?: WorkspaceFileData;
   view: ArtifactView;
@@ -59,8 +62,9 @@ export function WorkspaceFileActions({
         <ArtifactViewToggle view={view} onChange={onViewChange} />
       ) : null}
       {canDownloadWorkspaceFile(data) ? (
-        <Button variant="ghost" size="dense" type="button" onClick={handleDownload}>
-          {t("artifact.action_download")}
+        <Button variant="ghost" size={compact ? "icon-dense" : "dense"} type="button" onClick={handleDownload}
+          aria-label={t("artifact.action_download")} tooltip={compact ? t("artifact.action_download") : undefined}>
+          {compact ? <ActionImport size={ICON.sm} /> : t("artifact.action_download")}
         </Button>
       ) : null}
     </>

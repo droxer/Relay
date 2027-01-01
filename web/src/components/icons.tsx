@@ -4,6 +4,9 @@
 
 import {
   Activity,
+  Maximize,
+  Minimize,
+  WrapText,
   ArrowDown,
   ArrowLeft,
   ArrowLeftRight,
@@ -398,6 +401,9 @@ export const SortInactive = withStandardStroke(ChevronsUpDown, "SortInactive");
 export const DisclosureChevron = withStandardStroke(LucideChevronRight, "DisclosureChevron");
 
 // Pager steps. Same chevron family as the sort carets, one axis over.
+export const ReaderExpand = withStandardStroke(Maximize, "ReaderExpand");
+export const ReaderRestore = withStandardStroke(Minimize, "ReaderRestore");
+export const ReaderWrap = withStandardStroke(WrapText, "ReaderWrap");
 export const PagePrevious = withStandardStroke(LucideChevronLeft, "PagePrevious");
 export const PageNext = withStandardStroke(LucideChevronRight, "PageNext");
 

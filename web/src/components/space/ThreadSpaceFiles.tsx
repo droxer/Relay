@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { listProjectWorkspaceFiles, readProjectWorkspaceFile } from "../../api";
@@ -12,7 +12,8 @@ import {
   WorkspaceFileList,
   WorkspacePathBreadcrumb,
 } from "../workspace/WorkspaceFileList";
-import { PROJECT_WORKSPACE_FILE_ROOTS } from "../../lib/workspaceFileTabs";
+import { FileReaderPane, ReaderSizeButton, WrapButton } from "../artifact/FileReaderPane";
+import { isWorkspaceInternalEntry, PROJECT_WORKSPACE_FILE_ROOTS } from "../../lib/workspaceFileTabs";
 import { retryProjectWorkspaceRead } from "../../lib/workspaceHome";
 import {
   WorkspaceFilePreview,
@@ -81,6 +82,8 @@ export function ThreadSpaceFiles({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const listTop = useRef(0);
+  const [positions] = useState(() => new Map<string, number>());
   const [path, setPath] = useState(PANEL_ROOT);
   const setSelectedPath = onSelectPath;
   const selectedName = selectedPath ? selectedPath.split("/").at(-1) || selectedPath : "";
@@ -101,6 +104,7 @@ export function ThreadSpaceFiles({
   const { view, setView } = useWorkspaceFileView(selectedPath);
 
   function openDirectory(next: string): void {
+    listTop.current = 0;
     setPath(next);
     setSelectedPath("");
   }
@@ -113,34 +117,36 @@ export function ThreadSpaceFiles({
 
   if (selectedPath) {
     return (
-      <div className="thread-space-files">
-        <div className="thread-space-files-bar">
-          <FilePaneBack onClick={() => setSelectedPath("")} />
-          <span className="thread-space-files-identity">
-            <WorkspaceFileIcon name={selectedName} size={ICON.sm} />
-            <span className="thread-space-files-name">{selectedName}</span>
-          </span>
-          {/* Same row, same controls, same order as the full-page pane
-              (ProjectWorkspaceFiles) — a file behaves identically wherever it
-              is opened. The language chip that used to sit here only restated
-              the extension already in the name beside it. Close sits outside
-              the actions group so a narrow panel can keep it on the name's
-              line while the actions wrap below (thread-space.css). */}
-          <div className="thread-space-files-actions">
-            <WorkspaceFileActions
-              name={selectedName}
-              data={contentQuery.data}
-              view={view}
-              onViewChange={setView}
+      <FileReaderPane className="thread-space-files" title={selectedName}
+        positions={positions} positionKey={JSON.stringify([selectedPath, view])}
+        ids={(fileQuery.data?.entries ?? []).filter(entry => entry.kind === "file"
+          && !isWorkspaceInternalEntry(entry.name, path, PROJECT_WORKSPACE_FILE_ROOTS)).map(entry => entry.path)}
+        current={selectedPath} select={setSelectedPath} details={subPath || t("space.tab_project")}
+        header={(
+          <div className="thread-space-files-bar">
+            <FilePaneBack onClick={() => setSelectedPath("")} />
+            <span className="thread-space-files-identity">
+              <WorkspaceFileIcon name={selectedName} size={ICON.sm} />
+              <span className="thread-space-files-name" title={selectedName}>{selectedName}</span>
+            </span>
+            <WrapButton />
+            <ReaderSizeButton />
+            <div className="thread-space-files-actions">
+              <WorkspaceFileActions compact
+                name={selectedName}
+                data={contentQuery.data}
+                view={view}
+                onViewChange={setView}
+              />
+              <RefreshFilesButton onClick={refresh} />
+            </div>
+            <OverlayCloseButton
+              className="overlay-close thread-space-files-close"
+              label={t("sheet.close")}
+              onClick={onClose}
             />
-            <RefreshFilesButton onClick={refresh} />
           </div>
-          <OverlayCloseButton
-            className="overlay-close thread-space-files-close"
-            label={t("sheet.close")}
-            onClick={onClose}
-          />
-        </div>
+        )}>
         <div className="thread-space-files-body">
           <WorkspaceFilePreview
             name={selectedName}
@@ -151,7 +157,7 @@ export function ThreadSpaceFiles({
             onRetry={() => void contentQuery.refetch()}
           />
         </div>
-      </div>
+      </FileReaderPane>
     );
   }
 
@@ -166,7 +172,14 @@ export function ThreadSpaceFiles({
           />
         </div>
       ) : null}
-      <div className="thread-space-files-body" aria-label={t("workspace.tab_files")}>
+      <div className="thread-space-files-body" aria-label={t("workspace.tab_files")}
+        ref={node => {
+          const list = node?.querySelector(".workspace-pane-body");
+          if (list) list.scrollTop = listTop.current;
+        }}
+        onScrollCapture={event => {
+          if (event.target instanceof HTMLElement) listTop.current = event.target.scrollTop;
+        }}>
         <WorkspaceFileList
           data={fileQuery.data}
           error={fileQuery.error}
