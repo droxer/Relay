@@ -14,6 +14,8 @@ type MarkdownMode = {
   live: boolean;
   /** Leading `@Agent` tokens to emphasize inline at the start of the first paragraph. */
   leadingMentions?: readonly string[];
+  /** Leading `/skill` command tokens to render as skill chips on the first paragraph. */
+  leadingSkills?: readonly string[];
   /** Known agent display names to emphasize inline wherever `@Agent` appears in prose. */
   inlineMentionNames?: readonly string[];
   /** Lowercased displayName -> canonical displayName for agents clickable to address in the composer. */

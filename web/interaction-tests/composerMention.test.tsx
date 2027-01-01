@@ -459,6 +459,36 @@ it("offers only skills shared by the addressed agents", async () => {
   } finally { load.mockRestore(); }
 });
 
+it("supports Tab, Home, End, hover sync, and highlights leading skill tokens in the draft", async () => {
+  const api = await import("../src/api");
+  const load = vi.spyOn(api, "invocableSkills").mockResolvedValue({ skills: [
+    { slug: "check", description: "Check" },
+    { slug: "deploy-notes", description: "Notes" },
+    { slug: "team/review", description: "Review" },
+  ] });
+  try {
+    const { field } = setup();
+    const user = userEvent.setup();
+    await user.type(field, "@Ada /");
+    await screen.findByText("team/review");
+    const popup = document.querySelector('.mention-popup[data-skills]');
+    expect(popup).toBeTruthy();
+    const options = Array.from(popup!.querySelectorAll('[role="option"]'));
+    expect(options[0].getAttribute("data-selected")).toBe("true");
+    await user.keyboard("{End}");
+    expect(options[2].getAttribute("data-selected")).toBe("true");
+    await user.keyboard("{Home}");
+    expect(options[0].getAttribute("data-selected")).toBe("true");
+    fireEvent.pointerEnter(options[1]);
+    expect(options[1].getAttribute("data-selected")).toBe("true");
+    await user.keyboard("{Tab}");
+    expect(field.value).toBe("@Ada /deploy-notes ");
+    await user.keyboard("check web/src/app/page.tsx");
+    const skillSpans = Array.from(document.querySelectorAll(".composer-skill-token")).map(el => el.textContent);
+    expect(skillSpans).toEqual(["/deploy-notes"]);
+  } finally { load.mockRestore(); }
+});
+
 it("preserves typing that arrives before the accepted mention restores its caret", () => {
   const field = document.createElement("textarea");
   const { result } = renderHook(() => useMentionAutocomplete({

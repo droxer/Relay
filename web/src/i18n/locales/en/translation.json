@@ -865,6 +865,8 @@
     "reference_ready": "No matching tasks",
     "skill_turn": "Skills · Required this turn",
     "skill_task": "Skills · Required on every run",
+    "skill_loading": "Loading skills…",
+    "skill_hint": "↑↓ · Enter / Tab · Esc",
     "skill_empty": "No available skills",
     "skill_error": "Could not load skills",
     "mention_list": "Agents you can mention",

@@ -1,7 +1,10 @@
 import "../styles/features/message-meta.css";
+import "../styles/features/msg-skill.css";
 import { lazy, Suspense, useState } from "react";
 import type { MarkdownVariant } from "../lib/markdown";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
+import { splitLeadingSkillPrefix } from "../lib/skillCommands";
+import { ICON, NavSkills } from "./icons";
 import { loadedMarkdown, loadMarkdown } from "./markdownLoader";
 
 const MarkdownImpl = lazy(() => loadMarkdown().then((module) => ({ default: module.Markdown })));
@@ -12,26 +15,48 @@ const MarkdownContentImpl = lazy(() => loadMarkdown().then((module) => ({ defaul
 function PlainText({
   text,
   leadingMentions,
+  leadingSkills,
   inlineMentionNames,
   mentionableNames,
   onMentionClick,
 }: {
   text: string;
   leadingMentions?: readonly string[];
+  leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
   onMentionClick?: (displayName: string) => void;
 }) {
-  if (!leadingMentions?.length && !inlineMentionNames?.length) {
+  if (!leadingMentions?.length && !leadingSkills?.length && !inlineMentionNames?.length) {
     return <p className="md-plain">{text}</p>;
+  }
+  const renderSkills = (value: string, keyPrefix: string) => {
+    if (!leadingSkills?.length) return value;
+    return splitLeadingSkillPrefix(value, leadingSkills).map((segment, index) => (
+      segment.skill ? (
+        <span key={`${keyPrefix}sk-${index}`} className="msg-skill" translate="no">
+          <NavSkills size={ICON.xs} aria-hidden="true" />
+          {segment.text}
+        </span>
+      ) : segment.text
+    ));
+  };
+  if (!leadingMentions?.length && !inlineMentionNames?.length) {
+    return <p className="md-plain">{renderSkills(text, "")}</p>;
   }
   const segments = leadingMentions?.length
     ? splitLeadingMentionPrefix(text, leadingMentions)
     : splitInlineMentions(text, inlineMentionNames ?? []);
+  const lastMentionIndex = segments.reduce((last, segment, index) => (segment.mention ? index : last), -1);
+  const trailingIndex = leadingMentions?.length && lastMentionIndex >= 0
+    ? lastMentionIndex + 1
+    : -1;
   return (
     <p className="md-plain">
       {segments.map((segment, index) => {
-        if (!segment.mention) return segment.text;
+        if (!segment.mention) {
+          return index === trailingIndex ? renderSkills(segment.text, `t-${index}-`) : segment.text;
+        }
         const targetName = mentionableNames?.get(segment.text.slice(1).toLowerCase());
         if (onMentionClick && targetName) {
           return (
@@ -95,6 +120,7 @@ export function MarkdownContent({
   text,
   live = false,
   leadingMentions,
+  leadingSkills,
   inlineMentionNames,
   mentionableNames,
   onMentionClick,
@@ -102,6 +128,7 @@ export function MarkdownContent({
   text: string;
   live?: boolean;
   leadingMentions?: readonly string[];
+  leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
   onMentionClick?: (displayName: string) => void;
@@ -113,6 +140,7 @@ export function MarkdownContent({
         text={text}
         live={live}
         leadingMentions={leadingMentions}
+        leadingSkills={leadingSkills}
         inlineMentionNames={inlineMentionNames}
         mentionableNames={mentionableNames}
         onMentionClick={onMentionClick}
@@ -125,6 +153,7 @@ export function MarkdownContent({
         <PlainText
           text={text}
           leadingMentions={leadingMentions}
+          leadingSkills={leadingSkills}
           inlineMentionNames={inlineMentionNames}
           mentionableNames={mentionableNames}
           onMentionClick={onMentionClick}
@@ -135,6 +164,7 @@ export function MarkdownContent({
         text={text}
         live={live}
         leadingMentions={leadingMentions}
+        leadingSkills={leadingSkills}
         inlineMentionNames={inlineMentionNames}
         mentionableNames={mentionableNames}
         onMentionClick={onMentionClick}
