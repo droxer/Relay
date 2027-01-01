@@ -23,7 +23,7 @@ export const THREADS_DIR = ".threads";
 /** Every backlog task and automation directory sits in this directory of the root. */
 export const TASK_WORKSPACES_DIR = "tasks";
 /**
- * Every workspace keeps its threads' records (`HANDOFF.md`, `HANDOFF.json`)
+ * Every workspace keeps its threads' records (`HANDOFF.md` and legacy `HANDOFF.json`)
  * beside Relay's other control files in `.relay/`.
  */
 export const THREAD_RECORDS_DIR = ".relay/threads";

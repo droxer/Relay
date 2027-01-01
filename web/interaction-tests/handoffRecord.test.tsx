@@ -126,7 +126,7 @@ it("says a missing record is missing instead of showing an empty one", async () 
   expect(screen.queryByText("handoff_record.section_completed")).toBeNull();
 });
 
-it("withholds the claims of a stale checkpoint and says so", async () => {
+it("keeps stale JSON readable without marking current Markdown stale", async () => {
   api.snapshot.mockResolvedValue(record({
     checkpoint: {
       status: "stale",
@@ -138,24 +138,48 @@ it("withholds the claims of a stale checkpoint and says so", async () => {
   }));
   renderCard();
 
-  expect(await screen.findByText("handoff_record.stale")).toBeTruthy();
+  await screen.findByRole("button", { name: "handoff_record.raw_checkpoint" });
+  expect(screen.queryByText("handoff_record.stale")).toBeNull();
   expect(screen.queryByText("API implemented")).toBeNull();
   // The bytes stay readable; only the claims are withheld.
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.raw_checkpoint" }));
   expect(screen.getByText(/"assignmentId":"a2"/)).toBeTruthy();
 });
 
-it("says a half-read record is half-read", async () => {
+it("treats Markdown alone as a complete record", async () => {
   api.snapshot.mockResolvedValue(record({
     checkpoint: { status: "missing", content: null },
   }));
   renderCard();
 
-  expect(await screen.findByText("handoff_record.partial")).toBeTruthy();
-  // The notes that were read still show; only the missing half is named.
+  await waitFor(() => expect((screen.getByRole("button", { name: "handoff_record.update" }) as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.queryByText("handoff_record.partial")).toBeNull();
+  expect(screen.queryByText("handoff_record.raw_checkpoint")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.raw_notes" }));
   expect(screen.getByText(/# Handoff/)).toBeTruthy();
   expect(screen.queryByText("handoff_record.section_completed")).toBeNull();
+});
+
+it("reports a Markdown change without needing JSON claims", async () => {
+  const notesOnly = record({ checkpoint: { status: "missing", content: null } });
+  api.snapshot.mockResolvedValue(notesOnly);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <HandoffRecordCard session={session()} onSubmitUpdate={vi.fn().mockResolvedValue(true)} />
+    </QueryClientProvider>,
+  );
+  const update = screen.getByRole("button", { name: "handoff_record.update" }) as HTMLButtonElement;
+  await waitFor(() => expect(update.disabled).toBe(false));
+  fireEvent.click(update);
+  fireEvent.click(screen.getByRole("button", { name: "handoff_record.update_submit" }));
+  await screen.findByText("handoff_record.change_none");
+  api.snapshot.mockResolvedValue({
+    ...notesOnly, notes: { ...notesOnly.notes, sha256: "updated", content: "Tests passed" },
+  });
+  await client.invalidateQueries({ queryKey: ["thread-handoff-record"] });
+  expect(await screen.findByText("handoff_record.change_notes")).toBeTruthy();
+  expect(screen.queryByText("handoff_record.change_none")).toBeNull();
 });
 
 it("names a failed read and never reports a record it did not read", async () => {
@@ -213,7 +237,7 @@ it("submits an editable update request to the record's owner and reports a reque
   const draft = screen.getByLabelText("handoff_record.request_label") as HTMLTextAreaElement;
   expect(draft.value).toContain("handoff_record.request_intro");
   expect(draft.value).toContain(NOTES_PATH);
-  expect(draft.value).toContain(CHECKPOINT_PATH);
+  expect(draft.value).not.toContain(CHECKPOINT_PATH);
 
   fireEvent.change(draft, { target: { value: "Record: tests pass, next step is release" } });
   fireEvent.click(screen.getByRole("button", { name: "handoff_record.update_submit" }));

@@ -6,12 +6,7 @@ captured before admission and then travels with the prepared round on retries.
 
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import dataclass
 from typing import Any
-
-from .handoff_files import handoff_file
-from .handoff_receipt import capture_handoff_receipt
 
 from .bridge import (
     ArtifactReader,
@@ -19,37 +14,36 @@ from .bridge import (
     include_run_in_continuity,
     run_continuity_text,
 )
+from .handoff_files import handoff_file, has_run_notes
+from .handoff_receipt import capture_handoff_receipt
 
 CONTEXT_BUDGET = 24000
-_ELISION = "\n[Context omitted; consult referenced run logs and the handoff notes named in progressFile.]\n"
+_ELISION = "\n[Context omitted; check the workspace and handoff notes.]\n"
 _MAX_HISTORY_BLOCKS = 24
 _MAX_REPORT_HEADER = 256
 
 
-@dataclass(frozen=True, slots=True, eq=False)
-class _HistoryBlock:
-    text: str
-    oversized: bool = False
-
-
-def _history_block(text: str) -> _HistoryBlock:
-    if len(text) <= CONTEXT_BUDGET:
-        return _HistoryBlock(text)
-    # A block this large will always be clipped from the tail. Remember that
-    # it exceeded the budget even when trimming a long attribution header.
-    header, _, body = text.partition("\n")
-    return _HistoryBlock(f"{header[:_MAX_REPORT_HEADER]}\n{body[-CONTEXT_BUDGET:]}", oversized=True)
-
-
-def _clip(text: str, limit: int, *, tail: bool = False) -> tuple[str, bool]:
-    if len(text) <= limit:
-        return text, False
-    available = max(0, limit - len(_ELISION))
-    if not available:
-        return _ELISION, True
-    if tail:
-        return _ELISION + text[-available:], True
-    return text[:available] + _ELISION, True
+def _prior_context(
+    events: list[dict[str, Any]], include_latest: bool, report: str, budget: int,
+) -> tuple[str, bool]:
+    """Keep recent user instructions and at most one fallback report."""
+    kept = [report] if report else []
+    remaining = budget - len(report) - len(_ELISION) - 2
+    count = 0
+    for event in reversed(events):
+        if event.get("type") != "user.message":
+            continue
+        if not include_latest:
+            include_latest = True
+            continue
+        text = event.get("text") or ""
+        if count == _MAX_HISTORY_BLOCKS or remaining < len(text) + 9:
+            kept.append(_ELISION.strip())
+            return "\n\n".join(reversed(kept)), True
+        kept.append(f"[User]\n{text}")
+        remaining -= len(text) + 9
+        count += 1
+    return "\n\n".join(reversed(kept)), False
 
 
 def capture_handoff_context(
@@ -68,98 +62,37 @@ def capture_handoff_context(
             objective = event.get("text") or ""
     full_objective = request_objective if request_objective is not None else objective
     objective_in_history = objective != full_objective
-    objective, goal_cut = _clip(full_objective, 6000)
-    instruction, note_cut = _clip((note or "").strip(), 4000)
+    instruction = (note or "").strip()
     runs = {
         r["id"]: r for r in session.get("agentRuns", []) if include_run_in_continuity(r)
     }
-    # Keep one extra block to detect omission and one for the reserved report.
-    blocks: deque[_HistoryBlock] = deque(maxlen=_MAX_HISTORY_BLOCKS + 2)
-    run_ids: list[str] = []
-    artifact_ids: list[str] = []
+    layout = session.get("workspaceLayout") or "node-root"
+    progress_file = handoff_file(session["id"], layout, task=task)
+    completed = dict.fromkeys(
+        e["runId"] for e in events if e.get("type") == "agent.completed" and e.get("runId") in runs
+    )
+    # Legacy runs can lack a completion event. Prefer durable completion order.
+    run_ids = [key for key in runs if key not in completed] + list(completed)
+    artifact_ids = [item for key in run_ids for item in runs[key].get("artifactIds") or []]
     missing: list[str] = []
-    latest_report: _HistoryBlock | None = None
-
-    def add_run(run_id: str) -> None:
-        nonlocal latest_report
-        if run_id in run_ids or run_id not in runs:
-            return
-        run = runs[run_id]
-        run_ids.append(run_id)
-        artifact_ids.extend(run.get("artifactIds") or [])
+    report = ""
+    report_cut = False
+    if run_ids and not has_run_notes(session, run_ids[-1], progress_file):
+        # Short discussions and interrupted work can end before a record exists.
+        run = runs[run_ids[-1]]
         body = run_continuity_text(run, agent_log_for_run(session, run, store))
         if not body:
-            missing.append(run_id)
+            missing.append(run["id"])
         identity = run.get("logicalAgentId") or run.get("agent") or "agent"
-        latest_report = _history_block(
-            f"[Agent report @{identity}; executor={run.get('agent')}; run={run_id}; {run.get('status') or 'completed'}]\n{body or '<no output>'}"
-        )
-        blocks.append(latest_report)
-
-    if session.get("taskGoal"):
-        blocks.append(_history_block(f"[Original user objective]\n{session['taskGoal']}"))
-    # Legacy snapshots may carry terminal runs without their completion event.
-    completed_ids = {
-        e.get("runId") for e in events if e.get("type") == "agent.completed"
-    }
-    for run_id in runs:
-        if run_id not in completed_ids:
-            add_run(run_id)
-    latest_user_index = max(
-        (i for i, e in enumerate(events) if e.get("type") == "user.message"), default=-1
+        header = f"[Agent report @{identity}; run={run['id']}; {run.get('status') or 'completed'}]"
+        body = body or "<no output>"
+        if len(body) > 5000:
+            body = _ELISION + body[-5000:]
+            report_cut = True
+        report = f"{header[:_MAX_REPORT_HEADER]}\n{body}"
+    prior, history_cut = _prior_context(
+        events, objective_in_history, report, CONTEXT_BUDGET - len(full_objective) - len(instruction),
     )
-    for index, event in enumerate(events):
-        if event.get("type") == "user.message" and (index != latest_user_index or objective_in_history):
-            blocks.append(_history_block(f"[User]\n{event.get('text') or ''}"))
-        elif event.get("type") == "agent.completed":
-            add_run(event.get("runId"))
-        elif event.get("type") == "human.decision":
-            decision = event.get("decision") or {}
-            if decision.get("kind") == "handoff" and decision.get("note"):
-                target = (
-                    decision.get("targetAgentId")
-                    or decision.get("targetAgent")
-                    or "agent"
-                )
-                blocks.append(_history_block(f"[Historical handoff to @{target}]\n{decision['note']}"))
-    # Reserve the fixed active-instruction heading added at dispatch too.
-    budget = CONTEXT_BUDGET - len(objective) - len(instruction) - 64
-    # Reserve space for the latest result even if later notes fill history.
-    report_cut = False
-    reserved_report = ""
-    if latest_report:
-        if latest_report in blocks:
-            blocks.remove(latest_report)
-        header, _, body = latest_report.text.partition("\n")
-        header = header[:_MAX_REPORT_HEADER]
-        body, report_cut = _clip(body, 5000 - len(header) - 1, tail=True)
-        reserved_report = header + "\n" + body
-        budget -= len(reserved_report) + 2
-    # Preserve attribution when truncating historical blocks.
-    kept: list[str] = []
-    used = 0
-    history_cut = False
-    for block in reversed(blocks):
-        remaining = budget - used - 2
-        if len(kept) >= _MAX_HISTORY_BLOCKS or remaining <= len(_ELISION) + _MAX_REPORT_HEADER:
-            history_cut = True
-            break
-        if block.oversized or len(block.text) > remaining:
-            header, _, body = block.text.partition("\n")
-            header = header[:_MAX_REPORT_HEADER]
-            body, _ = _clip(body, remaining - len(header) - 1, tail=True)
-            kept.append(header + "\n" + body)
-            history_cut = True
-            break
-        kept.append(block.text)
-        used += len(block.text) + 2
-    prior = "\n\n".join(reversed(kept))
-    # Keep omission visible even when whole earlier blocks were dropped.
-    if history_cut and _ELISION.strip() not in prior:
-        prior, _ = _clip(_ELISION + prior, budget)
-    if reserved_report:
-        prior = "\n\n".join(filter(None, [prior, reserved_report]))
-    layout = session.get("workspaceLayout") or "node-root"
     context = {
         "contract": {"name": "relay.handoff.context", "version": 3},
         "assignmentId": assignment["assignmentId"],
@@ -176,16 +109,14 @@ def capture_handoff_context(
         "computerId": session.get("computerId"),
         "workspaceLayout": layout,
         "workspaceSubpath": session.get("workspaceSubpath"),
-        "progressFile": handoff_file(session["id"], layout, task=task),
-        "objective": objective,
+        "progressFile": progress_file,
+        "objective": full_objective,
         "note": instruction,
         "priorContext": prior,
         "runIds": run_ids[-24:],
         "artifactIds": list(dict.fromkeys(artifact_ids))[-48:],
         "missingRunIds": missing[-24:],
-        "truncated": goal_cut
-        or note_cut
-        or report_cut
+        "truncated": report_cut
         or history_cut
         or len(run_ids) > 24
         or len(artifact_ids) > 48,
@@ -194,8 +125,6 @@ def capture_handoff_context(
         session,
         context,
         store,
-        objective=full_objective,
-        note=(note or "").strip(),
         task=task,
     )
     return context

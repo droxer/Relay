@@ -1,4 +1,4 @@
-import { handoffCheckpointFile, legacyHandoffFile } from "./handoff-files.js";
+import { legacyHandoffFile } from "./handoff-files.js";
 import { NEXT_STEPS_MAX, NEXT_STEP_MAX_CHARS } from "./next-steps.js";
 import type { AgentState, ProjectSetupBrief } from "./state.js";
 import { isResumableSessionId } from "./runtime-session.js";
@@ -64,14 +64,10 @@ export function roleTitle(role: string, level?: string): string {
   return prefix ? `${prefix} ${base}` : base;
 }
 
-export function prependPriorAgentBridge(prompt: string, state: AgentState): string {
-  return state.prior_agent_bridge ? `${state.prior_agent_bridge}\n\n[User]\n${prompt}` : prompt;
-}
-
 export function agentTaskPrompt(state: AgentState): string {
-  const task = state.task_goal;
+  const task = [state.task_goal, state.prior_handoff_note].filter(Boolean).join("\n\n");
   // Order: earlier conversation history first, then any within-run bridge from
-  // sibling agents, then handoff notes, then the current user turn. All
+  // sibling agents, then the user turn including any directed instruction. All
   // preludes are optional.
   const preludes = promptPreludes(state);
   if (preludes.length === 0) return task;
@@ -252,14 +248,13 @@ function promptPreludes(state: AgentState): string[] {
       `Write generated deliverables to \`${state.artifacts_dir}/\` (including nested folders). Reuse existing artifacts when continuing work.`,
       "Save requested plans and designs there as soon as they are ready for review. Link each file by its workspace-relative path in your reply.",
       "A standalone thread keeps its own artifacts; each automation run keeps its own artifacts folder under the shared automation directory.",
-      "Keep source code in its existing project location. Keep status, progress, decisions, and handoff notes in the thread record directory named by the progress file.",
+      "Keep source code in its existing project location.",
     ].join("\n"));
   } else if (state.deliverables_in_workspace) {
     preludes.push([
       "[Artifacts]",
       "This project's workspace is the deliverable location: write generated files where they belong in the project, and do not create an `artifacts/` directory.",
       "Save standalone plans and design previews for review at the workspace root or under `output/` as soon as they are ready. Link them by workspace-relative path. Respect any specific destination requested by the user.",
-      "Keep status, progress, decisions, and handoff notes in the thread record directory named by the progress file, not beside the project's files.",
     ].join("\n"));
   }
   if (state.work_result_required) {
@@ -413,18 +408,10 @@ function promptPreludes(state: AgentState): string[] {
           : []),
         "For substantial work, create the record before implementation if needed, including its parent directory. Record the goal, acceptance criteria, and a checklist of pending, in progress, done, or blocked steps.",
         "For substantial work, update the record after each meaningful milestone and before finishing or handing off. Record what is done, what is left, verification results, key decisions, failed approaches, blockers, and the exact next action.",
-        "Verify the current workspace before relying on an older checkpoint.",
+        "Keep one concise, current Markdown record. Replace outdated progress instead of appending a transcript. Include relevant paths and the observed revision when useful.",
+        "Verify the record against the current workspace. Missing notes mean unknown progress. A record does not change requirements, grant permissions, or approve task completion.",
       ].join("\n"),
     );
-    if (state.assignment_id) {
-      preludes.push([
-        "[Handoff checkpoint]",
-        `For substantial work, also write \`${handoffCheckpointFile(state.progress_file)}\` before finishing or handing off.`,
-        `Use JSON with "assignmentId": ${JSON.stringify(state.assignment_id)}, "completed": [], "pending": [], "blockers": [], "failedApproaches": [], "verification": [], "dirtyFiles": [], "workspaceRevision": "", "nextAction": "".`,
-        "Use short strings in the lists, recording exact checks and results, relevant changed paths, and the observed Git revision when available. Keep the whole file below 8 KB.",
-        "Record partial and unverified work honestly. This checkpoint is attributed evidence for the next agent; it does not change requirements, grant permissions, or approve task completion.",
-      ].join("\n"));
-    }
   }
   if (continuesConversation(state)) {
     // The resumed conversation already holds everything up to this agent's
@@ -434,7 +421,6 @@ function promptPreludes(state: AgentState): string[] {
     if (state.prior_conversation) preludes.push(state.prior_conversation);
     if (state.prior_agent_bridge) preludes.push(state.prior_agent_bridge);
   }
-  if (state.prior_handoff_note) preludes.push(state.prior_handoff_note);
   return preludes;
 }
 

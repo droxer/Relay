@@ -107,6 +107,8 @@ def test_four_steps_repeated_agent_outputs_gate_and_replay(monkeypatch):
             command = commands[0]
             assert command["assignmentId"] == session["workflowRuns"][0]["assignments"][index]["assignmentId"]
             assert command["logicalAgentId"] == session["workflowRuns"][0]["assignments"][index]["agentId"]
+            assert command["state"]["progress_file"].endswith(f"/{sid}/HANDOFF.md")
+            assert "prior_agent_bridge" not in command["state"]
             if index:
                 assert f"recorded-{index - 1}" in command["state"]["assignment_brief"]
             event = finish(registry, node, command, {output: f"recorded-{index}"})
@@ -511,7 +513,8 @@ def test_criteria_only_steps_advance_without_named_outputs(monkeypatch):
         for _ in payload["workflowSteps"]:
             command, = take(app.state.registry, node)
             assert "Required output names:" not in command["state"]["assignment_brief"]
-            finish(app.state.registry, node, command, {})
+            assert "Recorded predecessor results" not in command["state"]["assignment_brief"]
+            finish(app.state.registry, node, command, {}, roundResult=None)
         completed = app.state.session_store.get_session(session["id"])
         assert completed["status"] == "completed"
         assert all(result["status"] == "succeeded" for result in completed["workflowRuns"][0]["attemptResults"])

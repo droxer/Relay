@@ -2973,7 +2973,7 @@ def test_recovery_dispatches_current_user_turn(
     assert command["phase"] == "review"
     if followup:
         assert "Add a signup form" in command["state"]["prior_conversation"]
-        assert expected not in command["state"]["prior_conversation"].split("[Handoff work receipt]")[0]
+        assert expected not in command["state"]["prior_conversation"].split("[Handoff requirements]")[0]
     replay = client.post(endpoint, json=body)
     assert replay.status_code == 202, replay.text
     assert len(replay.json()["agentRuns"]) == 1
@@ -3681,7 +3681,7 @@ def test_handoff_context_survives_prepared_retry_and_reports_real_execution(
     registry = client.app.state.registry
     command = registry.take_commands("test_node_alice", "node_token")[0]
     assert command["state"]["task_goal"] == session["taskGoal"]
-    assert "[Handoff work receipt]" in command["state"]["prior_conversation"]
+    assert "[Handoff requirements]" in command["state"]["prior_conversation"]
     assert "CHANGED AFTER ACCEPTANCE" not in command["state"]["prior_conversation"]
     assert "later message" not in command["state"]["prior_conversation"]
     assert (

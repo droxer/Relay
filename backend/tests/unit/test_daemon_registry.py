@@ -5569,7 +5569,7 @@ def test_only_the_final_assignment_reports_the_round_result() -> None:
             [first] = registry.take_commands("sbx_alice", "node_token")
             assert first["assignmentId"]
             assert first["state"]["assignment_brief"] == "Implement the change."
-            assert first["state"]["assignment_id"] == first["assignmentId"]
+            assert "assignment_id" not in first["state"]  # Legacy daemons used this to request a JSON checkpoint.
             assert "round_result_file" not in first["state"]
             assert sessions.get_session(first["sessionId"])["agentRuns"] == []
             _start_run(registry, first)

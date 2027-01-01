@@ -57,7 +57,7 @@ def test_context_uses_event_order_and_preserves_logical_identity_and_notes():
     assert result["sourceEventCount"] == 3
     assert result["sourceRunId"] == "r1"
     assert "builder" in result["priorContext"]
-    assert "preserve compatibility" in result["priorContext"]
+    assert "preserve compatibility" not in result["priorContext"]
     assert "implemented" in result["priorContext"]
     saved = deepcopy(result)
     session["agentRuns"][0]["agentLog"] = "● changed"
@@ -120,7 +120,7 @@ def test_later_historical_notes_cannot_evict_the_latest_result():
     )
     assert "LATEST VERIFIED RESULT" in context["priorContext"]
     assert "builder" in context["priorContext"]
-    assert context["truncated"]
+    assert not context["truncated"]
     assert sum(len(context[k]) for k in ("objective", "note", "priorContext")) <= 24000
 
 
@@ -149,17 +149,17 @@ def test_many_large_reports_keep_a_bounded_history_and_the_latest_result():
 
     history = context["priorContext"]
     assert context["sourceRunId"] == "r95"
-    assert context["missingRunIds"] == ["r1", "r90"]
+    assert context["missingRunIds"] == []
     assert context["runIds"] == [f"r{index}" for index in range(72, 96)]
-    assert history.count("later note-") == 24
-    assert history.index("later note-16") < history.index("later note-39") < history.index("result-95")
+    assert "later note-" not in history
+    assert "result-95" in history
     assert "result-94" not in history
     assert context["receipt"]["source"]["runId"] == "r95"
     assert context["truncated"]
     assert peak < 3 * 1024 * 1024
 
 
-def test_handoff_fetches_large_reports_in_batches_at_the_captured_boundary(tmp_path):
+def test_handoff_fetches_only_latest_report_batch_at_the_captured_boundary(tmp_path):
     store = make_session_store(tmp_path)
     thread = store.create_session({"taskGoal": "Verify the draft", "workspacePath": "/workspace"})
     thread_id = thread["id"]
@@ -199,4 +199,22 @@ def test_handoff_fetches_large_reports_in_batches_at_the_captured_boundary(tmp_p
     assert actual == expected
     assert actual["sourceEventId"] == boundary["id"]
     assert store.get_session(thread_id)["eventCount"] == actual["sourceEventCount"] + 1
-    assert len(batches) == 3
+    assert len(batches) == 1
+
+
+def test_handoff_bounds_user_history_without_clipping_the_current_instruction():
+    events = [{"type": "user.message", "text": f"request-{n}"} for n in range(30)]
+    request = "a" * 7000
+    instruction = "b" * 5000
+    events.append({"type": "user.message", "text": request})
+    context = capture_handoff_context(
+        {"id": "s", "taskGoal": "goal", "events": events},
+        {"assignmentId": "next", "executorKind": "codex"}, instruction, NoArtifacts(),
+    )
+    assert context["objective"] == request
+    assert context["note"] == instruction
+    assert context["truncated"]
+    assert "request-0" not in context["priorContext"]
+    assert "request-29" in context["priorContext"]
+    assert request not in context["priorContext"]
+    assert sum(len(context[k]) for k in ("objective", "note", "priorContext")) <= 24000

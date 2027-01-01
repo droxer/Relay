@@ -8,6 +8,17 @@ import pytest
 from relay.sessions.bridge import compute_prior_agent_bridge, extract_last_assistant_text
 
 
+def test_only_current_run_notes_replace_the_bridge():
+    session = {"id": "s", "events": [], "agentRuns": [
+        {"id": "run", "agent": "codex", "agentLog": "● draft"}
+    ], "artifacts": [
+        {"agentRunId": "older", "kind": "workspace_file", "workspaceRelativePath": "HANDOFF.md"}
+    ]}
+    assert "draft" in compute_prior_agent_bridge(session, "claude", _FakeStore({}))
+    session["artifacts"][0]["agentRunId"] = "run"
+    assert compute_prior_agent_bridge(session, "claude", _FakeStore({})) is None
+
+
 def test_bridge_bounds_long_current_turn_and_preserves_latest_result() -> None:
     session = {"id": "s", "events": [], "agentRuns": [
         {"agent": "codex", "agentLog": "● " + str(i) + "x" * 10000}

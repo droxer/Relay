@@ -288,6 +288,9 @@ class RunPreparationMixin(RegistryState):
             task=task,
         )
         next_state = {**state, "progress_file": progress_file}
+        # Workflow steps already have scoped instructions, outputs and review feedback.
+        if assignment.get("workflowStepId"):
+            return next_state
         bridge = compute_prior_agent_bridge(
             session_snapshot,
             assignment["executorKind"],
