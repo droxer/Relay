@@ -80,8 +80,6 @@ export interface AgentState {
   project_manager?: { isBot?: boolean; projectId: string; agentId: string; bindingRevision: number; toolCommand?: string };
   /** Read-only Relay MCP access for a roster member other than the Project Bot. */
   project_reader?: { projectId: string; agentId: string; bindingRevision: number; toolCommand?: string };
-  /** Stable identity for this assignment across at-least-once delivery. */
-  assignment_id?: string;
   /** Stable conductor-owned delegated-subtask identity. */
   work_item_id?: string;
   /** Authority that assigned this work item. */

@@ -84,6 +84,7 @@ export function HandoffRecordCard({
   const liveAnswered = live?.live?.status === "ok" ? live.live : null;
   const liveRefused = live?.live && live.live.status !== "ok" ? live.live.status : null;
   const conflict = base !== null && record !== undefined && !recordIsSameRevision(base, record);
+  const notesChanged = Boolean(record?.notes.sha256 && record.notes.sha256 !== submitted?.base?.notes.sha256);
   const changes = useMemo(
     () => recordChanges(submitted?.base ?? undefined, record),
     [submitted, record],
@@ -178,25 +179,27 @@ export function HandoffRecordCard({
             onClick={() => setRaw(raw === "notes" ? null : "notes")}>
             {t(raw === "notes" ? "handoff_record.raw_hide" : "handoff_record.raw_notes")}
           </Button>
-          <Button type="button" variant="outline" size="xs"
-            onClick={() => setRaw(raw === "checkpoint" ? null : "checkpoint")}>
-            {t(raw === "checkpoint" ? "handoff_record.raw_hide" : "handoff_record.raw_checkpoint")}
-          </Button>
+          {record?.checkpoint.content ? (
+            <Button type="button" variant="outline" size="xs"
+              onClick={() => setRaw(raw === "checkpoint" ? null : "checkpoint")}>
+              {t(raw === "checkpoint" ? "handoff_record.raw_hide" : "handoff_record.raw_checkpoint")}
+            </Button>
+          ) : null}
           <Button type="button" variant="outline" size="xs" loading={livePending} onClick={() => void readLive()}>
             {t("handoff_record.live_read")}
           </Button>
         </div>
 
-        {raw ? <RecordRaw file={record?.[raw]} label={t(`handoff_record.raw_${raw}`)} /> : null}
+        {raw && (raw === "notes" || record?.checkpoint.content) ? <RecordRaw file={record?.[raw]} label={t(`handoff_record.raw_${raw}`)} /> : null}
 
         {liveFailed ? <p role="alert">{t("handoff_record.live_failed", { reason: liveError ?? "" })}</p> : null}
         {liveRefused ? <p role="alert">{t("handoff_record.live_failed", { reason: liveRefused })}</p> : null}
         {liveAnswered ? (
           <div className="handoff-record-live">
             <h3>{t("handoff_record.source_live")}</h3>
-            {liveAnswered.notes ? <RecordRaw file={liveAnswered.notes} label={t("handoff_record.raw_notes")} /> : null}
-            {liveAnswered.checkpoint ? <RecordRaw file={liveAnswered.checkpoint} label={t("handoff_record.raw_checkpoint")} /> : null}
-            {!liveAnswered.notes && !liveAnswered.checkpoint ? <p>{t("handoff_record.live_missing")}</p> : null}
+            {liveAnswered.notes && liveAnswered.notes.status !== "missing" ? <RecordRaw file={liveAnswered.notes} label={t("handoff_record.raw_notes")} /> : null}
+            {liveAnswered.checkpoint?.content ? <RecordRaw file={liveAnswered.checkpoint} label={t("handoff_record.raw_checkpoint")} /> : null}
+            {(!liveAnswered.notes || liveAnswered.notes.status === "missing") && !liveAnswered.checkpoint?.content ? <p>{t("handoff_record.live_missing")}</p> : null}
           </div>
         ) : null}
 
@@ -253,7 +256,7 @@ export function HandoffRecordCard({
             <p>{t("handoff_record.request_submitted", { agent: submitted.agent })}</p>
             <pre className="handoff-record-raw">{submitted.text}</pre>
             <h3>{t("handoff_record.change_summary")}</h3>
-            {changes.length === 0 ? <p>{t("handoff_record.change_none")}</p> : (
+            {changes.length === 0 ? <p>{t(notesChanged ? "handoff_record.change_notes" : "handoff_record.change_none")}</p> : (
               <ul>
                 {changes.map((change) => (
                   <li key={change.key}>

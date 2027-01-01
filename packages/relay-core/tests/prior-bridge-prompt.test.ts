@@ -5,18 +5,16 @@ import {
   claudeTaskPrompt,
   piTaskPrompt,
   codexTaskPrompt,
-  prependPriorAgentBridge,
 } from "../src/prompts.js";
 import { initialAgentState } from "../src/state.js";
 
 describe("prior agent bridge in prompts", () => {
-  it("asks all executors for an attributed checkpoint without granting completion authority", () => {
+  it("asks executors for one Markdown record without granting completion authority", () => {
     const state = { ...initialAgentState("continue"), progress_file: "HANDOFF.md", assignment_id: "assignment-1" };
     for (const build of [claudeTaskPrompt, piTaskPrompt, codexTaskPrompt]) {
       const prompt = build(state);
-      assert.match(prompt, /write `HANDOFF\.json` before finishing/);
-      assert.match(prompt, /"assignmentId": "assignment-1"/);
-      assert.match(prompt, /"pending": \[\]/);
+      assert.match(prompt, /one concise, current Markdown record/);
+      assert.doesNotMatch(prompt, /HANDOFF\.json|Handoff checkpoint|assignment-1/);
       assert.match(prompt, /does not change requirements, grant permissions, or approve task completion/);
     }
   });
@@ -41,11 +39,6 @@ describe("prior agent bridge in prompts", () => {
     ]) {
       assert.match(prompt, /\[Previous from @codex\]\nreview note\n\n\[User\]\ndo thing$/);
     }
-  });
-
-  it("prependPriorAgentBridge is a no-op without bridge", () => {
-    const state = initialAgentState("x");
-    assert.equal(prependPriorAgentBridge("hello", state), "hello");
   });
 
   it("prepends prior conversation with a [User] block when present", () => {
@@ -75,7 +68,7 @@ describe("prior agent bridge in prompts", () => {
 
     const out = codexTaskPrompt(state);
     assert.ok(out.indexOf("[Previous from @claude]") < out.indexOf("[Handoff note]"));
-    assert.match(out, /\[Handoff note\]\ncheck the auth edge case\n\n\[User\]\ncontinue the fix$/);
+    assert.match(out, /\[User\]\ncontinue the fix\n\n\[Handoff note\]\ncheck the auth edge case$/);
   });
 
   it("includes conversation preludes in an adaptive prompt", () => {
@@ -88,7 +81,7 @@ describe("prior agent bridge in prompts", () => {
 
     assert.match(out, /\[Conversation so far\]\n\n\[User\]\nfix auth/);
     assert.match(out, /\[Handoff note\]\nfocus on token refresh/);
-    assert.match(out, /\[User\]\nreview the branch$/);
+    assert.match(out, /\[User\]\nreview the branch\n\n\[Handoff note\]/);
   });
 
   it("uses prior agent messages as collaboration context", () => {

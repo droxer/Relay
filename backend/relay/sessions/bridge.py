@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from typing import Any, Protocol
 
 from ..persistence.session.prompt_history import DeferredAgentLog
-from .handoff_files import HANDOFF_FILE
+from .handoff_files import HANDOFF_FILE, has_run_notes
 
 
 class ArtifactReader(Protocol):
@@ -267,7 +267,7 @@ def compute_prior_agent_bridge(
 ) -> str | None:
     """Build the bridge string for the next run of ``agent`` on ``session``.
 
-    Share the newest completed reports from the current turn up to the prompt
+    When the latest run left no notes, share current-turn reports up to the prompt
     budget, including runs from the same agent. Older turns remain in
     ``prior_conversation``.
     """
@@ -278,7 +278,7 @@ def compute_prior_agent_bridge(
         for r in runs
         if include_run_in_continuity(r) and (not latest_user or run_marker(session, r) > latest_user)
     ]
-    if not prior_runs:
+    if not prior_runs or has_run_notes(session, prior_runs[-1].get("id"), progress_file):
         return None
 
     blocks: list[str] = []

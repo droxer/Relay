@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import type { RelaySession } from "../types.js";
 
 /**
- * A thread's handoff record — `HANDOFF.md` and the structured `HANDOFF.json`
+ * A thread's handoff record — `HANDOFF.md` and any historical `HANDOFF.json`
  * beside it — as the backend reports it.
  *
  * Two sources, never merged: `snapshot` is what this thread's runs reported
@@ -97,17 +97,10 @@ export type RecordFreshness = "current" | "missing" | "stale" | "partial" | "unr
 export function recordFreshness(record: HandoffRecord | undefined): RecordFreshness {
   if (!record) return "missing";
   const { notes, checkpoint } = record;
-  const notesRead = Boolean(notes.content);
-  const checkpointRead = Boolean(checkpoint.content);
-  if (!notesRead && !checkpointRead && notes.status === "missing" && checkpoint.status === "missing") {
-    return "missing";
-  }
+  if (notes.content) return "current";
   if (checkpoint.status === "stale") return "stale";
-  if (notesRead && checkpoint.status === "recorded") return "current";
-  // One of the two files is readable and the other is not: say so rather
-  // than presenting half a record as the record.
-  if (notesRead || checkpointRead) return "partial";
-  return "unreadable";
+  if (checkpoint.content) return "partial";
+  return notes.status === "missing" && checkpoint.status === "missing" ? "missing" : "unreadable";
 }
 
 /**
@@ -127,8 +120,7 @@ export function recordOwnerAgentId(session: RelaySession | undefined): string | 
 /** The editable request a person sends to have the record updated. */
 export function recordUpdateRequest(record: HandoffRecord | undefined, t: TFunction): string {
   const notes = record?.paths.notes[0] ?? "HANDOFF.md";
-  const checkpoint = record?.paths.checkpoint[0] ?? "HANDOFF.json";
-  return `${t("handoff_record.request_intro")}\n- ${notes}\n- ${checkpoint}\n\n${t("handoff_record.request_prompt")}\n`;
+  return `${t("handoff_record.request_intro")}\n- ${notes}\n\n${t("handoff_record.request_prompt")}\n`;
 }
 
 /** One changed section between the record a request was based on and the new one. */
@@ -161,6 +153,5 @@ export function recordChanges(before: HandoffRecord | undefined, after: HandoffR
 export function recordIsSameRevision(before: HandoffRecord | undefined, after: HandoffRecord | undefined): boolean {
   if (!before || !after) return false;
   if (before.recordsId !== after.recordsId || before.latestRun?.id !== after.latestRun?.id) return false;
-  return (before.notes.sha256 ?? null) === (after.notes.sha256 ?? null)
-    && (before.checkpoint.sha256 ?? null) === (after.checkpoint.sha256 ?? null);
+  return (before.notes.sha256 ?? null) === (after.notes.sha256 ?? null);
 }

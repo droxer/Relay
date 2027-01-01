@@ -206,7 +206,7 @@ def _handoff_context_state(
             receipt_prompt = render_handoff_receipt(context["receipt"])
         except ValueError as error:
             raise _DeliveryRefused(str(error)) from error
-        prior_conversation += "\n\n" + receipt_prompt
+        prior_conversation = "\n\n".join(filter(None, (prior_conversation, receipt_prompt)))
     handoff_validation = (
         _handoff_validation(
             context, sandbox, assignment, workspace_layout, workspace_subpath
@@ -224,8 +224,12 @@ def _handoff_context_state(
         "progress_file": context["progressFile"],
         "prior_conversation": prior_conversation,
     }
-    if context.get("note"):
-        next_state["prior_handoff_note"] = "[Handoff instruction]\n" + context["note"]
+    # The receipt retains the full user text even for older clipped contexts.
+    definition = (context.get("receipt") or {}).get("workDefinition", {})
+    if definition:
+        next_state["task_goal"] = definition["currentRequest"] or definition["objective"]
+    if note := definition.get("handoffInstruction") or context.get("note"):
+        next_state["prior_handoff_note"] = "[Handoff instruction]\n" + note
     return next_state, handoff_validation
 
 
@@ -380,7 +384,6 @@ def _project_state(
 def _work_item_state(state: dict[str, Any], assignment: dict[str, Any]) -> dict[str, Any]:
     next_state = {
         **state,
-        "assignment_id": assignment["assignmentId"],
         "work_item_id": assignment.get("workItemId") or assignment["assignmentId"],
     }
     if assignment.get("delegationAuthority"):

@@ -41,12 +41,15 @@ def test_parallel_attempts_join_once_and_finish_after_review(monkeypatch):
         first, second = take(registry, node)
         assert first["sessionId"] == second["sessionId"] == session["id"]
         assert first["workflowIsolation"] == second["workflowIsolation"]
+        assert all("progress_file" not in cmd["state"] for cmd in (first, second))
         event = finish(registry, node, second, {"Design": "from second"})
         assert take(registry, node) == []
         registry.reap_stale_runs()
         finish(registry, node, first, {"Design": "from first"})
         registry.handle_event(node["id"], event, "token_node_here")
         synthesis, = take(registry, node)
+        assert synthesis["state"]["progress_file"].endswith("/HANDOFF.md")
+        assert "prior_agent_bridge" not in synthesis["state"]
         assert "from first" in synthesis["state"]["assignment_brief"]
         assert "from second" in synthesis["state"]["assignment_brief"]
         current = app.state.session_store.get_session(session["id"])["workflowRuns"][0]

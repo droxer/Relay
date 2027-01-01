@@ -353,7 +353,7 @@ the User's confirmation. Question options and Workflow
 approval/recovery decisions continue through their existing fenced endpoints.
 
 `GET /api/v1/threads/{id}/handoff-record` reads the authorized Thread's
-recorded handoff notes and checkpoint. Automation occurrences share a record
+recorded handoff notes and any historical checkpoint. Automation occurrences share a record
 directory by routine ID. Use `?source=live` to request current files from
 the Computer. Live read failures remain separate from recorded snapshots.
 Updates go through the Thread queue as requests to the Agent.
@@ -951,20 +951,19 @@ separate 32,000-character ceiling, in addition to the existing 24,000-character
 history budget. An oversized new handoff returns a conflict requiring narrower
 work; prepared retries reuse the accepted receipt without recapturing it.
 
-For substantial work, agents are instructed to write
-a checkpoint beside their handoff notes (`HANDOFF.md` → `HANDOFF.json`;
-older contexts that name `PROGRESS.md` keep `PROGRESS.md.handoff.json`) with their assignment ID, completed/pending work,
-blockers, failed approaches, verification reports, dirty paths, observed workspace
-revision, and next action. These are attributed claims, not completion approval
-or new permissions. The existing generated-file pipeline snapshots the file when
-reported; the backend never opens daemon workspace paths.
+For substantial work, Agents maintain one `HANDOFF.md` in the Thread Records
+directory. Automation occurrences share the Automation's notes. The current
+request and directed handoff instruction reach the Agent together. A recovery
+keeps bounded user instructions and uses the latest eligible Agent report only
+when its run has no recorded notes. Historical handoff instructions are not
+replayed as new requests.
 
-The receipt includes up to 24 source-run artifact references with SHA-256 hashes
-when stored bytes are available. Coverage is explicitly partial. Checkpoints
-must belong to the source run and match its assignment. Missing, unavailable,
-invalid, and stale checkpoints remain explicit unknown-progress states. Hashes
-identify historical bytes, not correctness or completion; receiving agents must
-still verify relevant work and claims. No new database migration is required.
+The backend automatically captures up to 24 source-run workspace artifacts,
+prioritizing the notes. Hashes identify stored bytes when available. The
+receiver sees work requirements without the serialized receipt. New receipts
+omit the optional legacy `checkpoint`. Previously captured receipts remain
+valid. Historical `HANDOFF.json` files can still be inspected in the record
+API. Neither file authorizes a transition or proves acceptance.
 
 Version 3 requires the daemon's `handoff-validation` capability. The backend
 binds `run.start.handoffValidation` (`relay.handoff.validation` version 1) to the
@@ -983,7 +982,7 @@ Relative-path traversal and symlinks are rejected; no file contents or host path
 are returned in the failure. Nothing is restored or overwritten. Review changed
 work before requesting a new run; replaying the same receipt cannot bless drift.
 
-Null hashes and absent checkpoints remain explicitly unverified, not successful
+Null hashes and absent notes remain explicitly unverified, not successful
 whole-workspace verification. The receiver prompt records matched/unavailable
 counts and partial coverage. The gate coordinates upgraded Relay writers, not
 external tools or older daemons that do not acquire it; this is not a hostile-host

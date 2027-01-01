@@ -262,7 +262,8 @@ export interface CollaborationRoundManifest {
       workDefinition: { objective: string; requirements: string; currentRequest: string; handoffInstruction: string };
       source: { runId: string | null; assignmentId: string | null; sessionEventId: string | null; taskEventId: string | null; taskEventCount: number | null };
       targetAssignmentId: string;
-      checkpoint: {
+      /** Only historical receipts carry structured checkpoints. */
+      checkpoint?: {
         status: "missing" | "snapshot_missing" | "invalid" | "stale" | "recorded";
         path: string;
         artifactId?: string;

@@ -53,6 +53,9 @@ def populate_workflow_command(
     for key in ("prior_conversation", "resume_prior_conversation", "resume_session_id", "resume_mode"):
         state.pop(key, None)
     if step.get("workflowReadOnly"):
+        # Private snapshots exclude .relay. Only the integrating step can
+        # persist shared notes, using each branch's required named outputs.
+        state.pop("progress_file", None)
         command["workflowIsolation"] = _snapshot_isolation(run, step, index)
         manager = state.pop("project_manager", None)
         if manager:

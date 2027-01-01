@@ -111,23 +111,11 @@ async def _live_record(
         node, layout, subpath = workspace_binding_target(nodes, binding)
     except HTTPException as error:
         return {"status": live_status(error), "notes": None, "checkpoint": None}
-    notes, checkpoint = await _live_pair(ctx, session, node, layout, subpath, record)
-    return {"status": "ok", "notes": notes, "checkpoint": checkpoint}
-
-
-async def _live_pair(
-    ctx: AppContext,
-    session: dict[str, Any],
-    node: dict[str, Any],
-    layout: str,
-    subpath: str,
-    record: dict[str, Any],
-) -> tuple[dict[str, Any], dict[str, Any]]:
     notes = await _live_file(ctx, session, node, layout, subpath, record["paths"]["notes"])
-    checkpoint = await _live_file(
-        ctx, session, node, layout, subpath, record["paths"]["checkpoint"]
-    )
-    return notes, checkpoint
+    checkpoint = None
+    if record["checkpoint"]["status"] != "missing":
+        checkpoint = await _live_file(ctx, session, node, layout, subpath, record["paths"]["checkpoint"])
+    return {"status": "ok", "notes": notes, "checkpoint": checkpoint}
 
 
 @router.get("/threads/{session_id}/handoff-record")

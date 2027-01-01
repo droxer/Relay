@@ -10,7 +10,7 @@ LINKED_WORKSPACE_PREFIX = "links/"
 
 # Every backlog task and automation directory sits under this root.
 TASK_WORKSPACE_ROOT = "tasks"
-# Each thread's records (`HANDOFF.md`, `HANDOFF.json`) sit in `<dir>/<threadId>/`
+# Each thread's records (`HANDOFF.md` and legacy `HANDOFF.json`) sit in `<dir>/<threadId>/`
 # inside its workspace, beside Relay's other control files in `.relay/`. Older
 # runs left them in `.threads/` and, before that, `threads/`. The daemon mirrors
 # all three in `thread-workspace.ts`.

@@ -2,12 +2,7 @@
 
 `.relay/threads/<threadId>/HANDOFF.md` (using `<routineId>` for automation runs)
 is the free-form record agents read when they need earlier progress and
-update for substantial work; `HANDOFF.json` beside it is the structured
-checkpoint a handoff receipt validates. Both were once `PROGRESS.md` and
-`PROGRESS.md.handoff.json`: a handoff context accepted before the rename still
-carries the old name, and its checkpoint keeps the old suffix so the receipt
-looks where that agent was told to write. The prompt side mirrors these rules
-in `relay-core/src/handoff-files.ts`.
+update for substantial work. Older records may also include a JSON checkpoint.
 """
 
 from __future__ import annotations
@@ -59,3 +54,13 @@ def legacy_handoff_checkpoint_file(notes_file: str) -> str | None:
     if not notes_file.startswith(_STEM) or not notes_file.endswith(".md"):
         return None
     return _LEGACY_STEM + notes_file.removeprefix(_STEM) + _LEGACY_CHECKPOINT_SUFFIX
+
+
+def has_run_notes(session: dict[str, Any], run_id: str | None, progress_file: str) -> bool:
+    """Only the source run's own record can replace its conversational fallback."""
+    return bool(run_id) and any(
+        item.get("agentRunId") == run_id
+        and item.get("kind") == "workspace_file"
+        and item.get("workspaceRelativePath") == progress_file
+        for item in session.get("artifacts", [])
+    )

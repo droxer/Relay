@@ -10,6 +10,7 @@ are never completion. A live read is the caller's job, through the daemon.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -19,11 +20,54 @@ from .handoff_files import (
     legacy_handoff_checkpoint_file,
     records_handoff_files,
 )
-from .handoff_receipt import checkpoint_claims
 
 # Characters kept per file for display. A longer record is cut short, never
 # silently: `truncated` says so.
 CONTENT_LIMIT = 32 * 1024
+
+# Historical checkpoints remain readable but never drive execution.
+CHECKPOINT_LIMIT = 8192
+_LIST_FIELDS = (
+    "completed",
+    "pending",
+    "blockers",
+    "failedApproaches",
+    "verification",
+    "dirtyFiles",
+)
+
+
+def _legacy_checkpoint(content: bytes | None, assignment_id: str | None) -> dict[str, Any]:
+    if content is None:
+        return {"status": "snapshot_missing"}
+    if len(content) > CHECKPOINT_LIMIT:
+        return {"status": "invalid"}
+    try:
+        data = json.loads(content)
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return {"status": "invalid"}
+    if not isinstance(data, dict):
+        return {"status": "invalid"}
+    if not assignment_id or data.get("assignmentId") != assignment_id:
+        return {"status": "stale"}
+    claims: dict[str, Any] = {"assignmentId": assignment_id}
+    for key in _LIST_FIELDS:
+        value = data.get(key, [])
+        if (
+            not isinstance(value, list)
+            or len(value) > 24
+            or any(not isinstance(item, str) or len(item) > 1000 for item in value)
+        ):
+            return {"status": "invalid"}
+        if key in data:
+            claims[key] = value
+    for key in ("nextAction", "workspaceRevision"):
+        value = data.get(key)
+        if value is not None:
+            if not isinstance(value, str) or len(value) > 1000:
+                return {"status": "invalid"}
+            claims[key] = value
+    return {"status": "recorded", "claims": claims}
 
 
 def record_identity(
@@ -146,9 +190,7 @@ def read_record(
     notes = _content_entry(notes_artifact, notes_bytes)
     checkpoint = _content_entry(checkpoint_artifact, checkpoint_bytes)
     if checkpoint["status"] == "recorded":
-        # The receipt's own verdict on these bytes: recorded, invalid, or
-        # written for another assignment than the thread's latest run.
-        verified = checkpoint_claims(
+        verified = _legacy_checkpoint(
             checkpoint_bytes, (latest_run or {}).get("assignmentId")
         )
         checkpoint = {
