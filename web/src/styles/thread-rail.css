@@ -1,11 +1,7 @@
 /* ============================ thread rail ============================ */
 
 .thread-panel {
-  position: relative;
-  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
   border-right: var(--hairline);
   /* Shell zone role (see --surface-list in palette.css): the list panel is a
      distinct elevation step between rail and canvas in both registers. */
@@ -57,13 +53,6 @@
 }
 
 .project-folder-header {
-  /* `.rail-row` hangs its selection accent off this element's leading edge,
-     so the row has to be the positioned ancestor — the same contract
-     .conversation-row, .agents-roster-row and .teams-list-row each satisfy. */
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
   /* The form-control rung, not a hand-picked 34px: the header's own select
      button and its disclosure sit on a control-height row. */
   min-height: var(--control-h);
@@ -95,8 +84,6 @@
 }
 
 .project-folder-icon {
-  display: grid;
-  place-items: center;
   grid-column: 1;
   grid-row: 1 / 3;
   width: var(--avatar-md);
@@ -107,24 +94,17 @@
 }
 
 .project-folder-select > .project-folder-name {
-  min-width: 0;
   grid-column: 2 / -1;
   grid-row: 1;
-  overflow: hidden;
   color: var(--ink-1);
   /* Same medium-weight list-rail identity as the thread rail. */
   font: var(--type-label);
   letter-spacing: var(--type-label-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .project-folder-meta {
   grid-column: 2;
   grid-row: 2;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--ink-3);
   font: var(--type-meta);
   letter-spacing: var(--type-meta-track);

@@ -373,7 +373,7 @@ export function ThreadListPanel({
     // treatment the agent roster and teams table get.
     <aside
       id="thread-panel"
-      className="thread-panel"
+      className="thread-panel relative grid min-w-0 min-h-0"
       data-empty={(directoryMode === "projects" && directoryState === "empty") || undefined}
       aria-label={t(directoryMode === "projects" ? "project.projects" : "nav.threads")}
       tabIndex={-1}
@@ -478,7 +478,7 @@ export function ThreadListPanel({
             </div>
             {projectFiltered && (
               <div className="list-filter-chips thread-filter-chips">
-                <Button type="button" variant="ghost" aria-label={t("thread.remove_filter", { name: projectFilterLabel })}
+                <Button type="button" variant="ghost" className="min-w-0 max-w-full" aria-label={t("thread.remove_filter", { name: projectFilterLabel })}
                   onClick={() => onProjectFilterChange(THREAD_PROJECT_FILTER_ALL)}>
                   <span className="truncate">{projectFilterLabel}</span>
                   <ActionRemove size={ICON.xs} aria-hidden="true" />
@@ -507,7 +507,7 @@ export function ThreadListPanel({
                 are defined (tokens/base.css), shared with thread, agent and
                 team rows. */}
             <div
-              className="project-folder-header rail-row"
+              className="project-folder-header rail-row relative flex items-center gap-1"
               data-selected={selection === "selected" ? "true" : "false"}
             >
               <Button
@@ -519,10 +519,10 @@ export function ThreadListPanel({
                 aria-label={`${project.name} · ${memberLabel}`}
                 onClick={() => onSelectProject(project.id)}
               >
-                <span className="project-folder-icon" aria-hidden="true"><ProjectMark size={ICON.md} /></span>
-                <span className="project-folder-name">{project.name}</span>
+                <span className="project-folder-icon grid place-items-center" aria-hidden="true"><ProjectMark size={ICON.md} /></span>
+                <span className="project-folder-name min-w-0 truncate">{project.name}</span>
                 {/* Keep the roster count visible on touch and pointer layouts. */}
-                <span className="project-folder-meta" aria-hidden="true">
+                <span className="project-folder-meta min-w-0 overflow-hidden text-ellipsis" aria-hidden="true">
                   {memberLabel}
                 </span>
                 {/* State only when it adds something. Active is the resting
