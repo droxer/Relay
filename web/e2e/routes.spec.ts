@@ -271,24 +271,24 @@ const routeTasks = ["task", "automation", "project-task", "project-automation"].
   linkedSessionIds: [id], ownerUserId: "routes-user", createdAt: routeStamp, updatedAt: routeStamp,
 }));
 
-async function serveRouteWork(page: import("@playwright/test").Page) {
+async function serveRouteWork(page: import("@playwright/test").Page, projects = routeProjects, theme = "light") {
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/events")) {
       return route.fulfill({ status: 200, contentType: "text/event-stream", body: "" });
     }
     let body: unknown = {
-      sessions: routeThreads, tasks: routeTasks, projects: routeProjects, agents: [], teams: [],
+      sessions: routeThreads, tasks: routeTasks, projects, agents: [], teams: [],
       nodes: [{ id: "route-node", computerId: "route-computer", userId: "routes-user", status: "ready", online: true, stale: false, activeRuns: [], agents: {} }],
       sandboxes: [], skills: [], notifications: [], files: [], entries: [], hasMore: false,
     };
     if (path.endsWith("/queue")) body = { messages: [], paused: false };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: {
-      id: "routes-user", userId: "routes-user", username: "Routes", role: "user", theme: "light", language: "en",
+      id: "routes-user", userId: "routes-user", username: "Routes", role: "user", theme, language: "en",
     } };
     const thread = routeThreads.find(item => path.endsWith(`/threads/${item.id}`));
     if (thread) body = thread;
-    const project = routeProjects.find(item => path.endsWith(`/projects/${item.id}`));
+    const project = projects.find(item => path.endsWith(`/projects/${item.id}`));
     if (project) body = { project };
     const task = routeTasks.find(item => path.endsWith(`/tasks/${item.id}`));
     if (task) body = { ...task, events: [], activity: [] };
@@ -600,3 +600,45 @@ test("activity groups chats and task runs by project through filtering and searc
   await expect(launch).toContainText("Route project-chat");
   await expect(unassigned).toContainText("Route chat");
 });
+
+for (const width of [1280, 390, 320]) {
+  test(`activity project disclosure at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const name = "Route launch · 国际化项目与长标题测试 · International release planning";
+    const projects = routeProjects.map(project => project.id === "launch" ? { ...project, name } : project);
+    await serveRouteWork(page, projects, width === 390 ? "dark" : "light");
+    await page.goto("/threads");
+    const rail = page.locator("#thread-panel");
+    const project = rail.locator(".conversation-folder-toggle").filter({ hasText: "Route launch" });
+    const none = rail.locator(".conversation-folder-toggle").filter({ hasText: "No project" });
+    await expect(project).toHaveAttribute("aria-expanded", "true");
+    await expect(project.locator("[title]")).toHaveAttribute("title", name);
+    await expect(none.locator("svg.inbox")).toHaveCount(1);
+    const duration = await project.locator("svg").first().evaluate(el => getComputedStyle(el).transitionDuration);
+    expect(parseFloat(duration)).toBeLessThanOrEqual(0.00001);
+    if (width <= 820) expect((await project.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await project.press("Enter");
+    await expect(project).toHaveAttribute("aria-expanded", "false");
+    await expect(rail.locator(".conversation-row")).toHaveCount(4);
+    await expect(none).toHaveAttribute("aria-expanded", "true");
+    await page.reload();
+    await expect(project).toHaveAttribute("aria-expanded", "false");
+    const search = rail.locator('input[name="thread-search"]');
+    await search.fill("Route project-chat");
+    await expect(project).toHaveAttribute("aria-expanded", "true");
+    await expect(rail.locator(".conversation-row")).toHaveCount(1);
+    await search.fill("");
+    await expect(project).toHaveAttribute("aria-expanded", "false");
+    await project.press("Space");
+    await expect(rail.locator(".conversation-row")).toHaveCount(7);
+    expect(await rail.locator(".conversation-list").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await rail.screenshot({ path: testInfo.outputPath("activity-projects.png") });
+    await project.click();
+    await rail.locator('[name="thread-group-by"]').click();
+    await page.getByRole("option", { name: "Status and time" }).click();
+    await expect(rail.locator(".conversation-folder-toggle")).toHaveCount(0);
+    await expect(rail.locator(".conversation-row")).toHaveCount(7);
+  });
+}

@@ -675,6 +675,8 @@
     "no_matches": "No activity matches your search",
     "by_project": "By project",
     "by_activity": "Status and time",
+    "project_attention": "Needs attention · {{count}}",
+    "project_running": "{{count}} running",
     "group_needs_you": "Needs attention",
     "group_running": "Running",
     "group_idle": "Idle",

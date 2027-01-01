@@ -32,22 +32,8 @@
 }
 
 /* =================== status and activity sections =================== */
-.conversation-list .conversation-group + .conversation-group {
+.conversation-list .conversation-group + .conversation-group:not([data-folder-group]) {
   margin-top: var(--sp-4);
-}
-
-.conversation-group-label {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  padding: 0 var(--sp-1) var(--sp-1-5);
-  font: var(--type-micro);
-  letter-spacing: var(--type-micro-track);
-  color: var(--ink-3);
-}
-
-.conversation-group-count {
-  color: var(--ink-4);
 }
 
 .thread-filter-panel [data-slot="select-value"] {
@@ -60,30 +46,46 @@
 
 .thread-kind-filter-item {
   flex: 1 0 auto;
-  padding-inline: var(--sp-2);
-  min-height: var(--control-h-xs);
-  border-radius: var(--r-1);
-  color: var(--ink-3);
-  font: var(--type-label);
 }
 
 .thread-kind-filter-item:hover {
   color: var(--ink-1);
 }
 
-.list-filter-bar:has(.thread-list-controls) {
-  flex-wrap: wrap;
+.thread-kind-filter-item,
+.conversation-folder-toggle {
+  min-height: var(--control-h-xs);
 }
 
-.thread-list-controls {
-  display: flex;
-  flex: 1 1 100%;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
+.conversation-folder-toggle:not([aria-disabled]):hover {
+  background: var(--row-hover);
 }
 
-.conversation-group-label > span:first-child {
-  overflow-wrap: anywhere;
+.conversation-folder-toggle[data-contains-selected] {
+  box-shadow: inset var(--accent-bar-block-w) 0 var(--signature);
+}
+
+[data-folder-group] > .conversation-rows {
+  margin-inline-start: var(--sp-7);
+  padding-inline-start: var(--sp-2);
+  border-inline-start: var(--stroke-w) solid var(--line-2);
+}
+
+.conversation-rows[hidden] {
+  display: none;
+}
+
+@media (width <= 820px), (pointer: coarse) {
+  .conversation-folder-toggle {
+    min-height: var(--touch-target);
+  }
+
+  [data-folder-group] > .conversation-rows {
+    margin-inline-start: var(--sp-3);
+    padding-inline-start: 0;
+  }
+
+  [data-folder-group] .conversation-row-inner {
+    padding-inline: var(--sp-1);
+  }
 }

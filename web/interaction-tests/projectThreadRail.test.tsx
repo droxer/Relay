@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { threadDirectoryMode } from '../src/lib/threads';
 import { parseAppPath } from '../src/lib/appRoute';
 import { ThreadListPanel } from '../src/components/ThreadListPanel';
@@ -119,4 +119,67 @@ it.each(['/threads', '/projects'])('clears a search with no matches on %s', path
   expect(screen.getByText(path === '/projects' ? 'project.no_matches' : 'thread.no_matches')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'filters.clear_search' }));
   expect(setQuery).toHaveBeenCalledWith('');
+});
+
+afterEach(() => sessionStorage.removeItem('relay.threadList.collapsedProjects'));
+
+it('remembers collapsed projects but temporarily reveals search and project matches', () => {
+  const view = render(panel('/threads', 'outside'));
+  const toggle = () => screen.getByRole('button', { name: /Harness Research/ });
+  const list = screen.getByRole('list', { name: project.name });
+  expect(toggle().getAttribute('aria-controls')).toBe(list.id);
+  fireEvent.click(toggle());
+  expect(list.hidden).toBe(true);
+  expect(list.childElementCount).toBe(0);
+  view.unmount();
+  const restored = render(panel('/threads', 'outside'));
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  for (const options of [{ query: 'Conversation' }, { projectFilter: 'project:p' }] as const) {
+    restored.rerender(panel('/threads', 'outside', options));
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle());
+    expect(screen.getByText('Conversation')).toBeTruthy();
+    restored.rerender(panel('/threads', 'outside'));
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  }
+  restored.rerender(panel('/threads', 's0', { threads: [] }));
+  restored.rerender(panel('/threads', 's0'));
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+});
+
+it('keeps the selected marker and updates the highest priority signal until selection changes', () => {
+  const threads = sessions.map((session, index) => ({
+    session: { ...session, status: index ? 'running' as const : 'waiting_for_human' as const },
+  }));
+  const view = render(panel('/threads', 's1', { threads }));
+  const button = screen.getByRole('button', { name: /Harness Research/ });
+  fireEvent.click(button);
+  expect(button.dataset.containsSelected).toBe('true');
+  expect(button.textContent).toContain('thread.project_attention');
+  view.rerender(panel('/threads', 's1', { threads: threads.slice(1) }));
+  expect(button.textContent).toContain('thread.project_running');
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  view.rerender(panel('/threads', 's2', { threads }));
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  expect(button.dataset.containsSelected).toBeUndefined();
+});
+
+it('keeps No project independent and works when session storage is blocked', () => {
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+  try {
+    render(panel('/threads', 's0', { threads: [
+      { session: sessions[0] },
+      { session: { ...sessions[1], projectId: undefined } },
+    ] }));
+    const button = screen.getByRole('button', { name: /thread.project_filter_none/ });
+    fireEvent.click(button);
+    expect(screen.queryByText('Task run')).toBeNull();
+    expect(screen.getByText('Conversation')).toBeTruthy();
+    fireEvent.click(button);
+    expect(screen.getByText('Task run')).toBeTruthy();
+  } finally {
+    read.mockRestore();
+    write.mockRestore();
+  }
 });
