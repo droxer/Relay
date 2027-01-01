@@ -25,63 +25,6 @@
    shared .page-header-icon-action (shell.css), the same ghost plus every
    list page carries. */
 
-.conversation-list {
-  /* The rail carries data-density="compact" for TYPE (12px bold names over
-     12px meta — weight, not size, separates them)
-     and takes its row rhythm straight from that scope. It used to restate
-     --sp-row here because compact's 8px left a two-line row's name and meta
-     touching their own edges; compact is 12px now, which is the value this
-     restatement was reaching for, so the override is gone. Same rule in
-     agents.css and teams.css — all three read one token. */
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-2) var(--sp-3) var(--sp-7);
-  border-top: 0;
-}
-
-/* End-of-window marker: when it nears the rail's viewport the rail mounts its
-   next page of rows (useRailWindow in ThreadListPanel). It needs a box for the
-   observer to intersect, and nothing else. */
-.conversation-rail-sentinel {
-  flex: none;
-  block-size: var(--sp-1);
-}
-
-/* The rail's last row while older threads are on the server: a quiet,
-   full-width text action in the rows' own meta voice. */
-.conversation-rail-more {
-  flex: none;
-  justify-content: flex-start;
-  color: var(--ink-3);
-}
-
-.conversation-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The project directory shares the other collection rails' row rhythm. */
-.project-directory {
-  gap: var(--sp-1);
-}
-
-/* No border: a rail row is borderless (.conversation-row, .agents-roster-row,
-   .teams-list-row all set `border: 0`). The transparent 0.5px hairline here
-   was the residue of a bordered folder treatment, and it inset the folder
-   block half a pixel from the thread rows sharing its list. */
-.project-folder {
-  min-width: 0;
-}
-
 /* Hover and selection paint the HEADER ROW, never the section. The section
    wraps the folder's threads too, so washing it tinted every nested row —
    pointing at one thread lit up its siblings, and selecting one lit up the

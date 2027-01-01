@@ -337,7 +337,7 @@ export function ThreadListPanel({
               {total !== null && <span className="conversation-group-count muted-micro tnum">{total}</span>}
             </div>
           )}
-          <ul id={panelId} className="conversation-rows" aria-label={label} hidden={!expanded}>
+          <ul id={panelId} className={`conversation-rows min-w-0 list-none p-0 m-0${expanded ? " flex flex-col" : ""}`} aria-label={label} hidden={!expanded}>
             {expanded && shown.map(({ item, tone: rowTone }) => (
               <ThreadRow
                 key={item.session.id}
@@ -360,7 +360,7 @@ export function ThreadListPanel({
         </div>
       );
     }),
-    limited.hasMore ? <div key={`more-${limit}`} ref={sentinelRef} className="conversation-rail-sentinel" aria-hidden="true" /> : null,
+    limited.hasMore ? <div key={`more-${limit}`} ref={sentinelRef} className="h-1 flex-none" aria-hidden="true" /> : null,
     byProject && paging?.folders?.retry ? (
       <Button key="retry" variant="ghost" onClick={paging.folders.retry}>{t("workspace.retry")}</Button>
     ) : !limited.hasMore && paging?.hasMore && !(byProject && (paging.folders?.totals || paging.folders?.pending))
@@ -492,9 +492,7 @@ export function ThreadListPanel({
           carries this exact name, and two landmarks with one name are ones a
           screen reader cannot tell apart. */}
       <div
-        // project-directory widens the row gap for folder blocks; in threads
-        // mode the list must keep conversation-list's tight single-line gap.
-        className={directoryMode === "projects" ? "conversation-list project-directory" : "conversation-list"}
+        className={`conversation-list flex flex-1 flex-col min-h-0 overflow-y-auto gap-1 pt-2 px-3 pb-8${directoryMode === "projects" ? " project-directory" : ""}`}
         ref={listRef}
       >
         {directoryMode === "threads" && listOnScreen && paging?.refresh
@@ -503,7 +501,7 @@ export function ThreadListPanel({
           const selection = selectedProjectId === project.id ? "selected" : null;
           const memberLabel = t("project.member_count", { count: projectIndexRow(project).memberCount });
           return (
-          <section key={project.id} className={`project-folder${selection ? ` ${selection}` : ""}${project.archivedAt ? " archived" : ""}`}>
+          <section key={project.id} className={`project-folder min-w-0${selection ? ` ${selection}` : ""}${project.archivedAt ? " archived" : ""}`}>
             {/* The folder header is a rail row like any other — `.rail-row` +
                 data-selected is the one place the wash and the leading accent
                 are defined (tokens/base.css), shared with thread, agent and
@@ -706,7 +704,7 @@ function OlderThreadsLoader({ paging, loadedCount }: { paging: ThreadListPaging;
       type="button"
       variant="ghost"
       size="sm"
-      className="conversation-rail-more"
+      className="flex-none justify-start text-muted-foreground"
       disabled={paging.loading}
       aria-busy={paging.loading || undefined}
       onClick={load}
