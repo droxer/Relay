@@ -1,0 +1,103 @@
+.collaboration-tree + .agent-activity {
+  margin-top: calc(var(--sp-1) - var(--sp-3));
+}
+
+.collaboration-node {
+  position: relative;
+  min-width: 0;
+}
+
+.collaboration-node summary {
+  display: grid;
+  grid-template-columns: var(--dot) var(--dot) minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+  align-items: center;
+  min-height: var(--control-h-xs);
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.collaboration-node summary::-webkit-details-marker { display: none; }
+
+.collaboration-branch {
+  width: 6px;
+  height: 6px;
+  border-right: var(--sp-hairline) solid var(--ink-3);
+  border-bottom: var(--sp-hairline) solid var(--ink-3);
+  transform: rotate(-45deg);
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.collaboration-node[open] > summary .collaboration-branch { transform: rotate(45deg); }
+
+.collaboration-label {
+  overflow: hidden;
+  color: var(--ink-1);
+  /* The name role (14px/500), not a weight stacked on the raw rung. */
+  font: var(--type-name);
+  letter-spacing: var(--type-name-track);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collaboration-node-body {
+  /* Align the thread line with the center of the status dot. */
+  margin-left: calc(var(--dot) + var(--inset-micro));
+  padding-left: var(--sp-4);
+  border-left: var(--hairline-soft);
+}
+
+.collaboration-node-body > p {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink-3);
+  font-size: var(--fs-transcript);
+  line-height: var(--leading-normal);
+}
+
+.agent-activity-header {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: var(--sp-1-5);
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline-start: calc(-1 * var(--sp-1-5));
+  padding: var(--sp-0-5) var(--sp-1-5);
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-3);
+  font: var(--type-meta);
+  letter-spacing: var(--type-meta-track);
+  cursor: pointer;
+  list-style: none;
+}
+
+.agent-activity-header::-webkit-details-marker { display: none; }
+
+.agent-activity-header:is(:hover, :focus-visible) {
+  background: var(--row-hover);
+  color: var(--ink-2);
+}
+
+.agent-activity-chevron {
+  flex: none;
+  color: var(--ink-4);
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.agent-activity-header[aria-expanded="true"] .agent-activity-chevron,
+.collaboration-tree[open] > summary .agent-activity-chevron {
+  transform: rotate(90deg);
+}
+
+.agent-activity-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin-left: var(--sp-2);
+  padding-left: var(--sp-3);
+  border-left: var(--stroke-w) solid var(--line-2);
+}

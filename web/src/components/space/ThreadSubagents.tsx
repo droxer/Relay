@@ -1,4 +1,3 @@
-import "../../styles/features/agent-stream.css";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { buildCollaborationTree, type CollaborationTreeNode, type SubagentRun } from "../../lib/collaborationTree";

@@ -235,7 +235,12 @@
   border: var(--stroke-w) solid var(--line-1);
   border-radius: var(--r-2);
 }
-.composer-images { padding: var(--sp-2) var(--composer-inline) 0; }
+.composer-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--composer-inline) 0;
+}
 .composer-image-status { margin: 0; padding: var(--sp-2) var(--composer-inline); font-size: var(--text-sm); }
 
 .mention-popup[data-tasks] {

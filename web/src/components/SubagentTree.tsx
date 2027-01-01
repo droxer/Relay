@@ -1,3 +1,4 @@
+import "../styles/features/subagent-tree.css";
 import { DisclosureChevron, ICON } from "./icons";
 import { useTranslation } from "react-i18next";
 import { StateMark } from "./StateMark";

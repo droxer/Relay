@@ -1,4 +1,4 @@
-.composer-images, .message-images {
+.message-images {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-3);

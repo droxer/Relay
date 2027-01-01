@@ -8,63 +8,6 @@
   max-width: 100%;
 }
 
-.collaboration-tree + .agent-activity {
-  margin-top: calc(var(--sp-1) - var(--sp-3));
-}
-
-.collaboration-node {
-  position: relative;
-  min-width: 0;
-}
-
-.collaboration-node summary {
-  display: grid;
-  grid-template-columns: var(--dot) var(--dot) minmax(0, 1fr) auto;
-  gap: var(--sp-2);
-  align-items: center;
-  min-height: var(--control-h-xs);
-  color: var(--ink-2);
-  cursor: pointer;
-  list-style: none;
-}
-
-.collaboration-node summary::-webkit-details-marker { display: none; }
-
-.collaboration-branch {
-  width: 6px;
-  height: 6px;
-  border-right: var(--sp-hairline) solid var(--ink-3);
-  border-bottom: var(--sp-hairline) solid var(--ink-3);
-  transform: rotate(-45deg);
-  transition: transform var(--t-fast) var(--ease);
-}
-
-.collaboration-node[open] > summary .collaboration-branch { transform: rotate(45deg); }
-
-.collaboration-label {
-  overflow: hidden;
-  color: var(--ink-1);
-  /* The name role (14px/500), not a weight stacked on the raw rung. */
-  font: var(--type-name);
-  letter-spacing: var(--type-name-track);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.collaboration-node-body {
-  /* Align the thread line with the center of the status dot. */
-  margin-left: calc(var(--dot) + var(--inset-micro));
-  padding-left: var(--sp-4);
-  border-left: var(--hairline-soft);
-}
-
-.collaboration-node-body > p {
-  margin: 0 0 var(--sp-1);
-  color: var(--ink-3);
-  font-size: var(--fs-transcript);
-  line-height: var(--leading-normal);
-}
-
 .agent-text {
   color: var(--text-primary);
   font: var(--type-transcript);
