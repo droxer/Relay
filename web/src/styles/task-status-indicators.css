@@ -216,7 +216,7 @@
   position: absolute;
   inset: 0;
   border-radius: var(--r-full);
-  border: 1px solid var(--mark-accent);
+  border: var(--stroke-w) solid var(--mark-accent);
   opacity: 0.32;
   transform: scale(1.55);
   pointer-events: none;

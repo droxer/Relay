@@ -33,7 +33,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  border: 1px solid var(--live);
+  border: var(--stroke-w) solid var(--live);
   border-radius: var(--r-full);
   opacity: 0.32;
   transform: scale(1.55);

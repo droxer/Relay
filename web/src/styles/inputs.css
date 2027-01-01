@@ -162,7 +162,7 @@
   bottom: -1px;
   width: var(--dot-lg);
   height: var(--dot-lg);
-  border: 1px solid var(--live);
+  border: var(--stroke-w) solid var(--live);
   border-radius: var(--r-full);
   opacity: 0.32;
   transform: scale(1.55);
