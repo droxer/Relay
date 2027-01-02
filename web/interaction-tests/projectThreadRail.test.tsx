@@ -55,28 +55,33 @@ it('keeps project conversation creation in the Threads list', () => {
   expect(rail.querySelector('.project-folder')).toBeNull();
 });
 
-it('toggles the two quick filters on the Threads rail only', () => {
+it('toggles the segmented quick filters on the Threads rail only', () => {
   const onKindFilterChange = vi.fn();
   const options = { onKindFilterChange };
   const view = render(panel('/projects/p/threads/s1', 's1', options));
   const group = screen.getByRole('group', { name: 'thread.kind_filter_label' });
   expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-    'thread.kind_filter_tasks', 'thread.kind_filter_chats',
+    'thread.kind_filter_all', 'thread.kind_filter_tasks', 'thread.kind_filter_chats',
   ]);
-  const [tasks, chats] = within(group).getAllByRole('button');
+  const [all, tasks, chats] = within(group).getAllByRole('button');
+  expect(all.getAttribute('aria-pressed')).toBe('true');
   expect(tasks.getAttribute('aria-pressed')).toBe('false');
   expect(chats.getAttribute('aria-pressed')).toBe('false');
   fireEvent.click(tasks);
   expect(onKindFilterChange).toHaveBeenLastCalledWith('tasks');
   view.rerender(panel('/projects/p/threads/s1', 's1', { ...options, kindFilter: 'tasks' }));
+  expect(all.getAttribute('aria-pressed')).toBe('false');
   expect(tasks.getAttribute('aria-pressed')).toBe('true');
   expect(screen.queryByRole('button', { name: 'thread.remove_filter' })).toBeNull();
   fireEvent.click(chats);
   expect(onKindFilterChange).toHaveBeenLastCalledWith('chats');
   view.rerender(panel('/projects/p/threads/s1', 's1', { ...options, kindFilter: 'chats' }));
+  expect(all.getAttribute('aria-pressed')).toBe('false');
   expect(tasks.getAttribute('aria-pressed')).toBe('false');
   expect(chats.getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(chats);
+  expect(onKindFilterChange).toHaveBeenLastCalledWith('all');
+  fireEvent.click(all);
   expect(onKindFilterChange).toHaveBeenLastCalledWith('all');
   view.rerender(panel('/projects', undefined));
   expect(screen.queryByRole('button', { name: 'thread.filter_count' })).toBeNull();
