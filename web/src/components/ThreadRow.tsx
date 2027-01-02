@@ -155,6 +155,8 @@ export const ThreadRow = memo(function ThreadRow({
         }
       : tone === "attn"
         ? { tone: "attn", text: t("thread.statuses.waiting_for_human") }
+        // A later turn can fail or be cancelled after its originating Task finished.
+        : item.origin?.status === "done" ? null
         : (hasLifecycle || compact) && session.status === "failed"
           ? { tone: "err", text: t("thread.statuses.failed") }
           : (hasLifecycle || compact) && session.status === "cancelled"

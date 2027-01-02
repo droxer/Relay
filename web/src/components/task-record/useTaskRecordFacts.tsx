@@ -9,7 +9,7 @@ import { defaultWorkflowId, explicitTaskWorkflowId } from "../../lib/workflowSel
 import { useWorkflowName } from "../workflow/WorkflowSelect";
 import { isWorkflowTeam } from "../../lib/workflowTeamDraft";
 import { taskAcceptancePolicy } from "../../lib/taskBoardForm";
-import type { RecordVariant } from "./recordVocabulary";
+import { isAutomaticTask, type RecordVariant } from "./recordVocabulary";
 
 export function useTaskRecordFacts({ task, variant, locale, team, workflowLabel }: {
   task: RelayTaskListItem;
@@ -23,11 +23,11 @@ export function useTaskRecordFacts({ task, variant, locale, team, workflowLabel 
   const acceptanceScope = variant === "routine" ? "routine" : "backlog";
 
   const rows: RecordFact[] = [
-    {
+    ...isAutomaticTask(task) ? [] : [{
       key: "acceptance",
       label: t(`${acceptanceScope}.acceptance_policy`),
       value: t(`backlog.acceptance_${taskAcceptancePolicy(task)}`),
-    },
+    }],
     {
       key: "permissions",
       label: t("backlog.permission_mode"),

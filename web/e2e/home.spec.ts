@@ -50,7 +50,7 @@ const tasks = [
     title: "Pricing page copy refresh", status: "waiting_for_human", projectId: "p-site", updatedAt: ago(38), assignedAgentId: "agt_atlas",
     awaiting: { questionId: "w-9", kind: "question", text: "Should the annual plan show the monthly equivalent or the yearly total?", options: ["Monthly equivalent", "Yearly total"], notes: [], sessionId: "s-pricing", resumable: true },
   }),
-  task("t-retry", 7, { title: "Add retry budget to webhook sender", status: "review", updatedAt: ago(180), finishedAt: ago(180), assignedAgentId: "agt_atlas" }),
+  task("t-retry", 7, { title: "Add retry budget to webhook sender", status: "review", acceptancePolicy: "human", updatedAt: ago(180), finishedAt: ago(180), assignedAgentId: "agt_atlas" }),
   task("t-load", 16, { title: "Load-test invoice export", status: "blocked", updatedAt: ago(1440), blockerReason: "Waiting on #14 to land first.", waitingOn:["upstream"], waitingOnSummaries:[{id:"upstream",number:14,title:"Complete the billing schema",status:"running",ownerUserId:"sam",responsibleName:"Sam Lee",canOpen:false}] }),
   task("t-soc2", 5, { title: "Quarterly SOC2 evidence pull", projectId: "p-compliance", dueDate: isoDay(yesterday) }),
   task("t-intake", 21, { title: "Look into flaky login", projectId: undefined, status: "backlog" }),

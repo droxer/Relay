@@ -2,15 +2,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { RelayTaskListItem } from "../src/types";
 import { RelayApiError } from "../src/api";
 import { TaskRecordView } from "../src/components/task-record/TaskRecordView";
 
-const { getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, updateTask, resumeAutomation, cancelRun } = vi.hoisted(() => ({
+const { getTaskReview, getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, updateTask, resumeAutomation, cancelRun } = vi.hoisted(() => ({
   updateTask: vi.fn(async () => ({})),
   resumeAutomation: vi.fn(async () => ({})),
   cancelRun: vi.fn(async () => ({})),
   getTask: vi.fn(),
   getTaskWorkflowReview: vi.fn(),
+  getTaskReview: vi.fn(),
   listTaskRuns: vi.fn(),
   listTaskArtifacts: vi.fn(async () => ({ artifacts: [] })),
   listTaskEvents: vi.fn(async () => ({ events: [] })),
@@ -20,6 +22,7 @@ const { getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTas
 vi.mock("../src/api", () => ({
   getTask,
   getTaskWorkflowReview,
+  getTaskReview,
   getWorkflowName: vi.fn(async () => ({ workflow: { name: "Ship" } })),
   listTaskRuns,
   listTaskArtifacts,
@@ -58,7 +61,7 @@ const ROUTINE = {
   linkedSessionIds: [],
   createdAt: "2026-09-01T09:00:00Z",
   updatedAt: "2026-09-19T09:04:00Z",
-} as any;
+} satisfies RelayTaskListItem;
 
 const RUNS = [
   { taskId: "T-2288", scheduledFor: "2026-09-18", status: "blocked", createdAt: "2026-09-18T09:00:00Z", startedAt: null, endedAt: null, failureMessage: "dispatch refused: no ready computer", sessionIds: [], latestSessionId: null, artifactCount: 0 },
@@ -248,9 +251,31 @@ it.each([
 });
 
 
+it.each(["review", "done"])("shows independent AI review feedback for a %s Task", async status => {
+  window.history.replaceState({}, "", "/tasks/R-42?tab=activity");
+  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, acceptancePolicy: "ai", status,
+    aiAcceptance: { agentId: "qa" } });
+  getTaskReview.mockResolvedValue({
+    status, reports: [], artifacts: [], criteria: [], missingEvidence: [], verification: "unverified",
+    acceptance: { policy: "ai", state: status === "done" ? "ai_passed" : "pending_review", feedback: "Checked the API" },
+  });
+  renderRecord();
+  await screen.findByText("Checked the API");
+  expect(screen.getByText("backlog.acceptance_ai")).toBeTruthy();
+});
+
+it("keeps automatic Tasks free of review details even when moved to Review", async () => {
+  window.history.replaceState({}, "", "/tasks/R-42?tab=activity");
+  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, acceptancePolicy: "automatic", status: "review" });
+  renderRecord();
+  await screen.findByText("backlog.history_title");
+  expect(screen.queryByText("backlog.acceptance_policy")).toBeNull();
+  expect(document.querySelector(".task-review")).toBeNull();
+});
+
 it("keeps settings and provenance in the sidebar outside the definition", async () => {
   window.history.replaceState({}, "", "/projects/p?task=R-42&recordTab=definition");
-  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, tags: ["daily"], creatorDisplayName: "Owner" });
+  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, acceptancePolicy: "human", tags: ["daily"], creatorDisplayName: "Owner" });
   renderRecord({ tabSearchKey: "recordTab" });
   await screen.findByText("daily");
   const aside = await waitFor(() => {
