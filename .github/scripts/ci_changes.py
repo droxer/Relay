@@ -70,7 +70,11 @@ def suites(paths: list[str] | None) -> dict[str, bool]:
             for path in paths
         ),
         "typescript": common
-        or any(path.startswith(("packages/", "tools/")) for path in paths),
+        or any(
+            path.startswith(("packages/", "tools/", "devbox/"))
+            or path in {"dockerfile", ".dockerignore"}
+            for path in paths
+        ),
         "web": web,
         "concurrency": web
         or any(

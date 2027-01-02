@@ -262,7 +262,12 @@ test("Agent Activity polls the head and loads older Threads only on request", as
   await expect(detail.getByRole("button", { name: older.title })).toBeVisible();
 });
 
-for (const [path, panel] of [["/tasks", ".tasks-workspace"], ["/automations", ".routine-page"]]) {
+// Four cold runs measured 730/695 kB JS, 58/55 kB CSS and 18–22 commits.
+// Bound cumulative growth independently of runner speed.
+for (const [path, panel, jsLimit, cssLimit] of [
+  ["/tasks", ".tasks-workspace", 770_000, 61_000],
+  ["/automations", ".routine-page", 735_000, 58_000],
+] as const) {
   test(`${path} opens without downloading the editor or record view`, async ({ page }) => {
     await page.addInitScript(installCommitCounter);
     await mockApi(page);
@@ -272,12 +277,15 @@ for (const [path, panel] of [["/tasks", ".tasks-workspace"], ["/automations", ".
     await page.waitForLoadState("networkidle");
     const commits = await page.evaluate(() => (window as unknown as { __commits: { commits: number } }).__commits.commits);
     test.info().annotations.push({ type: "startup-commits", description: String(commits) });
+    expect(commits).toBeGreaterThan(0);
+    expect(commits, path + " startup commits").toBeLessThanOrEqual(30);
     for (const extension of [".js", ".css"]) {
       const files = [...assets].filter(([name]) => name.endsWith(extension));
       expect(files.length).toBeGreaterThan(0);
       let bytes = 0;
       for (const [name, body] of files) {
         const text = await body;
+        expect(text, name).not.toBe("");
         if (extension === ".js") {
           for (const marker of ["task-board-drawer-form", "task-record-panel"]) {
             expect(text.includes(marker), `${name} contains ${marker}`).toBe(false);
@@ -285,6 +293,7 @@ for (const [path, panel] of [["/tasks", ".tasks-workspace"], ["/automations", ".
         }
         bytes += brotliCompressSync(text, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } }).byteLength;
       }
+      expect(bytes, path + " startup Brotli bytes " + extension).toBeLessThanOrEqual(extension === ".js" ? jsLimit : cssLimit);
       test.info().annotations.push({ type: `startup${extension}-brotli-bytes`, description: String(bytes) });
     }
   });

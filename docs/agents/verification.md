@@ -92,13 +92,36 @@ The `CI passed` job checks the results of every suite selected by
 `.github/scripts/ci_changes.py`. When adding a job, include it in the gate's
 `needs` list and update `.github/scripts/ci_gate.py` and its tests. Run
 `actionlint` and `python3 -m unittest discover -s .github/scripts` locally.
-Manual runs and the nightly run at 18:23 UTC select every surface, including
-the full browser recovery, phone and PWA suites. The npm audit blocks high
-and critical findings. The Python audit checks all locked extras.
+Manual runs and the nightly run at 18:23 UTC select every surface. Every web
+run includes the full phone, PWA and browser recovery suites. `PERFORMANCE_SPECS`
+splits Chromium tests between the performance and recovery jobs. Visual tests
+run on macOS. React coverage enforces the four 80% thresholds on the files
+listed in `web/vitest.config.ts`. The npm audit blocks high and critical
+findings. The Python audit checks all locked extras.
+
+### Performance and Agent runtime checks
+
+- Run `npm run test:e2e -w web -- performance.spec.ts` to check browser
+  budgets, including Tasks and Automations startup bytes and React commits.
+- With a disposable local PostgreSQL database, set
+  `RELAY_BENCHMARK_DATABASE_URL` as in the [workload guide](../guides/backend-operations.md).
+  Run `uv run --project backend --extra dev python backend/tests/benchmarks/control_plane.py --scales 1 --requests 160 --output /tmp/control-plane.json`
+  and `python3 .github/scripts/check_performance.py /tmp/control-plane.json`.
+  Python shard one saves the report for 14 days. Inspect query counts and
+  p95 latency per route before changing a budget.
+- After `npm run build:computer`, run
+  `uv run --project backend --extra dev node .github/scripts/check_runtimes.mjs`
+  to compare the backend and daemon registries and validate native launch plans.
+  Each runtime must render 5,000 fragmented events in order within 200 ms of
+  CPU time without leaking raw JSON into the terminal.
+- Run `docker build -f dockerfile -t relay-ci-devbox .` followed by
+  `docker run --rm -i --network none --user agent relay-ci-devbox node --input-type=module < .github/scripts/check_devbox.mjs`
+  to check the pinned Claude, Codex and Pi CLI options without signing in.
+
+### Branch protection
 
 The main branch ruleset in `.github/main-ruleset.json` is a GitHub API
-payload. Committing it does not activate protection. After the workflow is
-on main and the GitHub Actions check has passed, an authorized administrator
-can create the ruleset once with
-`gh api --method POST repos/droxer/Relay/rulesets --input .github/main-ruleset.json`.
-Verify enforcement with `gh api repos/droxer/Relay/rules/branches/main`.
+payload requiring an up-to-date branch and `CI passed`. Committing it does
+not change live protection. Inspect the active settings with
+`gh api repos/droxer/Relay/rules/branches/main`. Changes to the live ruleset
+require explicit authorization.
