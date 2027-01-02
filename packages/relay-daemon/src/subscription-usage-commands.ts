@@ -41,17 +41,48 @@ if (!env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN && !env.CLAUDE_CODE_USE_
 }
 `;
 
-function openCodeGoUsage(agent: "opencode" | "pi"): string {
-  const auth = agent === "pi"
-    ? 'readJson(join(env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent"), "auth.json"))["opencode-go"]'
-    : 'readJson(join(env.XDG_DATA_HOME || join(home, ".local", "share"), "opencode", "auth.json"))';
-  const credential = agent === "pi" ? "auth" : 'auth["opencode-go"] || auth.opencode';
+function piOpenCodeGoUsage(): string {
   return ACCOUNT_REQUEST + `
-const auth = ${auth};
-const saved = ${credential};
-const key = saved?.type === "api" ? saved.key : undefined;
+const auth = readJson(join(env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent"), "auth.json"))["opencode-go"];
+const key = auth?.type === "api" ? auth.key : undefined;
 await reportUsage("https://opencode.ai/inference/go/v1/usage", key || env.OPENCODE_API_KEY);
 `;
+}
+
+function openCodeUsage(native: boolean): string {
+  // OpenCode v2 keeps its Console sign-in in its own store. Its CLI already
+  // knows how to read the workspace's Go allowance, so ask it before falling
+  // back to the API-key reading older clients use.
+  const cli = native
+    ? `let cli = "";
+try {
+  const result = await relayRun(["opencode", "--standalone", "api", "GET", "/api/experimental/usage/limits"], { capture: true, allowFailure: true });
+  if (result.code === 0) cli = result.stdout;
+} catch { /* An absent or older CLI falls through to the API-key reading. */ }`
+    : `let cli = "";
+try {
+  const { spawnSync } = await import("node:child_process");
+  const result = spawnSync("opencode", ["--standalone", "api", "GET", "/api/experimental/usage/limits"], {
+    encoding: "utf8", timeout: 6_000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true,
+  });
+  if (result.status === 0) cli = result.stdout;
+} catch { /* An absent or older CLI falls through to the API-key reading. */ }`;
+  return `${cli}
+let reported = false;
+try {
+  const response = JSON.parse(cli);
+  if (response?.data) {
+    console.log(JSON.stringify(response));
+    reported = true;
+  }
+} catch { /* An older CLI has no usage operation. */ }
+if (!reported) {
+${ACCOUNT_REQUEST}
+const auth = readJson(join(env.XDG_DATA_HOME || join(home, ".local", "share"), "opencode", "auth.json"));
+const saved = auth["opencode-go"] || auth.opencode;
+const key = saved?.type === "api" ? saved.key : undefined;
+await reportUsage("https://opencode.ai/inference/go/v1/usage", key || env.OPENCODE_API_KEY);
+}`;
 }
 
 function codexUsage(native: boolean): string {
@@ -101,8 +132,8 @@ export function subscriptionUsageCommand(agent: AgentName, native: boolean): str
   switch (agent) {
     case "codex": return codexUsage(native);
     case "claude": return CLAUDE_USAGE;
-    case "pi":
-    case "opencode": return openCodeGoUsage(agent);
+    case "pi": return piOpenCodeGoUsage();
+    case "opencode": return openCodeUsage(native);
     case "antigravity": return native
       ? 'const result = await relayRun(["agy", "usage", "--json"], { capture: true });\nprocess.stdout.write(result.stdout);'
       : String.raw`

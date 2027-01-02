@@ -60,9 +60,16 @@ export function parseSubscriptionWindows(agent: AgentName, response: unknown): S
     }).slice(0, MAX_WINDOWS);
   }
   if (agent === "grok") return [];
-  const usage = record(data.usage);
+  // OpenCode v2's CLI reports { data: { workspace, go?, budgets } } (or data:
+  // null when signed out of Console); the older API-key response carries
+  // { usage }. Both meters share the rolling/weekly/monthly shape.
+  const info = agent === "opencode" ? record(data.data) : {};
+  const usage = info.go ? record(info.go) : record(data.usage);
   return ([['rolling', FIVE_HOURS], ['weekly', WEEK], ['monthly', MONTH]] as const).flatMap(([key, minutes]) => {
-    const { percent, resetsAt } = record(usage[key]);
+    const meter = record(usage[key]);
+    const percent = meter.limited === true ? 100 : meter.percent;
+    // v2 reports epoch milliseconds; older readings use epoch seconds or ISO.
+    const resetsAt = typeof meter.resetsAt === "number" && meter.resetsAt > 1e12 ? meter.resetsAt / 1_000 : meter.resetsAt;
     return windowReading(minutes, percent, resetsAt, "OpenCode Go");
   });
 }
