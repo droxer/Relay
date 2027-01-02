@@ -10,6 +10,7 @@ import pytest
 
 from test_thread_same_computer_targets import _admin_id, _agent, _sync, _thread, _world
 
+from relay.collaboration.live_queue import live_target
 from relay.collaboration.queue import _save_queue
 from relay.collaboration.thread_queue.dispatcher import ThreadQueueDispatcher
 from relay.sessions.conversation import compute_conversation_history
@@ -382,3 +383,19 @@ def test_the_next_run_hears_what_was_said_to_the_last_one():
     history = compute_conversation_history(session, store=None)  # type: ignore[arg-type]
     assert history is not None
     assert "[User, to @codex while it worked]\nUse the staging database." in history
+
+
+def test_only_a_leading_dollar_skill_needs_a_new_bundle(monkeypatch):
+    with _world(monkeypatch) as (app, client, _here, _there):
+        node = _live_node(app)
+        solo = _agent(app, node, "Solo", "codex")
+        _sync(app, node)
+        tid, _ = _running_thread(app, client, node, solo)
+        for text, live in (
+            ("$team/review Check CSV", False),
+            ("@Solo $check Check CSV", False),
+            ("/review Check CSV", True),
+            ("Explain $team/review", True),
+        ):
+            message = {"text": text, "addressAgentIds": [solo["id"]]}
+            assert (live_target(app.state, {"id": tid}, message) is not None) is live

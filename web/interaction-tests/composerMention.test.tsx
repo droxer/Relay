@@ -232,6 +232,14 @@ it("shows an inline notice when a leading @mention blocks sending", () => {
   expect(screen.queryByRole("status")).toBeNull();
 });
 
+it("keeps the selected names without a discussion count in a goal draft", () => {
+  const { field } = setup();
+  fireEvent.change(field, { target: { value: "/goal @Ada @Alan review this" } });
+  expect(field.getAttribute("aria-label")).not.toBe("deliberation.message");
+  const picker = screen.getByRole("combobox", { name: /Ada.*Alan/ });
+  expect(picker.textContent).not.toContain("deliberation.audience");
+});
+
 it("names the group in the input and exposes the roster from the picker", () => {
   const { field } = setup();
   fireEvent.change(field, { target: { value: "@Ada @Alan review this" } });
@@ -427,16 +435,16 @@ it("selects multiple required skills without sending and lets Escape dismiss the
     const onSend = vi.fn();
     const { field } = setup({ onSend });
     const user = userEvent.setup();
-    await user.type(field, "/");
+    await user.type(field, "$");
     await screen.findByText("team/review");
     fireEvent.keyDown(field, { key: "Enter", isComposing: true });
-    expect(field.value).toBe("/");
+    expect(field.value).toBe("$");
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(field.value).toBe("/team/review ");
-    await user.keyboard("/ch");
+    expect(field.value).toBe("$team/review ");
+    await user.keyboard("$ch");
     await user.click(await screen.findByText("check"));
-    expect(field.value).toBe("/team/review /check ");
-    await user.keyboard("/zzz");
+    expect(field.value).toBe("$team/review $check ");
+    await user.keyboard("$zzz");
     await screen.findByText("composer.skill_empty");
     await user.keyboard("{Escape}");
     expect(screen.queryByText("composer.skill_empty")).toBeNull();
@@ -451,11 +459,11 @@ it("offers only skills shared by the addressed agents", async () => {
   }));
   try {
     const { field } = setup();
-    fireEvent.change(field, { target: { value: "@Ada @Alan /" } });
+    fireEvent.change(field, { target: { value: "@Ada @Alan $" } });
     await screen.findByText("review");
     expect(mentionRows()).toEqual(["review"]);
     fireEvent.keyDown(field, { key: "Enter" });
-    expect(field.value).toBe("@Ada @Alan /review ");
+    expect(field.value).toBe("@Ada @Alan $review ");
   } finally { load.mockRestore(); }
 });
 
@@ -469,7 +477,7 @@ it("supports Tab, Home, End, hover sync, and highlights leading skill tokens in 
   try {
     const { field } = setup();
     const user = userEvent.setup();
-    await user.type(field, "@Ada /");
+    await user.type(field, "@Ada $");
     await screen.findByText("team/review");
     const popup = document.querySelector('.mention-popup[data-skills]');
     expect(popup).toBeTruthy();
@@ -482,10 +490,10 @@ it("supports Tab, Home, End, hover sync, and highlights leading skill tokens in 
     fireEvent.pointerEnter(options[1]);
     expect(options[1].getAttribute("data-selected")).toBe("true");
     await user.keyboard("{Tab}");
-    expect(field.value).toBe("@Ada /deploy-notes ");
+    expect(field.value).toBe("@Ada $deploy-notes ");
     await user.keyboard("check web/src/app/page.tsx");
     const skillSpans = Array.from(document.querySelectorAll(".composer-skill-token")).map(el => el.textContent);
-    expect(skillSpans).toEqual(["/deploy-notes"]);
+    expect(skillSpans).toEqual(["$deploy-notes"]);
   } finally { load.mockRestore(); }
 });
 

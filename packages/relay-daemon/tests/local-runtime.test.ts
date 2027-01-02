@@ -157,3 +157,28 @@ test("native Pi caches its help result across workspace leases and reprobes a re
     assert.equal(readFileSync(help, "utf8"), "xx");
   });
 });
+
+test("native Goal discovery uses the local CLI version and retains busy runtimes", { skip: process.platform === "win32" }, async t => {
+  const root = mkdtempSync(join(tmpdir(), "relay-native-versions-"));
+  const previous = process.env;
+  process.env = { ...previous, PATH: root, RELAY_LOCAL_PERMISSION_POLICY: "native" };
+  t.after(() => {
+    process.env = previous;
+    rmSync(root, { recursive: true, force: true });
+  });
+  function version(name: string, banner: string) {
+    writeFileSync(join(root, name), `#!/bin/sh\n[ "$1" = --version ] || exit 1\necho '${banner}'\n`, { mode: 0o700 });
+  }
+  const probe = createLocalRuntime().probeNativeGoals!;
+  version("codex", "codex-cli 0.180.0");
+  version("claude", "2.1.292 (Claude Code)");
+  assert.deepEqual(await probe(["opencode", "grok", "pi"]), ["grok", "opencode"]);
+  const first = await probe(["codex", "claude", "antigravity"]);
+  assert.deepEqual(first, ["antigravity", "codex"]);
+  version("claude", "2.1.293 (Claude Code)");
+  version("codex", "unknown");
+  assert.deepEqual(await probe(["claude"], first), ["antigravity", "claude", "codex"]);
+  assert.deepEqual(await probe(["codex"]), []);
+  process.env.RELAY_LOCAL_PERMISSION_POLICY = "trusted";
+  assert.deepEqual(await probe(["claude", "antigravity", "opencode", "grok"]), []);
+});

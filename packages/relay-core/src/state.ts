@@ -24,6 +24,18 @@ export interface ProjectSetupBrief {
 }
 
 export interface AgentState {
+  goal_mode?: {
+    goalId: string;
+    driver: "relay" | "codex" | "claude" | "antigravity" | "opencode" | "grok";
+    criteria: string[];
+    iteration: number;
+    maxRounds?: number;
+    deadlineMs: number;
+    evaluate: boolean;
+    feedback?: string;
+    open?: string[];
+  };
+  native_goal_status?: string;
   /** Files materialized by the daemon, in the runtime filesystem. */
   input_images?: Array<{ path: string; mediaType: string }>;
   task_attachment_files?: Array<{ filename: string; path: string }>;

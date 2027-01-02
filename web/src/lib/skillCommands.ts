@@ -1,8 +1,8 @@
 /**
  * Client-side mirror of `skill_commands()` in `backend/relay/skills/rules.py`.
  *
- * Only leading `/slug` command tokens immediately after optional leading
- * `@Agent` addresses are required skills — paths, URLs, and slashes later in
+ * Only leading `$slug` command tokens immediately after optional leading
+ * `@Agent` addresses are required skills — paths, URLs, and dollar signs later in
  * prose stay plain text.
  */
 
@@ -21,8 +21,8 @@ export type SkillTextSegment = {
   skill: boolean;
 };
 
-function isSkillCommandToken(token: string): boolean {
-  if (!token.startsWith("/") || token.length > MAX_SKILL_TOKEN_LENGTH) return false;
+export function isSkillCommandToken(token: string): boolean {
+  if (!token.startsWith("$") || token.length > MAX_SKILL_TOKEN_LENGTH) return false;
   const parts = token.slice(1).split("/");
   const name = parts.pop();
   if (!name || !SKILL_NAME.test(name)) return false;
@@ -36,7 +36,7 @@ function skipWhitespace(text: string, offset: number): number {
 }
 
 /**
- * Find the ranges of leading `/skill` tokens in `text`, immediately after any
+ * Find the ranges of leading `$skill` tokens in `text`, immediately after any
  * recognized `leadingMentions` prefix. An unrecognized leading `@` stops parsing
  * so blocked/unknown addresses never highlight skills that will not run.
  */
@@ -60,7 +60,13 @@ export function leadingSkillRanges(
       cursor = skipWhitespace(text, cursor + matched.length);
     }
   }
-  if (!text.startsWith("/", cursor)) return [];
+  return skillRangesAt(text, cursor);
+}
+
+/** The composer has already resolved addresses and any Goal shortcut. */
+export function skillRangesAt(text: string, offset: number): SkillCommandRange[] {
+  let cursor = skipWhitespace(text, offset);
+  if (!text.startsWith("$", cursor)) return [];
 
   const ranges: SkillCommandRange[] = [];
   while (cursor < text.length) {
@@ -83,7 +89,7 @@ export function extractLeadingSkillTokens(
 
 /**
  * Split a string starting immediately after optional leading mention nodes so
- * only matching leading `/skill` tokens become skill chips.
+ * only matching leading `$skill` tokens become skill chips.
  */
 export function splitLeadingSkillPrefix(
   text: string,

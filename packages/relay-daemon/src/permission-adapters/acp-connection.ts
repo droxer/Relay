@@ -45,6 +45,8 @@ export function selected(options: PermissionOption[], kind: "allow_once" | "reje
 export class AcpConnection {
   private nextId = 0;
   private readonly pending = new Map<number, { method: string; resolve(value: unknown): void; reject(error: Error): void }>();
+  private readonly ended = Promise.withResolvers<Error>();
+  readonly closed = this.ended.promise;
   private closedError: Error | undefined;
 
   constructor(
@@ -73,6 +75,7 @@ export class AcpConnection {
 
   close(error: Error): void {
     this.closedError ??= error;
+    this.ended.resolve(this.closedError);
     for (const { reject } of this.pending.values()) reject(this.closedError);
     this.pending.clear();
   }
@@ -166,6 +169,7 @@ export interface AcpChildOptions {
   env: NodeJS.ProcessEnv;
   stderr: { write(text: string): unknown };
   signal?: AbortSignal;
+  onAbort?(connection: AcpConnection): void;
   onRequest: (message: JsonRpcMessage) => Promise<unknown>;
   onNotification: (message: JsonRpcMessage) => void;
 }
@@ -198,6 +202,7 @@ export async function withAcpChild<T>(options: AcpChildOptions, body: (connectio
   });
   const stop = stopper(child, exited);
   const onAbort = (): void => {
+    options.onAbort?.(connection);
     const reason = options.signal?.reason;
     connection.close(reason instanceof Error ? reason : new Error("The run was cancelled."));
     stop();

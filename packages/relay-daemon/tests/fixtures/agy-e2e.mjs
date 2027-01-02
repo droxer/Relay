@@ -41,6 +41,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     case "session/new":
       if (realpathSync(params.cwd) !== process.cwd()) throw new Error("The ACP workspace did not match the process cwd.");
       sessionId = randomUUID();
+      if (existsSync(".supports-goal")) {
+        emit({ sessionUpdate: "available_commands_update", availableCommands: [{ name: "goal" }] });
+      }
       respond(id, { sessionId });
       break;
     case "session/resume":
@@ -61,6 +64,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     case "session/prompt": {
       if (!modelPinned || params.sessionId !== sessionId || params.prompt[0].type !== "text") throw new Error("Invalid ACP session prompt");
       const prompt = params.prompt[0].text;
+      if (prompt.endsWith("RELAY_GOAL_TEST")) {
+        if (prompt.startsWith("/goal ") !== existsSync(".supports-goal")) throw new Error("Wrong goal command");
+        finish(id, "Goal checked");
+        break;
+      }
       const task = prompt.split("[User]\n").at(-1);
       if (task.includes("RELAY_AGY_STARTUP_STALL")) {
         console.error("Waiting for first update");

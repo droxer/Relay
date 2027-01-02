@@ -380,6 +380,29 @@ function promptPreludes(state: AgentState): string[] {
       ].join("\n"),
     );
   }
+  if (state.goal_mode && state.goal_mode.driver !== "codex") {
+    const goal = state.goal_mode;
+    const runId = state.round_result_run_id;
+    const checks = goal.criteria.map((_, i) => ({ id: "c" + (i + 1), state: "met", refs: [runId] }));
+    preludes.push([
+      goal.driver === "relay" ? "[Relay goal " + goal.iteration + "/" + goal.maxRounds + "]" : "[Goal criteria]",
+      ...goal.criteria.map((text, i) => "c" + (i + 1) + ". " + text),
+      goal.driver === "relay" ? "Only Relay starts another round. Do not start a native goal."
+        : "Verify every criterion and write the final evidence and decision before finishing. Never launch another goal.",
+      "Check existing work before acting. Never repeat an external action without authorization.",
+      ...(goal.feedback ? ["Recheck prior delivery. Address only these remaining gaps: " + JSON.stringify({ open: goal.open, feedback: goal.feedback })] : []),
+      ...(goal.evaluate ? [
+        "You own the final goal check. For a human question use blocked. Preserve required plans, consultations and repair findings first.",
+        "When evaluating, write the required control decision in the round result file even if ordinary completion reports are optional.",
+        "Use this shape, replacing evidence with actual observations for each criterion. Keep both outer statuses done for a completed evaluation.",
+        JSON.stringify({ status: "done", runId, work: { status: "done", evidence: ["observed checks and version"], goalDecision: {
+          version: 1, goalId: goal.goalId, iteration: goal.iteration, runId, verdict: "met", checks,
+        } } }),
+        "Each check must have exactly one ref in its refs array, the current runId shown above. Copy refs unchanged. Cite prior runs and files in work.evidence only.",
+        "If any check is unmet, set its state to open, verdict to revise, and goalDecision.next to the specific safe next action. If uncertain, ask the person with blocked.",
+      ] : ["Complete only your assignment. Record your work and evidence in the round result file. The result owner will evaluate the goal."]),
+    ].join("\n"));
+  }
   if (state.next_steps_file) {
     preludes.push([
       "[Next steps]",

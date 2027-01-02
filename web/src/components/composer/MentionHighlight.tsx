@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 import type { ParsedMention } from "../../lib/mentions";
 
 /**
- * The `@Name`, `/skill`, and `#task` highlights the composer draws behind its textarea.
+ * The `@Name`, `$skill`, and `#task` highlights the composer draws behind its textarea.
  *
  * A textarea cannot style a range of its own value, so the draft is mirrored
  * into this layer glyph-for-glyph — same font, same padding, same wrapping —

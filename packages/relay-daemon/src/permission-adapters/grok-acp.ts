@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { AcpRequestError, asRecord, MethodNotFound, withAcpChild, type AcpConnection } from "./acp-connection.js";
+import { AcpGoal, AcpGoalCommands } from "./acp-goals.js";
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
 import {
   askBroker,
@@ -12,6 +13,8 @@ import {
   runtimeEnv, connectionServers,
 } from "./protocol.js";
 
+// Grok publishes commands after discovering local skills and MCP tools.
+const GROK_COMMAND_DISCOVERY_MS = 5_000;
 const CANCELLED_PERMISSION = { outcome: { outcome: "cancelled" } };
 const GROK_CHAT_REQUIRES_LOAD = "session/resume is not supported for chat sessions; use session/load";
 
@@ -70,6 +73,7 @@ async function main(): Promise<void> {
       cwd: { type: "string", default: process.cwd() },
       model: { type: "string" },
       effort: { type: "string" },
+      goal: { type: "boolean" },
       prompt: { type: "string" },
       "prompt-file": { type: "string" },
       resume: { type: "string" },
@@ -81,6 +85,9 @@ async function main(): Promise<void> {
     throw new Error("Pass exactly one of --prompt or --prompt-file.");
   }
   const promptText = values["prompt-file"] ? await readFile(values["prompt-file"], "utf8") : values.prompt;
+  if (values.goal && (values.resume || values.image?.length)) throw new Error("A Grok Build goal requires a fresh text session.");
+  const commands = values.goal ? new AcpGoalCommands() : undefined;
+  let goal: AcpGoal | undefined;
   const initialPrompt = [
     { type: "text", text: promptText },
     ...await Promise.all((values.image ?? []).map(async (attachment) => {
@@ -132,7 +139,20 @@ async function main(): Promise<void> {
       env: runtimeEnv(),
       stderr: process.stderr,
       signal,
+      onAbort(connection) {
+        if (goal && turn) connection.notify("session/cancel", { sessionId });
+      },
       onNotification(message) {
+        if (message.method === "session/update" && !turn) commands?.update(message.params?.sessionId, asRecord(message.params?.update));
+        if (goal && turn && (message.method === "_x.ai/session_notification" || message.method === "x.ai/session_notification")) {
+          const params = message.params?.method === "x.ai/session_notification" ? asRecord(message.params.params) : message.params;
+          const update = asRecord(params?.update);
+          if (params?.sessionId === sessionId && update.sessionUpdate === "goal_updated" && !asRecord(params?._meta).isReplay) {
+            markStarted();
+            goal.observe(update.goal_id, update.objective, update.status);
+          }
+          return;
+        }
         if (message.method !== "session/update" || !sessionId || message.params?.sessionId !== sessionId) return;
         const update = asRecord(message.params.update);
         if (isPromptUpdate(update)) progress.acknowledge?.(message.params.sessionId);
@@ -176,6 +196,12 @@ async function main(): Promise<void> {
         sessionId = created.sessionId;
       }
       writer.session(sessionId);
+      if (promptText && await commands?.supports(sessionId, GROK_COMMAND_DISCOVERY_MS, signal)) {
+        // Keep a trailing --budget in the user's text out of the command parser.
+        const objective = promptText.trim().replace(/(\s--budget\s+\d+)$/, "$1\nVerify the goal criteria.");
+        goal = new AcpGoal(objective);
+        initialPrompt[0] = { type: "text", text: "/goal " + objective };
+      }
 
       type FollowUp = { text: string; acknowledgement: ReturnType<typeof Promise.withResolvers<void>> };
       const queued: FollowUp[] = [];
@@ -191,6 +217,7 @@ async function main(): Promise<void> {
         confirmPrompt();
       };
       const listener = listenForLiveMessages(async ({ text }) => {
+        if (goal) throw new Error("Stop the active Grok Build goal before sending another prompt.");
         if (finished) throw new Error("Grok Build has no turn in progress to take the message.");
         const acknowledgement = Promise.withResolvers<void>();
         queued.push({ text, acknowledgement });
@@ -209,6 +236,10 @@ async function main(): Promise<void> {
           let result: Record<string, unknown>;
           try {
             result = asRecord(await connection.request("session/prompt", { sessionId, prompt: promptBlocks }));
+            if (goal && result.stopReason === "end_turn") {
+              markStarted();
+              writer.goal(await goal.wait(connection));
+            }
           } finally {
             turn.abort();
             turn = undefined;
@@ -234,6 +265,7 @@ async function main(): Promise<void> {
             cacheWrite: meta.cachedWriteTokens ?? usage.cachedWriteTokens,
           });
           if (queued.length === 0) {
+            if (values.goal && !goal && stopReason === "end_turn") writer.goal("relay");
             if (stopReason !== "end_turn") throw new Error(`Grok Build stopped the turn (${stopReason}).`);
             return;
           }

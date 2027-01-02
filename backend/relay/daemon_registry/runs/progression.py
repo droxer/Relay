@@ -15,8 +15,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, UTC
+import time
 from typing import Any
+
 from loguru import logger
+
+from ...collaboration.goals import GOAL_STATUS_DRIVERS
+from ...collaboration.goals.policy import goal_transition, read_decision
 from ...collaboration.conversation.bot_routing import bot_consultation, consultation_result
 from ...collaboration.work import (
     QUESTION_ID,
@@ -444,6 +449,22 @@ class RunProgressionMixin(RegistryState):
                 **recorded_check_result(turn.event.get(RESULT_FIELD), check["check"]),
                 CHECK_REVISION_FIELD: check["revision"],
             }
+        goal = (turn.state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}).get("goalMode")
+        if goal and reports_round_result and decision.succeeded and not decision.rejected_reason:
+            verdict = read_decision(goal, turn.event, decision.work_result)
+            if verdict:
+                work = decision.work_result or {"status": "done"}
+                if verdict["source"] in GOAL_STATUS_DRIVERS and not work.get("evidence"):
+                    runtime = GOAL_STATUS_DRIVERS[verdict["source"]]
+                    work = {**work, "evidence": [f"{runtime} reported goal completion."]}
+                decision = replace(decision, work_result={**work, "goalDecision": verdict})
+            elif goal["driver"] in GOAL_STATUS_DRIVERS and not decision.round_result:
+                status = turn.event.get("nativeGoalStatus")
+                if status in ("blocked", "paused", "budgetLimited"):
+                    reason = "Usage limit reached." if status == "budgetLimited" else f"Goal {status}."
+                    decision = replace(decision, round_result={
+                        "status": "blocked", "note": f"{reason} Check the work before continuing.",
+                    })
         effective = _with_verification(decision, check_result, run_request["assignments"])
         next_state = self._record_completed_turn(
             run_request, turn, decision, sandbox, controller, effective, check_result
@@ -495,6 +516,8 @@ class RunProgressionMixin(RegistryState):
             self._record_generated_workspace_artifacts(
                 sandbox, run_request, event, turn.artifact_snapshot, turn.assignment
             )
+        if verdict := (effective.work_result or {}).get("goalDecision"):
+            next_state["_relay_goal_decision"] = verdict
         if effective.round_result:
             next_state = {**next_state, ROUND_RESULT_STATE_KEY: effective.round_result}
         next_state = _with_next_steps(next_state, event, decision.succeeded)
@@ -603,6 +626,14 @@ class RunProgressionMixin(RegistryState):
             next_index, next_state = self._next_index_after_success(
                 run_request, without_report_reminder(next_state)
             )
+        if next_index >= len(assignments) and (next_state.get(COLLABORATION_MANIFEST_STATE_KEY) or {}).get("goalMode"):
+            assignments, next_index, next_state = goal_transition(
+                assignments, next_state, int(time.time() * 1000)
+            )
+            if next_index == 0:
+                controller.record_collaboration_round_started(
+                    run_request["sessionId"], next_state[COLLABORATION_MANIFEST_STATE_KEY], hydrate=False
+                )
         updated = self.daemon_store.update_run_request_if_claimed(
             run_request["id"],
             TERMINAL_CLAIM_ID_STATE_KEY,

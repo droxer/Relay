@@ -46,3 +46,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-042](042-ai-task-acceptance.md) | AI acceptance and bounded rework for single-Agent Tasks |
 | [ADR-043](043-workflow-continuation.md) | Bounded automatic continuation of unfinished Workflow steps |
 | [ADR-044](044-workflow-step-decisions.md) | Explicit decisions for Workflow steps |
+| [ADR-045](045-thread-goal-mode.md) | One continuation owner for explicit Goal mode in Standalone Threads |

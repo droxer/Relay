@@ -67,6 +67,18 @@ export async function executeCommand(
       `Daemon workspace mismatch: command expects ${command.workspacePath} but this daemon serves ${nodeWorkspacePath}.`,
     );
   }
+  const goal = command.state?.goal_mode;
+  if (goal) {
+    const remaining = goal.deadlineMs - Date.now();
+    if (!Number.isSafeInteger(remaining) || remaining <= 0 || remaining > 241 * 60_000) {
+      throw new Error("Goal deadline invalid or expired.");
+    }
+    if (goal.driver !== "relay" && (command.agent !== goal.driver || !permissionPromptsApply(command.agent, environment.sandboxMode))) {
+      throw new Error("Native goals require a matching local permission adapter.");
+    }
+    const deadline = AbortSignal.timeout(remaining);
+    signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  }
   const sourceWorkspace = command.workspaceLayout === "thread"
     ? threadWorkspaces.ensure(command.sessionId)
     : durableWorkspaceLayout(command.workspaceLayout)
@@ -749,7 +761,7 @@ async function executeInWorkspace(
         ...commandLogFields(sandboxId, command),
         exitCode: next.last_exit_code,
       });
-      return runCancelledEvent(command, outputPostFailure ? `Capture incomplete: ${outputPostFailure.message}` : signal.reason, agentLog, next.token_usage, patch);
+      return runCancelledEvent(command, outputPostFailure ? `Capture incomplete: ${outputPostFailure.message}` : signal.reason?.name === "TimeoutError" ? "Goal time limit reached." : signal.reason, agentLog, next.token_usage, patch);
     }
     // Output delivery can fail after the agent process has successfully written
     // its deliverables. Preserve those files on the terminal failure event so
@@ -793,6 +805,8 @@ async function executeInWorkspace(
       tokenUsage: next.token_usage,
       ...(generatedFiles.length > 0 ? { generatedFiles } : {}),
       ...(roundResult ? { roundResult } : {}),
+      ...(state.goal_mode && state.goal_mode.driver !== "relay" && patch.native_goal_status
+        ? { nativeGoalStatus: patch.native_goal_status } : {}),
       ...(verificationResult ? { verificationResult } : {}),
       ...(roundOutcome.kind === "rejected" ? { roundResultRejected: { reason: roundOutcome.reason } } : {}),
       ...(nextSteps.length > 0 ? { nextSteps } : {}),

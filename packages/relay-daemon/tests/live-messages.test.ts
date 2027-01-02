@@ -415,6 +415,23 @@ lines.on("close", () => { appendFileSync(process.env.FAKE_LOG, JSON.stringify({ 
 `;
 
 describe("Claude live messages", () => {
+  it("requires a same-session goal command and hides the echoed work prompt", async () => {
+    for (const session of ["same", "other"]) {
+      const events = [
+        { type: "assistant", session_id: "same", local_command_run: { command: "goal", args: "private prompt" } },
+        { type: "result", session_id: session, subtype: "success", is_error: false, terminal_reason: "completed" },
+      ];
+      let stdout = "";
+      const code = await runClaudeStream({
+        initialMessages: [userMessage("/goal private prompt")],
+        argv: [process.execPath, "-e", `process.stdin.once("data", () => ${JSON.stringify(events)}.forEach(e => console.log(JSON.stringify(e))))`],
+      }, { stdout: { write(text) { stdout += text; } }, signal: AbortSignal.timeout(4_000) });
+      assert.equal(code, 0);
+      assert.equal(stdout.includes('"status":"reported"'), session === "same");
+      assert.ok(!stdout.includes("private prompt"));
+    }
+  });
+
   it("fails when Claude exits cleanly before returning an initial result", async () => {
     let stdout = "";
     const code = await runClaudeStream({

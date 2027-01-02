@@ -31,6 +31,7 @@ from .models import (
     RunIntent,
     project_id_for_task_handoff,
 )
+from .goals.admission import configure_goal
 from .request import RoundRequestMixin
 from .roster import RosterMixin, _room_agent_ids
 from .task_scope import TaskScopeMixin
@@ -210,6 +211,8 @@ class CollaborationConductor(
         if ((intent.decision or {}).get("kind") == "rerun"
                 and ((session or {}).get("collaborationRounds") or [{}])[-1].get("deliberation")):
             raise CollaborationError("discussion_retry_requires_new_message", status=409)
+        if intent.goal_mode is not None and (intent.question_id or intent.approve or intent.review_revision):
+            raise CollaborationError("goal_mode_conflict", status=400)
         # Guard before approval/recovery and before retargeting can erase Team scope.
         team_ids = {intent.requested_team_id, intent.address_team_id, (session or {}).get("teamId")}
         task_id = intent.task_id or (session or {}).get("taskId")
@@ -314,6 +317,8 @@ class CollaborationConductor(
             is_recovery=is_recovery,
             answered_task=answered_task,
         )
+        if intent.goal_mode is not None:
+            configure_goal(parsed, intent, daemon_nodes, self.ctx.org_settings_store.get_settings())
         parsed = self._with_images(intent, actor, session, parsed, daemon_nodes)
         return _RoundDispatch(resolved[0]["daemonNodeId"], parsed, resolved)
 

@@ -256,6 +256,7 @@ class ThreadMessageBody(RequestSchema):
     conflict, the style) need the thread and stay in the route.
     """
 
+    goal_mode: Any = Field(None, alias="goalMode")
     text: TrimmedStr = None
     attachment_ids: CheckedStrList = Field(None, alias="attachmentIds")
     intent: Annotated[

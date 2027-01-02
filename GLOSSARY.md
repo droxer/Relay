@@ -320,6 +320,12 @@ without a persistent lifecycle status in the UI; live execution, requests for
 input, and execution recovery still surface while relevant. A Project
 Conversation can also be a Standalone Thread.
 
+**Goal mode** (目标模式):
+An explicit execution request in a Standalone Thread with completion criteria
+and a time limit. Relay can dispatch further rounds of work and review. A
+single Agent using a native goal lets its Agent Runtime control continuation.
+A Project's standing goal does not enable Goal mode.
+
 **Computer Workspace (UI)**:
 The client surface for a Computer's standalone Threads, Tasks, and Automations.
 The main navigation's Threads, Tasks, and Automations entries open global

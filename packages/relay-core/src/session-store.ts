@@ -34,6 +34,7 @@ export type HumanDecisionKind = "approve" | "reject" | "cancel" | "rerun" | "han
 export type WorkspaceLayout = "node-root" | "thread" | "project" | "task";
 
 export interface CollaborationWorkResult {
+  goalDecision?: { runId: string; verdict: "met" | "revise"; open?: string[]; feedback?: string };
   delegation?: { agentId: string; objective: string; context?: string; acceptanceCriteria: string[]; expectedOutputs: string[] };
   status: "done" | "continue" | "blocked";
   note?: string;
@@ -205,6 +206,7 @@ export interface CollaborationWorkItem {
 }
 
 export interface CollaborationRoundManifest {
+  goalMode?: { goalId: string; driver: "relay" | "codex" | "claude" | "antigravity" | "opencode" | "grok"; criteria: string[]; iteration: number; maxRounds?: number; deadlineMs: number; feedback?: string };
   participantNames?: Record<string, string>;
   deliberation?: { mode?: "independent" | "open"; conversational?: boolean; summaryOfRoundId?: string; arbiterAgentId?: string; maxRounds?: number };
   delegation?: {

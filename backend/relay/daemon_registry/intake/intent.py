@@ -256,6 +256,8 @@ class RunIntentMixin(NodeBackendState):
             collaboration.get("manifest"), dict
         ):
             state[COLLABORATION_MANIFEST_STATE_KEY] = collaboration["manifest"]
+            if collaboration["manifest"].get("goalMode"):
+                state["_relay_goal_assignments"] = request["assignments"]
             if collaboration["manifest"].get("deliberation") and request.get("sessionId"):
                 store = self.registry.store
                 discussion = collaboration["manifest"]["deliberation"]

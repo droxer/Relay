@@ -250,3 +250,44 @@ test("Claude defaults to teams for work only and honors opt-out", () => {
     assert.match(buildClaudeCommand(prompted), /export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0/);
   });
 });
+
+test("a native goal never falls through to exec or resumes a previous thread", () => withEnv(LOCAL, () => {
+  const criteria = ["Check Ada's CSV", "Pass the tests"];
+  const goal = { driver: "codex" as const, criteria, goalId: "g", iteration: 1, deadlineMs: Date.now() + 10000, evaluate: true };
+  const fresh = { ...initialAgentState("fix CSV"), goal_mode: goal, permission_prompt: codexLaunch };
+  assert.equal(shellWordAfter(buildCodexCommand(fresh), "--goal"), criteria.join("\n"));
+  assert.throws(() => buildCodexCommand({ ...codexPrompted, goal_mode: goal }), /fresh/);
+  assert.throws(() => buildCodexCommand({ ...fresh, permission_prompt: undefined }), /app-server/);
+  const relay = buildCodexCommand({ ...fresh, goal_mode: { ...goal, driver: "relay", maxRounds: 3 }, round_result_run_id: "r" });
+  assert.doesNotMatch(relay, /--goal /);
+  assert.match(relay, /features\.goals=false/);
+  assert.match(relay, /Relay goal 1\/3/);
+  assert.match(relay, /goalDecision/);
+}));
+
+test("OpenCode gets current-run refs even when Relay feedback mentions a previous run", () => withEnv(LOCAL, () => {
+  const command = getAgent("opencode").buildCommand({
+    ...initialAgentState("Verify the handoff"),
+    permission_prompt: { ...launch, adapter: "opencode-acp" },
+    round_result_run_id: "run-2",
+    goal_mode: {
+      driver: "relay", goalId: "g", iteration: 2, maxRounds: 2, deadlineMs: Date.now() + 10000,
+      evaluate: true, criteria: ["Preserve the draft", "Append the receipt"], feedback: "Read the draft from run-1",
+    },
+  });
+  const prompt = shellWordAfter(command, "--prompt") ?? "";
+  assert.match(prompt, /Read the draft from run-1/);
+  assert.match(prompt, /Each check must have exactly one ref.+current runId/);
+  assert.equal(prompt.match(/"refs":\["run-2"\]/g)?.length, 2);
+  assert.doesNotMatch(command, /--goal /);
+}));
+
+test("a Claude goal is a fresh slash command on both stream input paths", () => withEnv(LOCAL, () => {
+  const goal = { driver: "claude" as const, criteria: ["Check CSV"], goalId: "g", iteration: 1, deadlineMs: Date.now() + 10000, evaluate: true };
+  const state = { ...initialAgentState("fix CSV"), goal_mode: goal, permission_prompt: liveLaunch, round_result_run_id: "r" };
+  assert.match(shellWordAfter(buildClaudeCommand(state), "--prompt") ?? "", /^\/goal [^]*goalDecision/);
+  let line = "";
+  buildClaudeCommand(state, "/workspace", undefined, content => { line = content; return "/workspace/input"; });
+  assert.match(JSON.parse(line).message.content[0].text, /^\/goal [^]*goalDecision/);
+  assert.throws(() => buildClaudeCommand({ ...state, permission_prompt: undefined }), /stream launcher/);
+}));

@@ -279,7 +279,7 @@ class AssignmentDeliveryMixin(RegistryState):
             run_request["id"],
             dispatch_claim_id,
             config.DISPATCH_CLAIM_LEASE_SECONDS,
-            **({"observed_turn": run_request} if coordinated else {}),
+            **({"observed_turn": run_request} if coordinated or plan.get("goalMode") else {}),
         )
         if not claimed_request:
             return self.daemon_store.get_run_request(run_request["id"]) or run_request
@@ -338,6 +338,8 @@ class AssignmentDeliveryMixin(RegistryState):
             or (task_id and not manifest.get("projectSetup")) else None
         )
         coordinator = (manifest.get("deliberation") or {}).get("coordinatorAgentId")
+        if manifest.get("goalMode"):
+            project_id = (manifest.get("projectSnapshot") or {}).get("projectId") or project_id
         if coordinator:
             project_id = manifest["projectSnapshot"]["projectId"]
         # Pre-upgrade room plans could schedule workers after the bot even

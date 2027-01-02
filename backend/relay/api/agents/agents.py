@@ -318,6 +318,8 @@ async def run_logical_agents(request: Request, ctx: AppContextDep) -> dict[str, 
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     decision = body.get("decision")
+    if body.get("goalMode") is not None and decision:
+        raise HTTPException(400, "goal_mode_conflict")
     workflow_session = await custom_workflow_entry(request, ctx, body, task_goal)
     if workflow_session is not None:
         return workflow_session
@@ -334,6 +336,7 @@ async def run_logical_agents(request: Request, ctx: AppContextDep) -> dict[str, 
         return await CollaborationConductor(ctx).submit(
             RunIntent(
                 task_goal=task_goal,
+                goal_mode=body.get("goalMode"),
                 connection_grants=body.get("connectionGrants"),
                 attachment_ids=images,
                 session_id=string_field(body, "sessionId")

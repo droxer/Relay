@@ -348,7 +348,7 @@ export const MessageBlock = memo(function MessageBlock({
     return tokens.length > 0 ? tokens : undefined;
   }, [message, displayUserText, mentionNames]);
   const leadingSkills = useMemo(() => {
-    if (message.kind !== "user" || !displayUserText.includes("/")) return undefined;
+    if (message.kind !== "user" || !displayUserText.includes("$")) return undefined;
     const tokens = extractLeadingSkillTokens(displayUserText, leadingMentions);
     return tokens.length > 0 ? tokens : undefined;
   }, [message, displayUserText, leadingMentions]);

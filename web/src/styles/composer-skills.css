@@ -1,4 +1,4 @@
-/* ---- slash skills menu & draft token -------------------------------- */
+/* ---- skills menu & draft token -------------------------------- */
 /* Shares .mention-popup geometry in the composer and keeps the same row
    contract inside TaskDrawer / QuickTaskComposer inline menus. */
 
@@ -122,9 +122,9 @@
   white-space: nowrap;
 }
 
-/* Draw the leading slash decoratively so option textContent stays the raw slug. */
+/* Draw the leading dollar sign decoratively so option textContent stays the raw slug. */
 .skill-option-slug::before {
-  content: "/";
+  content: "$";
   opacity: 0.65;
 }
 
@@ -171,7 +171,7 @@
   }
 }
 
-/* Draft mirror token for leading `/skill` commands. Metric-safe: never change
+/* Draft mirror token for leading `$skill` commands. Metric-safe: never change
    font family, padding, or insert glyphs, or the mirror drifts off the caret. */
 .composer-skill-token {
   border-radius: var(--r-1);

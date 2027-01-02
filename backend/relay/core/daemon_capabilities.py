@@ -146,6 +146,7 @@ DAEMON_RECOGNIZED_CAPABILITIES = DAEMON_NODE_CAPABILITIES | {
     DAEMON_CAPABILITY_TASK_ATTACHMENTS,
     "automation-report",
     "extended-discussion",
+    "goal-mode-v1", "codex-goal-v1", "claude-goal-v1", "antigravity-goal-v1", "opencode-goal-v1", "grok-goal-v1",
     DAEMON_CAPABILITY_PARALLEL_WORKFLOW,
 }
 

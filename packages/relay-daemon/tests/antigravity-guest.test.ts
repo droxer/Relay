@@ -35,6 +35,13 @@ test("staged Antigravity launcher handles resume fallback, startup deadlines and
       assert.match(fresh.stdout, /RELAY_AGY_/);
       rmSync(join(root, ".discard-conversation"));
       const promptArgs = args.slice(0, -1);
+      for (const status of ["relay", "reported"]) {
+        if (status === "reported") writeFileSync(join(root, ".supports-goal"), "");
+        const goal = await localProcessExecStream(launch.command, [...promptArgs, "RELAY_GOAL_TEST", "--goal"], { cwd: root });
+        assert.equal(goal.exit_code, 0, goal.stderr);
+        assert.ok(goal.stdout.includes(JSON.stringify({ type: "relay.goal", status })));
+      }
+      rmSync(join(root, ".supports-goal"));
       const limited = await localProcessExecStream(launch.command, [...promptArgs, "RELAY_AGY_QUOTA"], { cwd: root });
       assert.equal(limited.exit_code, 1);
       assert.match(limited.stderr, /Individual quota reached.*Resets in 3h2m41s/);

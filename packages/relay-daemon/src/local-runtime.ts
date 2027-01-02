@@ -1,3 +1,4 @@
+import { probeNativeGoals } from "./native-goals.js";
 import { delimiter, join, resolve } from "node:path";
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import { agentCredentialEnv, agentHomePath, allAgentCredentialEnvNames, getAgent, localRuntimeEnvironment, commandExecution, type AgentName, type PiOutputMode } from "relay-core";
@@ -37,6 +38,7 @@ export function createLocalRuntime(): DaemonExecutionEnvironment {
   };
   return {
     sandboxMode: "none",
+    probeNativeGoals,
     ensureAgentReady: probe,
     execStream: localProcessExecStream,
     // Host processes share the machine; any number of runs can execute at once.

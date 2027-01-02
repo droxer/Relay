@@ -1586,13 +1586,15 @@ Source directory selectors preserve Unicode and punctuation such as `+` and
 backslashes, control characters, and invalid Unicode surrogates are rejected.
 
 Start a Thread message (after any leading Agent mentions) or a Task description
-with one or more whitespace-separated skill slugs, e.g. `/team/review /check Inspect the diff`.
+with one or more whitespace-separated Skill slugs prefixed by `$`, such as
+`$team/review $check Inspect the diff`.
 These skills are required for the round or for each execution of that Task.
 Every recipient must have access. This preserves revision pins and does not
 modify assignments. Missing or revoked skills block delivery. A queued message
 requiring skills starts a new round even when sent immediately. Imported GitHub
-issue bodies do not request skills. Quote a literal leading path in backticks
-to keep it out of the command prefix.
+issue bodies do not request skills. A leading `/review` is plain text.
+Update previously saved Task descriptions that rely on the old prefix before
+their next run.
 
 Grants resolve at dispatch time. Revocation takes effect on the next run;
 running commands keep their captured manifests. Generic agent creation and
@@ -2237,6 +2239,82 @@ persists an immutable child round before delivery. Clients still submit semantic
 messages, not daemon assignments. Two repair cycles and two earlier-teammate
 consultations are permitted per request. See
 [ADR-019](adr/019-team-work-acceptance.md) for ordering, replay, and compatibility.
+
+## Goal mode
+
+`POST /agent-runs` and `POST /threads/{id}/messages` accept an optional
+`goalMode` for an explicit work request in a Standalone Thread. For example,
+select two participants with `assignments` on a new Thread or
+`addressAgentIds` on an existing one and include this field.
+
+```json
+{
+  "goalMode": {
+    "criteria": ["Exports an empty CSV", "CSV regression tests pass"],
+    "maxRounds": 3,
+    "maxMinutes": 30
+  }
+}
+```
+
+The Chat composer maps `/goal` to one criterion, excluding leading mentions
+and Skill requests. For example, `/goal @Ada @Ben $review Fix CSV` sends
+`@Ada @Ben $review Fix CSV` with `Fix CSV` as its sole criterion. The API
+accepts structured `goalMode` and leaves shortcut parsing to the composer.
+Supply 1–12 nonempty strings totaling at most 4,000 characters including
+newline separators. The time limit is 1–240 minutes (default 30). Relay's
+limit includes the first round and defaults to the organization's
+`maxTaskRounds` (initially 5), which also caps the request. Discussion,
+approval, recovery, Task, Project Bot and custom Workflow entry are excluded.
+Reusing a delivery key with different goal settings conflicts.
+
+The daemon must advertise `goal-mode-v1`, `round-result` and `work-results`.
+Each round manifest carries `goalMode` with a stable `goalId`, `driver`,
+`criteria`, `deadlineMs`, one-based `iteration` and, for Relay, `maxRounds`.
+Normal repairs and consultations run first. Every required contribution must include work evidence. The aggregate reporter writes
+both statuses as `done`, supplies `work.evidence` and includes a version 1
+`work.goalDecision` matching the goal, iteration and run. Its ordered
+`checks` cover each criterion (`c1`, `c2`, …), each with state `met` or
+`open` and `refs` containing that run ID. An open check requires verdict
+`revise` and a nonempty `next` instruction (up to 1,000 characters).
+Relay persists the normalized decision in the Agent Run's work result and
+starts a child round in the same request with the original participants and
+remaining gaps. Missing confirmation, repeated gaps with unchanged evidence
+and exhausted rounds stop automatic progress. A `met` verdict requires all
+checks to pass and represents reported completion. Stop uses the existing
+Thread cancellation endpoint.
+
+The composer sends one kind of Goal request. The backend resolves the
+participants and Computer before choosing a driver. Native execution requires
+one assignment outside a Team, text only, no explicit `maxRounds`, native
+permissions on a local Computer and a matching daemon capability. Native
+sessions exclude Relay delegation and never resume on ordinary follow-ups.
+
+| Capability | Behavior |
+| --- | --- |
+| `codex-goal-v1` | Codex CLI 0.180.0 or later in the 0.x series. A fresh app-server thread must confirm the matching objective as complete after a finished turn. |
+| `claude-goal-v1` | Claude Code 2.1.293 or later in the 2.x series. The stream launcher sends `/goal` once and correlates the local command event with a successful terminal result in the same session. |
+| `antigravity-goal-v1` | Sends the Goal command over ACP and checks the run's evidence report. |
+| `opencode-goal-v1` | Waits for the matching `opencode/goal` metadata after command acknowledgement. Long assignments use a private staged input file to fit the 4,000-character objective limit. |
+| `grok-goal-v1` | Waits up to five seconds for the command list. A `goal` entry backed by a `SKILL.md` file uses Relay. A native command requires the xAI `goal_updated` notification for the current session, objective and goal ID. |
+
+OpenCode and Grok Build require a matching `complete` status and a successful
+prompt response. A paused, blocked, replaced or unconfirmed goal and a
+conflicting work report all prevent completion. The daemon keeps the ACP
+connection open for permissions and status updates until completion, Stop
+or the deadline. Stop an active native goal before sending a new instruction
+to either runtime.
+
+For Claude Code and Antigravity, `nativeGoalStatus: "reported"` confirms
+the command path ended successfully. The final reporter must also submit
+the run-bound checks and evidence described above. Open or missing checks
+require confirmation.
+
+Antigravity, OpenCode and Grok Build check the selected ACP session's
+advertised commands before the first prompt. If `goal` is unavailable or the
+objective cannot fit, the adapter sends one ordinary prompt and reports
+`nativeGoalStatus: "relay"` on success. Any further rounds then
+stay on Relay. A native failure cannot start a second loop.
 
 ## Personal-computer installation
 

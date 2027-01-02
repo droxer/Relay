@@ -14,7 +14,7 @@ const launch = { id: "launch", name: "Launch planning and the very long cross-te
 const disabled = { ...launch, id: "disabled", name: "Disabled project", enabled: false };
 const archived = { ...launch, id: "archived", name: "Archived project", archivedAt: stamp };
 
-async function serve(page: Page, theme = "light", runStatus = () => 202) {
+async function serve(page: Page, theme = "light", runStatus = () => 202, threadState: object = {}, agents = [agent]) {
   const runs: AgentRunInput[] = [];
   const sessions: object[] = [];
   let thread: object;
@@ -22,7 +22,7 @@ async function serve(page: Page, theme = "light", runStatus = () => 202) {
   await page.route("**/api/v1/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
-    let body: unknown = { sessions, projects, agents: [agent], nodes: [node], tasks: [], teams: [], workflows: [] };
+    let body: unknown = { sessions, projects, agents, nodes: [node], tasks: [], teams: [], workflows: [] };
     if (path.endsWith("/auth/me")) body = { authenticated: true, user: { id: "a1", userId: "u1", username: "Ada", role: "user", theme, language: "en" } };
     if (path.endsWith("/projects/launch")) body = { project: launch };
     if (path.endsWith("/threads/created-chat")) body = thread;
@@ -38,7 +38,7 @@ async function serve(page: Page, theme = "light", runStatus = () => 202) {
       if (status !== 202) return route.fulfill({ status, json: { detail: "Temporarily unavailable" } });
       thread = { id: "created-chat", projectId: input.projectId, taskGoal: input.taskGoal, ownerUserId: "u1",
         computerId, daemonNodeId: "node", status: "completed", phase: "done", participants: ["human"], participantAgentIds: ["ada"],
-        events: [], agentRuns: [], artifacts: [], decisions: [], collaborationRounds: [], createdAt: stamp, updatedAt: stamp };
+        events: [], agentRuns: [], artifacts: [], decisions: [], collaborationRounds: [], createdAt: stamp, updatedAt: stamp, ...threadState };
       sessions.push(thread);
       return route.fulfill({ status, json: thread });
     }
@@ -259,3 +259,103 @@ for (const width of [390, 1280]) {
     await expect(page).toHaveURL(/threads\/created-chat$/);
   });
 }
+
+for (const width of [375, 1280]) {
+  test(`goal command sends only the objective at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const runs = await serve(page);
+    await page.goto("/threads/new");
+    const { message, send } = chat(page);
+    const objective = "Repair CSV export and run regression tests for empty tables and quoted values";
+    await message.fill(`/goal ${objective}`);
+    await send.click();
+    await expect.poll(() => runs.length).toBe(1);
+    expect(runs[0].taskGoal).toBe(objective);
+    expect(runs[0].goalMode).toEqual({ criteria: [objective] });
+  });
+}
+
+for (const [status, label] of [
+  ["running", "Goal in progress"], ["native", "Goal in progress"], ["met", "Goal met"],
+  ["blocked", "Needs confirmation · One test failed"], ["cancelled", "Stopped"],
+]) {
+  test(`goal progress shows ${status} in the composer`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    const running = status === "running" || status === "native";
+    await serve(page, "light", () => 202, {
+      activeRoundId: "two", status: running ? "running" : status === "cancelled" ? "cancelled" : "completed",
+      ...(running ? { execution: { phase: "running", confirmed: true } }
+        : status === "cancelled" ? {}
+        : status === "blocked" ? { workOutcome: "blocked", inputQuestion: "One test failed" }
+        : { workOutcome: "reported_done" }),
+      collaborationRounds: [{ roundId: "two", purpose: "accomplish", assignments: [{ assignmentId: "a", agentId: "ada" }],
+        goalMode: { goalId: "one", criteria: ["Fix CSV"], ...(status === "native"
+          ? { driver: "codex", iteration: 1 } : { driver: "relay", iteration: 2, maxRounds: 5 }) } }],
+      agentRuns: [{ id: "run", assignmentId: "a", agent: "codex", logicalAgentId: "ada", artifactIds: [],
+        status: running ? "running" : status === "cancelled" ? "cancelled" : "completed", startedAt: stamp,
+        ...(status === "met" ? { workResult: { status: "done", goalDecision: { verdict: "met" } } } : {}) }],
+    });
+    await page.goto("/threads/new");
+    const { message, send, composer } = chat(page);
+    await message.fill("/goal Fix CSV");
+    await send.click();
+    await expect(composer.getByText(label, { exact: true })).toBeVisible();
+    if (running) await expect(composer.locator(".send-button-cancel")).toBeEnabled();
+    expect(await composer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  });
+}
+
+test("goal command addresses multiple Agents as work without starting a discussion", async ({ page }) => {
+  const ben = { ...agent, id: "ben", displayName: "Ben",
+    placements: [{ ...agent.placements[0], id: "placement-ben", agentId: "ben" }] };
+  const runs = await serve(page, "light", () => 202, {}, [agent, ben]);
+  await page.goto("/threads/new");
+  const { message, send } = chat(page);
+  await message.fill("/goal @Ada @Ben $team/review Fix CSV");
+  const audience = page.locator(".composer-audience");
+  await expect(audience).toHaveText(/Ada.*Ben/);
+  await expect(audience).not.toContainText("2 agents");
+  await send.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0].taskGoal).toBe("@Ada @Ben $team/review Fix CSV");
+  expect(runs[0].assignments).toEqual([{ agentId: "ada" }, { agentId: "ben" }]);
+  expect(runs[0].mode).not.toBe("ask");
+  expect(runs[0].goalMode).toEqual({ criteria: ["Fix CSV"] });
+});
+
+test("goal shortcut and Skill picker compose without consuming the objective", async ({ page }) => {
+  const runs = await serve(page);
+  await page.route("**/agents/ada/invocable-skills*", route => route.fulfill({
+    json: { skills: [{ slug: "team/review", description: "检查修改" }] },
+  }));
+  await page.goto("/threads/new");
+  const { message, send, composer } = chat(page);
+  await message.fill("/goal $rev");
+  const option = page.getByRole("option").filter({ hasText: "team/review" });
+  await expect(option).toBeVisible();
+  await option.click();
+  await expect(message).toHaveValue("/goal $team/review ");
+  await expect(composer.locator(".composer-skill-token")).toHaveText("$team/review");
+  await message.pressSequentially("Fix CSV");
+  await send.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0].taskGoal).toBe("$team/review Fix CSV");
+  expect(runs[0].goalMode).toEqual({ criteria: ["Fix CSV"] });
+});
+
+test("backslash text triggers neither a Skill lookup nor a goal command", async ({ page }) => {
+  const runs = await serve(page);
+  let lookups = 0;
+  await page.route("**/invocable-skills*", route => {
+    lookups++;
+    return route.fulfill({ json: { skills: [] } });
+  });
+  await page.goto("/threads/new");
+  const { message, send } = chat(page);
+  await message.pressSequentially("\\goal Fix CSV");
+  await send.click();
+  await expect.poll(() => runs.length).toBe(1);
+  expect(lookups).toBe(0);
+  expect(runs[0].taskGoal).toBe("\\goal Fix CSV");
+  expect(runs[0].goalMode).toBeUndefined();
+});

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { asRecord, contentText, MethodNotFound, withAcpChild } from "./acp-connection.js";
+import { AcpGoalCommands } from "./acp-goals.js";
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator } from "./acp-session-updates.js";
 import { askBroker, LiveMessageDeliveryUnknown, listenForLiveMessages, runtimeEnv, connectionServers } from "./protocol.js";
 
@@ -23,6 +24,7 @@ async function main(): Promise<void> {
       "prompt-file": { type: "string" },
       resume: { type: "string" },
       trusted: { type: "boolean" },
+      goal: { type: "boolean" },
       image: { type: "string", multiple: true },
     },
   });
@@ -57,6 +59,7 @@ async function main(): Promise<void> {
   const writer = new RunJsonWriter(process.stdout);
   const translator = new SessionUpdateTranslator(writer);
   let sessionId: string | undefined;
+  const commands = values.goal ? new AcpGoalCommands() : undefined;
   // agy can report a quota refusal as a normal, streamed end_turn reply.
   // Keep only a short final message, excluding tool output and earlier replies.
   let reply = "";
@@ -79,8 +82,11 @@ async function main(): Promise<void> {
       stderr: process.stderr,
       signal: AbortSignal.any([startup.signal, stop.signal]),
       onNotification(message) {
-        if (message.method !== "session/update" || !sessionId || message.params?.sessionId !== sessionId) return;
-        const update = asRecord(message.params.update);
+        if (message.method !== "session/update") return;
+        const update = asRecord(message.params?.update);
+        const id = message.params?.sessionId;
+        if (!promptSent) commands?.update(id, update);
+        if (!sessionId || id !== sessionId) return;
         if (isPromptUpdate(update)) markStarted();
         if (promptSent && update.sessionUpdate === "agent_message_chunk") {
           if (update.messageId !== messageId) {
@@ -130,6 +136,8 @@ async function main(): Promise<void> {
       timer = setTimeout(() => {
         startup.abort(new Error(`Antigravity sent no prompt update within ${firstUpdateTimeoutMs / 1000} seconds.`));
       }, firstUpdateTimeoutMs);
+      const nativeGoal = await commands?.supports(sessionId);
+      if (nativeGoal) prompt[0] = { type: "text", text: "/goal " + text };
       promptSent = true;
       const turn = connection.request("session/prompt", { sessionId, prompt });
       let acceptingSteer = true;
@@ -177,6 +185,7 @@ async function main(): Promise<void> {
         throw new Error(reply.trim());
       }
       if (result.stopReason !== "end_turn") throw new Error(`Antigravity stopped the turn (${String(result.stopReason ?? "unknown")}).`);
+      if (values.goal) writer.goal(nativeGoal ? "reported" : "relay");
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

@@ -48,7 +48,17 @@ rl.on("line", (line) => {
         data: "Cannot use this model: unavailable-model. Available models: grok-4.7",
       } });
     } else {
-      send({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "grok-sess-12345678" } });
+      const sessionId = "grok-sess-12345678";
+      reply(msg.id, { sessionId });
+      if (process.env.GROK_TEST_GOAL) setTimeout(() => send({
+        jsonrpc: "2.0", method: "session/update", params: { sessionId, update: {
+          sessionUpdate: "available_commands_update",
+          availableCommands: process.env.GROK_TEST_GOAL === "absent" ? []
+            : process.env.GROK_TEST_GOAL === "skill"
+              ? [{ name: "goal", input: null, _meta: { scope: "bundled", path: "/managed-skills/goal/SKILL.md" } }]
+              : [{ name: "goal" }],
+        } },
+      }), process.env.GROK_TEST_GOAL === "complete" ? 1200 : 10);
     }
   } else if (msg.method === "session/resume" || msg.method === "session/load") {
     const { sessionId, _meta } = msg.params;
@@ -95,6 +105,23 @@ rl.on("line", (line) => {
   } else if (msg.method === "session/prompt") {
     const { sessionId, prompt } = msg.params;
     const text = prompt[0].text;
+    if (process.env.GROK_TEST_GOAL && text.startsWith("/goal ")) {
+      const mode = process.env.GROK_TEST_GOAL;
+      const objective = text.slice(6);
+      const notify = (status, id = "g", session = sessionId, replay = false) => {
+        const params = { sessionId: session, _meta: { isReplay: replay },
+          update: { sessionUpdate: "goal_updated", goal_id: id, objective, status } };
+        send({ jsonrpc: "2.0", method: "_x.ai/session_notification",
+          params: mode === "complete" ? { method: "x.ai/session_notification", params } : params });
+      };
+      emit(sessionId, "native started");
+      notify("complete", "other", "other");
+      notify("complete", "old", sessionId, true);
+      notify("active");
+      reply(msg.id, { stopReason: "end_turn" });
+      if (mode === "wait") return;
+      return setTimeout(() => mode === "replaced" ? notify("complete", "new") : notify(mode), 20);
+    }
     if (text === "reject") {
       send({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: "Prompt rejected" } });
       return;
@@ -135,6 +162,22 @@ function fixture(t: TestContext) {
 }
 
 describe("grok-acp adapter and model parsing", () => {
+  for (const [mode, status] of [
+    ["absent", "relay"], ["skill", "relay"], ["complete", "complete"], ["user_paused", "paused"], ["back_off_paused", "paused"],
+    ["blocked", "blocked"], ["budget_limited", "budgetLimited"], ["replaced", "blocked"],
+  ]) {
+    it(`negotiates /goal and waits for xAI updates (${mode})`, async t => {
+      const { launch, dir } = fixture(t);
+      const file = join(dir, "prompt.txt");
+      writeFileSync(file, "Check CSV");
+      const { code, stdout, stderr } = await launch(["--goal", "--prompt-file", file], { GROK_TEST_GOAL: mode }).done;
+      assert.equal(code, 0, stderr);
+      assert.match(stdout, status === "relay" ? /prompt=Check CSV/ : /native started/);
+      assert.match(stdout, new RegExp(`"type":"relay.goal","status":"${status}"`));
+      assert.doesNotMatch(stdout, /goal_updated|goal_id/);
+    });
+  }
+
   it("runs the staged Grok guest adapter and removes it", { skip: process.platform === "win32" }, async t => {
     const { dir, fakeGrok } = fixture(t);
     const previous = process.env;

@@ -80,6 +80,7 @@ export async function runAgentNode(
     let pendingLimit: string | undefined;
     let resumeUnavailable = false;
     let inputAccepted = false;
+    let goalStatus: string | undefined;
     const metadata = new JsonLineRenderer(line => {
       const event = parseJsonObject(line);
       if (event) {
@@ -89,6 +90,10 @@ export async function runAgentNode(
           options.onRuntimeStarted();
         }
         adapterOverflow ||= event.type === "error" && event.code === "runtime_output_limit";
+        const driver = runState.goal_mode?.driver;
+        if (driver === agent && event.type === "relay.goal" && typeof event.status === "string") {
+          goalStatus = event.status;
+        }
         usage.record(event);
         if (agyReport && event.event === "result") {
           const answer = asRecord(event.result);
@@ -138,7 +143,7 @@ export async function runAgentNode(
     let script = def.buildCommand(runState, options.workspacePath, options.piOutputMode);
     const stageInput = options.stageInput;
     let prepareInput: (() => Promise<void>) | undefined;
-    if (stageInput && Buffer.byteLength(script) > MAX_INLINE_LAUNCH_BYTES) {
+    if (stageInput && (runState.goal_mode?.driver === "opencode" || Buffer.byteLength(script) > MAX_INLINE_LAUNCH_BYTES)) {
       script = def.buildCommand(runState, options.workspacePath, options.piOutputMode, text => {
         const input = stageInput(text);
         prepareInput = input.prepare;
@@ -205,7 +210,7 @@ export async function runAgentNode(
     // that accepted input can have side effects even without a captured ID.
     const missingConversation = !incomplete && !inputAccepted && !runtimeSessionId && (resumeUnavailable
       || runtimeResumeUnavailable(agent, result.stderr) || runtimeResumeUnavailable(agent, result.error_message ?? ""));
-    return { result, runtimeSessionId, inputAccepted, missingConversation, tokenUsage: usage.finish(), flushPendingOutput };
+    return { result, goalStatus, runtimeSessionId, inputAccepted, missingConversation, tokenUsage: usage.finish(), flushPendingOutput };
   };
   let attempt = await run(state);
   const requestedSession = RESUMABLE_AGENTS.includes(agent) && isResumableSessionId(state.resume_session_id)
@@ -218,13 +223,15 @@ export async function runAgentNode(
   }
   attempt.flushPendingOutput();
   const { result, tokenUsage } = attempt;
-  const runtimeSessionId = attempt.runtimeSessionId ?? preservedSession;
+  // A goal owns a private native conversation. An ordinary message must never resume it.
+  const runtimeSessionId = state.goal_mode && state.goal_mode.driver !== "relay" ? undefined : attempt.runtimeSessionId ?? preservedSession;
 
   return {
     agent_logs: [agentResultLog(def.label, result)],
     last_exit_code: result.exit_code,
     agent_failures: withFailure(state, agent, result.exit_code !== 0),
     token_usage: tokenUsage,
+    ...(attempt.goalStatus ? { native_goal_status: attempt.goalStatus } : {}),
     ...(runtimeSessionId ? { runtime_session_id: runtimeSessionId } : {}),
     ...(runtimeSessionId && !attempt.inputAccepted && (result.exit_code !== 0 || options.signal?.aborted)
       ? { runtime_input_unconfirmed: true } : {}),

@@ -153,6 +153,8 @@
     "reload": "重新加载"
   },
   "errors": {
+    "goal_invalid": "请在执行消息中输入目标，限 4,000 字。",
+    "goal_unavailable": "请更新电脑客户端以运行目标。",
     "screen_failed": "此页面无法加载",
     "screen_failed_body": "此页面的部分内容未能显示，没有任何数据被更改。请重试、重新加载应用，或返回主页。",
     "try_again": "重试",
@@ -615,6 +617,10 @@
     "member_make_manager": "项目机器人"
   },
   "thread": {
+    "goal_running": "目标进行中",
+    "goal_stopped": "已停止",
+    "goal_met": "目标达成",
+    "goal_check": "需要确认",
     "project_indicator": "项目：{{name}}",
     "back_to_task": "返回任务",
     "search_placeholder": "搜索活动…",

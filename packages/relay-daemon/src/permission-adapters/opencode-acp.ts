@@ -11,6 +11,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { AcpConnection, asRecord, MethodNotFound, withAcpChild, type JsonRpcMessage } from "./acp-connection.js";
+import { AcpGoal, AcpGoalCommands } from "./acp-goals.js";
 import { answerPermissionRequest, isPromptUpdate, RunJsonWriter, SessionUpdateTranslator, type AskBroker } from "./acp-session-updates.js";
 import {
   askBroker,
@@ -33,6 +34,8 @@ export interface OpenCodeAcpOptions {
   model?: string;
   effort?: string;
   prompt: string;
+  goal?: string;
+  promptFile?: string;
 }
 
 export interface OpenCodeAcpIo {
@@ -49,10 +52,38 @@ export interface OpenCodeAcpIo {
 /** Starts listening for live messages; undefined when the run has no broker. */
 export type Listen = (handler: LiveMessageHandler) => LiveMessageListener | undefined;
 
+// OpenCode acknowledges the command before doing any work. The session's
+// goal metadata, not the prompt reply, identifies the end of its background loop.
+class OpenCodeGoal extends AcpGoal {
+  hasReply = false;
+  replaying = false;
+
+  update(update: Record<string, unknown>): void {
+    if (update.sessionUpdate === "agent_message_chunk") this.hasReply = true;
+    if (update.sessionUpdate !== "session_info_update") return;
+    const meta = asRecord(update._meta);
+    if (!("opencode/goal" in meta)) return;
+    const { id, status, objective } = asRecord(meta["opencode/goal"]);
+    this.observe(id, objective, status);
+  }
+}
+
+function goalObjective(options: OpenCodeAcpOptions): string | undefined {
+  if (!options.goal) return;
+  // OpenCode caps objectives at 4,000 characters. Keep long instructions in
+  // the daemon's existing private per-run input file until the loop finishes.
+  const prompt = options.prompt.trim();
+  if (prompt.length <= 4000) return prompt;
+  if (!options.promptFile) return;
+  const objective = `Read the complete assignment in ${JSON.stringify(options.promptFile)} before starting. Follow its instructions and verify every criterion.\n${options.goal.trim()}`;
+  return objective.length <= 4000 ? objective : undefined;
+}
+
 interface ActivePrompt {
   sessionId: string;
   asks: AbortController;
   acknowledge(): void;
+  goal?: OpenCodeGoal;
 }
 
 /** Runs one session; resolves to the process exit code. */
@@ -61,6 +92,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
   const writer = new RunJsonWriter(io.stdout);
   const translator = new SessionUpdateTranslator(writer);
   const progress: { active?: ActivePrompt } = {};
+  const commands = options.goal ? new AcpGoalCommands() : undefined;
   const startup = new AbortController();
   const timer = setTimeout(() => startup.abort(new Error("Starting OpenCode timed out before the prompt began.")), io.startupTimeoutMs ?? NATIVE_RUNTIME_STARTUP_TIMEOUT_MS);
   const signal = io.signal ? AbortSignal.any([io.signal, startup.signal]) : startup.signal;
@@ -81,10 +113,15 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
         env: runtimeEnv(io.env ?? process.env),
         stderr: io.stderr,
         signal,
+        onAbort(connection) {
+          const turn = progress.active;
+          if (turn?.goal) connection.notify("session/cancel", { sessionId: turn.sessionId });
+          turn?.asks.abort();
+        },
         onRequest: async (message: JsonRpcMessage) => {
           if (message.method === "session/request_permission") {
             const turn = progress.active;
-            if (!turn || turn.asks.signal.aborted || message.params?.sessionId !== turn.sessionId) return { outcome: { outcome: "cancelled" } };
+            if (!turn || turn.goal?.replaying || turn.asks.signal.aborted || message.params?.sessionId !== turn.sessionId) return { outcome: { outcome: "cancelled" } };
             turn.acknowledge();
             const response = await answerPermissionRequest(message.params, translator, question => io.ask(question, turn.asks.signal));
             return turn.asks.signal.aborted ? { outcome: { outcome: "cancelled" } } : response;
@@ -93,9 +130,12 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
         },
         onNotification: (message: JsonRpcMessage) => {
           if (message.method !== "session/update") return;
-          const turn = progress.active;
-          if (!turn || message.params?.sessionId !== turn.sessionId) return;
           const update = asRecord(message.params?.update);
+          const turn = progress.active;
+          if (!turn) commands?.update(message.params?.sessionId, update);
+          if (!turn || message.params?.sessionId !== turn.sessionId) return;
+          if (turn.goal?.replaying && update.sessionUpdate !== "agent_message_chunk") return;
+          turn.goal?.update(update);
           if (!turn.asks.signal.aborted && isPromptUpdate(update)) turn.acknowledge();
           translator.apply(update);
         },
@@ -110,6 +150,7 @@ export async function runOpenCodeAcp(options: OpenCodeAcpOptions, io: OpenCodeAc
             progress,
             writer,
             connectionServers(io.env),
+            commands,
           );
           if (stopReason !== "end_turn") {
             reportFailure(io, writer, `OpenCode stopped the turn (${stopReason}).`);
@@ -140,12 +181,13 @@ async function runPrompt(
   progress: { active?: ActivePrompt },
   writer: RunJsonWriter,
   mcpServers: Record<string, unknown>[],
+  commands?: AcpGoalCommands,
 ): Promise<string> {
-  await connection.request("initialize", {
+  const init = asRecord(await connection.request("initialize", {
     protocolVersion: ACP_PROTOCOL_VERSION,
     // OpenCode runs its own tools; the adapter offers no file system or terminal.
     clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-  });
+  }));
   const session = asRecord(await connection.request("session/new", { cwd: options.cwd, mcpServers }));
   const sessionId = session.sessionId;
   if (typeof sessionId !== "string" || !sessionId) throw new Error("OpenCode did not open a session");
@@ -155,6 +197,8 @@ async function runPrompt(
   if (options.effort) {
     await connection.request("session/set_config_option", { sessionId, configId: "effort", value: options.effort });
   }
+  const objective = goalObjective(options);
+  const goal = objective && await commands?.supports(sessionId) ? new OpenCodeGoal(objective.replace(/\s+/g, " ")) : undefined;
   // ACP has no steer. A person's message ends the turn in flight
   // (`session/cancel`) and becomes the next prompt of the same session, so
   // OpenCode keeps everything it did; the run ends with the last turn's reason.
@@ -171,6 +215,7 @@ async function runPrompt(
     confirmPrompt();
   };
   const listener = listen(async (message) => {
+    if (goal) throw new Error("Stop the active OpenCode goal before sending another prompt.");
     if (finished) throw new Error("OpenCode has no turn in progress to take the message.");
     const acknowledgement = Promise.withResolvers<void>();
     queued.push({ text: message.text, acknowledgement });
@@ -184,13 +229,24 @@ async function runPrompt(
     return "interrupt";
   });
   try {
-    let text = options.prompt;
+    let text = goal ? "/goal " + goal.objective : options.prompt;
     for (;;) {
       const asks = new AbortController();
-      progress.active = { sessionId, asks, acknowledge };
+      progress.active = { sessionId, asks, acknowledge, goal };
       let result: Record<string, unknown>;
       try {
         result = asRecord(await connection.request("session/prompt", { sessionId, prompt: [{ type: "text", text }] }));
+        if (goal && result.stopReason === "end_turn") {
+          markStarted();
+          const status = await goal.wait(connection);
+          // Background turns in OpenCode 2.5 are only delivered on session/load.
+          // Replay assistant text alone, without duplicating tools or permissions.
+          if (status !== "blocked" && !goal.hasReply && asRecord(init.agentCapabilities).loadSession === true) {
+            goal.replaying = true;
+            await connection.request("session/load", { sessionId, cwd: options.cwd, mcpServers });
+          }
+          writer.goal(status);
+        }
       } finally {
         delete progress.active;
         asks.abort();
@@ -208,7 +264,10 @@ async function runPrompt(
       else for (const message of active) {
         message.acknowledgement.reject(new LiveMessageDeliveryUnknown(`OpenCode stopped the follow-up (${stopReason}).`));
       }
-      if (queued.length === 0) return stopReason;
+      if (queued.length === 0) {
+        if (options.goal && !goal && stopReason === "end_turn") writer.goal("relay");
+        return stopReason;
+      }
       active = queued.splice(0);
       text = active.map(message => message.text).join("\n\n");
     }
@@ -235,6 +294,7 @@ export function parseArgs(argv: string[]): OpenCodeAcpOptions {
   if ((promptArg === undefined) === (promptFile === undefined)) throw new Error("Pass either --prompt or --prompt-file.");
   const prompt = promptFile === undefined ? promptArg! : readFileSync(promptFile, "utf8");
   return {
+    ...(values.has("goal") ? { goal: values.get("goal"), promptFile } : {}),
     opencodeCommand: values.get("opencode") ?? "opencode",
     cwd: values.get("cwd") ?? process.cwd(),
     ...(values.get("effort") ? { effort: values.get("effort") } : {}),

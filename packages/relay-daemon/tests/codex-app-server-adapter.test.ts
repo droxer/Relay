@@ -25,6 +25,7 @@ const note = (method, params) => send({ method, params });
 const mode = process.env.FAKE_MODE || "turn";
 const waiting = new Map();
 const ask = (id, method, params) => new Promise((resolve) => { waiting.set(id, resolve); send({ id, method, params }); });
+let currentGoal = null;
 let thread = "thr_main";
 const turn = "turn_1";
 let T = { threadId: thread, turnId: turn };
@@ -75,6 +76,24 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     note("configWarning", { summary: "Codex is ignoring 1 unrecognized configuration setting.", details: null });
     send({ id: message.id, result: { thread: { id: message.params.threadId || thread } } });
   }
+  if (message.method === "turn/interrupt") send({ id: message.id, result: {} });
+  if (message.method === "thread/inject_items") send({ id: message.id, result: {} });
+  if (message.method === "thread/goal/get") send({ id: message.id, result: { goal: currentGoal } });
+  if (message.method === "thread/goal/set") {
+    currentGoal = message.params;
+    send({id: message.id, result: {goal: currentGoal}});
+    if (currentGoal.status === "paused") return;
+    note("turn/started", {threadId: thread, turn: { id: "first" }});
+    if (mode === "goal-hang") return;
+    note("turn/completed", {threadId: thread, turn: { id: "first", status: "completed" }});
+    setTimeout(() => {
+      note("turn/started", {threadId: thread, turn: { id: "second" }});
+      currentGoal = {...currentGoal, status: mode === "goal-limit" ? "budgetLimited" : "complete"};
+      if (mode === "goal-changed") currentGoal.objective = "Another objective";
+      note("thread/goal/updated", {threadId: thread, goal: currentGoal});
+      note("turn/completed", {threadId: thread, turn: { id: "second", status: "completed" }});
+    }, 60);
+  }
   if (message.method === "turn/start") { send({ id: message.id, result: { turn: { id: turn } } }); void playTurn(); }
 });
 `;
@@ -120,6 +139,31 @@ describe("Codex app-server adapter", () => {
     await new Promise<void>((resolve) => broker.close(() => resolve()));
     rmSync(directory, { recursive: true, force: true });
   });
+
+  it("interrupts the current turn and pauses native continuation on stop", { timeout: 5000 }, async () => {
+    const result = await run(["--cwd", directory, "--goal", "Pass tests", "--", "Fix CSV"],
+      { FAKE_MODE: "goal-hang" }, (event, stop) => { if (event.type === "turn.started") stop(); });
+    assert.equal(result.code, 143);
+    assert.ok(result.log.some(m => m.method === "thread/goal/set" && m.params.status === "paused"));
+    assert.ok(result.log.some(m => m.method === "turn/interrupt" && m.params.turnId === "first"));
+    assert.ok(!result.stdout.some(m => m.type === "relay.goal"));
+  });
+
+  it("refuses completion of a different native objective", async () => {
+    const result = await run(["--cwd", directory, "--goal", "Pass tests", "--", "Fix CSV"], { FAKE_MODE: "goal-changed" });
+    assert.equal(result.stdout.find(m => m.type === "relay.goal")?.status, "unknown");
+  });
+
+  for (const mode of ["goal", "goal-limit"]) {
+    it("tracks two native turns without starting a duplicate prompt: " + mode, async () => {
+      const result = await run(["--cwd", directory, "--goal", "Pass tests", "--", "Check export"], { FAKE_MODE: mode });
+      assert.equal(result.code, 0);
+      assert.equal(result.log.filter(m => m.method === "thread/goal/set").length, 1);
+      assert.equal(result.log.some(m => m.method === "turn/start"), false);
+      assert.equal(result.stdout.filter(m => m.type === "turn.completed").length, 2);
+      assert.equal(result.stdout.find(m => m.type === "relay.goal")?.status, mode === "goal" ? "complete" : "budgetLimited");
+    });
+  }
 
   function run(args: string[], env: Record<string, string> = {}, onEvent?: (event: Record<string, unknown>, stop: () => void) => void): Promise<Run> {
     const logFile = join(directory, `log-${Math.random().toString(16).slice(2)}.jsonl`);

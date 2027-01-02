@@ -1,3 +1,4 @@
+import type { GoalStatus } from "./acp-goals.js";
 import { outputLimitFields } from "./adapter-output.js";
 import { isDeepStrictEqual } from "node:util";
 import { asRecord, contentText, permissionOptions, selected } from "./acp-connection.js";
@@ -57,6 +58,10 @@ export class RunJsonWriter {
       items.push({ text: content.trim(), status });
     }
     this.line({ type: "relay.runtime.plan", items });
+  }
+
+  goal(status: "reported" | "relay" | GoalStatus): void {
+    this.line({ type: "relay.goal", status });
   }
 
   started(): void {

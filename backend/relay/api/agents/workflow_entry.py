@@ -38,6 +38,8 @@ async def custom_workflow_entry(
             return None
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
+    if body.get("goalMode") is not None:
+        raise HTTPException(400, "goal_mode_conflict")
     team = await run_in_threadpool(owned_workflow_team, request, ctx, team_id)
     try:
         snapshot = workflow_execution_snapshot(team, workflow_id)
