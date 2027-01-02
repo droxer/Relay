@@ -6018,7 +6018,23 @@ test("explicit runtime refresh re-registers before the periodic refresh is due",
     backendUrl: "http://relay.test", sandboxId: "sbx_explicit_refresh", userId: "alice",
     workspacePath: process.cwd(), sandbox: "none", token: "node_token", pollIntervalMs: 1,
     heartbeatIntervalMs: 60_000, shutdownGraceMs: 50, logger: testLogger(), signal: stop.signal,
-    environment: fakeEnvironment({ ensure: async () => { checks += 1; } }),
+    environment: fakeEnvironment({
+      ensure: async () => { checks += 1; },
+      exec: async (_cmd, args) => {
+        const script = args?.join(" ") ?? "";
+        let stdout = "";
+        if (script.includes("agy models") || script.includes('const agent = "antigravity";')) {
+          const list = "gemini-4\tGemini" + (checks <= AGENT_NAMES.length ? "\nclaude-opus\tClaude Opus" : "");
+          stdout = "list\t" + Buffer.from(list).toString("base64") + "\n";
+        } else if (script.includes("antigravity subscription usage probe")) {
+          const groups = ["Gemini Models", "Claude and GPT models"].map(name => ({
+            name, buckets: [{ window: "5h", remaining_fraction: 1 }],
+          }));
+          stdout = JSON.stringify({ command: { data: { groups } } });
+        }
+        return { exit_code: 0, stdout, stderr: "" };
+      },
+    }),
     fetchFn: async (url, init) => {
       const path = new URL(String(url)).pathname;
       if (path === "/api") return jsonResponse({});
@@ -6041,8 +6057,65 @@ test("explicit runtime refresh re-registers before the periodic refresh is due",
   });
   assert.equal(registrations.length, 3);
   assert.ok(checks >= 8);
+  assert.equal(registrations[1].agentSubscriptionUsage?.antigravity?.windows.length, 2);
+  assert.deepEqual(registrations[2].agentModels?.antigravity, ["gemini-4"]);
+  assert.deepEqual(registrations[2].agentSubscriptionUsage?.antigravity?.windows.map(w => w.group), ["Gemini Models"]);
   assert.deepEqual(registrations[2].runtimeRefreshCommands,
     [{ commandId: "refresh-1", leaseId: "lease-refresh" }]);
+});
+
+test("manual refresh waits for a busy runtime and publishes its new subscription reading", async () => {
+  const stop = new AbortController();
+  let started = false;
+  let finished = false;
+  let requestedAtPoll = 0;
+  let polls = 0;
+  let published: DaemonNodeRegistration | undefined;
+  let release!: () => void;
+  const running = new Promise<void>(resolve => { release = resolve; });
+  const deadline = setTimeout(() => { release(); stop.abort(); }, 3000);
+  try {
+    await runRelayDaemon({
+      backendUrl: "http://relay.test", sandboxId: "usage-refresh", userId: "alice", token: "fixture",
+      workspacePath: process.cwd(), pollIntervalMs: 1, heartbeatIntervalMs: 60_000,
+      shutdownGraceMs: 50, logger: testLogger(), signal: stop.signal,
+      environment: fakeEnvironment({ exec: async (_cmd, args) => {
+        if (args?.some(arg => arg.includes("codex subscription usage probe"))) {
+          return { exit_code: 0, stderr: "", stdout: JSON.stringify({
+            primary: { windowDurationMins: 300, usedPercent: finished ? 100 : 10 },
+          }) };
+        }
+        if (!isInventoryProbe(args)) {
+          started = true;
+          await running;
+          finished = true;
+        }
+        return { exit_code: 0, stdout: "", stderr: "" };
+      } }),
+      fetchFn: async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        if (path.endsWith("/daemon-node-registrations")) {
+          const body = await jsonBody<DaemonNodeRegistration>(init);
+          if (body.runtimeRefreshCommands?.length && !published) {
+            published = body;
+            release();
+            stop.abort();
+          }
+        }
+        if (path.endsWith("/commands")) {
+          if (++polls === 1) return jsonResponse({ commands: [runCommand("usage-run")] });
+          if (started && !requestedAtPoll) {
+            requestedAtPoll = polls;
+            return jsonResponse({ commands: [{ id: "usage", type: "runtime.refresh", leaseId: "lease" }] });
+          }
+          if (requestedAtPoll && polls >= requestedAtPoll + 3) release();
+          return jsonResponse({ commands: [] });
+        }
+        return jsonResponse({});
+      },
+    });
+    assert.equal(published?.agentSubscriptionUsage?.codex?.windows[0]?.usedPercent, 100);
+  } finally { clearTimeout(deadline); release(); }
 });
 
 test("the periodic runtime refresh runs beside the command poll, not in front of it", async () => {

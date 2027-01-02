@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { discoverSubscriptionUsage, parseSubscriptionWindows } from "../src/subscription-usage.js";
+import { availableAntigravityUsage, discoverSubscriptionUsage, parseSubscriptionWindows } from "../src/subscription-usage.js";
 
 const reset = "2027-01-01T00:00:00.000Z";
 
@@ -53,9 +53,40 @@ test("a failed or malformed probe does not block readings for other runtimes", a
     if (args?.join(" ").includes("agy")) return { exit_code: 0, stdout: "invalid", stderr: "" };
     if (args?.join(" ").includes("account/rateLimits/read")) throw new Error("Unavailable");
     return { exit_code: 0, stdout: JSON.stringify({ usage: { weekly: { percent: 0 } } }), stderr: "" };
-  }, ["antigravity", "codex", "pi"]);
+  }, ["antigravity", "codex", "pi", "grok"]);
   assert.equal(probes, 3);
   assert.deepEqual(Object.keys(result), ["pi"]);
   assert.ok(Date.parse(result.pi!.checkedAt) > 0);
   assert.equal(result.pi!.windows[0].usedPercent, 0);
+});
+
+test("Antigravity uses explicit windows and requires evidence of exhausted quota", () => {
+  const payload = {
+    status: "SUCCESS",
+    command: { data: { groups: [{
+      name: "Claude and GPT models", buckets: [
+        { window: "weekly", remaining_fraction: 0, reset_time: reset },
+        { window: "5h", name: "Five Hour Limit Remaining" },
+        { window: "5h", id: "other", remaining_fraction: 0 },
+      ],
+    }] } },
+  };
+  assert.deepEqual(parseSubscriptionWindows("antigravity", payload), [
+    { minutes: 300, usedPercent: 100, group: "Claude and GPT models" },
+    { minutes: 10080, usedPercent: 100, group: "Claude and GPT models", resetsAt: reset },
+  ]);
+  assert.deepEqual(parseSubscriptionWindows("antigravity", { ...payload, status: "ERROR" }), []);
+});
+
+test("Antigravity reconciles shared quota with the current model catalog", () => {
+  const gemini = { group: "Gemini Models", minutes: 300, usedPercent: 10 };
+  const shared = { group: "Claude and GPT models", minutes: 300, usedPercent: 0 };
+  const usage = { checkedAt: reset, windows: [gemini, shared] };
+  assert.deepEqual(availableAntigravityUsage(usage, ["gemini-4-neon-high"])?.windows, [gemini]);
+  assert.deepEqual(availableAntigravityUsage(usage, ["gpt-5"])?.windows, [{ ...shared, group: "GPT" }]);
+  assert.deepEqual(availableAntigravityUsage(usage, ["claude-opus-5-5-low"])?.windows, [{ ...shared, group: "Claude" }]);
+  for (const catalog of [undefined, [], ["gemini-4", "claude-opus-5-5-low", "gpt-5"]]) {
+    assert.deepEqual(availableAntigravityUsage(usage, catalog), usage);
+  }
+  assert.equal(availableAntigravityUsage({ ...usage, windows: [shared] }, ["gemini-4"]), undefined);
 });

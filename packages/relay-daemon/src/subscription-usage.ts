@@ -43,6 +43,7 @@ export function parseSubscriptionWindows(agent: AgentName, response: unknown): S
     });
   }
   if (agent === "antigravity") {
+    if (data.status !== undefined && data.status !== "SUCCESS") return [];
     const groups = record(record(data.command).data).groups;
     if (!Array.isArray(groups)) return [];
     return groups.slice(0, MAX_WINDOWS).flatMap((entry) => {
@@ -50,9 +51,10 @@ export function parseSubscriptionWindows(agent: AgentName, response: unknown): S
       const group = typeof name === "string" ? name.trim().slice(0, 80) : undefined;
       if (!Array.isArray(buckets)) return [];
       return buckets.slice(0, MAX_WINDOWS).flatMap((bucket) => {
-        const { id, remaining_fraction: remaining, reset_time: reset } = record(bucket);
-        if (typeof id !== "string" || typeof remaining !== "number" || remaining < 0 || remaining > 1) return [];
-        const minutes = id.endsWith("-5h") ? FIVE_HOURS : id.endsWith("-weekly") ? WEEK : undefined;
+        const { id, window, remaining_fraction: remaining, reset_time: reset } = record(bucket);
+        const period = window ?? (typeof id === "string" ? id.split("-").at(-1) : undefined);
+        const minutes = period === "5h" ? FIVE_HOURS : period === "weekly" ? WEEK : undefined;
+        if (typeof remaining !== "number" || remaining < 0 || remaining > 1) return [];
         return windowReading(minutes, (1 - remaining) * 100, reset, group);
       }).sort((left, right) => left.minutes - right.minutes);
     }).slice(0, MAX_WINDOWS);
@@ -65,6 +67,26 @@ export function parseSubscriptionWindows(agent: AgentName, response: unknown): S
   });
 }
 
+/** agy usage can include a plan-wide group absent from this runtime's model list.
+ * Keep unknown groups and do not infer model removal from a failed catalog probe. */
+export function availableAntigravityUsage(
+  usage: RuntimeSubscriptionUsage | undefined, models: readonly string[] | undefined,
+): RuntimeSubscriptionUsage | undefined {
+  if (!usage || !models?.length) return usage;
+  const families = new Set(models.map(id => id.toLowerCase().split(/[-_]/)[0]));
+  const windows = usage.windows.flatMap(window => {
+    const group = window.group?.replace(/ models$/i, "");
+    if (!group) return [window];
+    const names = group.split(/ (?:and|&) /i);
+    if (names.some(name => !/^(gemini|claude|gpt)$/i.test(name))) return [window];
+    const offered = names.filter(name => families.has(name.toLowerCase()));
+    if (!offered.length) return [];
+    if (offered.length === names.length) return [window];
+    return [{ ...window, group: offered.join(" and ") }];
+  });
+  return windows.length ? { ...usage, windows } : undefined;
+}
+
 /** Probe through the same execution environment as runtime discovery. A failed
  * quota lookup never postpones readiness or changes an executor's health. */
 export async function discoverSubscriptionUsage(
@@ -74,7 +96,7 @@ export async function discoverSubscriptionUsage(
   timeoutMs = 10_000,
 ): Promise<Partial<Record<AgentName, RuntimeSubscriptionUsage>>> {
   const customEndpoints = new Set(customModelEndpointAgents());
-  const reports = await Promise.all(agents.filter(agent => !customEndpoints.has(agent)).map(async (agent) => {
+  const reports = await Promise.all(agents.filter(agent => agent !== "grok" && !customEndpoints.has(agent)).map(async (agent) => {
     if (signal?.aborted) return [];
     const timeout = AbortSignal.timeout(timeoutMs);
     const probeSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;

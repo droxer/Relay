@@ -92,7 +92,7 @@ import {
 } from "./sandbox-session.js";
 import { GuestPool, type GuestLease } from "./guest-pool.js";
 import { discoverAgentInventory } from "./agent-inventory.js";
-import { discoverSubscriptionUsage } from "./subscription-usage.js";
+import { availableAntigravityUsage, discoverSubscriptionUsage } from "./subscription-usage.js";
 import { discoverAgentModels, type ProviderListMemory } from "./agent-models.js";
 import { BoxLiteExecutionManager, type ExecutionManager } from "./execution.js";
 import { ensureLocalDevboxOci, prepareHostAgentSkills } from "./box.js";
@@ -818,6 +818,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       heartbeatFeatures.has("report-receipt-release"),
     );
     let lastRegisteredAt = Date.now();
+    let skippedRuntimes = new Set<AgentName>();
     let nextStartupMetadataAttemptAt = 0;
     let retryRefreshAt = 0;
     // A one-guest Computer must give queued runs the first chance to use its
@@ -998,7 +999,8 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
       const timeoutMs = runtimeRefreshTimeoutMs(startup ? 0 : idle.length, inventoryDiscoveryTimeoutMs);
       const signal = AbortSignal.any([runtimeSignal, AbortSignal.timeout(timeoutMs)]);
       // An explicit refresh requests new readiness checks as well as metadata.
-      const commands = startup ? [] : [...runtimeRefreshCommands].slice(0, 50);
+      // A partial periodic report cannot acknowledge a full manual refresh.
+      const commands = startup || inUse.size ? [] : [...runtimeRefreshCommands].slice(0, 50);
       let published = false;
       try {
         // Keep the discovered snapshot when its upload failed. Publishing it
@@ -1019,6 +1021,12 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           if (discoverySignal.aborted || stopping) return;
           agentHealth = { ...agentHealth, ...health };
           agentInventory = keepInUse(inventory, agentInventory);
+          if (subscriptionUsage.antigravity) {
+            const usage = availableAntigravityUsage(subscriptionUsage.antigravity, models.antigravity);
+            if (usage) subscriptionUsage.antigravity = usage;
+            else delete subscriptionUsage.antigravity;
+          }
+          skippedRuntimes = inUse;
           agentSubscriptionUsage = keepInUse(subscriptionUsage, agentSubscriptionUsage);
           agentReasoningEfforts = keepInUse(efforts, agentReasoningEfforts);
           agentModels = keepInUse(models, agentModels);
@@ -1316,9 +1324,12 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
         const startup = !startupMetadataPublished;
         const now = Date.now();
         const canProbeNow = environment.canProbeWithoutBooting?.() ?? true;
-        const idle = supervisor.commands(true).length === 0;
+        const running = supervisor.commands(true);
+        const idle = running.length === 0;
+        // Catch up on skipped probes as soon as their credentials are free.
+        const catchUp = [...skippedRuntimes].some(agent => !running.some(command => command.agent === agent));
         if (!startup && !backgroundRuntimeRefresh && now >= retryRefreshAt && (canProbeNow || idle)
-          && (runtimeRefreshCommands.size > 0 || now - lastRegisteredAt >= registrationRefreshIntervalMs)) {
+          && ((idle && runtimeRefreshCommands.size > 0) || catchUp || now - lastRegisteredAt >= registrationRefreshIntervalMs)) {
           startRuntimeRefresh(false);
         }
         const { waitMs, timeoutMs } = timing.pollBudget(
