@@ -1480,7 +1480,12 @@ The signed-in Computer owner also receives `agentDetails[agent].subscriptionUsag
 when the daemon can read the provider account's allowance. Each reading has a
 `checkedAt` timestamp and windows with `minutes`, `usedPercent`, and an optional
 `resetsAt` timestamp or model `group`. The daemon checks usage during runtime
-discovery and on runtime refresh. Provider credentials stay on the Computer.
+discovery and on runtime refresh. Periodic checks retain the previous reading
+for busy runtimes and retry once those runtimes are idle. A manual refresh
+waits for running work to finish before acknowledging a full check.
+For Antigravity, the daemon matches known quota groups to the model catalog
+from the same check. If the catalog is unavailable, it keeps the provider's
+groups. Provider credentials stay on the Computer.
 
 For a failed Agent Runtime check, `agentDetails[agent].detail` may include the
 original diagnostic and `failureReason` may identify a specific cause such as
