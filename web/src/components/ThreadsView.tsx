@@ -2,7 +2,7 @@
 
 import "../styles/features/chat-panel.css";
 import "../styles/features/project-identity.css";
-import { goalMessageIds, goalProgress, goalStatusBadge } from "../lib/goalMode";
+import { delegationMessageIds, goalMessageIds, goalProgress, goalStatusBadge } from "../lib/goalMode";
 import { conversationFor, discussionStage } from "../lib/discussion";
 import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
@@ -660,6 +660,7 @@ export function ThreadsView({
   const progress = goalProgress(activeSession, running);
   const goalStatus = goalStatusBadge(progress);
   const goalUserMessageIds = useMemo(() => goalMessageIds(activeSession), [activeSession]);
+  const delegationUserMessageIds = useMemo(() => delegationMessageIds(activeSession), [activeSession]);
   const activeWorkScope = activeSession?.collaborationRounds?.find(
     (round) => round.roundId === activeSession.activeRoundId,
   )?.workScope;
@@ -1096,6 +1097,7 @@ export function ThreadsView({
                       <MessageBlock
                         message={msg}
                         goalBadge={msg.kind === "user" && goalUserMessageIds.has(msg.id)}
+                        delegateBadge={msg.kind === "user" && delegationUserMessageIds.has(msg.id)}
                         author={msg.kind === "user" && ownThread ? currentUser : undefined}
                         discussion={msg.kind === "agent" ? discussionAssignments.get(runsById.get(msg.runId)?.assignmentId ?? "") : undefined}
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}

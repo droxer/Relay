@@ -7,7 +7,7 @@ import type { useSubmitThreadMessageMutation, useRunLogicalAgentsMutation, useRe
 import type { useTranscriptPin } from "./useTranscriptPin";
 import type { useThreadTargets } from "./useThreadTargets";
 import { conversationFor, discussionBot } from "../lib/discussion";
-import { goalCommand } from "../lib/goalMode";
+import { goalCommand, mentionCommand } from "../lib/goalMode";
 import { parseMentions, PROJECT_BOT_ADDRESS } from "../lib/mentions";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { chooseSendAction, sendThreadSessionId, suppressActiveSessionDuringPendingSend } from "../lib/sendAction";
@@ -178,14 +178,26 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       };
       return dispatchMessage({ kind: "append", id: userMessageId, sessionId, text: raw, input }, userMessageId);
     }
-    if (mentionAction) {
-      const { kind, requesterId, targetId } = mentionAction;
-      const parsed = parseMentions(raw, threadMentionCandidates);
+    const draft = raw;
+    const slashMention = !literal && !questionId && !approve && !summaryOfRoundId
+      ? mentionCommand(raw, threadMentionCandidates) : undefined;
+    const resolvedMentionAction = mentionAction ?? (slashMention && sessionId ? (() => {
+      const ownerId = recordOwnerAgentId(activeSession);
+      const targetId = slashMention.parsed.mentions.length === 1 && !slashMention.parsed.blocked
+        ? slashMention.parsed.mentions[0]?.agentId : undefined;
+      if (!ownerId || !targetId || ownerId === targetId) return undefined;
+      return { kind: slashMention.kind, requesterId: ownerId, targetId, sessionId };
+    })() : undefined);
+    if (slashMention && !resolvedMentionAction) return false;
+    if (resolvedMentionAction) {
+      const { kind, requesterId, targetId } = resolvedMentionAction;
+      if (slashMention && slashMention.kind !== kind) return false;
+      const parsed = slashMention ? slashMention.parsed : parseMentions(raw, threadMentionCandidates);
       const target = parsed.mentions[0];
-      if (!sessionId || sessionId !== mentionAction.sessionId || requesterId !== recordOwnerAgentId(activeSession)
+      if (!sessionId || sessionId !== resolvedMentionAction.sessionId || requesterId !== recordOwnerAgentId(activeSession)
         || requesterId === targetId || parsed.blocked || parsed.mentions.length !== 1 || target?.agentId !== targetId
         || attachmentIds.length || literal || questionId || approve) return false;
-      const objective = raw.slice(target.end).trim();
+      const objective = slashMention ? slashMention.objective : raw.slice(target.end).trim();
       if (kind === "handoff") {
         return dispatchRecovery({ prefer: targetId, kind, note: objective || undefined,
           failureLabel: "Failed to send handoff", failureMessageKey: "errors.send_handoff" });
@@ -195,9 +207,8 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       raw = objective;
       intent = "accomplish";
     }
-    const command = !literal && !mentionAction && !questionId && !approve && !summaryOfRoundId
+    const command = !literal && !resolvedMentionAction && !questionId && !approve && !summaryOfRoundId
       ? goalCommand(raw, threadMentionCandidates) : undefined;
-    const draft = raw;
     if (command) {
       if (!command.goalMode.criteria[0] || command.goalMode.criteria[0].length > 4000 || replyToRoundId || toProjectBot) {
         reportMutationError("Invalid goal", null, t("errors.goal_invalid"));
@@ -211,7 +222,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     const previous = conversationFor(activeSession);
     if (replyToRoundId && (!sessionId || previous?.roundId !== replyToRoundId || !previous.deliberation?.conversational)) return false;
     const continuing = replyToRoundId ? previous?.assignments.map(item => item.agentId) : undefined;
-    const multiple = !command && !literal && !questionId && !approve && !mentionAction && !attachmentIds.length
+    const multiple = !command && !literal && !questionId && !approve && !resolvedMentionAction && !attachmentIds.length
       && (!!continuing || parseMentions(raw, threadMentionCandidates).addressAgentIds.length > 1);
     if (multiple) intent = "discuss";
     const pendingTeam = action.kind === "create" && !multiple && !command?.addressed && pendingThreadTeamId
@@ -227,7 +238,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           roomTarget: projectRoomTarget,
         })
       : { teamId: null, addressTeamId: null };
-    const addressedTeamId = !multiple && !command?.addressed && !mentionAction && roundTeam.addressTeamId
+    const addressedTeamId = !multiple && !command?.addressed && !resolvedMentionAction && roundTeam.addressTeamId
       && composerTeams.some((team) => team.id === roundTeam.addressTeamId)
       ? roundTeam.addressTeamId
       : null;
@@ -242,11 +253,11 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       text: raw,
       literal,
       candidates: threadMentionCandidates,
-      defaultAgentId: mentionAction?.requesterId ?? (projectDefaultRecipient || pendingTeam || roundTeam.teamId
+      defaultAgentId: resolvedMentionAction?.requesterId ?? (projectDefaultRecipient || pendingTeam || roundTeam.teamId
         ? undefined
         : activeLogicalAgentId),
     });
-    if (toProjectBot && discussionBot(previous) && !literal && !questionId && !approve && !mentionAction
+    if (toProjectBot && discussionBot(previous) && !literal && !questionId && !approve && !resolvedMentionAction
         && !parseMentions(raw, threadMentionCandidates).mentions.length) {
       messageAddress.addressAgentIds = [PROJECT_BOT_ADDRESS];
       messageAddress.blocked = false;
@@ -273,9 +284,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
     }
     // Echo the turn immediately. For a continued session we mint the message id
     // here and hand it to the backend so the persisted event reconciles by id.
-    const delegateAgentId = mentionAction?.kind === "delegate" ? mentionAction.targetId : undefined;
+    const delegateAgentId = resolvedMentionAction?.kind === "delegate" ? resolvedMentionAction.targetId : undefined;
     const reviewRevision = sessionId ? takeTaskChanges(sessionId, messageAddress.addressAgentIds,
-      intent === "accomplish" && !questionId && !mentionAction && !addressedTeamId && !roundTeam.teamId && !queuedMessageId,
+      intent === "accomplish" && !questionId && !resolvedMentionAction && !addressedTeamId && !roundTeam.teamId && !queuedMessageId,
     ) : undefined;
     const operation = threadMessageOperationKey({
       delegateAgentId,
@@ -285,7 +296,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       intent,
       addressAgentIds: messageAddress.addressAgentIds,
       addressTeamId: addressedTeamId,
-      style: !mentionAction && roundTeam.teamId ? requestedStyle : undefined,
+      style: !resolvedMentionAction && roundTeam.teamId ? requestedStyle : undefined,
       questionId,
       approve,
     });
@@ -299,7 +310,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           addressAgentIds: messageAddress.addressAgentIds,
           addressTeamId: addressedTeamId,
           userMessageId,
-          workflowId: !mentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
+          workflowId: !resolvedMentionAction && roundTeam.teamId && requestedStyle ? `preset:${requestedStyle}` : undefined,
           questionId,
           approve,
         }), ...(reviewRevision ? { reviewRevision } : {}), ...(continuing && discussionBot(previous) ? { confirmedDiscussionAgentIds: continuing } : {}),

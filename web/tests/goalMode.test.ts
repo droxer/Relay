@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { goalCommand, goalMessageIds, goalProgress, goalStatusBadge, stripLeadingGoal } from "../src/lib/goalMode.js";
+import {
+  composerPrefix,
+  delegationMessageIds,
+  goalCommand,
+  goalMessageIds,
+  goalProgress,
+  goalStatusBadge,
+  mentionCommand,
+  replaceSlashCommand,
+  stripLeadingGoal,
+  stripSlashCommand,
+} from "../src/lib/goalMode.js";
 import type { RelaySession } from "../src/types.js";
 
 const agents = ["Ada", "Ben"].map(displayName => ({ displayName, id: displayName, eligible: true }));
@@ -86,4 +97,61 @@ test("goalStatusBadge maps every goal progress state to a semantic badge tone", 
     key: "thread.goal_stopped", variant: "neutral", tone: "neutral", shape: "muted",
   });
   assert.equal(goalStatusBadge(undefined), undefined);
+});
+
+test("mentionCommand parses /delegate and /handoff before or after @mentions only", () => {
+  for (const draft of ["/delegate @Ben check patch", "@Ben /delegate check patch"]) {
+    const parsed = mentionCommand(draft, agents);
+    assert.equal(parsed?.kind, "delegate");
+    assert.equal(parsed?.message, "@Ben check patch");
+    assert.equal(parsed?.objective, "check patch");
+    assert.deepEqual(parsed?.parsed.mentions.map(m => m.agentId), ["Ben"]);
+  }
+  assert.equal(mentionCommand("@Ben /delegate $team/review check patch", agents)?.objective, "$team/review check patch");
+  assert.equal(mentionCommand("/handoff @Ben", agents)?.objective, "");
+  assert.equal(mentionCommand("@Ben /handoff", agents)?.objective, "");
+  assert.equal(mentionCommand("/handoff @Ben take over", agents)?.objective, "take over");
+  for (const draft of ["\\delegate @Ben check", "\\handoff @Ben", "/delegates @Ben", "/handoffs @Ben", "explain /delegate @Ben", "@Ben try /handoff"]) {
+    assert.equal(mentionCommand(draft, agents), undefined);
+  }
+});
+
+test("composerPrefix suppresses skillStart for /handoff and keeps it for /delegate", () => {
+  const delegatePrefix = composerPrefix("/delegate @Ben $review check", agents);
+  assert.equal(delegatePrefix.command?.kind, "delegate");
+  assert.equal(delegatePrefix.goal, undefined);
+  assert.equal(delegatePrefix.skillStart, "/delegate @Ben".length);
+
+  const handoffPrefix = composerPrefix("/handoff @Ben $review check", agents);
+  assert.equal(handoffPrefix.command?.kind, "handoff");
+  assert.equal(handoffPrefix.goal, undefined);
+  assert.equal(handoffPrefix.skillStart, "/handoff @Ben $review check".length);
+});
+
+test("stripSlashCommand and replaceSlashCommand preserve surrounding spacing", () => {
+  const leading = composerPrefix("/delegate @Ben check patch", agents).command!;
+  assert.equal(stripSlashCommand("/delegate @Ben check patch", leading), "@Ben check patch");
+  assert.equal(replaceSlashCommand("/delegate @Ben check patch", leading, "handoff"), "/handoff @Ben check patch");
+
+  const trailing = composerPrefix("@Ben /handoff take over", agents).command!;
+  assert.equal(stripSlashCommand("@Ben /handoff take over", trailing), "@Ben take over");
+  assert.equal(replaceSlashCommand("@Ben /handoff take over", trailing, "delegate"), "@Ben /delegate take over");
+});
+
+test("delegationMessageIds includes only user-initiated delegations without a requester run", () => {
+  const session = {
+    id: "ses_1",
+    collaborationRounds: [
+      { roundId: "r_user", delegation: { requesterAssignmentId: "req_dropped" } },
+      { roundId: "r_agent", delegation: { requesterAssignmentId: "req_ran" } },
+    ],
+    agentRuns: [{ assignmentId: "req_ran" }],
+    events: [
+      { id: "u1", type: "user.message", text: "Fix CSV" },
+      { id: "e1", type: "collaboration.round.started", manifest: { roundId: "r_user" } },
+      { id: "u2", type: "user.message", text: "Build feature" },
+      { id: "e2", type: "collaboration.round.started", manifest: { roundId: "r_agent" } },
+    ],
+  } as unknown as RelaySession;
+  assert.deepEqual([...delegationMessageIds(session)], ["u1"]);
 });

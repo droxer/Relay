@@ -4,7 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import type { MarkdownVariant } from "../lib/markdown";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
 import { splitLeadingSkillPrefix } from "../lib/skillCommands";
-import { ActionGoal, ICON, NavSkills } from "./icons";
+import { ActionGoal, ActionRoute, ICON, NavSkills } from "./icons";
 import { loadedMarkdown, loadMarkdown } from "./markdownLoader";
 
 const MarkdownImpl = lazy(() => loadMarkdown().then((module) => ({ default: module.Markdown })));
@@ -16,6 +16,7 @@ function PlainText({
   text,
   leadingMentions,
   leadingGoal,
+  leadingDelegate,
   leadingSkills,
   inlineMentionNames,
   mentionableNames,
@@ -24,18 +25,24 @@ function PlainText({
   text: string;
   leadingMentions?: readonly string[];
   leadingGoal?: boolean;
+  leadingDelegate?: boolean;
   leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
   onMentionClick?: (displayName: string) => void;
 }) {
-  if (!leadingMentions?.length && !leadingGoal && !leadingSkills?.length && !inlineMentionNames?.length) {
+  if (!leadingMentions?.length && !leadingGoal && !leadingDelegate && !leadingSkills?.length && !inlineMentionNames?.length) {
     return <p className="md-plain">{text}</p>;
   }
-  const goalChip = leadingGoal ? (
+  const commandChip = leadingGoal ? (
     <span className="msg-goal" translate="no">
       <ActionGoal size={ICON.xs} aria-hidden="true" />
       /goal
+    </span>
+  ) : leadingDelegate ? (
+    <span className="msg-delegate" translate="no">
+      <ActionRoute size={ICON.xs} aria-hidden="true" />
+      /delegate
     </span>
   ) : null;
   const renderSkills = (value: string, keyPrefix: string) => {
@@ -50,7 +57,7 @@ function PlainText({
     ));
   };
   if (!leadingMentions?.length && !inlineMentionNames?.length) {
-    return <p className="md-plain">{goalChip}{goalChip ? " " : null}{renderSkills(text, "")}</p>;
+    return <p className="md-plain">{commandChip}{commandChip ? " " : null}{renderSkills(text, "")}</p>;
   }
   const segments = leadingMentions?.length
     ? splitLeadingMentionPrefix(text, leadingMentions)
@@ -61,13 +68,13 @@ function PlainText({
     : -1;
   return (
     <p className="md-plain">
-      {!leadingMentions?.length && goalChip ? <>{goalChip} </> : null}
+      {!leadingMentions?.length && commandChip ? <>{commandChip} </> : null}
       {segments.map((segment, index) => {
         if (!segment.mention) {
           if (index === trailingIndex) {
             return (
               <span key={`t-${index}`}>
-                {goalChip ? <> {goalChip}{/^\s/.test(segment.text) ? "" : " "}</> : null}
+                {commandChip ? <> {commandChip}{/^\s/.test(segment.text) ? "" : " "}</> : null}
                 {renderSkills(segment.text, `t-${index}-`)}
               </span>
             );
@@ -101,8 +108,8 @@ function PlainText({
             ) : segment.text}
           </span>
         );
-        if (leadingMentions?.length && index === lastMentionIndex && trailingIndex >= segments.length && goalChip) {
-          return <span key={`m-${index}`}>{node} {goalChip}</span>;
+        if (leadingMentions?.length && index === lastMentionIndex && trailingIndex >= segments.length && commandChip) {
+          return <span key={`m-${index}`}>{node} {commandChip}</span>;
         }
         return node;
       })}
@@ -139,6 +146,7 @@ export function MarkdownContent({
   live = false,
   leadingMentions,
   leadingGoal,
+  leadingDelegate,
   leadingSkills,
   inlineMentionNames,
   mentionableNames,
@@ -148,6 +156,7 @@ export function MarkdownContent({
   live?: boolean;
   leadingMentions?: readonly string[];
   leadingGoal?: boolean;
+  leadingDelegate?: boolean;
   leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
@@ -161,6 +170,7 @@ export function MarkdownContent({
         live={live}
         leadingMentions={leadingMentions}
         leadingGoal={leadingGoal}
+        leadingDelegate={leadingDelegate}
         leadingSkills={leadingSkills}
         inlineMentionNames={inlineMentionNames}
         mentionableNames={mentionableNames}
@@ -175,6 +185,7 @@ export function MarkdownContent({
           text={text}
           leadingMentions={leadingMentions}
           leadingGoal={leadingGoal}
+          leadingDelegate={leadingDelegate}
           leadingSkills={leadingSkills}
           inlineMentionNames={inlineMentionNames}
           mentionableNames={mentionableNames}
@@ -187,6 +198,7 @@ export function MarkdownContent({
         live={live}
         leadingMentions={leadingMentions}
         leadingGoal={leadingGoal}
+        leadingDelegate={leadingDelegate}
         leadingSkills={leadingSkills}
         inlineMentionNames={inlineMentionNames}
         mentionableNames={mentionableNames}

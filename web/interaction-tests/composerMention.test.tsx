@@ -520,3 +520,58 @@ it("preserves typing that arrives before the accepted mention restores its caret
     frame.mockRestore();
   }
 });
+
+it.each(["delegate", "handoff"] as const)("activates %s mode from slash command and syncs mode bar edits", async kind => {
+  const onSend = vi.fn(async () => false);
+  const { field } = setup({ sessionId: "s", requesterId: "a1", onSend });
+  const wrap = field.closest(".composer-input-wrap");
+  const other = kind === "delegate" ? "handoff" : "delegate";
+
+  fireEvent.change(field, { target: { value: `/${kind} @Alan check patch` } });
+  expect(wrap?.getAttribute("data-mention-action")).toBe(kind);
+  expect(Array.from(document.querySelectorAll(`.composer-command-token[data-command="${kind}"]`)).map(el => el.textContent)).toEqual([`/${kind}`]);
+  expect(wrap?.querySelector(`[data-mention-send="${kind}"]`)?.textContent).toBe(`delegation.action_${kind}`);
+  field.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onSend).toHaveBeenCalledWith(undefined, undefined, {
+    mentionAction: { kind, targetId: "a2", requesterId: "a1", sessionId: "s" },
+  });
+  expect(field.value).toBe(`/${kind} @Alan check patch`);
+
+  await userEvent.click(await screen.findByRole("button", { name: `delegation.action_${other}` }));
+  expect(field.value).toBe(`/${other} @Alan check patch`);
+  expect(wrap?.getAttribute("data-mention-action")).toBe(other);
+
+  await userEvent.click(await screen.findByRole("button", { name: "delegation.action_direct" }));
+  expect(field.value).toBe("@Alan check patch");
+  expect(wrap?.hasAttribute("data-mention-action")).toBe(false);
+});
+
+it("blocks invalid slash delegate and handoff drafts with inline notices", async () => {
+  const onSend = vi.fn(async () => false);
+  const { field, rerender } = setup({ sessionId: "s", requesterId: "a1", onSend });
+
+  fireEvent.change(field, { target: { value: "/delegate check patch" } });
+  expect(screen.getByRole("status").textContent).toContain("delegation.slash_target_delegate");
+  expect(document.querySelector(".composer-command-token[data-warn]")).toBeTruthy();
+  await userEvent.keyboard("{Enter}");
+  expect(onSend).not.toHaveBeenCalled();
+
+  fireEvent.change(field, { target: { value: "/handoff @Ada" } });
+  expect(screen.getByRole("status").textContent).toContain("delegation.slash_self_handoff");
+  await userEvent.keyboard("{Enter}");
+  expect(onSend).not.toHaveBeenCalled();
+
+  fireEvent.change(field, { target: { value: "@Alan /delegate" } });
+  expect(document.querySelector(".composer-mention-notice")?.textContent).toContain("delegation.slash_objective_required");
+  field.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onSend).not.toHaveBeenCalled();
+
+  rerender({ sessionId: undefined, requesterId: undefined, initializingThread: true });
+  fireEvent.change(field, { target: { value: "/delegate @Alan check patch" } });
+  expect(document.querySelector(".composer-mention-notice")?.textContent).toContain("delegation.slash_unavailable");
+  field.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onSend).not.toHaveBeenCalled();
+});

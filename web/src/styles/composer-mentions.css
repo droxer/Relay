@@ -147,16 +147,38 @@
   box-shadow: inset 0 -1.5px 0 var(--warn);
 }
 
-/* Metric-safe mirror highlight for leading `/goal` command prefix. */
-.composer-goal-token {
+/* Metric-safe mirror highlight for leading `/goal`, `/delegate`, and `/handoff` command prefixes. */
+.composer-goal-token,
+.composer-command-token {
   border-radius: var(--r-1);
   background: var(--mention-fill);
   box-shadow: inset 0 0 0 var(--sp-hairline) color-mix(in oklab, var(--signature) 34%, transparent);
 }
 
-.composer-textarea-wrap[data-mention-ink] .composer-goal-token {
+.composer-command-token[data-command="handoff"] {
+  background: color-mix(in srgb, var(--ink-1) 8%, transparent);
+  box-shadow: inset 0 0 0 var(--sp-hairline) color-mix(in srgb, var(--ink-1) 24%, transparent);
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-goal-token,
+.composer-textarea-wrap[data-mention-ink] .composer-command-token[data-command="delegate"] {
   color: var(--mention-ink);
   text-shadow: 0.25px 0 0 currentColor, -0.25px 0 0 currentColor;
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-command-token[data-command="handoff"] {
+  color: var(--ink-1);
+  text-shadow: 0.25px 0 0 currentColor, -0.25px 0 0 currentColor;
+}
+
+.composer-command-token[data-warn] {
+  --tone: var(--warn);
+  background: var(--tone-tint);
+  box-shadow: inset 0 -1.5px 0 var(--warn);
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-command-token[data-warn] {
+  color: var(--warn-badge);
 }
 
 /* Quiet inline reason shown inside the card when an unresolved or unavailable

@@ -1,8 +1,9 @@
-/* Required `$skill` and `/goal` command chips inside a sent turn: inline
-   monospace pill with icon and hairline ring so they read distinct from
+/* Required `$skill`, `/goal`, and `/delegate` command chips inside a sent turn:
+   inline monospace pill with icon and hairline ring so they read distinct from
    `@Agent` (no box) and `#task` (solid sans wash). */
 .msg-skill,
-.msg-goal {
+.msg-goal,
+.msg-delegate {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
@@ -22,7 +23,8 @@
 }
 
 .msg-skill svg,
-.msg-goal svg {
+.msg-goal svg,
+.msg-delegate svg {
   flex: none;
   opacity: 0.92;
 }
