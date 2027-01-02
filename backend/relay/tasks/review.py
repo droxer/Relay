@@ -390,6 +390,12 @@ def _acceptance_state(task: dict[str, Any], events: list[dict[str, Any]]) -> dic
     else:
         state = "not_submitted"
     accepted: dict[str, Any] = {"state": state, "policy": policy}
+    if policy == "ai" and (review := task.get("aiReview")) and not manual_done:
+        accepted["feedback"] = review.get("feedback", "")
+        if status == "done" and review["phase"] == "passed":
+            accepted["state"] = "ai_passed"
+        elif status in ("running", "assigned", "queued") and review["phase"] in ("reviewing", "reworking"):
+            accepted["state"] = review["phase"]
     if state == "accepted":
         if latest_done and latest_done.get("actorUserId"):
             accepted["acceptedByUserId"] = latest_done["actorUserId"]

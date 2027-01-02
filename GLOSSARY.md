@@ -568,6 +568,13 @@ remaining work or a need for human input separately. A question, required handof
 Workflow output, verification check or approval still follows its own rules.
 An Automation report is a separate delivery to a person.
 
+**AI acceptance**:
+An optional Task policy that asks a different Logical Agent to inspect a
+single Agent's delivery. The reviewer can pass the work, request specific
+changes or defer to a human. Each revision returns to the same reviewer.
+At the rework limit a further request for changes sends the Task to Review.
+Automatic completion relies on the executing Agent alone.
+
 **Task Review**:
 A view of the recorded execution sent to Review for one Task: the requested
 outcome, available acceptance criteria, attributed Agent reports, and exact

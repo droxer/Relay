@@ -876,6 +876,24 @@ describe("Auto task plans", () => {
   function enter(title: string) {
     fireEvent.change(screen.getByLabelText("quick_task.title_label"), { target: { value: title } });
   }
+  it("requires a different Agent for AI acceptance and submits its review settings", async () => {
+    mocks.createTask.mockResolvedValue({ id: "reviewed", number: 4 });
+    renderComposer({ logicalAgents: [builder, reviewer] });
+    enter("Fix API permissions");
+    fireEvent.click(screen.getByRole("button", { name: "quick_task.more_label" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "backlog.acceptance_ai" }));
+    const select = screen.getByLabelText("backlog.ai_reviewer");
+    await userEvent.click(select);
+    await userEvent.click(await screen.findByRole("option", { name: "Review" }));
+    fireEvent.change(screen.getByPlaceholderText("backlog.ai_default"), { target: { value: "Run tests" } });
+    await userEvent.keyboard("{Escape}");
+    fireEvent.click(screen.getByRole("button", { name: /^(quick_task\.create|auto_task\.create_only)$/ }));
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      acceptancePolicy: "ai", aiAcceptance: { agentId: reviewer.id, criteria: "Run tests", maxReworks: 3 },
+      assignedAgentId: builder.id,
+    })));
+  });
+
   it("does not start an unmatched task or assign an unrelated specialist", async () => {
     mocks.createTask.mockResolvedValue({ id: "unmatched", number: 4 });
     renderComposer({ logicalAgents: [reviewer, builder] });

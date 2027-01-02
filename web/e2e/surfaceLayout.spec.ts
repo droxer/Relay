@@ -3529,6 +3529,39 @@ for (const touch of [false, true]) {
     placements: [{ computerId: "node:layout", desiredState: "active" }],
   }));
 
+  test(`AI acceptance in the task drawer on ${touch ? "phone" : "desktop"}`, async ({ browser }, testInfo) => {
+    test.skip(!touch && Boolean(testInfo.project.name));
+    const page = await openPage(browser, "/computers/node%3Alayout/tasks", touch, undefined, undefined, {
+      user: { ...USER, onboarding: { introSeenAt: stamp, dismissedAt: stamp } }, agents,
+      nodes: [{ ...computer, capabilities: ["workflow-results", "round-result"] }],
+    });
+    try {
+      await page.getByRole("button", { name: "New task", exact: true }).first().click();
+      const drawer = page.getByRole("dialog", { name: "New task", exact: true });
+      await drawer.getByRole("textbox", { name: "Goal", exact: true }).fill("Refactor API");
+      await drawer.locator(".task-assignment-field [data-slot=select-trigger]").click();
+      await page.getByRole("option", { name: /Ada/ }).click();
+      await drawer.locator(".task-drawer-more summary").click();
+      await drawer.getByRole("radio", { name: "AI review", exact: true }).click();
+      const create = drawer.getByRole("button", { name: "Create task", exact: true });
+      await expect(create).toBeDisabled();
+      await drawer.getByLabel("Review Agent", { exact: true }).click();
+      await expect(page.getByRole("option", { name: /Ada/ })).toHaveCount(0);
+      await page.getByRole("option", { name: "Grace" }).click();
+      await drawer.getByPlaceholder("Use the Task description").fill("Verify response codes");
+      await expect(create).toBeEnabled();
+      expect(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const request = page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname.endsWith("/tasks"));
+      await create.click();
+      expect((await request).postDataJSON()).toMatchObject({
+        assignedAgentId: "auto-0", acceptancePolicy: "ai",
+        aiAcceptance: { agentId: "auto-1", criteria: "Verify response codes", maxReworks: 3 },
+      });
+    } finally {
+      await page.context().close();
+    }
+  });
+
   test(`New task drawer submits the Auto plan on ${touch ? "phone" : "desktop"}`, async ({ browser }, testInfo) => {
     test.skip(!touch && Boolean(testInfo.project.name));
     const page = await openPage(browser, "/computers/node%3Alayout/tasks", touch, undefined, undefined, {

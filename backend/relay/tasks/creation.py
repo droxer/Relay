@@ -24,6 +24,7 @@ from .assignment import (
     validate_trigger_scope,
 )
 from .placement import task_goal_text
+from .workflow.acceptance import acceptance_workflow
 from .workflow.assignment import temporary_assignment
 from .workspace import task_workspace_nodes, task_workspace_subpath
 from .requests import (
@@ -102,6 +103,14 @@ def create_task(ctx: Any, actor: Actor, request: TaskCreateRequest) -> dict[str,
     if identity:
         validate_computer_assignment(ctx, identity, assignment.agent_id, assignment.team_id)
     plan = _plan_creation(ctx, request, assignment)
+    if plan.acceptance_policy == "ai":
+        if not direct_owner or plan.creates_thread:
+            raise TaskRequestError(403, "task_ai_acceptance_owner_required")
+        acceptance_workflow(ctx, {**request.body, "ownerUserId": request.owner,
+                                  "assignedAgentId": assignment.agent_id, "assigneeUserId": assignment.assignee,
+                                  "projectId": request.project and request.project["id"], "computerId": identity})
+    elif "aiAcceptance" in request.body:
+        raise TaskRequestError(400, "task_ai_acceptance_invalid")
     if request.body.get("temporaryWorkflow") and (plan.routine.get("isRoutine") or plan.creates_thread):
         raise TaskRequestError(409, "workflow_assignment_conflict")
     if "routineReporting" in plan.routine:
@@ -199,12 +208,12 @@ def _plan_creation(
         if check is None:
             raise TaskRequestError(400, "verificationCheck requires a full Git commit and repository-relative path.")
         if (not project or routine.get("isRoutine") or creates_thread
-                or acceptance_policy == "automatic" or assignment.agent_id or assignment.team_id
+                or acceptance_policy in ("automatic", "ai") or assignment.agent_id or assignment.team_id
                 or body.get("assignedWorkflowId") != "preset:build_review"):
             raise TaskRequestError(409, "task_verification_requires_project_build_review")
     paths = required_artifact_paths(body)
     if paths:
-        if routine.get("isRoutine") or acceptance_policy == "automatic":
+        if routine.get("isRoutine") or acceptance_policy in ("automatic", "ai"):
             raise TaskRequestError(409, "task_artifacts_require_human_review")
         acceptance_policy = "human"
     return _Plan(acceptance_policy, collaboration_style, routine, creates_thread, check, paths)
@@ -233,6 +242,7 @@ def _create_record(
             **({"computerId": request.reader.string(body, "computerId")} if body.get("computerId") else {}),
             "dueDate": request.reader.date(body, "dueDate"),
             "status": "backlog",
+            **({"aiAcceptance": body["aiAcceptance"]} if plan.acceptance_policy == "ai" else {}),
             **({"acceptancePolicy": plan.acceptance_policy} if plan.acceptance_policy else {}),
             **({"requiredArtifactPaths": plan.artifact_paths} if plan.artifact_paths else {}),
             **({CHECK_FIELD: plan.verification_check} if plan.verification_check else {}),

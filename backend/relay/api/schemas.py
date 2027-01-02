@@ -173,6 +173,7 @@ class _TaskFields(RequestSchema):
     project_id: TrimmedStr = Field(None, alias="projectId")
     assigned_agent_id: TrimmedStr = Field(None, alias="assignedAgentId")
     assigned_team_id: TrimmedStr = Field(None, alias="assignedTeamId")
+    ai_acceptance: Any = Field(None, alias="aiAcceptance")
     acceptance_policy: CheckedStr = Field(None, alias="acceptancePolicy")
     permission_mode: CheckedStr = Field(None, alias="permissionMode")
     collaboration_style: CheckedStr = Field(None, alias="collaborationStyle")

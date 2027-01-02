@@ -156,6 +156,8 @@ class TaskDispatcher:
         if from_capacity:
             return from_capacity
         team = self.ctx.team_store.get_team(self.task["assignedTeamId"]) if self.task.get("assignedTeamId") and self.ctx.team_store else None
+        if self.task.get("acceptancePolicy") == "ai":
+            return dispatch_task_workflow(self.ctx, self.task, self.actor, record_pending=self.record_pending)
         predefined = standalone_predefined_for(self.task, self.ctx.workflow_store) if self.task.get("assignedWorkflowId") else None
         if not predefined and (team or self.task.get("assignedWorkflowId")) and predefined_style(selected_workflow_id(team, self.task)) is None:
             return dispatch_task_workflow(self.ctx, self.task, self.actor, record_pending=self.record_pending)

@@ -123,20 +123,18 @@ def task_acceptance_policy(task: dict[str, Any]) -> str:
 
 
 def acceptance_status(
-    task: dict[str, Any], status: str, *, accepted_by_human: bool = False
+    task: dict[str, Any], status: str, *, accepted_by_human: bool = False, accepted_by_ai: bool = False
 ) -> str:
     """The status a finished round actually lands on.
 
-    A task that needs human acceptance goes to `review` instead of `done`,
-    unless the person accepting it is the one closing it (mark done).
+    A successful execution alone cannot count as an independent review.
     """
-    if (
-        status == "done"
-        and not accepted_by_human
-        and task_acceptance_policy(task) == "human"
-    ):
-        return "review"
-    return status
+    if status != "done" or accepted_by_human:
+        return status
+    policy = task_acceptance_policy(task)
+    if policy == "automatic" or (policy == "ai" and accepted_by_ai):
+        return "done"
+    return "review"
 
 
 def validate_manual_transition(

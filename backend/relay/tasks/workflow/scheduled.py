@@ -11,10 +11,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.workflow_selection import selected_workflow_id, predefined_style
-from ..security.actor import Actor
-from .dispatch_outcome import DispatchResult
-from .workflow.dispatch import dispatch_task_workflow
+from ...core.workflow_selection import selected_workflow_id, predefined_style
+from ...security.actor import Actor
+from ..dispatch_outcome import DispatchResult
+from .dispatch import dispatch_task_workflow
 
 
 @dataclass(frozen=True)

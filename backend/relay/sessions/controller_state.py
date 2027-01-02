@@ -96,8 +96,11 @@ class SessionControllerState:
             next_status = acceptance_status(
                 self.task_store.get_task_record(task_id), status,
                 accepted_by_human=accepted_by_human,
+                accepted_by_ai=(extras.get("aiReview") or {}).get("phase") == "passed",
             )
             payload: dict[str, Any] = {"status": next_status, "reason": message}
+            if extras.get("aiReview"):
+                payload["aiReview"] = extras["aiReview"]
             if next_status == "review":
                 payload.update({key: extras[key] for key in ("sessionId", "roundId", "workflowRunId") if extras.get(key)})
             if next_status == "waiting_for_human" and extras.get("sessionId"):

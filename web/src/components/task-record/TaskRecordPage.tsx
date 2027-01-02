@@ -219,6 +219,15 @@ export function TaskRecordPage({
   const settingsFacts = useTaskRecordFacts({ task, variant, locale: i18n.language, team: assignedTeam,
     workflowLabel: cachedWorkflowName ?? workflowName.data ?? undefined });
 
+  if (task.aiAcceptance) {
+    const name = historyNames.agentName?.(task.aiAcceptance.agentId);
+    if (name) settingsFacts.push({ key: "reviewer", label: t("backlog.ai_reviewer"), value: name });
+    const phase = task.aiReview?.phase;
+    if ((phase === "reviewing" || phase === "reworking") && ["running", "assigned", "queued"].includes(task.status)) {
+      settingsFacts.push({ key: "reviewProgress", label: t("backlog.acceptance_ai"), value: t(`task_review.acceptance_${phase}`) });
+    }
+  }
+
   const listPath = recordHrefForLocation(variant === "routine" ? "routine" : "backlog", null);
   const backHref = parentRoutine ? recordHrefForLocation("routine", parentRoutine.id) : recordBackHref(listPath);
   const backLabel = parentRoutine ? parentRoutine.title : t(variant === "routine" ? "nav.routine" : "nav.backlog");
@@ -336,7 +345,7 @@ export function TaskRecordPage({
                 agentName={id => historyNames.agentName?.(id) ?? id} />}
             {/* Review evidence lives on Activity so
                 switching to Definition or Files isn't buried beneath it. */}
-            {!task.isRoutine && (deliveryReview || task.status === "review" || (task.verificationCheck && (task.status === "waiting_for_human" || task.status === "done"))) ? <TaskReviewPanel
+            {!task.isRoutine && (deliveryReview || task.status === "review" || (task.aiAcceptance && task.status === "done") || (task.verificationCheck && (task.status === "waiting_for_human" || task.status === "done"))) ? <TaskReviewPanel
               key={`${task.id}:${task.status}`}
               taskId={task.id}
               readOnly={readOnly || task.status !== "review"}

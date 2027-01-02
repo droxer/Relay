@@ -24,6 +24,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TaskAttachment, TaskPermissionMode } from "relay-core";
 import { Button } from "@/components/ui/button";
+import { AiAcceptanceFields } from "../task-board/AiAcceptanceFields";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -477,7 +478,10 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     const queueOnStart = taskComputerState(runtimeNodes, effectiveProject?.computerId ?? derivedComputerId) === "paused";
     const hasCompleteScope = Boolean(effectiveProject || derivedComputerId);
     const delivery = parseRequiredFiles(draft.requiredFiles);
-    const canSubmit = !busy && !delivery.error
+    const reviewers = directAgentId && !temporarySteps ? candidates.filter(agent => agent.id !== directAgentId) : [];
+    const aiBlocked = !delivery.paths.length && draft.acceptancePolicy === "ai"
+      && !reviewers.some(agent => agent.id === draft.aiAcceptance?.agentId);
+    const canSubmit = !aiBlocked && !busy && !delivery.error
       && !contextPending
       && !attachmentsUploading
       && !workflowValidationBlocked
@@ -614,7 +618,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
     };
 
     const submitTask = async (mode: "create" | "start") => {
-      if (busy || contextPending || workflowValidationBlocked || delivery.error) return;
+      if (aiBlocked || busy || contextPending || workflowValidationBlocked || delivery.error) return;
       if (!draft.title.trim()) {
         setTitleError(t("quick_task.title_required"));
         titleInputRef.current?.focus();
@@ -642,6 +646,7 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
         ...(draft.description ? { description: draft.description } : {}),
         priority: draft.priority,
         tags: draft.tags,
+        ...(!delivery.paths.length && draft.acceptancePolicy === "ai" ? { aiAcceptance: draft.aiAcceptance } : {}),
         acceptancePolicy: delivery.paths.length ? "human" : draft.acceptancePolicy ?? NEW_TASK_ACCEPTANCE_POLICY,
         ...(delivery.paths.length ? { requiredArtifactPaths: delivery.paths } : {}),
         permissionMode: draft.permissionMode ?? "yolo",
@@ -1234,9 +1239,14 @@ export const QuickTaskComposer = forwardRef<QuickTaskComposerHandle, QuickTaskCo
                           onValueChange={(acceptancePolicy) => updateDraft({ acceptancePolicy })}
                           options={[
                             { value: "automatic", label: t("backlog.acceptance_automatic"), disabled: Boolean(delivery.paths.length) },
+                            { value: "ai", label: t("backlog.acceptance_ai"), disabled: Boolean(delivery.paths.length) },
                             { value: "human", label: t("backlog.acceptance_human") },
                           ]}
                         />
+                        {!delivery.paths.length && draft.acceptancePolicy === "ai" && (
+                          <AiAcceptanceFields reviewers={reviewers} value={draft.aiAcceptance} disabled={busy}
+                            onChange={aiAcceptance => updateDraft({ aiAcceptance })} />
+                        )}
                       </Field>
 
                       <RequiredFilesField value={draft.requiredFiles} disabled={busy}

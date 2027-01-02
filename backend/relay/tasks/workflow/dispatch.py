@@ -26,6 +26,7 @@ from ..placement import task_goal_text
 from ..requests import TaskRequestError
 from ..dispatch_failure import record_computer_capacity_wait, record_dispatch_failure
 from ..scheduling.admission import record_command_wait
+from .acceptance import acceptance_workflow
 from ..workspace import resolve_task_workspace
 
 
@@ -43,7 +44,7 @@ def dispatch_task_workflow(
     definition = source.get("temporaryWorkflow")
     if not definition and source.get("assignedWorkflowId"):
         definition = ctx.workflow_store.get_workflow(source["assignedWorkflowId"])
-    identity = project['computerId'] if project else (definition or {}).get('computerId')
+    identity = project['computerId'] if project else (definition or source).get('computerId')
     try:
         with registry.dispatch_lock, registry.dispatch_scope([
             node["id"] for node in registry.monitor_nodes()
@@ -59,7 +60,10 @@ def dispatch_task_workflow(
             team = team_for_assignment(ctx, actor, task.get("assignedTeamId"),
                                        expected_user_id=owner, project_id=task.get("projectId"))
             validate_project_task_assignment(ctx, task, assigned_agent_id=None, assigned_team_id=task.get("assignedTeamId"))
-            team = validate_task_workflow(ctx, task) or team
+            if task.get("acceptancePolicy") == "ai":
+                team = acceptance_workflow(ctx, task)
+            else:
+                team = validate_task_workflow(ctx, task) or team
             if team is None:
                 raise ValueError("workflow_definition_required")
             # Compare the exact snapshot about to be compiled, not a separate

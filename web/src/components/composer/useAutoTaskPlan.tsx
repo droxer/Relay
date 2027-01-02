@@ -11,7 +11,7 @@ export function useAutoTaskPlan({
   draft, auto, custom, project: effectiveProject, computerId: effectiveComputerId,
   agentOptions, assigneeUserId, runtimeNodes, busy, manualAgent = false,
 }: {
-  draft: { title: string; description: string; assignedAgentId?: string };
+  draft: { title: string; description: string; assignedAgentId?: string; acceptancePolicy?: string; requiredFiles?: string };
   auto: boolean;
   custom?: TemporaryPlan;
   project?: ProjectListItem | null;
@@ -37,17 +37,18 @@ export function useAutoTaskPlan({
     ? recommendTask(taskText, candidates, intent)
     : undefined, [auto, draft.title, taskText, candidates, intent]);
   const supportsReview = workflowComputerCompatibility(runtimeNodes, effectiveComputerId, { parallel: true }).compatible;
-  const unsupportedReview = !supportsReview && recommendation?.agents.length === 2;
+  const aiReview = draft.acceptancePolicy === "ai" && !draft.requiredFiles?.trim();
+  const unsupportedReview = !aiReview && !supportsReview && recommendation?.agents.length === 2;
   const plan = useMemo(() => {
     if (custom) return custom.steps;
     const [primary, reviewer] = recommendation?.agents ?? [];
     if (!primary) return [];
     const work = taskStep(primary, t(intent === "only" ? "auto_task.inspect" : "auto_task.work"), 0);
-    if (!reviewer || !supportsReview) return [work];
+    if (aiReview || !reviewer || !supportsReview) return [work];
     return [work, { ...taskStep(reviewer, t("auto_task.review"), 1), executionMode: "review" as const }];
-  }, [custom, recommendation, supportsReview, intent, t]);
+  }, [custom, recommendation, supportsReview, intent, t, aiReview]);
   const hasReview = plan.some(step => step.executionMode === "review");
-  const needsWaiver = intent === "required" && !hasReview && (plan.length > 0 || manualAgent);
+  const needsWaiver = !aiReview && intent === "required" && !hasReview && (plan.length > 0 || manualAgent);
   const [waiver, setWaiver] = useState<{ draft: typeof draft; scope: string; agentId: string }>();
   const primaryId = plan[0]?.agentId ?? draft.assignedAgentId ?? "";
   const waived = waiver?.draft === draft && waiver.scope === scopeKey && waiver.agentId === primaryId;
@@ -57,7 +58,7 @@ export function useAutoTaskPlan({
   const directAgentId = draft.assignedAgentId || (!temporarySteps && plan[0]?.agentId) || null;
   const planBlocked = Boolean((needsWaiver && !waived) || (custom && (custom.scope !== scopeKey ||
     custom.steps.some(step => !candidates.some(agent => agent.id === step.agentId)))));
-  const reviewNotice = needsWaiver ? (
+  const reviewNotice = aiReview ? null : needsWaiver ? (
     <div className="quick-task-notice">
       <p role="alert">{t(unsupportedReview ? "auto_task.unsupported_review" : "auto_task.required_review")}</p>
       <label>

@@ -48,7 +48,7 @@ from ..tasks.rounds import (
     continuation_budget_exhausted,
     continuation_session_id,
 )
-from ..tasks.scheduled_workflow import (
+from .workflow.scheduled import (
     ScheduledWorkflowContext,
     dispatch_scheduled_workflow,
     workflow_team_for,
@@ -214,7 +214,7 @@ class TaskScheduler(DispatchCandidates):
         predefined = standalone_predefined_for(task, self.team_store.workflow_store) if (
             self.team_store is not None and task.get("assignedWorkflowId")
         ) else None
-        if not predefined and workflow_team_for(task, self.team_store):
+        if task.get("acceptancePolicy") == "ai" or (not predefined and workflow_team_for(task, self.team_store)):
             return self._dispatch_workflow(task)
         # A project task's team runs inside the project room, so the thread
         # it creates is the project's, never the team's.

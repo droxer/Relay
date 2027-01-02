@@ -22,7 +22,7 @@ from ..core.workflow_selection import WORKFLOW_RETIRED
 from .claims import TaskExecutionActiveError
 from .issue_triage import ISSUE_NEEDS_PROJECT, issue_needs_project
 
-ACCEPTANCE_POLICIES = ("human", "automatic")
+ACCEPTANCE_POLICIES = ("human", "automatic", "ai")
 
 
 class TaskRequestError(Exception):
@@ -48,7 +48,7 @@ class TaskRequestReader:
 def acceptance_policy_field(body: dict[str, Any]) -> Any:
     value = body.get("acceptancePolicy")
     if "acceptancePolicy" in body and value not in ACCEPTANCE_POLICIES:
-        raise TaskRequestError(400, "acceptancePolicy must be human or automatic.")
+        raise TaskRequestError(400, "acceptancePolicy must be human, automatic or ai.")
     return value
 
 

@@ -134,9 +134,17 @@ export interface TaskExternalSource {
 
 export type TaskPermissionMode = "ask" | "yolo";
 
+export interface TaskAiAcceptance {
+  agentId: string;
+  criteria?: string;
+  maxReworks?: number;
+}
+
 export interface RelayTask {
+  aiReview?: { phase: "executing" | "reviewing" | "reworking" | "passed" | "human"; iteration: number; feedback: string };
   collaborationStyle?: CollaborationStyle;
-  acceptancePolicy?: "human" | "automatic";
+  acceptancePolicy?: "human" | "automatic" | "ai";
+  aiAcceptance?: TaskAiAcceptance;
   permissionMode?: TaskPermissionMode;
   workflowStage?: "backlog" | "assigned" | "queued" | "running" | "review" | "done" | "cancelled";
   startedAt?: string;
@@ -315,7 +323,8 @@ export type RelayTaskEvent =
       description: string;
       priority: TaskPriority;
       tags?: string[];
-      acceptancePolicy?: "human" | "automatic";
+      acceptancePolicy?: "human" | "automatic" | "ai";
+      aiAcceptance?: TaskAiAcceptance;
       permissionMode?: TaskPermissionMode;
       ownerUserId?: string;
       createdByAgentId?: string;
@@ -349,7 +358,8 @@ export type RelayTaskEvent =
       priority?: TaskPriority;
       /** Present only when changed; an empty list clears them. */
       tags?: string[];
-      acceptancePolicy?: "human" | "automatic";
+      acceptancePolicy?: "human" | "automatic" | "ai";
+      aiAcceptance?: TaskAiAcceptance;
       permissionMode?: TaskPermissionMode;
       assigneeUserId?: string;
       dueDate?: string;
@@ -430,6 +440,7 @@ export type RelayTaskEvent =
   | {
       id: string;
       type: "task.status";
+      aiReview?: RelayTask["aiReview"];
       taskId: string;
       timestamp: string;
       status: TaskStatus;
@@ -510,6 +521,7 @@ export function materializeTaskEvents(events: RelayTaskEvent[]): RelayTask {
     ...(created.dueDate ? { dueDate: created.dueDate } : {}),
     status: "backlog",
     workflowStage: "backlog",
+    ...(created.aiAcceptance && { aiAcceptance: { ...created.aiAcceptance } }),
     acceptancePolicy: created.acceptancePolicy ?? "automatic",
     permissionMode: created.permissionMode ?? "ask",
     ...(created.collaborationStyle ? { collaborationStyle: created.collaborationStyle } : {}),
@@ -537,6 +549,8 @@ export function materializeTaskEvents(events: RelayTaskEvent[]): RelayTask {
         else delete task.collaborationStyle;
       }
       if (event.acceptancePolicy != null) task.acceptancePolicy = event.acceptancePolicy;
+      if (task.acceptancePolicy !== "ai") delete task.aiAcceptance;
+      else if (event.aiAcceptance) task.aiAcceptance = { ...event.aiAcceptance };
       if (event.permissionMode != null) task.permissionMode = event.permissionMode;
       if (event.title !== undefined) task.title = event.title;
       if (event.description !== undefined) task.description = event.description;
@@ -601,6 +615,8 @@ export function materializeTaskEvents(events: RelayTaskEvent[]): RelayTask {
       task.executionOwner = { requestId: event.requestId, revision: event.revision };
     } else if (event.type === "task.status") {
       applyFlowStatus(task, event);
+      if (event.aiReview) task.aiReview = { ...event.aiReview };
+      else if (["backlog", "assigned", "queued", "review", "done"].includes(event.status)) delete task.aiReview;
       task.status = event.status;
       if (event.status === "review" && event.sessionId) {
         task.reviewSessionId = event.sessionId;

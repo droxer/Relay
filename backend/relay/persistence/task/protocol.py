@@ -25,11 +25,13 @@ class TaskDispatchAssignment:
     execution_revision: int = 0
     workflow_id: str | None = None
     reviewed_version: int | None = None
+    ai_acceptance: bool = False
 
     @classmethod
     def capture(cls, task: dict[str, Any]) -> TaskDispatchAssignment:
         return cls(
             workflow_id=task.get("assignedWorkflowId"),
+            ai_acceptance=task.get("acceptancePolicy") == "ai",
             reviewed_version=task.get("reviewedWorkflowVersion"),
             agent_id=task.get("assignedAgentId"),
             team_id=task.get("assignedTeamId"),
