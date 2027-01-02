@@ -66,9 +66,12 @@ def workflow_step_result(
     if event.get("type") != "run.completed" or event.get("exitCode") != 0:
         return _blocked("workflow_execution_failed")
     if report is None:
-        if optional_report:
-            return _check_outputs(assignment, event, {}, [], "")
-        return report_blocked("workflow_result_missing")
+        if not optional_report:
+            return report_blocked("workflow_result_missing")
+        if assignment.get("requiresStepDecision"):
+            # Preserve the actionable output diagnostic for a required handoff.
+            return _blocked("workflow_outputs_required" if assignment.get("expectedOutputs") else "workflow_result_missing")
+        return _check_outputs(assignment, event, {}, [], "")
     if not isinstance(report, dict):
         return report_blocked("workflow_result_invalid")
     if report.get("runId") != event.get("runId"):

@@ -103,7 +103,7 @@ def _start_custom_workflow(workflow_id: str, request: Request, ctx: AppContextDe
                 snapshot["memberAgentIds"], project_runtime_nodes(project, ctx.registry.monitor_nodes()),
                 owner=owner, agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
             )
-            assignments = compile_workflow(snapshot, roster, run_id=session_id)
+            assignments = compile_workflow(snapshot, roster, run_id=session_id, new_run=True)
             session = ctx.registry.stage_workflow_gate({
                 'id': session_id, 'ownerUserId': owner, 'teamId': team_id, 'projectId': project['id'],
                 'computerId': project['computerId'], 'workspaceLayout': 'project',

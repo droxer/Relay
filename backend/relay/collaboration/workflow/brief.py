@@ -143,7 +143,10 @@ def workflow_step_brief(run: dict[str, Any], index: int) -> str:
         first["brief"],
         "",
         (
-            "Workflow step: check every acceptance criterion. On success, evidence is optional. "
+            "Workflow step: Complete all independently actionable work in this attempt. "
+            "Check every acceptance criterion. Fix problems within scope and rerun relevant checks. "
+            "If one check needs external access, finish the other work and local checks first. "
+            "A progress update or handoff does not complete the step. On success, evidence is optional. "
             "Always record required outputs and review decisions using status done and work.status done. "
             "Do not start successors or delegate.\n"
             "If you cannot finish without the owner's decision or information, stop and write outer status "

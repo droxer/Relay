@@ -13,6 +13,34 @@ def partial(registry, node, command, note="Implemented Gateway; next: pairing", 
     }, **fields)
 
 
+@pytest.mark.parametrize("limit", [None, 0, 1])
+def test_single_step_works_to_completion_with_or_without_another_attempt(monkeypatch, limit):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        step = payload["workflowSteps"][0]
+        payload["workflowSteps"] = [step]
+        if limit is not None:
+            step["maxContinuations"] = limit
+        sid = start(client, payload)["id"]
+        registry = app.state.registry
+        command, = take(registry, node)
+        brief = command["state"]["assignment_brief"]
+        assert "Complete all independently actionable work in this attempt" in brief
+        if limit is None:
+            assert "Automatic continuations remaining: 5" in brief
+        if limit != 0:
+            partial(registry, node, command, "Draft ready, verify constraints next")
+            command, = take(registry, node)
+            brief = command["state"]["assignment_brief"]
+            assert "Draft ready" in brief
+        if limit is None:
+            assert "Automatic continuations remaining: 4" in brief
+        else:
+            assert "No automatic continuation remains" in brief
+        finish(registry, node, command, {"Design": "Verified design"})
+        assert take(registry, node) == []
+        assert app.state.session_store.get_session(sid)["workflowRuns"][0]["status"] == "completed"
+
+
 def test_continuation_keeps_progress_and_limits_manual_extension(monkeypatch):
     with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
         payload["workflowSteps"][0].update(maxContinuations=1, maxRetries=1)
@@ -218,3 +246,68 @@ def test_reject_invalid_continuation_limits(monkeypatch, field, value):
         payload["workflowSteps"][0][field] = value
         response = client.post("/api/v1/teams", json=payload)
         assert response.status_code == 400
+
+
+@pytest.mark.parametrize("decision_kind", ["continue", "conflict", "question", "silent", "blocker"])
+def test_development_fourth_attempt_requires_a_decision_before_review(monkeypatch, decision_kind):
+    from test_workflow_loops import loop_definition
+    from test_workflow_step_retries import direct
+
+    with workflow_world(monkeypatch) as (app, client, node, _, project, payload):
+        fields = loop_definition(project, payload)
+        steps = fields["workflowSteps"]
+        build, review, _ = steps
+        review["repeatOnChanges"]["maxIterations"] = 5
+        steps.insert(0, {**build, "id": "plan", "name": "Plan"})
+        build.pop("expectedOutputs")
+        sid = direct(client, fields)
+        registry = app.state.registry
+        plan, = take(registry, node)
+        finish(registry, node, plan, {"Design": "Plan ready"})
+        for i in range(3):
+            command, = take(registry, node)
+            partial(registry, node, command, f"Part {i} ready, UI remaining")
+        fourth, = take(registry, node)
+        report = {
+            "continue": {"status": "continue", "note": "UI ready, tests remaining"},
+            "conflict": {"status": "done", "work": {"status": "blocked"}},
+            "question": {"status": "blocked", "note": "Which environment?"},
+            "blocker": {"status": "done", "work": {"status": "blocked", "note": "Access denied"}},
+            "silent": None,
+        }[decision_kind]
+        event = finish(registry, node, fourth, {}, agentLog="Tests pending",
+                       roundResult={"runId": fourth["runId"], **report} if report else None)
+        registry.handle_event(node["id"], event, "token_node_here")
+        session = app.state.session_store.get_session(sid)
+        run = session["workflowRuns"][0]
+        assert materialize_events(session["events"])["workflowRuns"] == [run]
+        assert run["currentIndex"] == 1 and run["loop"]["iteration"] == 1
+        if decision_kind in ("continue", "conflict"):
+            fifth, = take(registry, node)
+            assert run["assignments"][1]["workflowAttempt"] == 5
+            assert fifth["assignmentId"] == run["assignments"][1]["assignmentId"]
+            finish(registry, node, fifth, {})
+            reviewer, = take(registry, node)
+            assert "reviewVerdict" in reviewer["state"]["workflow_expected_outputs"]
+        else:
+            assert take(registry, node) == []
+            assert run["status"] == ("awaiting_input" if decision_kind == "question" else "blocked")
+            if decision_kind == "silent":
+                assert run["attemptResults"][-1]["reason"] == "workflow_result_missing"
+
+
+@pytest.mark.parametrize("limit", [0, 5])
+def test_empty_conflicting_decisions_cannot_loop_or_override_zero(monkeypatch, limit):
+    with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
+        payload["workflowSteps"][0].update(maxContinuations=limit, maxRetries=3)
+        sid = start(client, payload)["id"]
+        registry = app.state.registry
+        for _ in range(2 if limit else 1):
+            command, = take(registry, node)
+            finish(registry, node, command, {}, roundResult={
+                "runId": command["runId"], "status": "done", "work": {"status": "blocked"},
+            })
+        assert take(registry, node) == []
+        run = app.state.session_store.get_session(sid)["workflowRuns"][0]
+        assert run["status"] == "blocked"
+        assert run["attemptResults"][-1].get("continuationPause") == ("stalled" if limit else None)

@@ -101,8 +101,9 @@ function roundResultInstructions(file: string, state: AgentState): string[] {
     JSON.stringify({ status: "done", runId, work }),
     state.optional_completion_report
       ? "Provide every required named output. Omit evidence when unavailable. Never invent a check."
-      : "Replace the placeholders with your actual evidence and any required named outputs. Record a specific check and observed result for each acceptance criterion.",
-    `If the step is unfinished, use {"status":"continue","runId":${JSON.stringify(runId)},"note":"<what remains>"}. If you need the owner's input, use "blocked" instead.`,
+      : "Always record a decision for this step, even without named outputs. Replace the placeholders with your actual evidence and any required named outputs. Omit unavailable evidence. Never invent a check.",
+    "Keep working on this step now while you can make safe progress. Resolve recoverable errors and verify the result before ending your turn.",
+    `Only if another turn is necessary for independent work, use {"status":"continue","runId":${JSON.stringify(runId)},"note":"<new progress and remaining work>"}. If you need the owner's input, use "blocked" instead.`,
   ];
 }
 

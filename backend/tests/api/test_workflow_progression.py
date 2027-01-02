@@ -158,22 +158,33 @@ def test_final_required_check_blocks_until_the_pinned_candidate_passes(monkeypat
 
 
 @pytest.mark.parametrize("claim", ["absent", "done", "outputs"])
-def test_optional_report_keeps_gates_and_historical_replay(monkeypatch, claim):
+def test_required_decision_keeps_gates_and_optional_report_history(monkeypatch, claim):
     with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
         if claim != "outputs":
             payload["workflowSteps"][0].pop("expectedOutputs")
         session = start(client, payload)
         registry = app.state.registry
         command, = take(registry, node)
-        assert command["state"]["optional_completion_report"]
+        assert not command["state"]["optional_completion_report"]
         report = {"status": "done", "runId": command["runId"]}
         if claim == "outputs":
             report["work"] = {"status": "done", "outputs": {"Design": "Ready"}}
         finish(registry, node, command, {}, roundResult=None if claim == "absent" else report)
         current = app.state.session_store.get_session(session["id"])
         run = current["workflowRuns"][0]
-        assert run["status"] == "awaiting_approval"
-        assert run["attemptResults"][0]["evidence"] == []
+        if claim == "absent":
+            assert run["status"] == "blocked"
+            assert run["attemptResults"][0]["reason"] == "workflow_result_missing"
+        else:
+            assert run["status"] == "awaiting_approval"
+            assert run["attemptResults"][0]["evidence"] == []
+        legacy = deepcopy(current["events"])
+        for event in legacy:
+            if event["type"] == "workflow.started":
+                for assignment in event["assignments"]:
+                    assignment.pop("requiresStepDecision")
+                    assignment.pop("maxContinuations")
+        assert materialize_events(legacy)["workflowRuns"][0]["status"] == "awaiting_approval"
         assert take(registry, node) == []
         assert materialize_events(current["events"])["workflowRuns"] == [run]
         old = [{k: v for k, v in event.items() if k != "optionalReport"} for event in current["events"]]
@@ -514,7 +525,7 @@ def test_criteria_only_steps_advance_without_named_outputs(monkeypatch):
             command, = take(app.state.registry, node)
             assert "Required output names:" not in command["state"]["assignment_brief"]
             assert "Recorded predecessor results" not in command["state"]["assignment_brief"]
-            finish(app.state.registry, node, command, {}, roundResult=None)
+            finish(app.state.registry, node, command, {}, roundResult={"status": "done", "runId": command["runId"]})
         completed = app.state.session_store.get_session(session["id"])
         assert completed["status"] == "completed"
         assert all(result["status"] == "succeeded" for result in completed["workflowRuns"][0]["attemptResults"])
@@ -660,7 +671,7 @@ def test_workflow_question_projects_task_wait_and_clears_it(monkeypatch, exit_ki
             assert "inputOptions" not in next_wait
 
 
-def test_only_explicit_report_output_is_required_and_silent_finish_replays(monkeypatch):
+def test_required_output_then_done_without_evidence_replays(monkeypatch):
     with workflow_world(monkeypatch) as (app, client, node, _, _, payload):
         first, last = payload["workflowSteps"]
         first.update(expectedOutputs=["Acceptance report"], maxRetries=0)
@@ -677,7 +688,7 @@ def test_only_explicit_report_output_is_required_and_silent_finish_replays(monke
         command, = take(registry, node)
         finish(registry, node, command, {"Acceptance report": "All totals match"})
         command, = take(registry, node)
-        finish(registry, node, command, {}, roundResult=None)
+        finish(registry, node, command, {}, roundResult={"status": "done", "runId": command["runId"]})
         completed = app.state.session_store.get_session(sid)
         assert completed["status"] == "completed"
         assert completed["workOutcome"] == materialize_events(completed["events"])["workOutcome"] == "unverified"

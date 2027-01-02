@@ -45,3 +45,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-041](041-project-bot-direct-delegation.md) | Project Bot Direct Delegation in individual conversations |
 | [ADR-042](042-ai-task-acceptance.md) | AI acceptance and bounded rework for single-Agent Tasks |
 | [ADR-043](043-workflow-continuation.md) | Bounded automatic continuation of unfinished Workflow steps |
+| [ADR-044](044-workflow-step-decisions.md) | Explicit decisions for Workflow steps |

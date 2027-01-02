@@ -40,7 +40,7 @@ def _step_dependencies(
 
 
 def compile_workflow(
-    team: dict[str, Any], roster: list[dict[str, Any]], *, run_id: str,
+    team: dict[str, Any], roster: list[dict[str, Any]], *, run_id: str, new_run: bool = False,
 ) -> list[dict[str, Any]]:
     """Compile saved order verbatim, without a lead plan or extra final turn.
 
@@ -85,6 +85,9 @@ def compile_workflow(
         expected_outputs = list(step.get("expectedOutputs", []))
         if (review or legacy_review) and REVIEW_VERDICT not in expected_outputs:
             expected_outputs.append(REVIEW_VERDICT)
+        limits = {key: step[key] for key in STEP_LIMITS if key in step}
+        if new_run and not step.get("verificationCheck"):
+            limits.setdefault("maxContinuations", 5)
         compiled.append({
             **deepcopy({key: resolved_member[key] for key in _ROUTING_FIELDS if key in resolved_member}),
             **({"role": role} if snapshot.get("projectId") and role else {}),
@@ -104,7 +107,8 @@ def compile_workflow(
             "synthesizer": False,
             "delegationAuthority": "conductor",
             "awaitApproval": step["requiresApproval"],
-            **{k: step[k] for k in STEP_LIMITS if k in step},
+            **({"requiresStepDecision": True} if new_run else {}),
+            **limits,
             "acceptanceCriteria": list(step["acceptanceCriteria"]),
             "expectedOutputs": expected_outputs,
             **({"verificationCheck": deepcopy(step["verificationCheck"])} if step.get("verificationCheck") else {}),
@@ -133,14 +137,20 @@ def workflow_work_graph(
         raise ValueError("workflow_assignments_required")
     run_id = validate_workflow_run_id(assignments[0].get("workflowRunId"))
     roster = {item.get("agentId"): item for item in assignments}
-    expected = compile_workflow(team_snapshot, list(roster.values()), run_id=run_id)
+    # The decision contract belongs to the frozen assignments, not the saved Team.
+    expected = compile_workflow(
+        team_snapshot, list(roster.values()), run_id=run_id,
+        new_run=assignments[0].get("requiresStepDecision") is True,
+    )
     if len(expected) != len(assignments):
         raise ValueError("workflow_assignments_invalid")
     for actual, contract in zip(assignments, expected, strict=True):
         # Validate attempt identity, without interpreting it as authorization to
         # retry. The ledger records the decision that authorizes the attempt.
         validate_workflow_attempt(actual)
-        if (actual.keys() - contract.keys()).intersection({"workflowStageId", "workflowReview", "workflowReadOnly", *STEP_LIMITS}):
+        if (actual.keys() - contract.keys()).intersection({
+            "workflowStageId", "workflowReview", "workflowReadOnly", "requiresStepDecision", *STEP_LIMITS,
+        }):
             raise ValueError("workflow_assignment_contract_mismatch")
         for key, value in contract.items():
             if key in ("assignmentId", "workflowAttempt"):

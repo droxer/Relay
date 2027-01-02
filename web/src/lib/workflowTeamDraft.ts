@@ -91,6 +91,12 @@ function randomToken(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
+const DEFAULT_CONTINUATIONS = 5;
+
+export function workflowContinuationLimit(step: Pick<WorkflowStepDraft, "verificationCheck" | "maxContinuations">): number {
+  return step.verificationCheck ? 0 : step.maxContinuations ?? DEFAULT_CONTINUATIONS;
+}
+
 export function emptyWorkflowStep(
   existing: readonly { id: string }[],
   agentId = "",
@@ -103,7 +109,7 @@ export function emptyWorkflowStep(
     acceptanceCriteria: "",
     requiresApproval: false,
     maxRetries: 1,
-    maxContinuations: 5,
+    maxContinuations: DEFAULT_CONTINUATIONS,
   };
 }
 
