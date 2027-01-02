@@ -70,6 +70,7 @@ export type DerivedMessage =
       resumable?: boolean;
       /** How the run ended, when, and with what exit code — set on completion
        * and read by the turn's receipt (runReceipt.ts). */
+      workflowTurn?: boolean;
       outcome?: "completed" | "failed" | "cancelled";
       finishedAt?: string;
       exitCode?: number;
@@ -836,6 +837,15 @@ export class ProjectMessagesAccumulator {
         return true;
       case "agent.stream.rewound":
         return this.rewindRun(event.runId);
+      case "workflow.step_finished": {
+        const id = event.terminalEvent?.runId;
+        const state = typeof id === "string" ? this.runState.get(id) : undefined;
+        if (!state) return false;
+        const block = this.out[state.index];
+        if (block?.kind !== "agent") return false;
+        this.out[state.index] = { ...block, workflowTurn: true };
+        return true;
+      }
       case "agent.completed": {
         if (this.rewoundRuns.has(event.runId)) return false;
         const ensured = this.ensureRun(event.runId, event.agent, event.timestamp);

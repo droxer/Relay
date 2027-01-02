@@ -273,3 +273,17 @@
     padding-inline: var(--sp-2);
   }
 }
+
+.workflow-continuation-settings {
+  margin-block: calc(-1 * var(--sp-1));
+}
+
+.workflow-continuation-settings > summary {
+  cursor: pointer;
+  padding-block: var(--sp-2);
+  color: var(--ink-2);
+}
+
+.workflow-continuation-settings[open] > summary {
+  margin-bottom: var(--sp-2);
+}

@@ -423,3 +423,35 @@ it("confirms cancellation in the progress band and disables it until the decisio
   decision.reject(new Error("Conflict"));
   await waitFor(() => expect(cancel).toHaveProperty("disabled", false));
 });
+
+it("shows continuation progress and binds pause to the active attempt", async () => {
+  const decide = vi.fn().mockResolvedValue(undefined);
+  const current = run({
+    status: "ready", currentIndex: 0, assignments: [{ ...assignment("design", 2), maxContinuations: 5 }],
+    attemptResults: [{ ...run().attemptResults![0], status: "blocked", autoContinue: 1, note: "Verify pairing" }],
+  });
+  render(<><WorkflowRunSummary run={current} agentName={id => id} /><WorkflowSlip run={current} decide={decide} /></>);
+  expect(screen.getByText("workflow.continuation_count")).toBeTruthy();
+  expect(screen.getByText("Verify pairing")).toBeTruthy();
+  fireEvent.click(screen.getByText("workflow.pause"));
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("pause", expect.objectContaining({ assignmentId: "design-a2" })));
+});
+
+it("resumes a paused step with the owner's instructions and explicit extra budget", async () => {
+  const decide = vi.fn().mockResolvedValue(undefined);
+  const current = run({
+    status: "blocked", currentIndex: 0, assignments: [{ ...assignment("design"), maxContinuations: 5 }],
+    attemptResults: [{ ...run().attemptResults![0], status: "blocked", continuationPause: "budget", requiredBudget: { extraTokens: 42 } }],
+  });
+  const active = { ...current, status: "ready" as const, attemptResults: [] };
+  const view = render(<WorkflowSlip run={active} decide={decide} />);
+  view.rerender(<WorkflowSlip run={current} decide={decide} />);
+  expect(screen.getByRole("spinbutton")).toHaveProperty("value", "42");
+  expect(screen.queryByText("workflow.retry")).toBeNull();
+  fireEvent.click(screen.getByText("workflow.guide"));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Check the handoff" } });
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "500" } });
+  fireEvent.click(screen.getByText("workflow.extend"));
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("resume", expect.objectContaining({ assignmentId: "design-a1" }),
+    "Check the handoff", { extraTokens: 500 }));
+});

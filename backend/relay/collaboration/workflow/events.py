@@ -20,8 +20,9 @@ from ...core.model_policy import assignment_model_policy, normalize_model_policy
 from ...core.next_steps import sanitize_next_steps
 from ...core.team_workflows import AI_ACCEPTANCE_PREFIX, REVIEW_VERDICT
 from ...core.workflows import snapshot_team_id, workflow_thread_matches_snapshot
-from .attempts import retry_workflow_assignment
+from .attempts import renew_workflow_step, retry_workflow_assignment
 from .compilation import workflow_work_graph
+from .continuation import continue_step, validate_continuation_decision
 from .parallel import (
     apply_parallel_delivery, parallel_attempt_index, parallel_result, parallel_workflow_inputs, parallel_workflow_run,
     project_parallel_workflow, recover_parallel_step,
@@ -199,13 +200,7 @@ def _retry_failed_step(run: dict[str, Any], index: int, evidence: dict[str, Any]
     if used >= limit:
         return False
     failure["autoRetry"] = used + 1
-    run["assignments"][index] = retry_workflow_assignment(step)
-    status = "awaiting_approval" if step["awaitApproval"] else "ready"
-    if "parallelSteps" in run:
-        # No successor has consumed this failed attempt. Leave pending and sibling identities alone.
-        run["parallelSteps"][step["workflowStepId"]] = status
-    else:
-        run["status"] = status
+    renew_workflow_step(run, index)
     return True
 
 
@@ -251,7 +246,7 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
         **({"nextSteps": next_steps} if next_steps else {}),
     })
     updated["revision"] += 1
-    retrying = _retry_failed_step(updated, index, evidence)
+    retrying = continue_step(session, updated, index, evidence) or _retry_failed_step(updated, index, evidence)
     if parallel:
         step = assignment["workflowStepId"]
         if not retrying:
@@ -355,17 +350,25 @@ def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, An
     elif not event.get("actorUserId") or event["actorUserId"] != session.get("ownerUserId"):
         raise ValueError("workflow_owner_required")
     updated = deepcopy(current)
+    if event["kind"] == "retry" and any(
+        item["assignmentId"] == event["assignmentId"] and item.get("continuationPause")
+        for item in current.get("attemptResults", [])
+    ):
+        raise ValueError("workflow_continuation_requires_resume")
+    if event["kind"] in ("pause", "guide", "resume"):
+        validate_continuation_decision(current, event)
     if event["kind"] == "retry" and "retryProfile" in event:
         _apply_retry_profile(updated, event)
-    if "parallelSteps" in current and event["kind"] != "cancel":
+    if event["kind"] == "resume":
+        index = parallel_attempt_index(current, event) if "parallelSteps" in current else current["currentIndex"]
+        renew_workflow_step(updated, index)
+        if "parallelSteps" in updated:
+            project_parallel_workflow(updated)
+    elif "parallelSteps" in current and event["kind"] not in ("cancel", "pause", "guide"):
         if event["kind"] == "answer":
             workflow_answer_text(event.get("answer"))
         recover_parallel_step(current, updated, event)
-        updated["revision"] += 1
-        updated.setdefault("recoveryDecisions", []).append(deepcopy(event))
-        session["workflowRuns"] = [updated if run is current else run for run in session["workflowRuns"]]
-        return
-    if event.get("kind") == "rework":
+    elif event.get("kind") == "rework":
         _rework_review_loop(updated, event)
         if "retryProfile" in event:
             _apply_retry_profile(updated, event)
@@ -390,7 +393,7 @@ def apply_workflow_recovery_decided(session: dict[str, Any], event: dict[str, An
         if current["status"] in ("completed", "cancelled"):
             raise ValueError("workflow_run_closed")
         updated["status"] = "cancelled"
-    else:
+    elif event["kind"] not in ("pause", "guide"):
         raise ValueError("workflow_recovery_decision_invalid")
     updated["revision"] += 1
     updated.setdefault("recoveryDecisions", []).append(deepcopy(event))

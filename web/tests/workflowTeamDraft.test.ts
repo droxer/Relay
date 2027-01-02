@@ -254,3 +254,14 @@ it("keeps legacy retries off and sends explicit changes including zero", () => {
   assert.deepEqual(workflowDraftUpdate(disabled, changed).workflowStepChanges?.byId?.design, { maxRetries: 0 });
   assert.equal(emptyWorkflowStep([]).maxRetries, 1);
 });
+
+it("enables continuation on new steps and preserves explicit limits through edits", () => {
+  assert.equal(emptyWorkflowStep([]).maxContinuations, 5);
+  const saved = draftFromTeam({ name: draft.name, workflowSteps: workflowTeamInput(draft, project).workflowSteps });
+  assert.equal(saved.steps[0].maxContinuations, undefined);
+  const settings = { maxContinuations: 4, continuationMinutes: 25, continuationTokens: 80000 };
+  const changed = { ...saved, steps: saved.steps.map(step => ({ ...step, ...settings })) };
+  assert.deepEqual(workflowDraftUpdate(changed, saved).workflowStepChanges?.byId?.design, settings);
+  const reset = { ...changed, steps: changed.steps.map(step => ({ ...step, maxContinuations: 0, continuationTokens: 0 })) };
+  assert.deepEqual(workflowDraftUpdate(reset, changed).workflowStepChanges?.byId?.design, { maxContinuations: 0, continuationTokens: 0 });
+});

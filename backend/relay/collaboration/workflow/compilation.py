@@ -4,7 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-from ...core.team_workflows import REVIEW_VERDICT, normalize_workflow_steps, workflow_fields, workflow_step_stages
+from ...core.team_workflows import REVIEW_VERDICT, STEP_LIMITS, normalize_workflow_steps, workflow_fields, workflow_step_stages
 from .attempts import (
     validate_workflow_attempt, validate_workflow_run_id, workflow_assignment_id, workflow_work_item_id,
 )
@@ -104,7 +104,7 @@ def compile_workflow(
             "synthesizer": False,
             "delegationAuthority": "conductor",
             "awaitApproval": step["requiresApproval"],
-            **({"maxRetries": step["maxRetries"]} if "maxRetries" in step else {}),
+            **{k: step[k] for k in STEP_LIMITS if k in step},
             "acceptanceCriteria": list(step["acceptanceCriteria"]),
             "expectedOutputs": expected_outputs,
             **({"verificationCheck": deepcopy(step["verificationCheck"])} if step.get("verificationCheck") else {}),
@@ -140,7 +140,7 @@ def workflow_work_graph(
         # Validate attempt identity, without interpreting it as authorization to
         # retry. The ledger records the decision that authorizes the attempt.
         validate_workflow_attempt(actual)
-        if (actual.keys() - contract.keys()).intersection({"workflowStageId", "workflowReview", "workflowReadOnly", "maxRetries"}):
+        if (actual.keys() - contract.keys()).intersection({"workflowStageId", "workflowReview", "workflowReadOnly", *STEP_LIMITS}):
             raise ValueError("workflow_assignment_contract_mismatch")
         for key, value in contract.items():
             if key in ("assignmentId", "workflowAttempt"):

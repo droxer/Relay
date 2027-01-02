@@ -543,6 +543,19 @@ class RunRequestRows(RunRequestReads):
             self._notify_thread_queue_after_release(conn, current, updated)
         return updated
 
+    def refresh_workflow_binding(self, request_id: str, binding: dict[str, Any]) -> None:
+        """Move only the revision while execution and terminal claims can race a pause."""
+        with store_transaction(self.engine) as conn:
+            row = conn.execute(select(self.run_requests).where(
+                self.run_requests.c.id == request_id
+            ).with_for_update()).mappings().one()
+            current = row_to_run_request(row)
+            state = current["state"]
+            previous = state.get("_relay_workflow_admission", {})
+            if current["status"] not in ACTIVE_RUN_REQUEST_STATUSES or previous.get("workflowRunId") != binding["workflowRunId"]:
+                raise ValueError("workflow_request_mismatch")
+            self.update_run_request(request_id, {"state": {**state, "_relay_workflow_admission": binding}})
+
     def mark_run_request_state(self, request_id: str, key: str) -> dict[str, Any] | None:
         with store_transaction(self.engine) as conn:
             row = conn.execute(select(self.run_requests).where(self.run_requests.c.id == request_id).with_for_update()).mappings().first()

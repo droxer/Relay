@@ -26,6 +26,9 @@ export type WorkflowStepDraft = {
   acceptanceCriteria: string;
   requiresApproval: boolean;
   maxRetries?: number;
+  maxContinuations?: number;
+  continuationMinutes?: number;
+  continuationTokens?: number;
   repeatOnChanges?: WorkflowStep["repeatOnChanges"];
   expectedOutputs?: string;
   parallelWithPrevious?: boolean;
@@ -100,6 +103,7 @@ export function emptyWorkflowStep(
     acceptanceCriteria: "",
     requiresApproval: false,
     maxRetries: 1,
+    maxContinuations: 5,
   };
 }
 
@@ -114,6 +118,9 @@ export function draftFromTeam(team: Pick<AgentTeam, "name" | "workflowSteps">): 
       acceptanceCriteria: step.acceptanceCriteria.join("\n"),
       requiresApproval: step.requiresApproval,
       ...(step.maxRetries !== undefined ? { maxRetries: step.maxRetries } : {}),
+      ...(step.maxContinuations !== undefined ? { maxContinuations: step.maxContinuations } : {}),
+      ...(step.continuationMinutes !== undefined ? { continuationMinutes: step.continuationMinutes } : {}),
+      ...(step.continuationTokens !== undefined ? { continuationTokens: step.continuationTokens } : {}),
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
       ...(step.executionMode ? { executionMode: step.executionMode } : {}),
@@ -465,6 +472,9 @@ function workflowDraftFields(draft: WorkflowTeamDraft): Pick<WorkflowMutationInp
       instructions: step.instructions.trim(), acceptanceCriteria: lines(step.acceptanceCriteria),
       requiresApproval: step.requiresApproval,
       ...(step.maxRetries !== undefined ? { maxRetries: step.maxRetries } : {}),
+      ...(step.maxContinuations !== undefined ? { maxContinuations: step.maxContinuations } : {}),
+      ...(step.continuationMinutes !== undefined ? { continuationMinutes: step.continuationMinutes } : {}),
+      ...(step.continuationTokens !== undefined ? { continuationTokens: step.continuationTokens } : {}),
       ...(step.repeatOnChanges ? { repeatOnChanges: step.repeatOnChanges } : {}),
       ...(step.parallelWithPrevious ? { parallelWithPrevious: true } : {}),
       ...(step.executionMode ? { executionMode: step.executionMode } : {}),

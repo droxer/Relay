@@ -205,3 +205,7 @@ body:has(.workflow-controls > .workflow-slip) {
 body:has(.workflow-controls > .workflow-slip) [data-slot="toast-viewport"] {
   bottom: calc(var(--workflow-slip-height) + var(--sp-3) + max(var(--sp-4), var(--safe-bottom)));
 }
+
+.workflow-slip[data-state="paused"] { --slip-pip: var(--warn); }
+.workflow-slip[data-state="ready"] { --slip-pip: var(--live); }
+.workflow-run-summary[data-state="paused"] .workflow-progress-status { --tone: var(--warn); }

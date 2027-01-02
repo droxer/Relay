@@ -33,11 +33,12 @@ function makeRun(id: string, status: WorkflowRun["status"], startedAt: string): 
   };
 }
 
-async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, changesRequested, queued, transfers, userId = "alice", theme = "light" }: {
+async function fixture(page: Page, language: string, { assignedWorkflowId, question, parallel, blocked, continuation, changesRequested, queued, transfers, userId = "alice", theme = "light" }: {
   assignedWorkflowId?: string;
   question?: string;
   parallel?: boolean | "multi_blocked";
   blocked?: boolean;
+  continuation?: "active" | "limit";
   changesRequested?: boolean;
   queued?: boolean;
   transfers?: boolean;
@@ -78,6 +79,17 @@ async function fixture(page: Page, language: string, { assignedWorkflowId, quest
       ...current.assignments[18], runId: "blocked-run", commandId: "blocked-command",
       timestamp: current.startedAt, status: "blocked", reason: "workflow_execution_failed", outputs: {},
     }];
+  }
+  if (continuation) {
+    const step = current.assignments[18];
+    step.maxContinuations = 5;
+    current.status = continuation === "active" ? "ready" : "blocked";
+    current.attemptResults = [{
+      ...step, runId: "unfinished", commandId: "c", timestamp: stamp, status: "blocked", outputs: {},
+      reason: "workflow_result_not_done", note: "Check pairing before the next handoff",
+      ...(continuation === "active" ? { autoContinue: 1 } : { continuationPause: "limit", continuationCount: 5 }),
+    }];
+    if (continuation === "active") current.assignments[18] = { ...step, assignmentId: "next", workflowAttempt: 2 };
   }
   if (changesRequested) {
     current.status = "blocked";
@@ -725,3 +737,18 @@ test("a non-owner can inspect a running workflow but cannot cancel or change per
   await expect(page.getByRole("button", { name: "Cancel run" })).toHaveCount(0);
   await expect(page.locator(".composer-targets").getByRole("combobox", { name: "Tool permissions" })).toBeDisabled();
 });
+
+for (const continuation of ["active", "limit"] as const) {
+  test(`Workflow continuation controls remain reachable when ${continuation}`, async ({ page }) => {
+    await page.setViewportSize({ width: continuation === "active" ? 1280 : 390, height: 844 });
+    await fixture(page, "en", { continuation });
+    await page.goto("/threads/release-2");
+    const slip = page.locator(".workflow-slip");
+    await expect(slip).toContainText("Check pairing before the next handoff");
+    const request = page.waitForRequest(req => req.url().endsWith("/workflow-decisions"));
+    await slip.getByRole("button", { name: continuation === "active" ? "Pause continuation" : "Continue once" }).click();
+    expect((await request).postDataJSON()).toMatchObject({
+      kind: continuation === "active" ? "pause" : "resume", workflowStepId: "step-18", expectedRevision: 18,
+    });
+  });
+}

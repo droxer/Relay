@@ -342,7 +342,8 @@ class EventIngestMixin(RegistryState):
             if (not late_output and not run_request.get("parentRequestId")
                     and run_request["state"].get("_relay_workflow_admission")
                     and run_request.get("currentCommandId") == command["id"]
-                    and run_request["assignments"][run_request["currentIndex"]].get("maxRetries")):
+                    and any(run_request["assignments"][run_request["currentIndex"]].get(key)
+                            for key in ("maxRetries", "maxContinuations"))):
                 self.daemon_store.mark_run_request_state(run_request["id"], workflow_execution_key(command["id"]))
             if run_request.get("parentRequestId") and run_request["state"].get("_relay_workflow_admission") and not late_output:
                 with self.store.mutation_scope(event["sessionId"]):

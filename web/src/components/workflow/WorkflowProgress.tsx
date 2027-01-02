@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { WorkflowAttemptResult, WorkflowRun } from "relay-core";
 import {
   completedWorkflowSteps,
-  currentWorkflowAssignment,
+  currentWorkflowAssignment, workflowContinuation,
   workflowParallelRoleKey,
   WORKFLOW_RESULT_REASONS,
   workflowStepDetails,
@@ -46,6 +46,7 @@ const STEP_STATE_KEY: Record<WorkflowStepState, string> = {
   current: "workflow.step_running",
   queued: "workflow.parallel_queued",
   waiting: "workflow.step_waiting",
+  paused: "workflow.paused",
   blocked: "workflow.step_blocked",
   cancelled: "workflow.step_cancelled",
   pending: "workflow.step_pending",
@@ -54,12 +55,14 @@ const STEP_STATE_KEY: Record<WorkflowStepState, string> = {
 const OWNER_WAIT_KEY: Record<Extract<WorkflowStepWaitingFor, { kind: "owner" }>["reason"], string> = {
   approval: "workflow.waiting_owner_approval",
   input: "workflow.waiting_owner_input",
+  paused: "workflow.waiting_resume",
   blocked: "workflow.waiting_owner_blocked",
 };
 
 const ACTION_KEY: Record<WorkflowStepAction["kind"], string> = {
   approve: "workflow.action_go_approve",
   answer: "workflow.action_go_answer",
+  resume: "workflow.action_go_resume",
   retry: "workflow.action_go_retry",
   rework: "workflow.action_go_rework",
 };
@@ -70,7 +73,7 @@ const TOUCH_SHEET_QUERY = `${OVERLAY_TAKEOVER_QUERY} and (pointer: coarse)`;
 
 /** The step the run is on — or stopped at. The ledger marks it as the
  *  current step and highlights it (workflow-progress.css). */
-const LIVE_STATES: ReadonlySet<WorkflowStepState> = new Set(["current", "queued", "waiting", "blocked"]);
+const LIVE_STATES: ReadonlySet<WorkflowStepState> = new Set(["current", "queued", "waiting", "paused", "blocked"]);
 
 /** That step is what a person opened the sheet to see; a 20-step ledger
  *  otherwise opens on step 1. */
@@ -112,12 +115,14 @@ function AttemptResult({
       <p className="workflow-timeline-meta">
         {t("workflow.attempt", { attempt: result.workflowAttempt })}
         {result.loopIteration ? ` · ${t("workflow.loop_iteration", { iteration: result.loopIteration })}` : null}
-        {` · ${t(result.status === "succeeded" ? "workflow.step_done"
+        {` · ${t(result.autoContinue ? "workflow.turn_ended" : result.continuationPause ? "workflow.paused" : result.status === "succeeded" ? "workflow.step_done"
           : result.status === "question" ? "workflow.step_asked" : "workflow.step_blocked")}`}
         <RecordedTime timestamp={result.timestamp} lead=" · " />
       </p>
       {result.status === "question" && result.question ? <p className="workflow-timeline-note">{result.question}</p> : null}
-      {result.status === "blocked" ? <p className="workflow-timeline-reason">{t(`workflow.reason.${reason}`)}</p> : null}
+      {result.autoContinue && <p className="workflow-timeline-meta">{t("workflow.continued", { used: result.autoContinue })}</p>}
+      {result.continuationPause && <p className="workflow-timeline-meta">{t(`workflow.paused_${result.continuationPause}`, { limit: result.continuationCount })}</p>}
+      {result.status === "blocked" && !result.autoContinue && !result.continuationPause ? <p className="workflow-timeline-reason">{t(`workflow.reason.${reason}`)}</p> : null}
       {result.verificationResult && <div className="workflow-timeline-verification" data-status={result.verificationResult.status}>
         <p className="workflow-timeline-verification-status">{t(`workflow.verification_${result.verificationResult.status}`)}</p>
         {result.verificationResult.candidateCommit && <code className="workflow-timeline-code break-all">{result.verificationResult.candidateCommit}</code>}
@@ -171,16 +176,21 @@ export function WorkflowRunSummary({
 }) {
   const { t } = useTranslation();
   const current = currentWorkflowAssignment(run);
+  const continuation = workflowContinuation(run, current);
   const done = completedWorkflowSteps(run);
   const name = typeof run.workflowSnapshot?.name === "string" ? run.workflowSnapshot.name : run.teamSnapshot.name;
 
   return (
-    <div className="workflow-run-summary" data-state={run.status}>
+    <div className="workflow-run-summary" data-state={continuation?.paused ? "paused" : run.status}>
       <div className="workflow-run-overview">
         {!hideName ? <strong className="workflow-run-name strong-caption">{name || t("workflow.section_title")}</strong> : null}
-        <span className="workflow-progress-status">{t(RUN_STATUS_KEY[run.status])}</span>
+        <span className="workflow-progress-status">{t(continuation?.paused ? "workflow.paused" : continuation?.active && continuation.continuing
+          ? "workflow.continuing" : RUN_STATUS_KEY[run.status])}</span>
         <span className="workflow-run-metrics tnum">
           <span className="workflow-run-count">{t("workflow.progress_position", { done, total: run.assignments.length })}</span>
+          {continuation?.count != null && <span className="workflow-run-count">
+            {t("workflow.continuation_count", { used: continuation.count, limit: current?.maxContinuations })}
+          </span>}
           {run.loop ? <span className="workflow-run-count">
             {run.loop.iteration > run.loop.maxIterations
               ? t("workflow.extra_cycle", { cycle: run.loop.iteration - run.loop.maxIterations })
@@ -220,7 +230,7 @@ export function WorkflowProgress({ run, agentName, agentImage, canSendNextStep, 
   const workflowTitle = typeof run.workflowSnapshot?.name === "string"
     ? run.workflowSnapshot.name
     : run.teamSnapshot.name || t("workflow.section_title");
-  const graphSubtitle = `${t(RUN_STATUS_KEY[run.status])} · ${t("workflow.progress_position", { done, total: run.assignments.length })}`;
+  const graphSubtitle = `${t(workflowContinuation(run)?.paused ? "workflow.paused" : RUN_STATUS_KEY[run.status])} · ${t("workflow.progress_position", { done, total: run.assignments.length })}`;
 
   const handleSelectStep = useCallback((stepId: string) => {
     setSelectedStepId(stepId);
@@ -510,7 +520,9 @@ export function WorkflowRunLedger({
                   {` · ${t("workflow.attempt", { attempt: decision.workflowAttempt })}`}
                   <RecordedTime timestamp={decision.timestamp} lead=" · " />
                 </span>
-                {decision.kind === "answer" && decision.answer ? <p className="workflow-timeline-note">{decision.answer}</p> : null}
+                {decision.extraMinutes ? <span> · {t("workflow.add_minutes")} +{decision.extraMinutes}</span> : null}
+                {decision.extraTokens ? <span> · {t("workflow.add_tokens")} +{decision.extraTokens}</span> : null}
+                {decision.answer ? <p className="workflow-timeline-note">{decision.answer}</p> : null}
               </div>)}
             {(run.interruptions ?? []).filter(item => item.workflowStepId === assignment.workflowStepId)
               .map((item, index) => <p className="workflow-timeline-reason" key={`interruption-${index}`}>

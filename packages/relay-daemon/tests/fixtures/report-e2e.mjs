@@ -243,11 +243,14 @@ const environment = {
         throw new Error('Workflow completion example is missing its run binding or work evidence');
       }
       const names = Object.keys(report.work.outputs ?? {});
+      if (names.includes('continuation report') && !command.state.assignment_brief.includes('Saved partial work')) {
+        report = { status: 'continue', runId: command.runId, note: 'Saved partial work', work: { status: 'continue' } };
+      }
       const failed = join(profile.root, 'verify-failed');
       if (names.includes('verify report') && !existsSync(failed)) {
         writeFileSync(failed, 'First verification deliberately omits its required output.');
         report.work.outputs = {};
-      } else if (names.length) {
+      } else if (names.length && report.status === 'done') {
         report.work.outputs = Object.fromEntries(names.map(name => [name, `Recorded ${name} from ${command.runId}`]));
       }
       if (names.includes('reviewVerdict')) {

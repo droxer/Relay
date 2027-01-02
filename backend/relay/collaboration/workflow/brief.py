@@ -5,6 +5,7 @@ import json
 from typing import Any
 
 from ...core.team_workflows import REVIEW_FEEDBACK, REVIEW_VERDICT
+from .continuation import continuation_brief
 from .parallel import parallel_output_manifest, parallel_workflow_inputs, workflow_review_attempt
 
 
@@ -147,6 +148,7 @@ def workflow_step_brief(run: dict[str, Any], index: int) -> str:
             "Do not start successors or delegate.\n"
             "If you cannot finish without the owner's decision or information, stop and write outer status "
             "blocked with one question in note (and options when it is a choice); this step reruns with the answer.\n"
+            + continuation_brief(run, index)
             + _owner_answers(run, first)
             + _retry_feedback(run, first)
             + loop_brief

@@ -196,6 +196,31 @@ export function WorkflowStepCard({
                 onChange={event => onChange({ expectedOutputs: event.target.value })}
                 {...described("expectedOutputs", "outputs", id("outputs-hint"))} />
             </Field>
+            <details className="workflow-step-wide workflow-continuation-settings">
+              <summary className="strong-caption">
+                {t("workflow.max_continuations")} · {step.verificationCheck ? 0 : step.maxContinuations ?? 0}
+              </summary>
+              <div className="workflow-step-fields">
+                <Field label={t("workflow.max_continuations")} wrapper="div" htmlFor={id("continuations")}
+                  hint={t(step.verificationCheck ? "workflow.continuation_check" : "workflow.continuation_hint")} className="workflow-step-wide">
+                  <Select value={String(step.verificationCheck ? 0 : step.maxContinuations ?? 0)} disabled={disabled || !!step.verificationCheck}
+                    onValueChange={value => { if (value !== null) onChange({ maxContinuations: Number(value) }); }}>
+                    <SelectTrigger id={id("continuations")} aria-label={t("workflow.max_continuations")}>
+                      <SelectValue>{step.verificationCheck ? 0 : step.maxContinuations ?? 0}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>{Array.from({ length: 11 }, (_, n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Field>
+                {!!step.maxContinuations && !step.verificationCheck && (["continuationMinutes", "continuationTokens"] as const).map(key => {
+                  const max = key === "continuationMinutes" ? 10080 : 100000000;
+                  return <Field key={key} label={t(key === "continuationMinutes" ? "workflow.minute_budget" : "workflow.token_budget")} htmlFor={id(key)}>
+                    <Input id={id(key)} type="number" min={0} max={max} placeholder={t("workflow.unlimited")}
+                      disabled={disabled} value={step[key] || ""}
+                      onChange={event => onChange({ [key]: Math.max(0, Math.min(max, Math.floor(Number(event.target.value)))) })} />
+                  </Field>;
+                })}
+              </div>
+            </details>
             <Field label={t("workflow.max_retries")} wrapper="div" htmlFor={id("retries")}
               hint={<span id={id("retry-hint")}>{t("workflow.retry_hint")}</span>} className="workflow-step-wide">
               <Select value={String(step.maxRetries ?? 0)} disabled={disabled}
@@ -203,7 +228,7 @@ export function WorkflowStepCard({
                 <SelectTrigger id={id("retries")} aria-label={t("workflow.max_retries")} aria-describedby={id("retry-hint")}>
                   <SelectValue>{step.maxRetries ?? 0}</SelectValue>
                 </SelectTrigger>
-                <SelectContent>{[0, 1, 2, 3].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
+                <SelectContent alignItemWithTrigger={false}>{[0, 1, 2, 3].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
           </div>

@@ -63,3 +63,16 @@ describe("run receipt", () => {
     assert.equal(receipt?.tokens, null);
   });
 });
+
+it("marks a finished workflow turn separately from the step outcome", () => {
+  const messages = projectMessages(session([
+    { id: "s", type: "agent.started", sessionId: "ses_1", timestamp: started, runId: "r", agent: "claude" },
+    { id: "c", type: "agent.completed", sessionId: "ses_1", timestamp: finished, runId: "r", agent: "claude",
+      exitCode: 0, status: "completed", agentLog: "More to do" },
+    { id: "w", type: "workflow.step_finished", sessionId: "ses_1", timestamp: finished, workflowRunId: "workflow",
+      workflowStepId: "build", assignmentId: "a", workflowAttempt: 1, expectedRevision: 0, terminalEvent: { runId: "r" } },
+  ] as RelaySession["events"]), t);
+  const message = messages.find(item => item.kind === "agent");
+  assert.ok(message?.workflowTurn);
+  assert.equal(message.outcome, "completed");
+});

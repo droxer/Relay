@@ -12,6 +12,8 @@ const labels = {
   name: "workflow.step_name", agentId: "workflow.step_agent", requiresApproval: "workflow.gate_badge",
   instructions: "workflow.step_instructions", acceptanceCriteria: "workflow.step_criteria",
   expectedOutputs: "task_review.expected_outputs", maxRetries: "workflow.max_retries",
+  maxContinuations: "workflow.max_continuations", continuationMinutes: "workflow.minute_budget",
+  continuationTokens: "workflow.token_budget",
   repeatOnChanges: "workflow.loop_review", executionMode: "workflow.execution",
   parallelWithPrevious: "workflow.execution_parallel", verificationCheck: "workflow.verification_group",
   kind: "task_delivery.kind",

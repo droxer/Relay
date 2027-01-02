@@ -3024,11 +3024,18 @@ service headers with an owner cookie cannot confer that authority. Cancellation
 remains available after live Agent admission becomes invalid.
 
 For an existing ledger, `POST /api/v1/threads/{sessionId}/workflow-decisions` records a gate
-answer or recovery action. Its JSON body must contain exactly `kind` (`approve`, `reject`, `retry`, `rework`, `cancel` or `answer`),
+answer or recovery action. Its JSON body must contain exactly `kind` (`approve`, `reject`, `retry`, `rework`, `cancel`, `answer`, `pause`, `guide` or `resume`),
 `workflowRunId`, `workflowStepId`, `workflowAttempt` (positive integer),
 `assignmentId`, and `expectedRevision` (nonnegative integer). An `answer` also
 carries `answer` (1–4,000 characters after trimming). A `rework` also requires
-`redoStepId`, the step to repeat. Both decisions bind to the current attempt.
+`redoStepId`, the step to repeat. All decisions bind to the current attempt.
+On a ready step with continuation enabled, `pause` prevents its next automatic
+continuation and `guide` requires an `answer` for the next attempt. Each is
+accepted once per attempt. Neither interrupts a delivered command. A paused
+continuation accepts `resume` with optional `answer` and exactly the additional
+budget fields listed in `requiredBudget`. Their values are integer increases
+at least as large as the listed minima, up to 10,080 for `extraMinutes` and
+100,000,000 for `extraTokens`. Guidance uses the same bounds as answers.
 The server supplies
 the audit actor, event identity and timestamp. Unknown fields are rejected.
 The response includes the updated Thread with its current `execution` phase,
@@ -3091,6 +3098,17 @@ successful results, including evidence and any recorded outputs, are included in
 every successor's assignment brief. Repeated assignees retain distinct step/attempt
 identities. The final successful step completes the Thread. No legacy repair,
 consultation, delegation or report-reminder policy applies.
+
+An optional integer `maxContinuations` (0–10, omitted means 0) permits
+automatic continuation after a confirmed, successful exit with a run-bound
+`continue` report. The editor starts new steps at 5. Optional integer
+`continuationMinutes` (0–10,080) and `continuationTokens` (0–100,000,000)
+limit further continuation within one review iteration. Zero means unlimited.
+The result retains `workflow_result_not_done` and records `autoContinue`
+(1-based) for a scheduled attempt or `continuationPause` (`pause`, `stalled`,
+`limit` or `budget`) for a blocked step. The latter requires owner recovery.
+Clients should use the current assignment and revision from the refreshed
+snapshot. See [ADR-043](adr/043-workflow-continuation.md).
 
 Each step accepts optional `maxRetries`, an integer from 0 to 3. Omission means
 0. The editor initializes new steps to 1. An automatic retry requires matching
