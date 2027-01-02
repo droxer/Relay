@@ -1,7 +1,8 @@
-/* Required `$skill` command chip inside a sent turn (Option A): inline
-   monospace pill with the Skill book icon and hairline ring so it reads
-   distinct from `@Agent` (no box) and `#task` (solid sans wash). */
-.msg-skill {
+/* Required `$skill` and `/goal` command chips inside a sent turn: inline
+   monospace pill with icon and hairline ring so they read distinct from
+   `@Agent` (no box) and `#task` (solid sans wash). */
+.msg-skill,
+.msg-goal {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
@@ -20,7 +21,36 @@
   overflow-wrap: anywhere;
 }
 
-.msg-skill svg {
+.msg-skill svg,
+.msg-goal svg {
   flex: none;
   opacity: 0.92;
+}
+
+.msg-skill-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.msg-skill-agent {
+  flex: none;
+  margin-inline: 0;
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-1);
+  line-height: var(--leading-caps);
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.msg-skill-more {
+  flex: none;
+  color: var(--ink-4);
+  font-family: var(--font-mono);
+  font-size: var(--fs-1);
+  font-weight: 500;
+  letter-spacing: var(--track-0);
+  white-space: nowrap;
 }

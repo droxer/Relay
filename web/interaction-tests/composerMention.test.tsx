@@ -238,6 +238,11 @@ it("keeps the selected names without a discussion count in a goal draft", () => 
   expect(field.getAttribute("aria-label")).not.toBe("deliberation.message");
   const picker = screen.getByRole("combobox", { name: /Ada.*Alan/ });
   expect(picker.textContent).not.toContain("deliberation.audience");
+  expect(Array.from(document.querySelectorAll(".composer-goal-token")).map(el => el.textContent)).toEqual(["/goal"]);
+  expect(field.closest(".composer-textarea-wrap")?.hasAttribute("data-mention-ink")).toBe(true);
+
+  fireEvent.change(field, { target: { value: "\\goal @Ada review this" } });
+  expect(document.querySelectorAll(".composer-goal-token").length).toBe(0);
 });
 
 it("names the group in the input and exposes the roster from the picker", () => {

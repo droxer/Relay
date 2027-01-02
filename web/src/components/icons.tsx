@@ -109,6 +109,7 @@ import {
   Sun,
   SunMoon,
   Tag,
+  Target,
   Terminal,
   Trash2,
   TriangleAlert,
@@ -234,6 +235,7 @@ export const NavWorkflows = withStandardStroke(Workflow, "NavWorkflows");
 export const NavAgents = withStandardStroke(Bot, "NavAgents");
 export const NavTeams = withStandardStroke(UsersRound, "NavTeams");
 export const NavSkills = withStandardStroke(BookOpen, "NavSkills");
+export const ActionGoal = withStandardStroke(Target, "ActionGoal");
 export const NavConnections = withStandardStroke(Plug, "NavConnections");
 export const NavChannels = withStandardStroke(Hash, "NavChannels");
 export const NavPreferences = withStandardStroke(Settings, "NavPreferences");

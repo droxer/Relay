@@ -147,6 +147,18 @@
   box-shadow: inset 0 -1.5px 0 var(--warn);
 }
 
+/* Metric-safe mirror highlight for leading `/goal` command prefix. */
+.composer-goal-token {
+  border-radius: var(--r-1);
+  background: var(--mention-fill);
+  box-shadow: inset 0 0 0 var(--sp-hairline) color-mix(in oklab, var(--signature) 34%, transparent);
+}
+
+.composer-textarea-wrap[data-mention-ink] .composer-goal-token {
+  color: var(--mention-ink);
+  text-shadow: 0.25px 0 0 currentColor, -0.25px 0 0 currentColor;
+}
+
 /* Quiet inline reason shown inside the card when an unresolved or unavailable
    `@mention` disables Send — so the author never has to hunt a disabled
    button's tooltip to learn why the draft cannot go out. */

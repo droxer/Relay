@@ -70,6 +70,15 @@
   letter-spacing: var(--type-meta-track);
 }
 
+.composer-goal-status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1-5);
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* One rail, one vocabulary. Every surface answers the same two questions —
    who runs this round, and where — but only some of those answers are still
    open. The one the author can act on wears a control's chrome (a Select

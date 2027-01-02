@@ -28,7 +28,7 @@ import { MarkdownFence } from "./markdown/MarkdownFence";
 import { MarkdownTable } from "./markdown/MarkdownTable";
 import { ArtifactKindIcon, WorkspaceFileIcon } from "./artifact/ArtifactKindIcon";
 import { InlineArtifactImage } from "./artifact/InlineArtifactImage";
-import { ICON, NavSkills } from "./icons";
+import { ActionGoal, ICON, NavSkills } from "./icons";
 import { useTranslation } from "react-i18next";
 
 function renderMentionLabel(text: string): ReactNode {
@@ -119,6 +119,15 @@ function highlightInlineMentions(
   return children;
 }
 
+function renderGoalChip(key: string): ReactNode {
+  return (
+    <span key={key} className="msg-goal" translate="no">
+      <ActionGoal size={ICON.xs} aria-hidden="true" />
+      /goal
+    </span>
+  );
+}
+
 function renderSkillChip(token: string, key: string): ReactNode {
   return (
     <span key={key} className="msg-skill" translate="no">
@@ -126,6 +135,38 @@ function renderSkillChip(token: string, key: string): ReactNode {
       {token}
     </span>
   );
+}
+
+function isMentionElement(node: ReactNode): boolean {
+  return isValidElement<{ className?: string }>(node)
+    && typeof node.props.className === "string"
+    && node.props.className.split(/\s+/).includes("msg-mention");
+}
+
+function insertGoalChip(children: ReactNode, afterLeadingMentions: boolean): ReactNode {
+  if (!afterLeadingMentions) return [renderGoalChip("goal"), " ", children];
+  const flat: ReactNode[] = [];
+  const collect = (node: ReactNode) => {
+    if (Array.isArray(node)) node.forEach(collect);
+    else flat.push(node);
+  };
+  collect(children);
+  let lastMention = -1;
+  for (let i = 0; i < flat.length; i += 1) {
+    const item = flat[i];
+    if (isMentionElement(item)) lastMention = i;
+    else if (typeof item === "string" && item.trim() !== "") break;
+  }
+  if (lastMention < 0) return [renderGoalChip("goal"), " ", children];
+  const after = flat[lastMention + 1];
+  const needsLeadingSpace = !(typeof after === "string" && /^\s/.test(after));
+  return [
+    ...flat.slice(0, lastMention + 1),
+    " ",
+    renderGoalChip("goal"),
+    ...(needsLeadingSpace ? [" "] : []),
+    ...flat.slice(lastMention + 1),
+  ];
 }
 
 function highlightParagraphSkills(
@@ -169,7 +210,7 @@ function MarkdownParagraph({
   node,
   ...props
 }: ComponentProps<"p"> & { node?: { position?: { start?: { line?: number } } } }) {
-  const { leadingMentions, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick } = useMarkdownMode();
+  const { leadingMentions, leadingGoal, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick } = useMarkdownMode();
   let content = children;
   if (leadingMentions?.length && node?.position?.start?.line === 1) {
     content = highlightParagraphMentions(content, leadingMentions, mentionableNames, onMentionClick);
@@ -178,6 +219,9 @@ function MarkdownParagraph({
   }
   if (leadingSkills?.length && node?.position?.start?.line === 1) {
     content = highlightParagraphSkills(content, leadingSkills, Boolean(leadingMentions?.length));
+  }
+  if (leadingGoal && node?.position?.start?.line === 1) {
+    content = insertGoalChip(content, Boolean(leadingMentions?.length));
   }
   return <p {...props}><TaskReferenceText>{content}</TaskReferenceText></p>;
 }
@@ -429,6 +473,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   live = false,
   demoteHeadings = false,
   leadingMentions,
+  leadingGoal,
   leadingSkills,
   inlineMentionNames,
   mentionableNames,
@@ -438,6 +483,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   live?: boolean;
   demoteHeadings?: boolean;
   leadingMentions?: readonly string[];
+  leadingGoal?: boolean;
   leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
@@ -446,8 +492,8 @@ export const MarkdownContent = memo(function MarkdownContent({
   const normalized = normalizeMathDelimiters(text);
   const rehypePlugins = useMathPlugins(normalized);
   const mode = useMemo(
-    () => ({ live, leadingMentions, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick }),
-    [live, leadingMentions, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick],
+    () => ({ live, leadingMentions, leadingGoal, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick }),
+    [live, leadingMentions, leadingGoal, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick],
   );
   return (
     <MarkdownModeProvider value={mode}>

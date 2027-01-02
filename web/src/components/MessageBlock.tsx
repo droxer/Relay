@@ -9,11 +9,13 @@ import "../styles/features/artifact.css";
 import "../styles/features/workspace-dossier.css";
 import "../styles/features/run-receipt.css";
 import "../styles/features/agent-stream.css";
+import "../styles/features/msg-skill.css";
 
 import {
   ActionCopy,
   CheckIcon,
   ICON,
+  NavSkills,
 } from "./icons";
 import { relayApiEndpoint } from "../lib/apiOrigin";
 import type { StepFollowUp } from "../lib/stepFollowUp";
@@ -40,6 +42,7 @@ import { AGENT_NAMES } from "../types";
 import { imageForAgentRun, labelForExecutor } from "../lib/agentDisplayNames";
 import { AgentRoleMeta } from "./RoleLevelBadge";
 import { extractLeadingMentionTokens } from "../lib/mentions";
+import { stripLeadingGoal } from "../lib/goalMode";
 import { extractLeadingSkillTokens } from "../lib/skillCommands";
 import { formatDelegationRequestDisplay } from "../lib/directDelegations";
 import { IdentityMark } from "./IdentityMark";
@@ -267,6 +270,8 @@ type MessageBlockProps = {
   stepFollowUp?: StepFollowUp | null;
   onSendNextStep?: (step: string) => void | Promise<boolean>;
   nextStepAdoption?: NextStepAdoption;
+  /** Show the `/goal` badge on a user message whose round started a Goal. */
+  goalBadge?: boolean;
   /** Name of the teammate this turn takes over from, when it is a handoff.
    * Until the first output lands the turn says so instead of "Working…". */
   pickupFrom?: string;
@@ -308,6 +313,7 @@ export const MessageBlock = memo(function MessageBlock({
   stepFollowUp,
   onSendNextStep,
   nextStepAdoption,
+  goalBadge = false,
   pickupFrom,
 }: MessageBlockProps) {
   const { t } = useTranslation();
@@ -342,16 +348,22 @@ export const MessageBlock = memo(function MessageBlock({
     () => (message.kind === "user" ? formatDelegationRequestDisplay(message.text) : ""),
     [message],
   );
+  const parsedGoal = useMemo(
+    () => (message.kind === "user" ? stripLeadingGoal(displayUserText, mentionNames) : { text: "", goal: false }),
+    [message, displayUserText, mentionNames],
+  );
+  const markdownUserText = message.kind === "user" ? parsedGoal.text : "";
+  const leadingGoal = message.kind === "user" && (goalBadge || parsedGoal.goal);
   const leadingMentions = useMemo(() => {
     if (message.kind !== "user" || !mentionNames) return undefined;
-    const tokens = extractLeadingMentionTokens(displayUserText, mentionNames);
+    const tokens = extractLeadingMentionTokens(markdownUserText, mentionNames);
     return tokens.length > 0 ? tokens : undefined;
-  }, [message, displayUserText, mentionNames]);
+  }, [message, markdownUserText, mentionNames]);
   const leadingSkills = useMemo(() => {
-    if (message.kind !== "user" || !displayUserText.includes("$")) return undefined;
-    const tokens = extractLeadingSkillTokens(displayUserText, leadingMentions);
+    if (message.kind !== "user" || !markdownUserText.includes("$")) return undefined;
+    const tokens = extractLeadingSkillTokens(markdownUserText, leadingMentions);
     return tokens.length > 0 ? tokens : undefined;
-  }, [message, displayUserText, leadingMentions]);
+  }, [message, markdownUserText, leadingMentions]);
   if (message.kind === "user" && automationOpening) {
     return <AutomationOpening opening={automationOpening} time={<MsgTime value={message.timestamp} />} />;
   }
@@ -379,8 +391,9 @@ export const MessageBlock = memo(function MessageBlock({
               Same escaped pipeline as the agent side — no raw HTML. */}
           <div className="user-text md-body agent-prose">
             <MarkdownContent
-              text={displayUserText}
+              text={markdownUserText}
               leadingMentions={leadingMentions}
+              leadingGoal={leadingGoal}
               leadingSkills={leadingSkills}
               mentionableNames={mentionableNames}
               onMentionClick={mentionableNames ? onMentionAgent : undefined}
@@ -438,6 +451,24 @@ export const MessageBlock = memo(function MessageBlock({
           <span className="msg-speaker-name min-w-0 overflow-hidden text-ellipsis" translate={logicalName ? "no" : undefined}>{agentName}</span>
           <AgentRoleMeta identity={roleIdentity} />
           {speakerDetail ? <span className="msg-speaker-slot meta-text flex-none">{t(speakerDetail)}</span> : null}
+          {message.deliveredSkills?.length ? (
+            <span className="msg-skill-list">
+              {message.deliveredSkills.slice(0, 2).map((slug) => (
+                <span key={slug} className="msg-skill msg-skill-agent" translate="no">
+                  <NavSkills size={ICON.xs} aria-hidden="true" />
+                  ${slug}
+                </span>
+              ))}
+              {message.deliveredSkills.length > 2 ? (
+                <span
+                  className="msg-skill-more"
+                  title={message.deliveredSkills.map((slug) => `$${slug}`).join(", ")}
+                >
+                  +{message.deliveredSkills.length - 2}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
         </header>
         <MsgTime value={message.timestamp} />
         <div className="turn-body">
