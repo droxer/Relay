@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { availableAntigravityUsage, discoverSubscriptionUsage, parseSubscriptionWindows } from "../src/subscription-usage.js";
+import { subscriptionUsageCommand } from "../src/subscription-usage-commands.js";
 
 const reset = "2027-01-01T00:00:00.000Z";
 
@@ -24,6 +29,47 @@ test("normalizes Codex, Claude and OpenCode Go usage without retaining account d
       { minutes: 43200, usedPercent: 80, resetsAt: reset, group: "OpenCode Go" },
     ]);
   }
+});
+
+test("reads OpenCode v2 CLI usage limits and treats a signed-out response as unavailable", () => {
+  assert.deepEqual(parseSubscriptionWindows("opencode", {
+    location: { directory: "/tmp" },
+    data: {
+      workspace: { id: "wrk_1", name: "Default", usageURL: "https://opencode.ai/console/wrk_1/activity/overview" },
+      go: {
+        rolling: { percent: 0, limited: false, resetsAt: Date.parse(reset) },
+        weekly: { percent: 42, limited: true, resetsAt: Date.parse(reset) },
+      },
+      budgets: [],
+    },
+  }), [
+    { minutes: 300, usedPercent: 0, resetsAt: reset, group: "OpenCode Go" },
+    { minutes: 10080, usedPercent: 100, resetsAt: reset, group: "OpenCode Go" },
+  ]);
+  assert.deepEqual(parseSubscriptionWindows("opencode", { location: { directory: "/tmp" }, data: null }), []);
+});
+
+test("the OpenCode probe reads usage limits from the v2 CLI", (t) => {
+  if (process.platform === "win32") return t.skip("uses a POSIX shim for the fake CLI");
+  const dir = mkdtempSync(join(tmpdir(), "relay-usage-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const payload = {
+    location: { directory: dir },
+    data: {
+      workspace: { id: "wrk_1", name: "Default", usageURL: "https://opencode.ai/console/wrk_1/activity/overview" },
+      go: { rolling: { percent: 7, limited: false, resetsAt: Date.parse(reset) } },
+    },
+  };
+  writeFileSync(join(dir, "opencode"), `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify(payload)}'\n`, { mode: 0o700 });
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", subscriptionUsageCommand("opencode", false)], {
+    encoding: "utf8",
+    env: { ...process.env, HOME: dir, XDG_DATA_HOME: join(dir, "data"), PATH: `${dir}:${process.env.PATH ?? ""}` },
+    timeout: 5_000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(parseSubscriptionWindows("opencode", JSON.parse(result.stdout)), [
+    { minutes: 300, usedPercent: 7, resetsAt: reset, group: "OpenCode Go" },
+  ]);
 });
 
 test("keeps Antigravity model groups and converts remaining fractions to usage", () => {
