@@ -11,6 +11,9 @@ export default defineConfig({
   testMatch: ["skillAuthorization.spec.ts", "surfaceLayout.spec.ts", "routes.spec.ts", "taskStatus.spec.ts", "awaitingInput.spec.ts"],
   fullyParallel: true,
   workers: 2,
+  // On shared macOS runners a cold route can still be hydrating at 5s.
+  // Keep the separate performance suite and the overall test deadline unchanged.
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     headless: true,
