@@ -212,7 +212,7 @@ def _manifest_sha256(files: list[dict[str, Any]]) -> str:
 
 
 def skill_commands(text: str, names: Iterable[str] = ()) -> set[str]:
-    """Read the command prefix after any leading Agent addresses."""
+    """Read leading $skill or $namespace/skill tokens after any Agent addresses."""
     text = text.lstrip()
     if text.startswith("@"):
         addresses = sorted({"@" + name.lower() for name in names if name}, key=len, reverse=True)
@@ -222,11 +222,11 @@ def skill_commands(text: str, names: Iterable[str] = ()) -> set[str]:
             if not address:
                 return set()
             text = text[len(address):].lstrip()
-    if not text.startswith("/"):
+    if not text.startswith("$"):
         return set()
     requested = set()
     for token in text.split():
-        if not token.startswith("/") or len(token) > 513:
+        if not token.startswith("$") or len(token) > 513:
             break
         *parents, name = token[1:].split("/")
         if not _SKILL_NAME.fullmatch(name) or not all(_PART.fullmatch(part) for part in parents):

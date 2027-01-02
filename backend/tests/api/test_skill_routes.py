@@ -964,7 +964,7 @@ def test_profile_skills_protect_advanced_and_inherited(client):
     assert client.put(path).status_code == 409
 
 
-def test_slash_skills_for_one_run_only(client):
+def test_dollar_skills_for_one_run_only(client):
     agent, node = create_agent(client)
     agent_id = agent["id"]
     for name, mode in [("review", "optional"), ("check", "suggested"), ("extra", "suggested")]:
@@ -977,8 +977,8 @@ def test_slash_skills_for_one_run_only(client):
     assert [s["slug"] for s in client.get(url).json()["skills"]] == ["check", "extra", "review"]
     client.app.state.registry.update_status(node["id"], {"maxConcurrentRuns": 2})
     for text, expected in [
-        ("/review /check /review please", {"review": "required", "check": "required"}),
-        ("Explain /check", {"review": "optional"}),
+        ("$review $check $review please", {"review": "required", "check": "required"}),
+        ("/check Explain $check", {"review": "optional"}),
     ]:
         response = client.post("/api/v1/agent-runs", json={"taskGoal": text, "assignments": [{"agentId": agent_id}]})
         assert response.status_code == 202, response.text
@@ -995,7 +995,7 @@ def test_task_description_requires_assigned_skill(client):
     skill = publish(client)
     assert client.put(f"/api/v1/agents/{agent['id']}/skills/{skill['id']}").is_success
     response = client.post("/api/v1/tasks/runs", json={
-        "title": "Check changes", "description": "/review inspect the diff",
+        "title": "Check changes", "description": "$review inspect the diff",
         "computerId": agent["computerId"], "assignedAgentId": agent["id"],
     })
     assert response.status_code == 202, response.text
@@ -1005,14 +1005,14 @@ def test_task_description_requires_assigned_skill(client):
 
 
 @pytest.mark.parametrize("assigned", [True, False])
-def test_slash_skill_after_mention_cannot_bypass_grants(client, assigned):
+def test_dollar_skill_after_mention_cannot_bypass_grants(client, assigned):
     agent, node = create_agent(client, name="Code Reviewer")
     response = client.post("/api/v1/skills", json={**bundle(), "namespace": "team"})
     skill = response.json()
     if assigned:
         assert client.put(f"/api/v1/agents/{agent['id']}/skills/{skill['id']}").is_success
     result = client.post("/api/v1/agent-runs", json={
-        "taskGoal": "@Code Reviewer /team/review Please check",
+        "taskGoal": "@Code Reviewer $team/review Please check",
         "assignments": [{"agentId": agent["id"]}],
     })
     commands = client.app.state.registry.take_commands(node["id"], "skill-token-alice")

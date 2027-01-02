@@ -66,6 +66,7 @@ export interface SessionSummariesResponse {
 }
 
 export interface AgentRunInput {
+  goalMode?: { criteria: string[]; maxRounds?: number; maxMinutes?: number };
   mode?: "ask";
   connectionGrants?: import("./connections.ts").ConnectionGrant[];
   idempotencyKey?: string;
@@ -104,6 +105,7 @@ export interface DeliberationConfig {
 }
 
 export interface ThreadMessageInput {
+  goalMode?: AgentRunInput["goalMode"];
   reviewRevision?: string;
   confirmedDiscussionAgentIds?: string[];
   deliberation?: DeliberationConfig | { summaryOfRoundId: string };

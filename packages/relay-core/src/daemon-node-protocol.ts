@@ -95,7 +95,7 @@ export const DAEMON_NODE_SUPPORTED_PROTOCOL_VERSIONS: readonly number[] = [2, 1]
  * in its run.completed event, so the backend never has to walk the workspace
  * itself (which only works when they share a filesystem).
  */
-export type DaemonNodeCapability = "native-runtime-startup" | "durable-output-ack" | "durable-reports" | "report-cleanup" | "service-connections" | "connection-adapters" | "image-attachments" | "runtime-refresh" | "generated-files" | "workspace-read-shared" | "workspace-list-thread-records" | "structured-agent-events" | "thread-workspaces" | "project-workspaces" | "project-workspace-delete" | "task-workspaces" | "round-result" | "workflow-results" | "work-results" | "direct-delegation" | "project-manager" | "project-manager-mcp" | "project-reader-mcp" | "relay-work-mcp" | "produced-files" | "handoff-validation" | "agent-skills" | "agent-model" | "reasoning-effort" | "endpoint-models" | "execution-journal-report" | "agent-resume" | "agent-continue" | "project-setup" | "project-links" | "artifact-layout" | "dot-thread-records" | "relay-thread-records" | "workspace-scope" | "project-workspace-scope" | "live-messages" | "task-verification" | "task-attachments" | "parallel-workflow" | "automation-report" | "extended-discussion";
+export type DaemonNodeCapability = "native-runtime-startup" | "durable-output-ack" | "durable-reports" | "report-cleanup" | "service-connections" | "connection-adapters" | "image-attachments" | "runtime-refresh" | "generated-files" | "workspace-read-shared" | "workspace-list-thread-records" | "structured-agent-events" | "thread-workspaces" | "project-workspaces" | "project-workspace-delete" | "task-workspaces" | "round-result" | "workflow-results" | "work-results" | "direct-delegation" | "project-manager" | "project-manager-mcp" | "project-reader-mcp" | "relay-work-mcp" | "produced-files" | "handoff-validation" | "agent-skills" | "agent-model" | "reasoning-effort" | "endpoint-models" | "execution-journal-report" | "agent-resume" | "agent-continue" | "project-setup" | "project-links" | "artifact-layout" | "dot-thread-records" | "relay-thread-records" | "workspace-scope" | "project-workspace-scope" | "live-messages" | "task-verification" | "task-attachments" | "parallel-workflow" | "automation-report" | "extended-discussion" | "goal-mode-v1" | "codex-goal-v1" | "claude-goal-v1" | "antigravity-goal-v1" | "opencode-goal-v1" | "grok-goal-v1";
 export const DAEMON_CAPABILITY_TASK_VERIFICATION: DaemonNodeCapability = "task-verification";
 export const DAEMON_CAPABILITY_PARALLEL_WORKFLOW: DaemonNodeCapability = "parallel-workflow";
 export const DAEMON_CAPABILITY_TASK_ATTACHMENTS: DaemonNodeCapability = "task-attachments";
@@ -783,6 +783,7 @@ export type DaemonNodeEvent =
       tokenUsage?: TokenUsage;
       generatedFiles?: DaemonGeneratedFile[];
       roundResult?: DaemonRoundResult;
+      nativeGoalStatus?: string;
       verificationResult?: TaskVerificationResult;
       /** Set instead of `roundResult` when the run left a verdict file the daemon refused. */
       roundResultRejected?: DaemonRoundResultRejection;

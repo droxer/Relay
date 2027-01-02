@@ -45,6 +45,7 @@ class _PreparedRound:
     approve: bool = False
     attachment_ids: tuple[str, ...] = ()
     connection_grants: list[dict[str, Any]] | None = None
+    goal_mode: Any = None
     confirmed_discussion_ids: Any = None
 
 
@@ -81,27 +82,15 @@ def _scoped_idempotency_key(
 def _request_fingerprint(intent: _PreparedRound) -> str:
     payload = asdict(intent)
     payload.pop("idempotency_key", None)
-    if payload.get("confirmed_discussion_ids") is None:
-        payload.pop("confirmed_discussion_ids", None)
-    if payload.get("delegate_agent_id") is None:
-        payload.pop("delegate_agent_id", None)
-    if payload.get("connection_grants") is None:
-        payload.pop("connection_grants", None)
-    if not payload.get("attachment_ids"):
-        payload.pop("attachment_ids", None)
-    # Each setup draft creates its own task, so like the draft id below it is
-    # identity, not request content, and must not make a retry conflict.
-    payload.pop("task_id", None)
-    # Unset style is omitted so fingerprints recorded before styles existed
-    # still match a retry of the same request.
-    if payload.get("style") is None:
-        payload.pop("style", None)
-    if payload.get("review_revision") is None:
-        payload.pop("review_revision", None)
-    if payload.get("question_id") is None:
-        payload.pop("question_id", None)
-    if not payload.get("approve"):
-        payload.pop("approve", None)
+    # Optional fields must preserve pre-feature idempotency fingerprints.
+    for key in ("confirmed_discussion_ids", "delegate_agent_id", "connection_grants", "goal_mode",
+                "style", "review_revision", "question_id"):
+        if payload.get(key) is None:
+            payload.pop(key, None)
+    for key in ("attachment_ids", "approve"):
+        if not payload.get(key):
+            payload.pop(key, None)
+    payload.pop("task_id", None)  # Generated draft identity.
     if payload.get("project_setup") is None:
         payload.pop("project_setup", None)
     else:
@@ -174,6 +163,7 @@ def _prepare_message(intent: MessageIntent) -> _PreparedRound:
         attachment_ids=intent.attachment_ids,
         session_id=intent.thread_id,
         raw_assignments=raw_assignments,
+        goal_mode=intent.goal_mode,
         confirmed_discussion_ids=intent.confirmed_discussion_ids,
         mode=purpose_modes[intent.purpose],
         requested_team_id=None,
@@ -234,6 +224,7 @@ def _prepare_run(intent: RunIntent) -> _PreparedRound:
         attachment_ids=intent.attachment_ids,
         session_id=intent.session_id,
         raw_assignments=raw_assignments,
+        goal_mode=intent.goal_mode,
         confirmed_discussion_ids=intent.confirmed_discussion_ids,
         mode=_mode(intent.mode),
         requested_team_id=intent.requested_team_id,

@@ -91,6 +91,8 @@ POLICY_MODULES = frozenset(
         "relay.collaboration.manifest",
         "relay.collaboration.models",
         "relay.collaboration.policy",
+        "relay.collaboration.goals",
+        "relay.collaboration.goals.policy",
         "relay.collaboration.styles",
         "relay.collaboration.templates",
         "relay.collaboration.work",

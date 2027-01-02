@@ -7,6 +7,7 @@ import type { useSubmitThreadMessageMutation, useRunLogicalAgentsMutation, useRe
 import type { useTranscriptPin } from "./useTranscriptPin";
 import type { useThreadTargets } from "./useThreadTargets";
 import { conversationFor, discussionBot } from "../lib/discussion";
+import { goalCommand } from "../lib/goalMode";
 import { parseMentions, PROJECT_BOT_ADDRESS } from "../lib/mentions";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { chooseSendAction, sendThreadSessionId, suppressActiveSessionDuringPendingSend } from "../lib/sendAction";
@@ -194,15 +195,26 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       raw = objective;
       intent = "accomplish";
     }
+    const command = !literal && !mentionAction && !questionId && !approve && !summaryOfRoundId
+      ? goalCommand(raw, threadMentionCandidates) : undefined;
+    const draft = raw;
+    if (command) {
+      if (!command.goalMode.criteria[0] || command.goalMode.criteria[0].length > 4000 || replyToRoundId || toProjectBot) {
+        reportMutationError("Invalid goal", null, t("errors.goal_invalid"));
+        return false;
+      }
+      raw = command.message;
+      intent = "accomplish";
+    }
     // A team picked while staging a new thread turns the message into a team
     // thread: no single-agent routing, the backend expands the roster.
     const previous = conversationFor(activeSession);
     if (replyToRoundId && (!sessionId || previous?.roundId !== replyToRoundId || !previous.deliberation?.conversational)) return false;
     const continuing = replyToRoundId ? previous?.assignments.map(item => item.agentId) : undefined;
-    const multiple = !literal && !questionId && !approve && !mentionAction && !attachmentIds.length
+    const multiple = !command && !literal && !questionId && !approve && !mentionAction && !attachmentIds.length
       && (!!continuing || parseMentions(raw, threadMentionCandidates).addressAgentIds.length > 1);
     if (multiple) intent = "discuss";
-    const pendingTeam = action.kind === "create" && !multiple && pendingThreadTeamId
+    const pendingTeam = action.kind === "create" && !multiple && !command?.addressed && pendingThreadTeamId
       ? composerTeams.find((team) => team.id === pendingThreadTeamId)
       : undefined;
     // A started thread may hand this round to a team on its computer, or — in
@@ -215,7 +227,7 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           roomTarget: projectRoomTarget,
         })
       : { teamId: null, addressTeamId: null };
-    const addressedTeamId = !multiple && !mentionAction && roundTeam.addressTeamId
+    const addressedTeamId = !multiple && !command?.addressed && !mentionAction && roundTeam.addressTeamId
       && composerTeams.some((team) => team.id === roundTeam.addressTeamId)
       ? roundTeam.addressTeamId
       : null;
@@ -277,11 +289,11 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
       questionId,
       approve,
     });
-    const messageOperationKey = reviewRevision ? JSON.stringify([operation, reviewRevision]) : operation;
+    const messageOperationKey = command ? JSON.stringify([operation, command.goalMode]) : reviewRevision ? JSON.stringify([operation, reviewRevision]) : operation;
     const retainedMessageId = messageOperationIdsRef.current.get(messageOperationKey);
     const userMessageId = queuedMessageId ?? retainedMessageId ?? `evt_${crypto.randomUUID()}`;
     const message: PendingDirectMessage = sessionId
-      ? { kind: "append", id: userMessageId, text: raw, sessionId, input: { ...threadMessageInput({
+      ? { kind: "append", id: userMessageId, text: draft, sessionId, input: { ...(command ? { goalMode: command.goalMode } : {}), ...threadMessageInput({
           text: goal,
           intent,
           addressAgentIds: messageAddress.addressAgentIds,
@@ -292,7 +304,8 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
           approve,
         }), ...(reviewRevision ? { reviewRevision } : {}), ...(continuing && discussionBot(previous) ? { confirmedDiscussionAgentIds: continuing } : {}),
         ...(delegateAgentId ? { delegateAgentId } : {}), attachmentIds } }
-      : { kind: "create", id: userMessageId, text: raw, input: {
+      : { kind: "create", id: userMessageId, text: draft, input: {
+          ...(command ? { goalMode: command.goalMode } : {}),
           taskGoal: goal,
           ...(multiple ? { mode: "ask" as const } : {}),
           attachmentIds,
@@ -306,7 +319,9 @@ export function useThreadDispatch(deps: ThreadDispatchDeps) {
               ? { assignments: newThreadAgentIds!.map((agentId) => ({ agentId })) }
               : {}
             : pendingTeam
-            ? { teamId: pendingTeam.id, workflowId: requestedStyle ? `preset:${requestedStyle}` : defaultWorkflowId(pendingTeam) }
+            ? { teamId: pendingTeam.id, ...(command && !requestedStyle ? {} : {
+                workflowId: requestedStyle ? `preset:${requestedStyle}` : defaultWorkflowId(pendingTeam),
+              }) }
             : { assignments: newThreadAgentIds!.map((agentId) => ({ agentId })) }),
         } };
     return dispatchMessage(message, messageOperationKey, activeTarget);

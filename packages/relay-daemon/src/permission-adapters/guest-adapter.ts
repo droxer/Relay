@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { commandExecution, runAsAgent, shellCommand, type PermissionPromptAdapter, type PermissionPromptLaunch } from "relay-core";
 import type { WorkspaceExecution } from "../index.js";
 
-const ACP_MODULES = ["adapter-output.js", "acp-connection.js", "acp-session-updates.js", "protocol.js"];
+const ACP_MODULES = ["adapter-output.js", "acp-connection.js", "acp-goals.js", "acp-session-updates.js", "protocol.js"];
 const GUEST_MODULES: Partial<Record<PermissionPromptAdapter, string[]>> = {
   "antigravity-acp": ["antigravity-acp.js", ...ACP_MODULES],
   "grok-acp": ["grok-acp.js", ...ACP_MODULES],

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from loguru import logger
@@ -122,7 +123,7 @@ class RunPreparationMixin(RegistryState):
         state = _agent_identity_state(state, assignment, sandbox, session_snapshot)
         if manifest.get("deliberation"):
             state["task_goal"] = discussion_prompt(run_request, assignment, manifest["deliberation"])
-        elif not context:
+        elif not context and (manifest.get("goalMode") or {}).get("driver") in (None, "relay"):
             state = self._continued_conversation_state(state, assignment, sandbox, session_snapshot)
         project_context = {"projectSnapshot": workflow_project} if workflow_project else manifest
         state = _project_state(state, project_context, assignment, assignments, sandbox, run_id)
@@ -169,6 +170,15 @@ class RunPreparationMixin(RegistryState):
                 )
                 == "yolo"
             )
+        if goal := manifest.get("goalMode"):
+            if (not has_capability(sandbox, "goal-mode-v1")
+                    or goal["driver"] != "relay" and not has_capability(sandbox, f"{goal['driver']}-goal-v1")):
+                raise _DeliveryRefused("This computer cannot run the selected goal mode.")
+            if time.time() * 1000 >= goal["deadlineMs"]:
+                raise _DeliveryRefused("Goal time limit reached.")
+            if goal["driver"] != "codex":
+                state.pop("optional_completion_report", None)
+            state["goal_mode"] = {**goal, "evaluate": self._assignment_reports_round_result(assignments, index)}
         command = _run_start_command(
             run_request=run_request,
             assignment=assignment,

@@ -440,6 +440,9 @@ def _run_completed(value: dict[str, Any], envelope: EventFields) -> EventFields:
         # Passed through raw; collaboration policy validates the aggregate
         # verdict before it can affect task state.
         **_if_instance(value, "roundResult", dict),
+        **({"nativeGoalStatus": value["nativeGoalStatus"]} if value.get("nativeGoalStatus") in (
+            "complete", "blocked", "paused", "budgetLimited", "reported", "relay",
+        ) else {}),
         **_if_instance(value, "verificationResult", dict),
         **_round_result_rejected(value),
         # Passed through raw; the registry bounds it (core/next_steps.py).

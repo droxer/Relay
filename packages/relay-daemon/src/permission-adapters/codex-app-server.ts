@@ -41,6 +41,7 @@ export interface CodexAdapterOptions {
   resume?: string;
   images?: string[];
   prompt: string;
+  goal?: string;
 }
 
 /** Room for a person to read what changes; the backend caps the whole input. */
@@ -56,6 +57,7 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
   let effort: string | undefined;
   let resume: string | undefined;
   let promptFile: string | undefined;
+  let goal: string | undefined;
   let index = 0;
   const value = (flag: string): string => {
     const next = argv[++index];
@@ -70,6 +72,7 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
     else if (arg === "--cwd") cwd = value(arg);
     else if (arg === "--effort") effort = value(arg);
     else if (arg === "--model") model = value(arg);
+    else if (arg === "--goal") goal = value(arg);
     else if (arg === "--resume") resume = value(arg);
     else if (arg === "--prompt-file") promptFile = value(arg);
     else throw new Error(`Unknown option: ${arg}`);
@@ -78,7 +81,10 @@ export function parseCodexAdapterArgs(argv: string[]): CodexAdapterOptions {
   const prompt = promptFile ? readFileSync(promptFile, "utf8") : argv.slice(index + 1).join(" ");
   if (!cwd) throw new Error("--cwd is required.");
   if (!prompt) throw new Error("A prompt is required.");
-  return { config, ...(images.length ? { images } : {}), cwd, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(resume ? { resume } : {}), prompt };
+  if (goal !== undefined && (!goal.trim() || goal.length > 4000 || resume || images.length)) {
+    throw new Error("A Codex goal requires a fresh text-only conversation and a non-empty objective.");
+  }
+  return { config, ...(goal ? { goal } : {}), ...(images.length ? { images } : {}), cwd, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(resume ? { resume } : {}), prompt };
 }
 
 /** Minimal JSON-RPC peer over a child's stdio. */
@@ -183,7 +189,7 @@ export async function runCodexTurn(
   const translator = new CodexExecEventTranslator();
   const fileChanges = new Map<string, Json>();
   const emitAll = (events: ExecEvent[]): void => events.forEach(io.emit);
-  const invocation = nativeCommand(io.codexBin ?? "codex", ["app-server", ...options.config.flatMap((entry) => ["-c", entry])], runtimeEnv());
+  const invocation = nativeCommand(io.codexBin ?? "codex", ["app-server", ...(options.goal ? ["-c", "features.goals=true"] : []), ...options.config.flatMap((entry) => ["-c", entry])], runtimeEnv());
   const child = spawn(invocation.command, invocation.args, {
     cwd: options.cwd,
     env: runtimeEnv(),
@@ -215,10 +221,32 @@ export async function runCodexTurn(
       activeTurnId = turnId;
       translator.turnStarted(turnId);
     }
-    if (turnStarted) return;
-    turnStarted = true;
-    clearTimeout(startup);
+    if (!turnStarted) {
+      turnStarted = true;
+      clearTimeout(startup);
+    } else if (!options.goal) return;
     io.emit({ type: "turn.started" });
+  };
+  // Setting an active goal starts its first turn. Only a matching read after
+  // the last turn has settled can close this run, never a notification alone.
+  let readRevision = 0;
+  const refreshGoal = async (): Promise<void> => {
+    if (!options.goal || !threadId || !turnStarted || activeTurnId || settled) return;
+    const revision = ++readRevision;
+    try {
+      const { goal } = await peer.request("thread/goal/get", { threadId });
+      if (settled || revision !== readRevision || activeTurnId) return;
+      const snapshot = record(goal);
+      const status = snapshot.threadId === threadId && snapshot.objective === options.goal
+        ? str(snapshot.status) : "unknown";
+      if (status === "active") return;
+      io.emit({ type: "relay.goal", status });
+      settle(0);
+    } catch (error) {
+      if (settled || revision !== readRevision || activeTurnId) return;
+      io.emit({ type: "error", message: errorMessage(error) });
+      settle(1);
+    }
   };
   const peer = new RpcPeer(child, {
     closed: error => {
@@ -228,15 +256,23 @@ export async function runCodexTurn(
     },
     notification: (method, params) => {
       if (settled) return;
+      if (options.goal && ownsThread(params) && (method === "thread/goal/updated" || method === "thread/goal/cleared")) {
+        void refreshGoal();
+        return;
+      }
       if (method === "turn/started" && ownsThread(params)) {
+        readRevision++;
         markTurnStarted(str(record(params.turn).id));
         return;
       }
       if (method === "item/started" || method === "item/completed") rememberFileChange(record(params.item), fileChanges);
       emitAll(translator.notification(method, params));
       if (method === "turn/completed" && ownsThread(params)) {
+        if (options.goal && (!activeTurnId || record(params.turn).id !== activeTurnId)) return;
         activeTurnId = undefined;
-        settle(record(params.turn).status === "completed" ? 0 : 1);
+        if (record(params.turn).status !== "completed") settle(1);
+        else if (options.goal) void refreshGoal();
+        else settle(0);
       }
     },
     request: (method, params) => answerServerRequest(method, params, (question) => ask(question, asks.signal), fileChanges),
@@ -255,7 +291,20 @@ export async function runCodexTurn(
     io.emit({ type: "error", message: `codex app-server exited before the turn finished (${signal ?? `code ${code}`}).` });
     settle(1);
   });
-  const onAbort = (): void => settle(130);
+  let stoppingGoal: Promise<unknown> | undefined;
+  const onAbort = (): void => {
+    if (settled) return;
+    if (options.goal && threadId) {
+      const requests = [peer.request("thread/goal/set", { threadId, status: "paused", origin: "automatic" })];
+      if (activeTurnId) requests.push(peer.request("turn/interrupt", { threadId, turnId: activeTurnId }));
+      // Give Codex a chance to store the pause. A stalled server cannot prevent shutdown.
+      stoppingGoal = Promise.race([
+        Promise.allSettled(requests),
+        new Promise(resolve => setTimeout(resolve, 250).unref()),
+      ]);
+    }
+    settle(130);
+  };
   io.signal?.addEventListener("abort", onAbort, { once: true });
   // A person's message joins the turn in progress at its next step.
   const listener = (io.listen ?? listenForLiveMessages)(async (message) => {
@@ -277,6 +326,7 @@ export async function runCodexTurn(
       peer.notify("initialized");
       const threadSettings = {
         cwd: options.cwd,
+        ...(options.goal && options.effort ? { config: { model_reasoning_effort: options.effort } } : {}),
         approvalPolicy: "on-request",
         approvalsReviewer: "user",
         sandbox: "workspace-write",
@@ -288,6 +338,17 @@ export async function runCodexTurn(
       threadId = str(record(started.thread).id);
       if (!threadId) throw new Error("Codex app-server did not open a thread.");
       emitAll(translator.threadStarted(threadId));
+      if (options.goal) {
+        const existing = await peer.request("thread/goal/get", { threadId });
+        if (existing.goal !== null) throw new Error("Could not confirm an empty Codex goal.");
+        await peer.request("thread/inject_items", {
+          threadId, items: [{ type: "message", role: "user", content: [{ type: "input_text", text: options.prompt }] }],
+        });
+        if (!settled) await peer.request("thread/goal/set", {
+          threadId, objective: options.goal, status: "active", origin: "user",
+        });
+        return;
+      }
       const turn = await peer.request("turn/start", {
         threadId,
         ...(options.effort ? { effort: options.effort } : {}),
@@ -309,6 +370,7 @@ export async function runCodexTurn(
     io.signal?.removeEventListener("abort", onAbort);
     listener?.close();
     asks.abort();
+    if (stoppingGoal) await stoppingGoal;
     peer.failAll(new LiveMessageDeliveryUnknown("The Codex turn ended before acknowledging the request."));
     child.stdin.end();
     child.kill("SIGTERM");

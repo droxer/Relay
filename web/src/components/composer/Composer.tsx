@@ -2,6 +2,7 @@ import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
 import { lazy, Suspense, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { composerPrefix } from "../../lib/goalMode";
 import { discussionBot, OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
 import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
 import { ComposerImagePreviews, useComposerImages } from "./ComposerImages";
@@ -32,8 +33,8 @@ import type { ThreadMessageRetry } from "../../hooks/usePendingThreadMessage";
 import { ProjectTaskReferences } from "../markdown/context";
 import { taskRanges } from "../../lib/projectTaskReferences";
 import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
-import { parseMentions, replaceAddressRun, type MentionCandidate } from "../../lib/mentions";
-import { leadingSkillRanges } from "../../lib/skillCommands";
+import { replaceAddressRun, type MentionCandidate } from "../../lib/mentions";
+import { skillRangesAt } from "../../lib/skillCommands";
 import { MentionHighlight } from "./MentionHighlight";
 import { Button } from "@/components/ui/button";
 import { MentionPopup } from "./MentionPopup";
@@ -156,9 +157,10 @@ type ComposerProps = {
   queuePending?: boolean;
   /** Docked on the card's top edge — what the thread is waiting to hear. */
   prompt?: ReactNode;
-  /** Docked under `prompt` — the messages waiting for the next round. */
+  goalStatus?: string;
   discussionProgress?: ReactNode;
   runPlan?: RunPlanProgressProps;
+  /** Docked under `prompt` — the messages waiting for the next round. */
   queue?: ReactNode;
   /** Replaces the default placeholder, e.g. to name who is being answered. */
   placeholder?: string;
@@ -174,7 +176,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   runtimeNodes, runtimeNodeId, selectedRuntimeNode, activeRuntimeNode, onRuntimeNodeChange,
   running: runActive, groupChat, permissionMode, reserveThreadControls, permissionModePending, onPermissionModeChange,
   mentionCandidates = [], onSend, messageRetry, queueMessageRetry, onCancelRun, onQueue, onSendNow, queuePending = false,
-  prompt, queue, discussionProgress, runPlan, placeholder,
+  prompt, queue, goalStatus, discussionProgress, runPlan, placeholder,
 }, ref) {
   const { t } = useTranslation();
   const composer = useComposer(draftKey);
@@ -206,8 +208,8 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   currentDraft.current = { key: draftKey, text: composerText };
   // Derived every render rather than stored: the draft text is the only
   // source of truth for who this message addresses.
-  const parsed = useMemo(
-    () => parseMentions(composerText, mentionCandidates),
+  const { parsed, goal, skillStart } = useMemo(
+    () => composerPrefix(composerText, mentionCandidates),
     [composerText, mentionCandidates],
   );
   // A mention is a selection: while the draft addresses someone, the footer
@@ -232,7 +234,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   const groupNames = recipientsInDraft.length > 1 ? recipientsInDraft.map(id =>
     groupChat?.participantNames?.[id] ?? logicalAgents.find(agent => agent.id === id)?.displayName
       ?? t("queue.recipient_unavailable")) : undefined;
-  const groupLabel = groupNames && t("deliberation.message", { count: groupNames.length });
+  const groupLabel = goal ? undefined : groupNames && t("deliberation.message", { count: groupNames.length });
   // A mention names one member, so it narrows a project round away from the
   // roster exactly the way picking that member in the footer would.
   const roomSelected = Boolean(projectRoom?.projectLead && projectRoomSelected && !addressedLogicalAgentId);
@@ -247,7 +249,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     ?? (roomSelected && projectRoom?.projectLead ? projectRoom.botName || t("project.roles.project_manager")
       : roomSelected && projectRoom?.agentIds.length ? t("composer.target_room") : activeAgentDisplayName);
   const requester = logicalAgents.find(agent => agent.id === requesterId);
-  const singleTarget = !running && sessionId && requesterId && !initializingThread && !readOnly
+  const singleTarget = !goal && !running && sessionId && requesterId && !initializingThread && !readOnly
     && parsed.mentions.length === 1 && !parsed.blocked && addressedLogicalAgentId !== requesterId
     ? addressedLogicalAgentId : null;
   const [action, setAction] = useState<MentionAction | null>(null);
@@ -266,10 +268,8 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   }, [hasHash, references]);
   const taskTokens = references && hasHash ? taskRanges(composerText, references.index) : [];
   const skillTokens = useMemo(
-    () => (!parsed.blocked && composerText.includes("/")
-      ? leadingSkillRanges(composerText, parsed.mentions.map((mention) => mention.text))
-      : []),
-    [composerText, parsed.blocked, parsed.mentions],
+    () => parsed.blocked ? [] : skillRangesAt(composerText, skillStart),
+    [composerText, parsed.blocked, skillStart],
   );
   const mentions = useMentionAutocomplete({
     tasks: references?.index,
@@ -343,7 +343,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   const recipients = addressedLogicalAgentId ? recipientsInDraft
     : roomSelected && projectRoom ? projectRoom.agentIds : targetTeam?.memberAgentIds ?? [activeLogicalAgentId];
   const skills = useSkillMenu(composerText, setComposerText, textareaRef, recipients,
-    projectId ?? draftProject?.projectId ?? undefined, false, parsed.mentions.at(-1)?.end);
+    projectId ?? draftProject?.projectId ?? undefined, false, parsed.blocked ? composerText.length : skillStart);
   const recipientAgents = logicalAgents.filter(agent => recipients?.includes(agent.id));
   const runtimes = recipientAgents.map(agent => agent.executorKind);
   const needsAdapter = runtimes.some(runtime => !["codex", "claude"].includes(runtime));
@@ -364,7 +364,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
   const unsupported = recipientAgents.find(agent => !RUNTIMES.includes(agent.executorKind));
-  const groupIssue = recipientsInDraft.length < 2 ? null
+  const groupIssue = goal || recipientsInDraft.length < 2 ? null
     : unsupported ? t("deliberation.unsupported", { name: unsupported.displayName })
     : recipientsInDraft.length > OPEN_LIMIT && !(replyGroup && coordinator) ? t("deliberation.limit", { limit: OPEN_LIMIT })
     : imageInput.images.length || connections.grants.length ? t("deliberation.requirements")
@@ -374,7 +374,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   ));
   // A draft written mid-run waits in the queue. Text only: an image is an
   // upload bound to this box, so a draft carrying one waits here instead.
-  const canQueue = !groupIssue && !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
+  const canQueue = !goal && !groupIssue && !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
   const triggerSend = async ({ intent, literal, approve, userMessageId, immediate }: {
     intent?: ThreadMessageInput["intent"]; literal?: boolean; approve?: boolean; userMessageId?: string; immediate?: boolean;
   } = {}): Promise<boolean> => {
@@ -583,7 +583,11 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
           </div>
         </div>
       ) : null}
-      {!workflowControls && discussionProgress}
+      {!workflowControls && (goalStatus ? (
+        <div className="composer-working-inner" role="status">
+          <span className="composer-working-text">{goalStatus}</span>
+        </div>
+      ) : discussionProgress)}
       {prompt || queue || hasUnconfirmedSend || runPlan ? (
         <div className="composer-dock">
           {runPlan && (
@@ -776,6 +780,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                 }}>#</Button>}
               <AgentSelect
                 groupNames={groupNames}
+                showGroupCount={!goal}
                 logicalAgents={logicalAgents}
                 activeLogicalAgentId={addressedLogicalAgentId ?? activeLogicalAgentId}
                 onLogicalAgentPicked={pickLogicalAgent}

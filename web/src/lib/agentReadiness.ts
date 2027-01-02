@@ -51,6 +51,8 @@ const PLACEMENT_REJECTION_KEYS: Record<string, string> = {
 
 export function formatDispatchError(error: unknown, t: TFunction): string | undefined {
   const code = errorCode(error);
+  if (code === "goal_mode_unavailable") return t("errors.goal_unavailable");
+  if (/^goal_(mode|limits)/.test(code ?? errorMessage(error))) return t("errors.goal_invalid");
   if (code === "task_review_changed") return t("task_review.changed");
   if (code === "question_superseded") return t("errors.question_superseded");
   const message = errorMessage(error);

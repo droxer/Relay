@@ -1,4 +1,4 @@
-/* Required `/skill` command chip inside a sent turn (Option A): inline
+/* Required `$skill` command chip inside a sent turn (Option A): inline
    monospace pill with the Skill book icon and hairline ring so it reads
    distinct from `@Agent` (no box) and `#task` (solid sans wash). */
 .msg-skill {

@@ -312,6 +312,7 @@ export function runLogicalAgents(input: AgentRunInput): Promise<RelaySession> {
     method: "POST",
     retryMessageDelivery: Boolean(input.idempotencyKey && input.userMessageId && !input.sessionId && !input.decision),
     body: {
+      ...(input.goalMode ? { goalMode: input.goalMode } : {}),
       taskGoal: input.taskGoal,
       ...(input.mode ? { mode: input.mode } : {}),
       ...(input.connectionGrants !== undefined ? { connectionGrants: input.connectionGrants } : {}),
@@ -383,6 +384,7 @@ export function submitThreadMessage(
     method: "POST",
     retryMessageDelivery: Boolean(input.idempotencyKey || input.userMessageId),
     body: {
+      ...(input.goalMode ? { goalMode: input.goalMode } : {}),
       text: input.text,
       ...(input.delegateAgentId ? { delegateAgentId: input.delegateAgentId } : {}),
       ...(input.attachmentIds?.length ? { attachmentIds: input.attachmentIds } : {}),

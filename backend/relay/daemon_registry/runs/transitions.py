@@ -74,7 +74,8 @@ class RunTransitionMixin(RegistryState):
         sandbox: dict[str, Any], session: dict[str, Any],
     ) -> dict[str, Any] | None:
         if (
-            not self.runtime_handoff_candidates
+            (run_request["state"].get(COLLABORATION_MANIFEST_STATE_KEY) or {}).get("goalMode")
+            or not self.runtime_handoff_candidates
             or not allows_runtime_failure_handoff(run_request, session)
             or not session.get("ownerUserId")
             or not has_capability(sandbox, DAEMON_CAPABILITY_HANDOFF_VALIDATION)
@@ -235,6 +236,8 @@ class RunTransitionMixin(RegistryState):
             **({"taskAdvisor": parent["taskAdvisor"]} if parent.get("taskAdvisor") else {}),
             "delegationCandidates": parent.get("delegationCandidates") or [],
         }
+        if parent.get("goalMode"):
+            manifest["goalMode"] = parent["goalMode"]
         controller.record_collaboration_round_started(run_request["sessionId"], manifest)
         next_state = {key: value for key, value in state.items() if key != ROUND_RESULT_STATE_KEY}
         return planned, index + 1, {**next_state, COLLABORATION_MANIFEST_STATE_KEY: manifest}
@@ -318,6 +321,8 @@ class RunTransitionMixin(RegistryState):
             **({"taskAdvisor": parent["taskAdvisor"]} if parent.get("taskAdvisor") else {}),
             "delegationCandidates": parent.get("delegationCandidates") or [],
         }
+        if parent.get("goalMode"):
+            manifest["goalMode"] = parent["goalMode"]
         controller.record_collaboration_round_started(run_request["sessionId"], manifest)
         next_state = {key: value for key, value in state.items() if key != ROUND_RESULT_STATE_KEY}
         next_state = record_question_entry(
@@ -375,6 +380,8 @@ class RunTransitionMixin(RegistryState):
             # person's round would spend the unattended continuation budget.
             "humanStarted": is_human_started_round(parent),
         }
+        if parent.get("goalMode"):
+            manifest["goalMode"] = parent["goalMode"]
         controller.record_collaboration_round_started(run_request["sessionId"], manifest)
         return planned, {**next_state, COLLABORATION_MANIFEST_STATE_KEY: manifest}
 

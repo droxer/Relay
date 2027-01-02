@@ -1447,11 +1447,11 @@ for (const [language, seniorBadge, seniorFull, seniorRole, juniorBadge, juniorRo
       json: { skills: [{ slug: "team/review", description: "Review changes" }] },
     }));
     const draft = page.locator(".composer-textarea");
-    await draft.pressSequentially("/rev");
+    await draft.pressSequentially("$rev");
     const skill = page.getByRole("option").filter({ hasText: "team/review" });
     await expect(skill).toBeInViewport();
     await skill.tap();
-    await expect(draft).toHaveValue("/team/review ");
+    await expect(draft).toHaveValue("$team/review ");
     await draft.fill("");
     await draft.pressSequentially("@");
     const mentionOption = page.locator(".mention-popup").getByRole("option").filter({ hasText: seniorRole });

@@ -115,7 +115,11 @@ _SQLITE_RECOVERY_CLAIM = _recovery_claim_statement(postgres=False)
 
 
 def _same_turn(current: dict[str, Any], observed: dict[str, Any]) -> bool:
-    # The same speaker can recur. An index alone cannot distinguish two bot turns.
+    # A new goal round can return to the same index with no command yet.
+    manifest = "_relay_collaboration_manifest"
+    if (observed["state"].get(manifest) or {}).get("goalMode"):
+        if (current["state"].get(manifest) or {}).get("roundId") != observed["state"][manifest]["roundId"]:
+            return False
     return (current.get("currentIndex") == observed.get("currentIndex")
             and current.get("currentCommandId") == observed.get("currentCommandId")
             and current["state"].get("_relay_deliberation") == observed["state"].get("_relay_deliberation"))

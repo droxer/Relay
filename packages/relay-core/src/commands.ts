@@ -62,12 +62,23 @@ export function buildCodexCommand(state: AgentState, workspacePath?: string, _ou
   const resume = resumeId(state);
   const prompt = withResumeNote(codexTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const launch = permissionPromptLaunch(state, "codex-app-server");
+  // The runtime must not start a second loop around a Relay-owned assignment.
+  const goalConfig = state.goal_mode?.driver === "relay" ? ["-c", "features.goals=false"] : [];
+  const goal = state.goal_mode?.driver === "codex" ? state.goal_mode.criteria.join("\n") : undefined;
+  if (goal !== undefined && (!launch || !goal.trim() || resume || state.input_images?.length)) {
+    throw new Error("A native Codex goal requires a fresh text-only app-server thread.");
+  }
   if (launch) {
-    return runAsAgent(withSkillEnv(codexAppServerCommand(launch, { workspacePath, model: state.agent_model, effort: state.reasoning_effort, resume, prompt, images: state.input_images, connections: state.connection_tools, stageInput }), state, "CODEX_HOME"), workspacePath);
+    const command = codexAppServerCommand(launch, {
+      goal, goalConfig, workspacePath, model: state.agent_model, effort: state.reasoning_effort, resume, prompt,
+      images: state.input_images, connections: state.connection_tools, stageInput,
+    });
+    return runAsAgent(withSkillEnv(command, state, "CODEX_HOME"), workspacePath);
   }
   const stdinFile = stageInput?.(prompt);
   const argv = [
     ...codexBaseArgv({ workspacePath, model: state.agent_model, effort: state.reasoning_effort, resume }),
+    ...goalConfig,
     ...codexConnectionArgs(state.connection_tools),
     ...(state.input_images ?? []).flatMap((image) => ["--image", image.path]),
     ...(state.input_images?.length ? ["--"] : []),
@@ -84,14 +95,19 @@ export function buildCodexCommand(state: AgentState, workspacePath?: string, _ou
  */
 function codexAppServerCommand(
   launch: PermissionPromptLaunch,
-  { workspacePath, model: pinned, effort, resume, prompt, images, connections, stageInput }: { workspacePath?: string; model?: string; effort?: string; resume?: string; prompt: string; images?: AgentState["input_images"]; connections?: AgentState["connection_tools"]; stageInput?: StageAgentInput },
+  { goal, goalConfig, workspacePath, model: pinned, effort, resume, prompt, images, connections, stageInput }: {
+    goal?: string; goalConfig: string[]; workspacePath?: string; model?: string; effort?: string; resume?: string;
+    prompt: string; images?: AgentState["input_images"]; connections?: AgentState["connection_tools"]; stageInput?: StageAgentInput;
+  },
 ): string {
   const argv = [
     launch.command,
     ...launch.args,
     ...codexCliConfigOverrides(pinned),
+    ...goalConfig,
     ...(effort ? ["--effort", effort] : []),
     ...codexConnectionArgs(connections),
+    ...(goal ? ["--goal", goal] : []),
     "--cwd",
     workspacePath ?? agentWorkspacePath(),
   ];
@@ -129,7 +145,14 @@ function codexBaseArgv({ workspacePath, model: pinned, effort, resume }: { works
 
 export function buildClaudeCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   if (state.automation_report) return reportCommand("claude", state, workspacePath, stageInput);
-  return buildClaudeInvocation(withResumeNote(claudeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state), state, workspacePath, stageInput);
+  const prompt = withResumeNote(claudeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
+  if (state.goal_mode?.driver === "claude") {
+    if (!permissionPromptLaunch(state, "claude-mcp")?.liveLauncher || resumeId(state) || state.input_images?.length) {
+      throw new Error("A Claude goal requires a fresh text session with the stream launcher.");
+    }
+    return buildClaudeInvocation("/goal " + prompt, state, workspacePath, stageInput);
+  }
+  return buildClaudeInvocation(prompt, state, workspacePath, stageInput);
 }
 // Scope the experimental setting to Claude work, including the live launcher.
 // Print mode currently runs named agents as ordinary subagents.
@@ -383,7 +406,11 @@ export function buildOpenCodeCommand(state: AgentState, workspacePath?: string, 
   }
   const prompt = opencodeTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath()));
   const launch = permissionPromptLaunch(state, "opencode-acp");
-  if (launch) return buildOpenCodeAcpInvocation(connectionLaunch(state, launch), prompt, workspacePath, state.agent_model, stageInput, state.reasoning_effort);
+  const goal = state.goal_mode?.driver === "opencode";
+  if (goal && (!launch || resumeId(state) || state.input_images?.length)) {
+    throw new Error("An OpenCode goal requires a fresh text-only ACP session.");
+  }
+  if (launch) return buildOpenCodeAcpInvocation(connectionLaunch(state, launch), prompt, goal ? state.goal_mode?.criteria.join("\n") : undefined, workspacePath, state.agent_model, stageInput, state.reasoning_effort);
   // `opencode run` never waits for an answer: a tool that needs approval
   // hangs the run. A native local run must reach the adapter, so without one
   // the run is refused here rather than started headless.
@@ -414,12 +441,14 @@ function buildOpenCodeRunInvocation(prompt: string, workspacePath?: string, pinn
 function buildOpenCodeAcpInvocation(
   launch: PermissionPromptLaunch,
   prompt: string,
+  goal: string | undefined,
   workspacePath?: string,
   pinnedModel?: string,
   stageInput?: StageAgentInput,
   effort?: string,
 ): string {
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
+  if (goal) argv.push("--goal", goal);
   if (effort) argv.push("--effort", effort);
   const model = runtimeModel(pinnedModel, () => undefined);
   if (model) argv.push("--model", model);
@@ -447,6 +476,10 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
   if (launch?.adapter !== "antigravity-acp") throw new Error("Antigravity requires its ACP launcher.");
   const prompt = withResumeNote(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
+  if (state.goal_mode?.driver === "antigravity") {
+    if (resumeId(state) || state.input_images?.length) throw new Error("An Antigravity goal requires a fresh text session.");
+    argv.push("--goal");
+  }
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);
   if (selectedModel) argv.push("--model", selectedModel);
@@ -460,10 +493,13 @@ export function buildAntigravityCommand(state: AgentState, workspacePath?: strin
 export function buildGrokCommand(state: AgentState, workspacePath?: string, _outputMode?: PiOutputMode, stageInput?: StageAgentInput): string {
   const launch = state.permission_prompt && connectionLaunch(state, state.permission_prompt);
   if (launch?.adapter !== "grok-acp") throw new Error("Grok Build requires its ACP launcher.");
+  const goal = state.goal_mode?.driver === "grok";
+  if (goal && (resumeId(state) || state.input_images?.length)) throw new Error("A Grok Build goal requires a fresh text session.");
   const prompt = withResumeNote(agentTaskPrompt(withControlFilePaths(state, workspacePath ?? agentWorkspacePath())), state);
   const argv = [launch.command, ...launch.args, "--cwd", workspacePath ?? agentWorkspacePath()];
   if (stageInput) argv.push("--prompt-file", stageInput(prompt));
   else argv.push("--prompt", prompt);
+  if (goal) argv.push("--goal");
   if (state.agent_model) argv.push("--model", state.agent_model);
   if (state.reasoning_effort) argv.push("--effort", state.reasoning_effort);
   const resume = resumeId(state);

@@ -35,11 +35,34 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     case "session/cancel": return log({ cancel: true });
     case "initialize":
       if (process.env.FAKE_OPENCODE_HANG_INIT) { log({ startup: "initialize" }); return; }
-      return send({ id: message.id, result: { protocolVersion: 1, agentInfo: { name: "OpenCode", version: "2.2.0" } } });
-    case "session/new": return send({ id: message.id, result: { sessionId } });
+      return send({ id: message.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: process.env.FAKE_GOAL === "replay" }, agentInfo: { name: "OpenCode", version: "2.2.0" } } });
+    case "session/load":
+      if (message.params.sessionId !== sessionId) throw new Error("wrong session");
+      update(sessionId, { sessionUpdate: "user_message_chunk", content: { type: "text", text: "private input" } });
+      update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Checked CSV." } });
+      return send({ id: message.id, result: {} });
+    case "session/new":
+      if (process.env.FAKE_GOAL) {
+        update("other", { sessionUpdate: "available_commands_update", availableCommands: [{ name: "goal" }] });
+        update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: process.env.FAKE_GOAL === "absent" ? [] : [{ name: "goal" }] });
+      }
+      return send({ id: message.id, result: { sessionId } });
     case "session/set_config_option": log({ [message.params.configId]: message.params.value }); return send({ id: message.id, result: { configOptions: [] } });
     case "session/prompt":
       promptId = message.id;
+      if (process.env.FAKE_GOAL) {
+        const text = message.params.prompt[0].text;
+        log({ text });
+        send({ id: promptId, result: { stopReason: "end_turn" } });
+        const goal = (id, status, session = sessionId) => update(session, { sessionUpdate: "session_info_update",
+          _meta: { "opencode/goal": { id, status, objective: text.slice(6) } } });
+        goal("a", "complete", "other");
+        goal("a", "active");
+        if (process.env.FAKE_GOAL === "exit") return setTimeout(() => process.exit(0), 15);
+        if (process.env.FAKE_GOAL === "hang") return;
+        return setTimeout(() => goal(process.env.FAKE_GOAL === "changed" ? "b" : "a",
+          process.env.FAKE_GOAL === "paused" ? "paused" : "complete"), 15);
+      }
       if (process.env.FAKE_OPENCODE_HANG) { log({ startup: "prompt" }); return; }
       update(sessionId, { sessionUpdate: "agent_thought_chunk", messageId: "thought", content: { type: "text", text: "Checking." } });
       update(sessionId, { sessionUpdate: "agent_message_chunk", messageId: "reply", content: { type: "text", text: "Working." } });
@@ -73,7 +96,7 @@ interface Captured {
 
 async function run(
   behavior: "allow" | "deny",
-  { model, effort, signal, hang, hangInit, startupTimeoutMs }: { model?: string; effort?: string; signal?: AbortSignal; hang?: boolean; hangInit?: boolean; startupTimeoutMs?: number } = {},
+  { model, effort, signal, hang, hangInit, startupTimeoutMs, goal }: { goal?: string; model?: string; effort?: string; signal?: AbortSignal; hang?: boolean; hangInit?: boolean; startupTimeoutMs?: number } = {},
 ): Promise<Captured> {
   const logPath = join(root, `log-${++runCount}.jsonl`);
   let stdout = "";
@@ -84,14 +107,14 @@ async function run(
     return behavior === "allow" ? { behavior: "allow" } : { behavior: "deny", message: "no" };
   };
   const code = await runOpenCodeAcp(
-    { opencodeCommand: fakeOpenCode, cwd: root, prompt: "do the thing", ...(model ? { model } : {}), effort },
+    { opencodeCommand: fakeOpenCode, cwd: root, prompt: "do the thing", goal, ...(model ? { model } : {}), effort },
     {
       stdout: { write: (text: string) => { stdout += text; } },
       stderr: { write: (text: string) => { stderr += text; } },
       ask,
       signal,
       startupTimeoutMs,
-      env: { ...process.env, FAKE_OPENCODE_LOG: logPath, ...(hang ? { FAKE_OPENCODE_HANG: "1" } : {}), ...(hangInit ? { FAKE_OPENCODE_HANG_INIT: "1" } : {}) },
+      env: { ...process.env, FAKE_OPENCODE_LOG: logPath, FAKE_GOAL: goal, ...(hang ? { FAKE_OPENCODE_HANG: "1" } : {}), ...(hangInit ? { FAKE_OPENCODE_HANG_INIT: "1" } : {}) },
     },
   );
   const log = readFileLines(logPath);
@@ -272,5 +295,48 @@ describe("OpenCode ACP adapter helpers", () => {
 
   it("is compiled as a launchable adapter script", () => {
     assert.equal(permissionAdapterScript("opencode-acp"), fileURLToPath(new URL("../src/permission-adapters/opencode-acp.js", import.meta.url)));
+  });
+});
+
+describe("OpenCode native goals", () => {
+  for (const [mode, expected] of [["complete", "complete"], ["paused", "paused"], ["changed", "blocked"], ["absent", "relay"]]) {
+    it(`checks session and goal identity after end_turn (${mode})`, async () => {
+      const { code, stdout, log } = await run("allow", { goal: mode });
+      assert.equal(code, 0);
+      assert.deepEqual(log, [{ text: mode === "absent" ? "do the thing" : "/goal do the thing" }]);
+      assert.match(stdout, new RegExp(`"type":"relay.goal","status":"${expected}"`));
+      assert.doesNotMatch(stdout, /do the thing/);
+    });
+  }
+
+  it("keeps long instructions in the private input file and recovers background replies", async () => {
+    const logPath = join(root, `log-${++runCount}.jsonl`);
+    const path = join(root, "prompt.txt");
+    const prompt = "private input".repeat(500);
+    writeFileSync(path, prompt);
+    let stdout = "";
+    const code = await runOpenCodeAcp({
+      opencodeCommand: fakeOpenCode, cwd: root, prompt, promptFile: path, goal: "Check CSV",
+    }, {
+      env: { ...process.env, FAKE_OPENCODE_LOG: logPath, FAKE_GOAL: "replay" },
+      stdout: { write: text => { stdout += text; } }, stderr: { write: () => {} },
+      ask: async () => assert.fail("unexpected permission"),
+    });
+    assert.equal(code, 0);
+    const [entry] = readFileLines(logPath);
+    assert.ok(String(entry.text).includes(JSON.stringify(path)));
+    assert.match(String(entry.text), /^\/goal .+Check CSV$/);
+    assert.match(stdout, /Checked CSV/);
+    assert.match(stdout, /"status":"complete"/);
+    assert.doesNotMatch(stdout + entry.text, /private input/);
+  });
+
+  it("never replays a disconnected or stopped background goal", async () => {
+    for (const goal of ["exit", "hang"]) {
+      const { code, stdout, log } = await run("allow", { goal, signal: AbortSignal.timeout(goal === "exit" ? 3000 : 500) });
+      assert.equal(code, goal === "exit" ? 1 : 130);
+      assert.doesNotMatch(stdout, /relay.goal/);
+      assert.equal(log.filter(entry => entry.text).length, 1);
+    }
   });
 });

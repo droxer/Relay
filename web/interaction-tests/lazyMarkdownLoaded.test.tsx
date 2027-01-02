@@ -22,15 +22,15 @@ it("renders a preloaded markdown pipeline without its plain-text fallback", asyn
   expect(container.querySelector("em")?.textContent).toBe("soft");
 });
 
-it("renders leading slash skills as icon chips after mentions while leaving prose paths plain", async () => {
+it("renders leading dollar skills as icon chips after mentions while leaving prose paths plain", async () => {
   preloadMarkdown();
   await import("../src/components/Markdown");
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const { container } = render(createElement(MarkdownContent, {
-    text: "@Ada @Alan /team/review /check please check web/src/app/page.tsx and /check later",
+    text: "@Ada @Alan $team/review $check please check web/src/app/page.tsx and $check later",
     leadingMentions: ["@Ada", "@Alan"],
-    leadingSkills: ["/team/review", "/check"],
+    leadingSkills: ["$team/review", "$check"],
   }));
 
   const mentions = Array.from(container.querySelectorAll(".msg-mention")).map(el => el.textContent);
@@ -38,7 +38,7 @@ it("renders leading slash skills as icon chips after mentions while leaving pros
   const skillIcons = container.querySelectorAll(".msg-skill svg");
 
   expect(mentions).toEqual(["@Ada", "@Alan"]);
-  expect(skills).toEqual(["/team/review", "/check"]);
+  expect(skills).toEqual(["$team/review", "$check"]);
   expect(skillIcons.length).toBe(2);
   expect(container.textContent).toContain("web/src/app/page.tsx");
 });

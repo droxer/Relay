@@ -153,6 +153,8 @@
     "reload": "重新載入"
   },
   "errors": {
+    "goal_invalid": "請在執行訊息中輸入目標，限 4,000 字。",
+    "goal_unavailable": "請更新電腦用戶端以執行目標。",
     "screen_failed": "此頁面無法載入",
     "screen_failed_body": "此頁面的部分內容未能顯示，沒有任何資料被更改。請重試、重新載入應用，或返回主頁。",
     "try_again": "重試",
@@ -615,6 +617,10 @@
     "member_make_manager": "專案機器人"
   },
   "thread": {
+    "goal_running": "目標進行中",
+    "goal_stopped": "已停止",
+    "goal_met": "目標達成",
+    "goal_check": "需要確認",
     "project_indicator": "專案：{{name}}",
     "back_to_task": "返回任務",
     "search_placeholder": "搜尋活動…",

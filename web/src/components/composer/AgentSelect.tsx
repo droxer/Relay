@@ -61,8 +61,9 @@ function RoomMark({ routable, label, bot }: { routable: boolean; label: string; 
 // their availability spelled out so users can see why a target cannot take the
 // thread. A started thread may hand its next round to any agent or team on
 // its computer, so the picker stays live for the thread's whole life.
-export function AgentSelect({ groupNames, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked, teams: allTeams = [], activeTeamId = null, onTeamPicked, teamOptionsEnabled = false, room = null, roomSelected = false, onRoomPicked, running = false }: {
+export function AgentSelect({ groupNames, showGroupCount = true, logicalAgents, activeLogicalAgentId, onLogicalAgentPicked, teams: allTeams = [], activeTeamId = null, onTeamPicked, teamOptionsEnabled = false, room = null, roomSelected = false, onRoomPicked, running = false }: {
   groupNames?: string[];
+  showGroupCount?: boolean;
   logicalAgents: UserAgent[];
   activeLogicalAgentId: string | null;
   onLogicalAgentPicked: (agent: UserAgent) => void;
@@ -153,14 +154,16 @@ export function AgentSelect({ groupNames, logicalAgents, activeLogicalAgentId, o
     label: t("thread.talk_to_agent_or_team"),
   });
 
-  const audience = groupNames && t("deliberation.audience", { count: groupNames.length });
   const names = groupNames?.join(t("queue.recipient_separator"));
-  const groupValue = groupNames && (
+  const audience = groupNames && showGroupCount ? t("deliberation.audience", { count: groupNames.length }) : names;
+  const groupValue = groupNames && (!showGroupCount ? (
+    <span className="composer-audience" translate="no">{names}</span>
+  ) : (
     <span className="composer-audience">
       <span translate="no">{names}</span>
       <span>{audience}</span>
     </span>
-  );
+  ));
   // During a live chat a queued message always includes the current roster.
   // Once idle, leave the usual picker available to switch to one recipient.
   if (groupNames && running) {

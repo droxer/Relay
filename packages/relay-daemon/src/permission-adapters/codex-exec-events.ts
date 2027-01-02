@@ -33,6 +33,12 @@ export class CodexExecEventTranslator {
   }
 
   turnStarted(turnId: string): void {
+    if (this.turnId && this.turnId !== turnId) {
+      this.usageBaseline = this.usageTotal;
+      this.usageReported = false;
+      this.todoId = undefined;
+      this.todoItems = [];
+    }
     this.turnId = turnId;
   }
 

@@ -8618,3 +8618,37 @@ for (const failure of ['socket', 'timeout']) for (const drops of [1, 2]) test(`a
   const journal = join(root, 'transport.json');
   assert.equal(existsSync(journal) ? JSON.parse(readFileSync(journal, 'utf8')).attempts : 0, drops - 1);
 });
+
+for (const driver of ["codex", "opencode", "grok"] as const) test(`a native ${driver} goal returns the final adapter status without a resumable session`, async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "relay-native-goal-")));
+  const previous = process.env;
+  process.env = { ...previous, RELAY_AGENT_HOME: root, RELAY_RUN_AS_CURRENT_USER: "1", RELAY_LOCAL_PERMISSION_POLICY: "native" };
+  t.after(() => {
+    process.env = previous;
+    rmSync(root, { recursive: true, force: true });
+  });
+  const goal = { driver, goalId: "g1", iteration: 1, evaluate: true,
+    criteria: ["Check CSV"], deadlineMs: Date.now() + 60_000 };
+  const command: DaemonNodeRunCommand = { ...runCommand(), agent: driver, workspacePath: root,
+    state: { ...initialAgentState("Check CSV"), goal_mode: goal } };
+  const runtime = fakeEnvironment({ exec: async (_cmd, args) => {
+    if (isInventoryProbe(args)) return { exit_code: 0, stdout: "", stderr: "" };
+    assert.match(args?.join(" ") ?? "", /--goal/);
+    const stdout = [
+      driver === "codex" ? { type: "thread.started", thread_id: "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d" }
+        : { type: "relay.runtime.session", session_id: "test-session-12345678" },
+      { type: "turn.started" }, { type: "turn.completed" }, { type: "relay.goal", status: "complete" },
+    ].map(event => JSON.stringify(event)).join("\n") + "\n";
+    return { exit_code: 0, stdout, stderr: "" };
+  } });
+  const run = () => executeCommand("http://relay.test", "sbx_test", "node_token", command,
+    async () => jsonResponse({ ok: true }), testLogger(), root, new ThreadWorkspaceManager(root, "none"), runtime);
+  const event = await run();
+  assert.equal(event.type, "run.completed");
+  if (event.type === "run.completed") {
+    assert.equal(event.nativeGoalStatus, "complete");
+    assert.equal(event.runtimeSessionId, undefined);
+  }
+  goal.deadlineMs = Date.now() - 1;
+  await assert.rejects(run, /deadline/);
+});

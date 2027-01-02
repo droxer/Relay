@@ -189,6 +189,7 @@ async def submit_thread_message(
     ):
         raise HTTPException(400, "Invalid discussion settings.")
     intent = MessageIntent(
+        goal_mode=body.goal_mode,
         deliberation=config,
         confirmed_discussion_ids=body.confirmed_discussion_ids,
         thread_id=thread_id,

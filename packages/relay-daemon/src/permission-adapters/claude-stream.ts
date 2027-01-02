@@ -109,6 +109,7 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
   };
   const outputClosed = Promise.withResolvers<void>();
   let outputFailed = false;
+  let goalSession: string | undefined;
   readAdapterOutput(child.stdout, (line) => {
     const event = acknowledgementEvent(line);
     if (event?.type === "user" && event.isReplay === true) {
@@ -121,6 +122,17 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
         }
       }
       return;
+    }
+    // Claude echoes the entire local command, including the private work
+    // instructions. Keep only its activation signal for the matching result.
+    if (event?.type === "assistant" && event.local_command_run?.command === "goal") {
+      if (!event.parent_tool_use_id && typeof event.session_id === "string") goalSession = event.session_id;
+      return;
+    }
+    if (goalSession && event?.type === "result" && event.session_id === goalSession) {
+      const ok = event.subtype === "success" && event.is_error === false && event.terminal_reason === "completed";
+      io.stdout.write(JSON.stringify({ type: "relay.goal", status: ok ? "reported" : "blocked" }) + "\n");
+      goalSession = undefined;
     }
     io.stdout.write(`${line}\n`);
     if (event?.type !== "result") return;
@@ -177,8 +189,11 @@ export async function runClaudeStream(options: ClaudeStreamOptions, io: ClaudeSt
   }
 }
 
-function acknowledgementEvent(line: string): { type?: unknown; isReplay?: unknown; uuid?: unknown } | undefined {
-  if (!line.includes('"result"') && !line.includes('"isReplay"')) return undefined;
+function acknowledgementEvent(line: string): {
+  type?: unknown; isReplay?: unknown; uuid?: unknown; session_id?: unknown; parent_tool_use_id?: unknown;
+  local_command_run?: { command?: unknown }; subtype?: unknown; is_error?: unknown; terminal_reason?: unknown;
+} | undefined {
+  if (!line.includes('"result"') && !line.includes('"isReplay"') && !line.includes('"local_command_run"')) return undefined;
   try {
     return JSON.parse(line);
   } catch {

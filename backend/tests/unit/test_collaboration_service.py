@@ -478,10 +478,14 @@ def test_fingerprint_without_style_matches_the_pre_style_shape() -> None:
     newer = CollaborationConductor._prepare(MessageIntent(thread_id="t", text="hi", review_revision="b" * 64))
     assert _request_fingerprint(plain) != _request_fingerprint(rework)
     assert _request_fingerprint(rework) != _request_fingerprint(newer)
+    goal = CollaborationConductor._prepare(
+        MessageIntent(thread_id="t", text="hi", goal_mode={"criteria": ["hi"]})
+    )
+    assert _request_fingerprint(plain) != _request_fingerprint(goal)
     legacy_payload = {
         k: v for k, v in asdict(plain).items()
         if k not in (
-            "idempotency_key", "style", "project_setup", "question_id", "review_revision", "approve",
+            "idempotency_key", "style", "project_setup", "question_id", "review_revision", "approve", "goal_mode",
             "task_id", "attachment_ids", "connection_grants", "delegate_agent_id", "confirmed_discussion_ids",
         )
     }

@@ -2,6 +2,7 @@
 
 import "../styles/features/chat-panel.css";
 import "../styles/features/project-identity.css";
+import { goalProgress } from "../lib/goalMode";
 import { conversationFor, discussionStage } from "../lib/discussion";
 import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
@@ -656,6 +657,7 @@ export function ThreadsView({
     ))
   ), [displayMessages, stepFollowUpsByRunId]);
   const showFollowUpSteps = followUpWait && (nextSteps.length > 0 || hasStepInteractiveSuggestions);
+  const progress = goalProgress(activeSession, running);
   const activeWorkScope = activeSession?.collaborationRounds?.find(
     (round) => round.roundId === activeSession.activeRoundId,
   )?.workScope;
@@ -1257,7 +1259,7 @@ export function ThreadsView({
               onTeamPicked={onTeamPicked}
               activeAgentDisplayName={activeAgentDisplayName}
               workingAgentName={workingAgentId ? logicalAgentNames[workingAgentId] : undefined}
-              showWorkingLine={!liveChat && (transcriptScrolledUp || !hasTranscriptProgressCue)}
+              showWorkingLine={!progress && !liveChat && (transcriptScrolledUp || !hasTranscriptProgressCue)}
               runPlan={running && displayMessages.some(message =>
                 message.kind === "agent" && message.streaming && message.steps?.length) ? {
                 messages: displayMessages,
@@ -1267,7 +1269,8 @@ export function ThreadsView({
                 agentNames: logicalAgentNames,
                 executorNames: agentDisplayNames,
               } : undefined}
-              discussionProgress={running && activeSession && (
+              goalStatus={progress && (progress.reason ? `${t(progress.key)} · ${progress.reason}` : t(progress.key))}
+              discussionProgress={!progress && running && activeSession && (
                 <DiscussionProgress key={activeSession.activeRoundId} session={activeSession}
                   onStop={onCancelRun} readOnly={recordReadOnly || projectReadOnly} queueCause={activeQueuedRun?.cause} />
               )}

@@ -9,6 +9,7 @@ for implemented contracts.
 | --- | --- |
 | [Daemon reliability and runtime scaling](daemon-runtime-scaling.md) | Remaining lifecycle extraction, persistence offloading, production telemetry, and scale-validation gates |
 | [Agent runtime](agent-runtime.md) | Placement reconciliation, artifact transfer, and compatibility retirement |
+| [Goal mode (中文)](goal-mode.zh-CN.md) | Additional native runtimes, independent verification, pause and extension, Task and Workflow integration |
 | [Managed computer provisioning](managed-computer-provisioning.md) | Remaining provisioning workflow and provider design; the local-process and Fly Machines providers already exist |
 | [Connections](connections.md) | Native event subscriptions and management extensions |
 | [Project Bot coordination in discussions](project-bot-discussions.md) | Composer shortcut and confirmation for large groups |

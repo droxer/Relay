@@ -127,6 +127,7 @@ import {
   daemonHostOs,
   relayApiUrl,
 } from "relay-core";
+import { nativeGoalCapabilities, type NativeGoalRuntime, type probeNativeGoals } from "./native-goals.js";
 import { DAEMON_ADVERTISED_CAPABILITIES } from "./capabilities.js";
 import { runVerificationGuest, type VerificationGuest } from "./task-verification.js";
 import { workspaceReply } from "./workspace-commands.js";
@@ -595,6 +596,7 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
   const runtimeRefreshCommands = new Map<string, string>();
   let refreshedCommands: Array<{ commandId: string; leaseId: string }> = [];
   const hostOs = daemonHostOs(process.platform);
+  let nativeGoals: NativeGoalRuntime[] = await environment.probeNativeGoals?.(readyAgents(agentHealth)) ?? [];
   const buildRegistration = (includeUserId = Boolean(configuredUserId), status?: DaemonNodeRegistration["status"]): DaemonNodeRegistration => ({
     sandboxId,
     ...(includeUserId ? { userId: effectiveUserId } : {}),
@@ -615,7 +617,8 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
     })),
     runtimeRefreshCommands: refreshedCommands,
     ...(unreportedExecutions.size > 0 ? { journaledCommandIds: [...unreportedExecutions].slice(0, JOURNAL_REPORT_LIMIT) } : {}),
-    capabilities: [...DAEMON_ADVERTISED_CAPABILITIES],
+    capabilities: [...DAEMON_ADVERTISED_CAPABILITIES, ...nativeGoals
+      .filter(agent => agentHealth[agent]?.status === "ready").map(agent => nativeGoalCapabilities[agent])],
     agentHealth,
     ...(runtimeMetadataPending ? { runtimeMetadataPending: true as const } : {}),
     ...(Object.keys(agentInventory).length > 0 ? { agentInventory } : {}),
@@ -1013,12 +1016,14 @@ async function runDaemonWithState(options: DaemonRuntimeOptions, input: {
           const defaults: Partial<Record<AgentName, string>> = {};
           const efforts: typeof agentReasoningEfforts = {};
           const ready = readyAgents(health);
-          const [inventory, models, subscriptionUsage] = await Promise.all([
+          const [inventory, models, subscriptionUsage, goals] = await Promise.all([
             discoverAgentInventory(environment.execStream, discoverySignal, inventoryDiscoveryTimeoutMs),
             discoverAgentModels(environment.execStream, ready, discoverySignal, inventoryDiscoveryTimeoutMs, providerModelLists, defaults, efforts),
             discoverSubscriptionUsage(environment.execStream, ready, discoverySignal, inventoryDiscoveryTimeoutMs),
+            startup ? nativeGoals : environment.probeNativeGoals?.(ready, nativeGoals) ?? [],
           ]);
           if (discoverySignal.aborted || stopping) return;
+          nativeGoals = goals;
           agentHealth = { ...agentHealth, ...health };
           agentInventory = keepInUse(inventory, agentInventory);
           if (subscriptionUsage.antigravity) {
@@ -1846,6 +1851,8 @@ export interface WorkspaceExecution {
 
 export interface DaemonExecutionEnvironment {
   readonly sandboxMode: DaemonSandboxMode;
+  /** Only the environment that owns the CLI can attest native Goal support. */
+  probeNativeGoals?: typeof probeNativeGoals;
   verifyTask?: VerificationGuest;
   /** Workspace-agnostic preflight, used by capability discovery. Probes
    * afresh each call so a runtime that stopped working is reported. */

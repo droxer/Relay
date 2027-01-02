@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { invocableSkills, type InvocableSkill } from "../../api";
+import { isSkillCommandToken } from "../../lib/skillCommands";
 import { useKeyChange } from "../../hooks/useKeyChange";
 
 const SkillMenuPopup = lazy(() => import("./SkillMenuPopup"));
 
 export function useSkillMenu(
   text: string, setText: (value: string) => void, input: RefObject<HTMLTextAreaElement | null>,
-  recipients: readonly (string | null)[], projectId?: string, task = false, addressEnd = 0,
+  recipients: readonly (string | null)[], projectId?: string, task = false, skillStart = 0,
 ) {
   const { t } = useTranslation();
   const id = useId();
@@ -24,15 +25,15 @@ export function useSkillMenu(
     }
   }, [text, input]);
   const selected = useRef<HTMLButtonElement>(null);
-  const prefix = text.slice(addressEnd, caret ?? 0).trimStart();
+  const prefix = text.slice(skillStart, caret ?? 0).trimStart();
   const tokens = prefix.split(/\s+/);
   const fragment = tokens.pop() ?? "";
-  const open = caret !== null && text !== dismissed && fragment.startsWith("/") && !fragment.startsWith("//")
-    && tokens.every(token => /^\/[a-z0-9._/-]+$/.test(token));
-  const hasSlash = text.includes("/");
+  const open = caret !== null && caret > skillStart && text !== dismissed
+    && fragment.startsWith("$") && !fragment.startsWith("$$") && tokens.every(isSkillCommandToken);
+  const hasDollar = text.includes("$");
   useEffect(() => {
-    if (open || hasSlash) void import("../../styles/features/composer-skills.css");
-  }, [open, hasSlash]);
+    if (open || hasDollar) void import("../../styles/features/composer-skills.css");
+  }, [open, hasDollar]);
   const scope = open ? JSON.stringify([...new Set(recipients.filter(Boolean))]) : "";
   useKeyChange(text, () => { dismiss(null); setIndex(0); });
   useKeyChange(scope + ":" + projectId, () => { setItems(null); setFailed(false); setIndex(0); });
@@ -49,13 +50,13 @@ export function useSkillMenu(
     return () => controller.abort();
   }, [scope, projectId]);
   const query = fragment.slice(1).toLowerCase();
-  const matches = (items ?? []).filter(item => !tokens.includes("/" + item.slug)
+  const matches = (items ?? []).filter(item => !tokens.includes("$" + item.slug)
     && (item.slug.includes(query) || item.description.toLowerCase().includes(query)));
   const active = index < matches.length ? index : 0;
   useEffect(() => { selected.current?.scrollIntoView?.({ block: "nearest" }); }, [active, open]);
   function pick(skill: InvocableSkill) {
     if (caret === null) return;
-    const before = text.slice(0, caret - fragment.length) + "/" + skill.slug + " ";
+    const before = text.slice(0, caret - fragment.length) + "$" + skill.slug + " ";
     pendingCaret.current = before.length;
     setText(before + text.slice(caret).replace(/^\S*\s?/, ""));
     setCaret(before.length);

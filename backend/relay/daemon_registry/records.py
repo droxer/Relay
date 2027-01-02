@@ -76,6 +76,7 @@ CARRIED_RUN_REQUEST_STATE_KEYS = frozenset(
     {
         "_relay_deliberation",
         "_relay_discussion_context",
+        "_relay_goal_assignments",
         "_relay_workflow_admission",
         *WORK_STATE_KEYS,
         "input_attachments",

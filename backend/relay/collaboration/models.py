@@ -61,6 +61,7 @@ class MessageIntent:
     automation_report: bool = False
     deliberation: dict[str, Any] | None = None
     delegate_agent_id: str | None = None
+    goal_mode: Any = None
     confirmed_discussion_ids: Any = None
     # Explicit feedback from Task Review is scoped to the reviewed work.
     review_revision: str | None = None
@@ -100,4 +101,5 @@ class RunIntent:
     # proposal the setup agent drafts from (projects/setup.py).
     project_setup: dict[str, Any] | None = None
     task_id: str | None = None
+    goal_mode: Any = None
     confirmed_discussion_ids: Any = None
