@@ -109,7 +109,8 @@
 
   /* Labelled actions grow to fit their words. */
   .send-button.send-button-group,
-  .send-button.send-button-cancel {
+  .send-button.send-button-cancel,
+  .view-toggle-btn.thread-kind-filter-item {
     width: auto;
     min-width: var(--touch-target);
   }
