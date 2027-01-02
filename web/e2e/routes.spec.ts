@@ -587,6 +587,8 @@ test("activity groups chats and task runs by project through filtering and searc
   const kinds = rail.locator(".thread-kind-filter");
   const launch = rail.getByRole("list", { name: "Route launch" });
   const unassigned = rail.getByRole("list", { name: "No project" });
+  // The project directory and activity load separately on a cold WebKit start.
+  await expect(launch).toBeVisible({ timeout: 15_000 });
   await expect(launch.locator(".conversation-row")).toHaveCount(3);
   await kinds.getByRole("button", { name: "Tasks" }).click();
   await expect(launch.locator(".conversation-row")).toHaveCount(2);
