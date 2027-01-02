@@ -118,7 +118,7 @@ def _apply_task_updated(task: dict[str, Any], event: dict[str, Any]) -> None:
             task.pop(key, None)
         else:
             task[key] = event[key]
-    if task["acceptancePolicy"] != "ai":
+    if task.get("acceptancePolicy", LEGACY_ACCEPTANCE_POLICY) != "ai":
         task.pop("aiAcceptance", None)
     elif event.get("aiAcceptance"):
         task["aiAcceptance"] = dict(event["aiAcceptance"])
