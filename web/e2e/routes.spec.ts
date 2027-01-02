@@ -690,7 +690,7 @@ test("Project pins carry from Activity to Tasks and each folder loads independen
   await expect(groups.last().getByRole("button", { name: "Pin Route launch" })).toBeVisible();
 });
 
-test("Activity discovers a Project outside the head and pages just that folder", async ({ page }) => {
+test("Activity discovers a Project outside the head and pages just that folder", async ({ page, hasTouch }) => {
   await serveRouteWork(page);
   const rows = (id: string, count: number) => Array.from({ length: count }, (_, i) => ({
     ...routeThreads[0], id: id + i, projectId: id, title: id + " " + i,
@@ -713,7 +713,11 @@ test("Activity discovers a Project outside the head and pages just that folder",
   const groups = page.locator(".conversation-group");
   const other = groups.filter({ hasText: "Other project" });
   await expect(other.locator(".conversation-row")).toHaveCount(10);
-  await other.getByRole("button", { name: "More", exact: true }).click();
+  const more = other.getByRole("button", { name: "More", exact: true });
+  await more.scrollIntoViewIfNeeded();
+  await expect(more).toBeInViewport({ ratio: 1 });
+  if (hasTouch) await more.tap();
+  else await more.click();
   await expect(other.locator(".conversation-row")).toHaveCount(20);
   await expect(groups.filter({ hasText: "Route launch" }).locator(".conversation-row")).toHaveCount(10);
   expect(requests).toEqual([{}, { other: 2 }]);
