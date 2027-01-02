@@ -148,6 +148,7 @@ it("shows live runs before the next question and keeps the attention link on the
     updatedAt: nowIso,
   } as unknown as RelayTaskListItem;
 
+  const onNew = vi.fn();
   const home = (sessions: RelaySession[], nodes: DaemonNodeMonitorRecord[]) => (
     <QueryClientProvider client={client}>
       <DialogProvider>
@@ -160,6 +161,7 @@ it("shows live runs before the next question and keeps the attention link on the
           dataStatus="ready"
           setupProgress={null}
           onOpenOnboarding={vi.fn()}
+          onNew={onNew}
           onRefresh={vi.fn()}
           onOpenRoutineRecord={vi.fn()}
           tasks={[dueTask]}
@@ -192,6 +194,9 @@ it("shows live runs before the next question and keeps the attention link on the
   expect(document.querySelector(".home-runtime-options")).toBeNull();
 
   const userActor = userEvent.setup();
+  await userActor.click(screen.getByRole("button", { name: "home.new" }));
+  expect(onNew).toHaveBeenCalledTimes(1);
+
   const workTab = screen.getByRole("tab", { name: "home.work" });
   const usageTab = screen.getByRole("tab", { name: "home.stats.title" });
   expect(workTab.getAttribute("aria-selected")).toBe("true");
