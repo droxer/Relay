@@ -45,6 +45,7 @@ import {
   defaultRecordTab,
   parseRecordTab,
   recordTabs,
+  isAutomaticTask,
   recordVariant,
   recordTitle,
   type RecordTab,
@@ -128,6 +129,7 @@ export function TaskRecordPage({
   const tabs = recordTabs(variant);
   const workflowHold = Boolean(!task.isRoutine && task.assignedWorkflowId && task.reviewedWorkflowVersion
     && task.status === "blocked" && task.dispatchOutcome?.code === "task_workflow_review_required");
+  const automatic = isAutomaticTask(task);
   const deliveryReview = Boolean(task.requiredArtifactPaths?.length && (task.status === "review" || task.status === "done"));
   const fallbackTab = defaultRecordTab(variant);
   const [tab, setTab] = useUrlSearchState<RecordTab>(
@@ -336,7 +338,7 @@ export function TaskRecordPage({
                 agentName={id => historyNames.agentName?.(id) ?? id} />}
             {/* Review evidence lives on Activity so
                 switching to Definition or Files isn't buried beneath it. */}
-            {!task.isRoutine && (deliveryReview || task.status === "review" || (task.verificationCheck && (task.status === "waiting_for_human" || task.status === "done"))) ? <TaskReviewPanel
+            {!task.isRoutine && (deliveryReview || (!automatic && task.status === "review") || (task.verificationCheck && (task.status === "waiting_for_human" || task.status === "done"))) ? <TaskReviewPanel
               key={`${task.id}:${task.status}`}
               taskId={task.id}
               readOnly={readOnly || task.status !== "review"}
@@ -348,7 +350,7 @@ export function TaskRecordPage({
             {!workflowHold && task.status !== "review" && task.attention?.code !== "workflow_blocked" ? <TaskRecoveryPanel task={task} onOpenThread={onOpenThread} /> : null}
             <RecordResultLine taskId={task.id} revision={revision} hideReason={Boolean(taskRecoveryReason(task))} onOpenThread={onOpenThread} />
             <TaskWorkflowTimeline taskId={task.id} currentUserId={currentUser.userId} sessionIds={task.linkedSessionIds ?? []} agentName={id => historyNames.agentName?.(id) ?? id} agentImage={id => logicalAgents.find(agent => agent.id === id)?.profileImageUrl} onOpenThread={onOpenThread} />
-            <RecordHistory key={task.id} taskId={task.id} revision={revision} live={task.status === "running"} names={historyNames} currentUserId={currentUser.userId} onOpenThread={onOpenThread} linkedSessionIds={task.linkedSessionIds} />
+            <RecordHistory key={task.id} hideOptionalReport={automatic} taskId={task.id} revision={revision} live={task.status === "running"} names={historyNames} currentUserId={currentUser.userId} onOpenThread={onOpenThread} linkedSessionIds={task.linkedSessionIds} />
           </TabsContent>
         )}
         <TabsContent value="definition">

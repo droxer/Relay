@@ -43,6 +43,7 @@ import {
 export function RecordHistory({
   taskId,
   live = false,
+  hideOptionalReport = false,
   revision,
   names,
   currentUserId,
@@ -53,6 +54,7 @@ export function RecordHistory({
   revision?: string;
   /** The task is running — the timeline grows while the reader watches it. */
   live?: boolean;
+  hideOptionalReport?: boolean;
   /** Team/agent names for assignment lines; without them an id still renders. */
   names?: HistoryNameResolver;
   /** Lets a move the reader made say "by you" rather than "by a teammate". */
@@ -77,7 +79,10 @@ export function RecordHistory({
   });
   useTaskQueryRevision("task-activity", before === undefined ? taskId : null, revision, eventsQuery.isFetching);
   const page = eventsQuery.data;
-  const entries = page ? taskHistoryEntries(page.events, taskId, page.previousStatus ? Infinity : undefined, page.previousStatus) : [];
+  const history = page ? taskHistoryEntries(page.events, taskId, page.previousStatus ? Infinity : undefined, page.previousStatus) : [];
+  // Older activity events contain only the controller's diagnostic text.
+  const entries = hideOptionalReport ? history.filter(entry => entry.kind !== "activity"
+    || !entry.message?.startsWith("Closed out without a round verdict: the agent's .relay/round-result.json was rejected because ")) : history;
   const older = page?.nextBefore;
   const threadLinkIds = threadLinkEntryIds(entries, linkedSessionIds);
   const renderedDays = new Set<string>();

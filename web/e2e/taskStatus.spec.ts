@@ -44,7 +44,7 @@ type Theme = "light" | "dark";
 async function serve(page: Page, theme: Theme, status: "done" | "review" | "blocked", staleFirst = false) {
   const current = status === "blocked"
     ? { ...task, status, blockerReason: "Waiting for the production credentials to be rotated before the deploy can continue" }
-    : { ...task, status };
+    : { ...task, status, acceptancePolicy: status === "review" ? "human" : "automatic" };
   const events = status === "done" ? taskEvents : taskEvents.slice(0, 3);
   const patches: unknown[] = [];
   await page.route("**/api/**", async (route) => {
@@ -225,6 +225,22 @@ test("a changed review requires explicit refresh before acceptance", async ({ pa
 });
 
 for (const [theme, width] of [["light", 1440], ["dark", 390]] as const) {
+  test(`automatic task keeps its timeline without review diagnostics (${theme}, ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serve(page, theme, "done");
+    await page.route(`**/tasks/${task.id}/events*`, route => route.fulfill({ json: {
+      events: [...taskEvents.slice(0, 2), {
+        id: "diagnostic", type: "task.activity", taskId: task.id, timestamp: at(54),
+        activity: { message: "Closed out without a round verdict: the agent's .relay/round-result.json was rejected because it was stale." },
+      }, { ...taskEvents[3], reason: "Assignments completed." }],
+    } }));
+    await page.goto(`/tasks/${task.id}?tab=activity`);
+    await expect(page.locator(".record-timeline")).toContainText("Assignments completed.");
+    await expect(page.locator(".record-timeline")).not.toContainText("round-result.json");
+    await expect(page.locator(".task-review")).toHaveCount(0);
+    await expect(page.getByText("Task acceptance", { exact: true })).toHaveCount(0);
+  });
+
   test(`task record exposes the review and output uncertainty (${theme}, ${width})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await serve(page, theme, "review");
