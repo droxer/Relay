@@ -6,7 +6,7 @@ use the shared tokens for interface colors and type.
 
 ## The mark
 
-The Orbit mark has three curved segments in deep mineral teal (`#007c76`), jade (`#0fa192`), and cerulean-teal (`#058e96`).
+The Orbit mark has three curved segments in deep teal (`#0b847e`), jade (`#1cc495`), and cerulean (`#0e9fe0`).
 [orbit.ts](../../web/src/lib/orbit.ts) defines the shared artwork and SVG badge.
 Transparent seams keep the segments separate on both light and dark surfaces.
 
