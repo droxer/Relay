@@ -781,6 +781,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
   // useThreadNavigation hands back plain closures; the memoized work page
   // needs one identity for the life of the shell.
   const onOpenThread = useStableEvent(openThread);
+  const onNewThread = useStableEvent(() => startNewThread());
   const onGoHome = useStableEvent(() => navigateToRoute("home"));
   // Rebuilt only when what Home shows changes, so the memoized route page
   // keeps its props across streamed frames.
@@ -865,6 +866,7 @@ export function AuthenticatedApp({ user, setUser, preferences }: AuthenticatedAp
             homeStatus={homeStatus}
             homeSetupProgress={homeSetupProgress}
             onOpenOnboarding={openOnboarding}
+            onNewThread={onNewThread}
             selectedUser={selectedUser}
             setUser={setUser}
             visibleNodes={workspaceNodes}

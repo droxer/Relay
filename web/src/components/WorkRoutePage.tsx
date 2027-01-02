@@ -86,6 +86,8 @@ interface WorkRoutePageProps {
   homeSetupProgress: HomeSetupProgress | null;
   /** Opens the onboarding wizard (a fresh thread). */
   onOpenOnboarding: () => void;
+  /** Opens the new chat/task page. */
+  onNewThread: () => void;
   /** The owner key tasks and threads carry. */
   selectedUser: string;
   setUser: (user: CurrentUser) => void;
@@ -163,6 +165,7 @@ export const WorkRoutePage = memo(function WorkRoutePage(props: WorkRoutePagePro
       dataStatus={props.homeStatus}
       setupProgress={props.homeSetupProgress}
       onOpenOnboarding={props.onOpenOnboarding}
+      onNew={props.onNewThread}
       onRefresh={props.onRefresh}
       onOpenRoutineRecord={props.onOpenRoutineRecord}
       tasks={props.tasks}

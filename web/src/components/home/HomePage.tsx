@@ -32,6 +32,7 @@ import type { AgentName } from "relay-core";
 import type { CurrentUser, DaemonNodeMonitorRecord, ProjectListItem, RelaySession, RelayTaskListItem, TasksResponse } from "../../types";
 import { HomeQueue } from "./HomeQueue";
 import { CardHeader, HomeLink, ProjectsPanel, RunningPanel } from "./HomePanels";
+import { ActionAdd, ICON } from "../icons";
 import { HomeSetupFocus } from "./HomeSetupPanel";
 import { HomeStatsPanel } from "./HomeStatsPanel";
 import type { HomeSetupProgress } from "../../lib/onboarding";
@@ -48,6 +49,7 @@ export interface HomePageProps {
   /** Unfinished setup, or null once there is nothing left to set up. */
   setupProgress: HomeSetupProgress | null;
   onOpenOnboarding: () => void;
+  onNew: () => void;
   onRefresh: () => Promise<void>;
   onOpenRoutineRecord: (id: string, runId?: string) => void;
   tasks: readonly RelayTaskListItem[];
@@ -94,7 +96,7 @@ function syncSectionUrl(section: HomeSection) {
   }
 }
 
-export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskProjects, sessions, projects, nodes, onOpenThread, onOpenTaskRecord, dataStatus, setupProgress, onOpenOnboarding, onRefresh, onOpenRoutineRecord }: HomePageProps) {
+export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskProjects, sessions, projects, nodes, onOpenThread, onOpenTaskRecord, dataStatus, setupProgress, onOpenOnboarding, onNew, onRefresh, onOpenRoutineRecord }: HomePageProps) {
   const { t, i18n } = useTranslation();
   const now = useMinuteClock();
   const actions = useHomeActions(setUser);
@@ -258,38 +260,45 @@ export function HomePage({ user, userId, setUser, items, needsYou, tasks, taskPr
             titleVariant="display"
             layout="stacked"
             actions={
-              <div
-                className="home-sections"
-                role="tablist"
-                aria-label={t("home.sections")}
-                onKeyDown={onTabKeyDown}
-              >
-                <button
-                  ref={workTabRef}
-                  id="home-tab-work"
-                  type="button"
-                  role="tab"
-                  className="home-section-tab"
-                  aria-selected={section === "work"}
-                  aria-controls="home-work-section"
-                  tabIndex={section === "work" ? 0 : -1}
-                  onClick={() => selectSection("work")}
+              <div className="home-header-actions">
+                <Button type="button" variant="outline" size="dense" className="home-new-button" onClick={onNew}>
+                  <ActionAdd size={ICON.sm} />
+                  <span>{t("home.new")}</span>
+                </Button>
+                <span className="home-header-divider" aria-hidden="true" />
+                <div
+                  className="home-sections"
+                  role="tablist"
+                  aria-label={t("home.sections")}
+                  onKeyDown={onTabKeyDown}
                 >
-                  {t("home.work")}
-                </button>
-                <button
-                  ref={usageTabRef}
-                  id="home-tab-usage"
-                  type="button"
-                  role="tab"
-                  className="home-section-tab"
-                  aria-selected={section === "usage"}
-                  aria-controls="home-usage-section"
-                  tabIndex={section === "usage" ? 0 : -1}
-                  onClick={() => selectSection("usage")}
-                >
-                  {t("home.stats.title")}
-                </button>
+                  <button
+                    ref={workTabRef}
+                    id="home-tab-work"
+                    type="button"
+                    role="tab"
+                    className="home-section-tab"
+                    aria-selected={section === "work"}
+                    aria-controls="home-work-section"
+                    tabIndex={section === "work" ? 0 : -1}
+                    onClick={() => selectSection("work")}
+                  >
+                    {t("home.work")}
+                  </button>
+                  <button
+                    ref={usageTabRef}
+                    id="home-tab-usage"
+                    type="button"
+                    role="tab"
+                    className="home-section-tab"
+                    aria-selected={section === "usage"}
+                    aria-controls="home-usage-section"
+                    tabIndex={section === "usage" ? 0 : -1}
+                    onClick={() => selectSection("usage")}
+                  >
+                    {t("home.stats.title")}
+                  </button>
+                </div>
               </div>
             }
             subtitle={dataStatus !== "ready" ? t(`home.plan.${dataStatus}`) : (
