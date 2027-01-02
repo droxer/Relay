@@ -56,7 +56,7 @@ import { useTaskThreadLifecycle, type OpenTaskRecord } from "../hooks/useTaskThr
 import { useTaskStatusActions } from "../hooks/useTaskStatusActions";
 import { taskNeedsAction } from "../lib/taskThreadLifecycle";
 import { directDelegations, placeDelegations } from "../lib/directDelegations";
-import { handoffSource, isGroupedContinuation, phaseDividerLabel, turnSeparatorKind, type DerivedMessage } from "../lib/projectMessages";
+import { handoffSource, isGroupedContinuation, needsRunPlanHistory, phaseDividerLabel, turnSeparatorKind, type DerivedMessage } from "../lib/projectMessages";
 import { parseAutomationOpening } from "../lib/automationOpening";
 import { threadOriginIndex } from "../lib/threads";
 import { threadPanelLayout } from "../lib/threadPanel";
@@ -464,15 +464,17 @@ export function ThreadsView({
   const taskStatusActions = useTaskStatusActions(lifecycle.task?.id);
   const [projectDrawerOpen, setProjectDrawerOpen] = useState(false);
   const {
-    load: loadEarlier, eventStart, pending: earlierPending, failed: earlierFailed, canLoadAutomatically, hasCachedPage,
+    load: loadEarlier, eventStart, history: olderTranscript, pending: earlierPending, failed: earlierFailed, canLoadAutomatically, hasCachedPage,
   } = useOlderTranscript(transcriptVisible ? activeSessionId : undefined, activeSession?.eventStart ?? 0);
   const hasEarlierMessages = eventStart > 0;
   // One reply can fill the event window, leaving the opening prompt on the
   // previous page. Restore it before offering manual history navigation.
   const missingPrompt = hasEarlierMessages && (activeSession?.agentRuns.length ?? 0) <= 1
     && !displayMessages.some(message => message.kind === "user" && !message.live && message.id !== pendingUserMessage?.id);
+  // Recover an earlier plan within the same page budget as the opening prompt.
   const restoringOpening = hasEarlierMessages && canLoadAutomatically && !earlierFailed
-    && (displayMessages.length === 0 || missingPrompt);
+    && (displayMessages.length === 0 || missingPrompt
+      || (running && activeSession && needsRunPlanHistory(activeSession, displayMessages, olderTranscript)));
   const showEarlierMessages = hasEarlierMessages && !restoringOpening && !hasCachedPage;
   const { start: transcriptStart, sentinelRef, reveal } = useTranscriptWindow(
     activeSessionId, displayMessages.length, eventStart, Boolean(activeSession?.events.length), readingPosition, transcriptFollowingLatest,

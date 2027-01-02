@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { TFunction } from "i18next";
 
-import { hasTurnSeparator, isGroupedContinuation, phaseDividerLabel, projectMessages, ProjectMessagesAccumulator, turnSeparatorKind, type DerivedMessage } from "../src/lib/projectMessages.js";
+import { hasTurnSeparator, isGroupedContinuation, needsRunPlanHistory, phaseDividerLabel, projectMessages, ProjectMessagesAccumulator, turnSeparatorKind, type DerivedMessage } from "../src/lib/projectMessages.js";
 import {
   buildExecutorDisplayNameMap,
   buildLogicalAgentNameMap,
@@ -120,6 +120,23 @@ describe("ProjectMessagesAccumulator", () => {
     assert.equal(second[1]?.kind === "agent" ? second[1].stdout : "", "hello");
   });
 
+  it("looks back only for incomplete running plans and stops at the run boundary", () => {
+    const run = { runId: "run", agent: "claude", sessionId: "ses_1", timestamp } as const;
+    const started = { ...run, id: "start", type: "agent.started" } as const;
+    const current = session([{ ...run, id: "output", type: "agent.output", stream: "stdout", sequence: 1, text: "Working" }]);
+    current.eventStart = 20;
+    current.agentRuns = [{ id: run.runId, agent: run.agent, status: "running", startedAt: timestamp, artifactIds: [] }];
+    const message = new ProjectMessagesAccumulator().update(current, t).at(-1);
+    assert.ok(message?.kind === "agent");
+    assert.equal(needsRunPlanHistory(current, [message]), true);
+    const step = { text: "Check", status: "pending" } as const;
+    assert.equal(needsRunPlanHistory(current, [{ ...message, steps: [step] }]), false);
+    assert.equal(needsRunPlanHistory(current, [{ ...message, steps: [{ ...step, id: "2" }] }]), true);
+    assert.equal(needsRunPlanHistory(current, [message], { eventStart: 19, events: [started] }), false);
+    assert.equal(needsRunPlanHistory({ ...current, events: [started] }, [message]), false);
+    assert.equal(needsRunPlanHistory({ ...current, agentRuns: [{ ...current.agentRuns[0], status: "completed" }] }, [message]), false);
+  });
+
   it("keeps a live plan on its run across batches and steering messages", () => {
     const run = { runId: "run", agent: "codex", sessionId: "ses_1", timestamp } as const;
     const steps = [{ text: "Verify", status: "in_progress" }];
@@ -139,6 +156,31 @@ describe("ProjectMessagesAccumulator", () => {
     assert.ok(current?.kind === "agent" && current.streaming);
     assert.deepEqual(current.steps, steps);
   });
+
+  for (const [action, before, after] of [
+    ["shows", [], ["Inspect"]],
+    ["replaces", ["Inspect"], ["Verify"]],
+    ["clears", ["Inspect"], []],
+  ] as const) {
+    it(`${action} the Antigravity plan after a live message`, () => {
+      const run = { sessionId: "ses_1", timestamp, runId: "run_1", agent: "antigravity" } as const;
+      const steps = (names: readonly string[]) => names.map(text => ({ text, status: "in_progress" }));
+      const plan = (names: readonly string[]) => JSON.stringify({ type: "relay.runtime.plan", items: steps(names) }) + "\n";
+      const events: RelaySession["events"] = [
+        { ...run, id: "first", type: "agent.output", stream: "stdout", sequence: 0,
+          text: before.length ? plan(before) : JSON.stringify({ type: "text", part: { type: "text", text: "Starting" } }) + "\n" },
+        { ...run, id: "steer", type: "user.live_message", text: "Also check phones", delivery: "steer" },
+      ];
+      const projector = new ProjectMessagesAccumulator();
+      const initial = projector.update(session(events), t).at(-1);
+      assert.ok(initial?.kind === "agent" && initial.streaming);
+      assert.deepEqual(initial.steps, before.length ? steps(before) : undefined);
+      events.push({ ...run, id: "next", type: "agent.output", stream: "stdout", sequence: 1, text: plan(after) });
+      const current = projector.update(session(events), t).at(-1);
+      assert.ok(current?.kind === "agent" && current.streaming);
+      assert.deepEqual(current.steps, after.length ? steps(after) : undefined);
+    });
+  }
 
   it("projects an ordered output batch in one update", () => {
     const projected = new ProjectMessagesAccumulator().update(session([
