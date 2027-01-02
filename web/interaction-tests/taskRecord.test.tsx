@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { RelayTaskListItem } from "../src/types";
 import { RelayApiError } from "../src/api";
 import { TaskRecordView } from "../src/components/task-record/TaskRecordView";
 
@@ -58,7 +59,7 @@ const ROUTINE = {
   linkedSessionIds: [],
   createdAt: "2026-09-01T09:00:00Z",
   updatedAt: "2026-09-19T09:04:00Z",
-} as any;
+} satisfies RelayTaskListItem;
 
 const RUNS = [
   { taskId: "T-2288", scheduledFor: "2026-09-18", status: "blocked", createdAt: "2026-09-18T09:00:00Z", startedAt: null, endedAt: null, failureMessage: "dispatch refused: no ready computer", sessionIds: [], latestSessionId: null, artifactCount: 0 },
@@ -248,9 +249,18 @@ it.each([
 });
 
 
+it("keeps automatic Tasks free of review details even when moved to Review", async () => {
+  window.history.replaceState({}, "", "/tasks/R-42?tab=activity");
+  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, acceptancePolicy: "automatic", status: "review" });
+  renderRecord();
+  await screen.findByText("backlog.history_title");
+  expect(screen.queryByText("backlog.acceptance_policy")).toBeNull();
+  expect(document.querySelector(".task-review")).toBeNull();
+});
+
 it("keeps settings and provenance in the sidebar outside the definition", async () => {
   window.history.replaceState({}, "", "/projects/p?task=R-42&recordTab=definition");
-  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, tags: ["daily"], creatorDisplayName: "Owner" });
+  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, acceptancePolicy: "human", tags: ["daily"], creatorDisplayName: "Owner" });
   renderRecord({ tabSearchKey: "recordTab" });
   await screen.findByText("daily");
   const aside = await waitFor(() => {

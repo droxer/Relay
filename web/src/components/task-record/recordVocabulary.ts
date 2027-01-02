@@ -35,6 +35,13 @@ export function recordVariant(task: Pick<RelayTaskListItem, "isRoutine">): Recor
   return task.isRoutine ? "routine" : "task";
 }
 
+/** Direct automatic work has no review evidence for the owner to assess. */
+export function isAutomaticTask(task: RelayTaskListItem): boolean {
+  return !task.isRoutine && !task.sourceRoutineId && !task.assignedWorkflowId && !task.assignedTeamId
+    && !task.temporaryWorkflow && task.acceptancePolicy !== "human"
+    && !task.verificationCheck && !task.requiredArtifactPaths?.length;
+}
+
 export function recordTabs(variant: RecordVariant): readonly RecordTab[] {
   return variant === "routine" ? ROUTINE_RECORD_TABS : TASK_RECORD_TABS;
 }

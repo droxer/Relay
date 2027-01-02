@@ -149,6 +149,19 @@ it("shows a conversation recovery badge when the computer is unresponsive", () =
   expect(container.querySelector(".thread-status-badge")?.getAttribute("data-state")).toBe("unresponsive");
 });
 
+it.each(["failed", "cancelled"])("keeps a done Task settled after a %s follow-up", status => {
+  const origin = { kind: "backlog", taskId: "task", ref: "#541", title: "Task", status: "done" } as const;
+  const row = renderRow({ session: session("follow-up", status), origin }, "idle");
+  expect(row.querySelector(".task-status-icon")?.getAttribute("data-status")).toBe("done");
+  expect(row.querySelector(".conversation-status")).toBeNull();
+});
+
+it("shows an actual execution failure for a blocked Task", () => {
+  const origin = { kind: "backlog", taskId: "task", ref: "#1", title: "Task", status: "blocked" } as const;
+  const row = renderRow({ session: session("blocked", "failed"), origin }, "idle");
+  expect(row.querySelector(".conversation-status")?.textContent).toBe("thread.statuses.failed");
+});
+
 it("keeps failure and cancellation status for task threads", () => {
   const failed = renderRow({ session: session("f", "failed"), origin: { kind: "backlog", taskId: "task", ref: "#1", title: "Task" } }, "idle").querySelector(".task-status-icon");
   expect(failed?.getAttribute("data-status")).toBe("blocked");
