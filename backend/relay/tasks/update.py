@@ -18,6 +18,7 @@ from ..core.models import TaskStatus
 from ..automations.service import lock_automation_state, prepare_resume
 from ..persistence.engine import store_transaction
 from ..core.validation import task_priority, task_status
+from .workflow.acceptance import acceptance_workflow
 from .workflow.review import review_workflow_version
 from .flow import LEGACY_ACCEPTANCE_POLICY, validate_manual_transition
 from .claims import dispatch_claim_active
@@ -119,7 +120,7 @@ def update_task(
         raise TaskRequestError(409, "github_issue_read_only")
     if "requiredArtifactPaths" in body:
         raise TaskRequestError(409, "task_artifact_requirements_locked")
-    if current.get("requiredArtifactPaths") and (body.get("acceptancePolicy") == "automatic" or body.get("isRoutine")):
+    if current.get("requiredArtifactPaths") and (body.get("acceptancePolicy") in ("automatic", "ai") or body.get("isRoutine")):
         raise TaskRequestError(409, "task_artifacts_require_human_review")
     if "reviewedWorkflowVersion" in body:
         return review_workflow_version(ctx, current["id"], actor["userId"], body)
@@ -187,8 +188,13 @@ def update_task(
         **routine,
         **following.patch,
     }
+    if "aiAcceptance" in body:
+        if fields.acceptance_policy != "ai":
+            raise TaskRequestError(400, "task_ai_acceptance_invalid")
+        payload["aiAcceptance"] = body["aiAcceptance"]
     guarded = bool(
-        following.status
+        (current.get("acceptancePolicy") == "ai" and "isRoutine" in body)
+        or following.status
         or following.changed
         or assignment.assignee_changed
         or fields.acceptance_policy
@@ -531,6 +537,18 @@ def _write_update(
             prepare_resume(conn, request.automation_store, ctx.task_store, current, actor)
         if status:
             _validate_status_transition(ctx, current, status, unblock=unblock)
+        if (acceptance_policy or current.get("acceptancePolicy")) == "ai" and guarded:
+            if "aiAcceptance" in payload or acceptance_policy == "ai":
+                if actor["userId"] != current["ownerUserId"]:
+                    raise TaskRequestError(403, "task_ai_acceptance_owner_required")
+                if current.get("startedAt") and payload.get("aiAcceptance", current.get("aiAcceptance")) != current.get("aiAcceptance"):
+                    raise TaskRequestError(409, "task_acceptance_policy_locked")
+            if payload.get("isRoutine"):
+                raise TaskRequestError(409, "task_ai_acceptance_requires_two_agents")
+            if (acceptance_policy or "assignedAgentId" in payload or "computerId" in payload
+                    or payload.get("projectId") or payload.get("assigneeUserId")
+                    or status == "assigned"):
+                acceptance_workflow(ctx, {**current, **payload})
         if current.get("verificationCheck") and (
             acceptance_policy == "automatic" or payload.get("isRoutine")
             or payload.get("projectId", current.get("projectId")) != current.get("projectId")

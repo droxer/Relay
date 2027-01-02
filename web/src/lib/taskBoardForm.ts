@@ -9,7 +9,7 @@ import { normalizeTriggerForSave, triggersEqual, triggersOf } from "./automation
 import { attachmentsEqual } from "./taskAttachments.ts";
 import { tagsEqual } from "./taskTags.ts";
 
-export type AcceptancePolicy = "human" | "automatic";
+export type AcceptancePolicy = "human" | "automatic" | "ai";
 
 export const NEW_TASK_ACCEPTANCE_POLICY: AcceptancePolicy = "automatic";
 
@@ -37,6 +37,7 @@ export type TaskBoardFormBase = {
   assignedTeamId?: string;
   assignedWorkflowId?: string;
   acceptancePolicy?: AcceptancePolicy;
+  aiAcceptance?: RelayTaskListItem["aiAcceptance"];
   permissionMode?: TaskPermissionMode;
   collaborationStyle?: CollaborationStyle | null;
   startedAt?: string;
@@ -153,6 +154,7 @@ export function taskBoardFormsEqual(a: TaskBoardFormState, b: TaskBoardFormState
     || a.assignedTeamId !== b.assignedTeamId
     || a.assignedWorkflowId !== b.assignedWorkflowId
     || a.acceptancePolicy !== b.acceptancePolicy
+    || (a.acceptancePolicy === "ai" && JSON.stringify(a.aiAcceptance) !== JSON.stringify(b.aiAcceptance))
     || (a.permissionMode ?? "ask") !== (b.permissionMode ?? "ask")
     || (a.collaborationStyle ?? null) !== (b.collaborationStyle ?? null)
   ) {

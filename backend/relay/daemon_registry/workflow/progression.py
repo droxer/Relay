@@ -35,6 +35,8 @@ def _terminal_fields(run: dict[str, Any], event: dict[str, Any]) -> dict[str, An
 
 
 def _completion(run: dict[str, Any]) -> dict[str, str]:
+    if run.get("needsHumanReview"):
+        return {"outcome": "AI acceptance requires human review.", "workOutcome": "needs_review"}
     succeeded = [item for item in run["attemptResults"] if item["status"] == "succeeded"]
     supported = bool(succeeded) and all(item.get("evidence") for item in succeeded)
     return {

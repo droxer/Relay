@@ -33,7 +33,7 @@ function reportStatusTone(status: string): string {
 }
 
 function acceptanceTone(state: string): string {
-  if (state === "accepted") return "tone-good";
+  if (state === "accepted" || state === "ai_passed") return "tone-good";
   if (state === "pending_review") return "tone-warn";
   return "tone-neutral";
 }
@@ -199,7 +199,7 @@ export function TaskReviewPanel({
           </span>
         </span>
         <span className="task-review-status-pair inline-flex items-center gap-(--sp-1)">
-          <span className="meta-text">{t("task_review.owner_acceptance_label")}</span>
+          <span className="meta-text">{t(brief.acceptance?.policy === "ai" ? "backlog.acceptance_policy" : "task_review.owner_acceptance_label")}</span>
           <span className={`task-review-badge ${acceptanceTone(acceptanceState)}`}>
             {t(`task_review.acceptance_${acceptanceState}`, { defaultValue: acceptanceState })}
           </span>
@@ -226,6 +226,7 @@ export function TaskReviewPanel({
         </a><br />
         {new Date(brief.sourceDiscussion.timestamp).toLocaleString()} · {brief.sourceDiscussion.topic}
       </p>}
+      {brief.acceptance?.feedback && <p className="whitespace-pre-wrap break-words">{brief.acceptance.feedback}</p>}
       {acceptanceState === "accepted" && brief.acceptance?.acceptedAt ? (
         <p className="task-review-caption muted-meta tnum">
           {t("task_review.accepted_at", {

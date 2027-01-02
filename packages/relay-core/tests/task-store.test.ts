@@ -127,3 +127,23 @@ it("replays v2 automation fields and clears the pause reason on resume", () => {
   assert.equal(resumed.routineState, "active");
   assert.equal(resumed.routinePauseReason, undefined);
 });
+
+describe("AI acceptance", () => {
+  it("replays settings and review progress and clears them for a new policy", () => {
+    const settings = { agentId: "qa", maxReworks: 3, criteria: "Verify responses" };
+    const progress = { phase: "reworking" as const, iteration: 2, feedback: "Test HTTP 404" };
+    const created = relayTaskEvent("task.created", "ai", {
+      title: "Deliver", priority: "normal", description: "", acceptancePolicy: "ai", aiAcceptance: settings,
+    });
+    const reviewing = materializeTaskEvents([
+      created,
+      relayTaskEvent("task.status", "ai", { status: "assigned", aiReview: progress }),
+    ]);
+    assert.deepEqual(reviewing.aiAcceptance, settings);
+    assert.deepEqual(reviewing.aiReview, progress);
+    const changed = materializeTaskEvents([
+      created, relayTaskEvent("task.updated", "ai", { acceptancePolicy: "human" }),
+    ]);
+    assert.equal(changed.aiAcceptance, undefined);
+  });
+});

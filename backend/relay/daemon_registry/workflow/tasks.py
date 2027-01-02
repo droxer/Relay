@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...collaboration.workflow.events import current_workflow_run
+from ...collaboration.workflow.events import current_workflow_run, is_ai_acceptance_run
+from ...core.team_workflows import REVIEW_FEEDBACK, REVIEW_VERDICT
 from ...core.human_waits import question_id_for_run, wait_record
 from ...sessions.controller import SessionController
 from ...tasks.execution import request_execution_owner
@@ -42,6 +43,28 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
     task = registry.task_store.get_task_record(request["taskId"])
     if task.get("executionOwner") != request_execution_owner(request):
         return
+    ai_review = None
+    if task.get("acceptancePolicy") == "ai" and is_ai_acceptance_run(run):
+        review_index = run["loop"]["reviewIndex"]
+        reviewer = run["assignments"][review_index]
+        latest: dict[str, Any] = next((
+            item for item in reversed(run.get("attemptResults", []))
+            if item["workflowStepId"] == reviewer["workflowStepId"]
+        ), {})
+        outputs = latest.get("outputs", {})
+        if status == "done":
+            passed = (latest.get("status") == "succeeded" and outputs.get(REVIEW_VERDICT) == "pass"
+                      and latest["assignmentId"] == reviewer["assignmentId"]
+                      and reviewer["agentId"] == task["aiAcceptance"]["agentId"])
+            phase = "passed" if passed else "human"
+            if not passed:
+                status = "review"
+        elif run["currentIndex"] == review_index:
+            phase = "reviewing"
+        else:
+            phase = "reworking" if latest else "executing"
+        ai_review = {"phase": phase, "iteration": run["loop"]["iteration"],
+                     "feedback": outputs.get(REVIEW_FEEDBACK) or latest.get("question", "")}
     # A second branch can fail while the Task is already blocked. Identify
     # the latest failed attempt still blocking this stage, even on replay.
     blocked_attempt = None
@@ -68,7 +91,7 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
             "approval", question_id_for_run(assignment["assignmentId"]), next_agent_id=assignment["agentId"],
         )
     same_block = (task.get("attention") or {}).get("workflowAssignmentId") == blocked_attempt
-    if task["status"] == status and same_block and (waiting_request is None or (
+    if task.get("aiReview") == ai_review and task["status"] == status and same_block and (waiting_request is None or (
         task.get("waitingRequest") == waiting_request and task.get("waitingSessionId") == session["id"]
     )):
         return
@@ -78,8 +101,11 @@ def sync_workflow_task(registry: RegistryState, request: dict[str, Any], session
                 else "Workflow step awaits owner approval.",
                 "blocked": "Workflow step needs attention.", "done": "Workflow completed with all required recorded outputs.",
                 "cancelled": "Workflow cancelled by owner.", "assigned": "Workflow step queued for execution."}
+    if ai_review:
+        messages.update({"review": "AI acceptance requires human review.", "done": "AI acceptance passed."})
     controller._update_task_status(status, messages[status], {
         "sessionId": session["id"], "workflowRunId": run.get("workflowRunId"), "code": "workflow_blocked",
+        **({"aiReview": ai_review} if ai_review else {}),
         **({"workflowAssignmentId": blocked_attempt} if blocked_attempt else {}),
         **({"request": waiting_request} if waiting_request is not None else {}),
     })

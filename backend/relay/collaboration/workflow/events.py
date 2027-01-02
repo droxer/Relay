@@ -18,7 +18,7 @@ from typing import Any
 
 from ...core.model_policy import assignment_model_policy, normalize_model_policy
 from ...core.next_steps import sanitize_next_steps
-from ...core.team_workflows import REVIEW_VERDICT
+from ...core.team_workflows import AI_ACCEPTANCE_PREFIX, REVIEW_VERDICT
 from ...core.workflows import snapshot_team_id, workflow_thread_matches_snapshot
 from .attempts import retry_workflow_assignment
 from .compilation import workflow_work_graph
@@ -27,6 +27,10 @@ from .parallel import (
     project_parallel_workflow, recover_parallel_step,
 )
 from .results import workflow_answer_text, workflow_review_result, workflow_step_result
+
+
+def is_ai_acceptance_run(run: dict[str, Any]) -> bool:
+    return (run["teamSnapshot"].get("workflowId") or "").startswith(AI_ACCEPTANCE_PREFIX)
 
 
 def active_workflow_run(session: dict[str, Any]) -> dict[str, Any] | None:
@@ -228,11 +232,15 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
     loop = current.get("loop")
     if parallel:
         result = parallel_result(current, index, result)
+    ai_review = loop and index == loop["reviewIndex"] and is_ai_acceptance_run(current)
     loop_fields = {}
     if loop and loop["startIndex"] <= index <= loop["reviewIndex"]:
         loop_fields["loopIteration"] = loop["iteration"]
         if index == loop["reviewIndex"]:
-            result = workflow_review_result(result, loop)
+            if ai_review and result["outputs"].get(REVIEW_VERDICT) == "uncertain":
+                result = {**result, "status": "blocked", "reason": "workflow_review_uncertain"}
+            else:
+                result = workflow_review_result(result, loop)
     updated = deepcopy(current)
     next_steps = sanitize_next_steps(evidence.get("nextSteps"))
     updated.setdefault("attemptResults", []).append({
@@ -263,6 +271,10 @@ def apply_workflow_step_finished(session: dict[str, Any], event: dict[str, Any])
             updated["currentIndex"] += 1
             successor = updated["assignments"][updated["currentIndex"]]
             updated["status"] = "awaiting_approval" if successor["awaitApproval"] else "ready"
+    elif ai_review and evidence.get("type") == "run.completed" and evidence.get("exitCode") == 0:
+        # The review attempt is terminal. Release the reservation for owner acceptance.
+        updated["status"] = "completed"
+        updated["needsHumanReview"] = True
     elif result["status"] == "question":
         updated["status"] = "awaiting_input"
     elif not retrying:

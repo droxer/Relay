@@ -58,6 +58,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { AiAcceptanceFields } from "./AiAcceptanceFields";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { useSkillMenu } from "../composer/useSkillMenu";
 import { Textarea } from "@/components/ui/textarea";
@@ -387,7 +388,10 @@ export function TaskDrawer({
     assigneeUserId: form.assigneeUserId, runtimeNodes: nodes, busy,
   });
   const editing = editor?.scope === scopeKey ? editor.steps : undefined;
-  const autoBlocked = Boolean(autoPlan && (!targetComputer || editing || planBlocked || (hasReview && !supportsReview)));
+  const reviewers = directAgentId && !temporarySteps ? candidates.filter(agent => agent.id !== directAgentId) : [];
+  const aiBlocked = !form.startedAt && acceptancePolicy === "ai"
+    && !reviewers.some(agent => agent.id === form.aiAcceptance?.agentId);
+  const autoBlocked = aiBlocked || Boolean(autoPlan && (!targetComputer || editing || planBlocked || (hasReview && !supportsReview)));
   const participants = autoPlan ? plan.map(step => step.agentId) : selectedWorkflow?.stepAgentIds ?? selectedTeam?.memberAgentIds;
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const skills = useSkillMenu(form.description, description => updateBase({ description }), descriptionRef,
@@ -736,7 +740,7 @@ export function TaskDrawer({
               hint={form.startedAt ? t("backlog.acceptance_locked") : undefined}
               wrapper="div"
             >
-              <ChoiceGroup<"human" | "automatic">
+              <ChoiceGroup<"human" | "automatic" | "ai">
                 name={`${fieldPrefix}-acceptance`}
                 aria-labelledby={acceptanceLabelId}
                 value={acceptancePolicy}
@@ -744,9 +748,14 @@ export function TaskDrawer({
                 onValueChange={(acceptancePolicy) => onChange({ ...form, acceptancePolicy })}
                 options={[
                   { value: "automatic", label: t("backlog.acceptance_automatic"), disabled: Boolean(delivery.paths.length) },
+                  ...(!automation ? [{ value: "ai" as const, label: t("backlog.acceptance_ai"), disabled: Boolean(delivery.paths.length) }] : []),
                   { value: "human", label: t("backlog.acceptance_human") },
                 ]}
               />
+              {acceptancePolicy === "ai" && (
+                <AiAcceptanceFields reviewers={reviewers} value={form.aiAcceptance} disabled={busy || Boolean(form.startedAt)}
+                  onChange={aiAcceptance => onChange({ ...form, aiAcceptance })} />
+              )}
             </Field>
             <Field label={t("backlog.priority")} labelId={priorityLabelId} wrapper="div">
               <ChoiceGroup<TaskPriority>

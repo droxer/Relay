@@ -186,7 +186,8 @@ export interface TaskMutationInput {
   /** Accept only the recorded work shown in this review revision. */
   reviewRevision?: string;
   collaborationStyle?: CollaborationStyle | "" | null;
-  acceptancePolicy?: "human" | "automatic";
+  acceptancePolicy?: "human" | "automatic" | "ai";
+  aiAcceptance?: RelayTask["aiAcceptance"];
   permissionMode?: TaskPermissionMode;
   blockerReason?: string;
   action?: "unblock";
@@ -260,8 +261,9 @@ export interface TaskReviewDecision {
 }
 
 export interface TaskReviewAcceptance {
-  state: "accepted" | "auto_completed" | "pending_review" | "not_submitted";
-  policy: "human" | "automatic";
+  state: "accepted" | "auto_completed" | "ai_passed" | "reviewing" | "reworking" | "pending_review" | "not_submitted";
+  policy: "human" | "automatic" | "ai";
+  feedback?: string;
   acceptedByUserId?: string;
   acceptedAt?: string;
   reviewRevision?: string;

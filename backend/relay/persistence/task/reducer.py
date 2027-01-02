@@ -44,6 +44,8 @@ def materialize_task_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         "updatedAt": created["timestamp"],
         "events": [],
     }
+    if created.get("aiAcceptance"):
+        task["aiAcceptance"] = dict(created["aiAcceptance"])
     if "routineEnabled" in created:
         # Only a legacy record says this; v2 routines carry routineState.
         task["routineEnabled"] = bool(created["routineEnabled"])
@@ -54,16 +56,9 @@ def materialize_task_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         task["projectId"] = created["projectId"]
         if created.get("sourceDiscussion"):
             task["sourceDiscussion"] = dict(created["sourceDiscussion"])
-    if created.get("dueDate"):
-        task["dueDate"] = created["dueDate"]
-    if created.get("sourceRoutineId"):
-        task["sourceRoutineId"] = created["sourceRoutineId"]
-    if created.get("scheduledFor"):
-        task["scheduledFor"] = created["scheduledFor"]
-    if created.get("routineTriggerKind"):
-        task["routineTriggerKind"] = created["routineTriggerKind"]
-    if created.get("routineTriggerSummary"):
-        task["routineTriggerSummary"] = created["routineTriggerSummary"]
+    for key in ("dueDate", "sourceRoutineId", "scheduledFor", "routineTriggerKind", "routineTriggerSummary"):
+        if created.get(key):
+            task[key] = created[key]
     if "routineTriggerDepth" in created:
         task["routineTriggerDepth"] = int(created["routineTriggerDepth"] or 0)
     if created.get("collaborationStyle"):
@@ -123,6 +118,10 @@ def _apply_task_updated(task: dict[str, Any], event: dict[str, Any]) -> None:
             task.pop(key, None)
         else:
             task[key] = event[key]
+    if task.get("acceptancePolicy", LEGACY_ACCEPTANCE_POLICY) != "ai":
+        task.pop("aiAcceptance", None)
+    elif event.get("aiAcceptance"):
+        task["aiAcceptance"] = dict(event["aiAcceptance"])
     if isinstance(event.get("tags"), list):
         if event["tags"]:
             task["tags"] = list(event["tags"])
@@ -216,6 +215,10 @@ def _apply_task_round(task: dict[str, Any], event: dict[str, Any]) -> None:
 
 
 def _apply_task_status(task: dict[str, Any], event: dict[str, Any]) -> None:
+    if event.get("aiReview"):
+        task["aiReview"] = dict(event["aiReview"])
+    elif event["status"] in ("backlog", "assigned", "queued", "review", "done"):
+        task.pop("aiReview", None)
     if event["status"] == "review" and event.get("sessionId"):
         task["reviewSessionId"] = event["sessionId"]
         task["reviewRoundId"] = event.get("roundId")

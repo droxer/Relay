@@ -11,6 +11,7 @@ export type QuickTaskDraft = {
   dueDate: string;
   permissionMode: TaskPermissionMode;
   acceptancePolicy: AcceptancePolicy;
+  aiAcceptance?: import("../../types").RelayTask["aiAcceptance"];
   requiredFiles?: string;
   tags: string[];
   attachments: TaskAttachment[];

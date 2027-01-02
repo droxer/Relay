@@ -38,7 +38,7 @@ export function recordVariant(task: Pick<RelayTaskListItem, "isRoutine">): Recor
 /** Direct automatic work has no review evidence for the owner to assess. */
 export function isAutomaticTask(task: RelayTaskListItem): boolean {
   return !task.isRoutine && !task.sourceRoutineId && !task.assignedWorkflowId && !task.assignedTeamId
-    && !task.temporaryWorkflow && task.acceptancePolicy !== "human"
+    && !task.temporaryWorkflow && (task.acceptancePolicy ?? "automatic") === "automatic"
     && !task.verificationCheck && !task.requiredArtifactPaths?.length;
 }
 

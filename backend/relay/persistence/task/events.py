@@ -82,6 +82,7 @@ def task_creation_events(task_id: str, payload: dict[str, Any]) -> list[dict[str
         "routineTrigger",
         "routineTriggerKind",
         "routineTriggerSummary",
+        "aiAcceptance",
         "verificationCheck",
         "requiredArtifactPaths",
     ):
@@ -205,6 +206,7 @@ def task_update_events(
         "tags",
         "computerId",
         "permissionMode",
+        "aiAcceptance",
         "routineReporting",
         "routineTriggers",
         "routineState",

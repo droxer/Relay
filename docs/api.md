@@ -1707,7 +1707,18 @@ to `POST /workflows` with the original Project or standalone Computer.
 New tasks enter Backlog. `POST /tasks` accepts an omitted status or `backlog`;
 other initial statuses return 400. Move a task to Ready after creation with
 `PATCH /tasks/{id}`. `acceptancePolicy` is
-`human` or `automatic`. New Tasks and Automations default to `automatic`. Tasks
+`human`, `ai` or `automatic`. For a single-Agent Task, the owner can send
+`acceptancePolicy: "ai"` with `aiAcceptance: {agentId, criteria?, maxReworks?}`.
+Choose a different enabled Agent on the same Computer and in the same Project
+when applicable. Criteria may contain up to 2,000 characters. Rework defaults
+to three attempts and allows one to nine. Send the policy with settings on
+PATCH. Switching policy clears the settings. An explicit pass with feedback
+closes the Task. A request for changes repeats execution within the limit.
+Inconclusive reviews and exhausted rework enter Review. The latest
+`aiReview` contains phase, iteration and feedback. Required artifact paths
+and verification checks still require human acceptance.
+
+New Tasks and Automations default to `automatic`. Tasks
 with a required Git check require owner review. An Automation run inherits its
 definition's policy when created.
 A Task's policy is immutable once work starts. Successful
@@ -3151,7 +3162,7 @@ uses the same ledger-bound admission adapter; published commands are never
 recreated on replay. Workflow events are authoritative and materialize on
 restart. Project Tasks may assign a workflow Team only in that Team's Project.
 `POST /tasks/{id}/runs` and the background scheduler (assigned Tasks and Automation
-occurrences, acting for the Task owner — `tasks/scheduled_workflow.py`) enter the
+occurrences, acting for the Task owner — `tasks/workflow/scheduled.py`) enter the
 dedicated adapter: Task dispatch claim, frozen
 Thread, durable workflow request, `task.execution.claimed` generation and Task/Thread
 link commit atomically. Gates and retries retain this generation and request;

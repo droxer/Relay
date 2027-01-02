@@ -6,12 +6,13 @@ import type { RelayTaskListItem } from "../src/types";
 import { RelayApiError } from "../src/api";
 import { TaskRecordView } from "../src/components/task-record/TaskRecordView";
 
-const { getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, updateTask, resumeAutomation, cancelRun } = vi.hoisted(() => ({
+const { getTaskReview, getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTaskEvents, startTask, updateTask, resumeAutomation, cancelRun } = vi.hoisted(() => ({
   updateTask: vi.fn(async () => ({})),
   resumeAutomation: vi.fn(async () => ({})),
   cancelRun: vi.fn(async () => ({})),
   getTask: vi.fn(),
   getTaskWorkflowReview: vi.fn(),
+  getTaskReview: vi.fn(),
   listTaskRuns: vi.fn(),
   listTaskArtifacts: vi.fn(async () => ({ artifacts: [] })),
   listTaskEvents: vi.fn(async () => ({ events: [] })),
@@ -21,6 +22,7 @@ const { getTaskWorkflowReview, getTask, listTaskRuns, listTaskArtifacts, listTas
 vi.mock("../src/api", () => ({
   getTask,
   getTaskWorkflowReview,
+  getTaskReview,
   getWorkflowName: vi.fn(async () => ({ workflow: { name: "Ship" } })),
   listTaskRuns,
   listTaskArtifacts,
@@ -248,6 +250,19 @@ it.each([
   expect(await screen.findByText(new RegExp(`^automation\\.ledger\\.${label}( · |$)`))).toBeTruthy();
 });
 
+
+it.each(["review", "done"])("shows independent AI review feedback for a %s Task", async status => {
+  window.history.replaceState({}, "", "/tasks/R-42?tab=activity");
+  getTask.mockResolvedValue({ ...ROUTINE, isRoutine: false, acceptancePolicy: "ai", status,
+    aiAcceptance: { agentId: "qa" } });
+  getTaskReview.mockResolvedValue({
+    status, reports: [], artifacts: [], criteria: [], missingEvidence: [], verification: "unverified",
+    acceptance: { policy: "ai", state: status === "done" ? "ai_passed" : "pending_review", feedback: "Checked the API" },
+  });
+  renderRecord();
+  await screen.findByText("Checked the API");
+  expect(screen.getByText("backlog.acceptance_ai")).toBeTruthy();
+});
 
 it("keeps automatic Tasks free of review details even when moved to Review", async () => {
   window.history.replaceState({}, "", "/tasks/R-42?tab=activity");

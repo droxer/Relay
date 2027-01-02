@@ -43,3 +43,4 @@ operational contracts are indexed in the [documentation guide](../README.md).
 | [ADR-039](039-temporary-task-workflows.md) | Auto assignment and Task-local temporary Workflows |
 | [ADR-040](040-markdown-handoff.md) | One Markdown record for Agent handoff |
 | [ADR-041](041-project-bot-direct-delegation.md) | Project Bot Direct Delegation in individual conversations |
+| [ADR-042](042-ai-task-acceptance.md) | AI acceptance and bounded rework for single-Agent Tasks |
