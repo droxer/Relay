@@ -275,10 +275,13 @@ for (const width of [375, 1280]) {
   });
 }
 
-for (const [status, label] of [
-  ["running", "Goal in progress"], ["native", "Goal in progress"], ["met", "Goal met"],
-  ["blocked", "Needs confirmation · One test failed"], ["cancelled", "Stopped"],
-]) {
+for (const [status, badgeLabel, reason] of [
+  ["running", "Goal in progress", undefined],
+  ["native", "Goal in progress", undefined],
+  ["met", "Goal met", undefined],
+  ["blocked", "Needs confirmation", "· One test failed"],
+  ["cancelled", "Stopped", undefined],
+] as const) {
   test(`goal progress shows ${status} in the composer`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 844 });
     const running = status === "running" || status === "native";
@@ -291,6 +294,8 @@ for (const [status, label] of [
       collaborationRounds: [{ roundId: "two", purpose: "accomplish", assignments: [{ assignmentId: "a", agentId: "ada" }],
         goalMode: { goalId: "one", criteria: ["Fix CSV"], ...(status === "native"
           ? { driver: "codex", iteration: 1 } : { driver: "relay", iteration: 2, maxRounds: 5 }) } }],
+      events: [{ id: "round-two", sessionId: "created-chat", timestamp: stamp, type: "collaboration.round.started",
+        manifest: { roundId: "two", goalMode: { goalId: "one" } } }],
       agentRuns: [{ id: "run", assignmentId: "a", agent: "codex", logicalAgentId: "ada", artifactIds: [],
         status: running ? "running" : status === "cancelled" ? "cancelled" : "completed", startedAt: stamp,
         ...(status === "met" ? { workResult: { status: "done", goalDecision: { verdict: "met" } } } : {}) }],
@@ -298,8 +303,11 @@ for (const [status, label] of [
     await page.goto("/threads/new");
     const { message, send, composer } = chat(page);
     await message.fill("/goal Fix CSV");
+    await expect(composer.locator(".composer-goal-token")).toHaveText("/goal");
     await send.click();
-    await expect(composer.getByText(label, { exact: true })).toBeVisible();
+    await expect(composer.locator('[data-slot="badge"]').getByText(badgeLabel, { exact: true })).toBeVisible();
+    if (reason) await expect(composer.getByText(reason, { exact: true })).toBeVisible();
+    await expect(page.locator(".msg-user .msg-goal").first()).toHaveText("/goal");
     if (running) await expect(composer.locator(".send-button-cancel")).toBeEnabled();
     expect(await composer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
@@ -324,7 +332,19 @@ test("goal command addresses multiple Agents as work without starting a discussi
 });
 
 test("goal shortcut and Skill picker compose without consuming the objective", async ({ page }) => {
-  const runs = await serve(page);
+  const runs = await serve(page, "light", () => 202, {
+    activeRoundId: "one",
+    collaborationRounds: [{ roundId: "one", purpose: "accomplish", assignments: [{ assignmentId: "a", agentId: "ada" }],
+      goalMode: { goalId: "one", driver: "codex", criteria: ["Fix CSV"], iteration: 1, deadlineMs: 1 } }],
+    events: [
+      { id: "round-one", sessionId: "created-chat", timestamp: stamp, type: "collaboration.round.started",
+        manifest: { roundId: "one", goalMode: { goalId: "one" } } },
+      { id: "start-run", sessionId: "created-chat", timestamp: stamp, type: "agent.started", runId: "run", agent: "codex", logicalAgentId: "ada" },
+      { id: "skills-run", sessionId: "created-chat", timestamp: stamp, type: "agent.skills", runId: "run", agent: "codex",
+        skillsDelivered: [{ skillId: "s1", slug: "team/review", revisionId: "r1", assignmentMode: "required" }], skillsSkipped: [] },
+    ],
+    agentRuns: [{ id: "run", assignmentId: "a", agent: "codex", logicalAgentId: "ada", artifactIds: [], status: "running", startedAt: stamp }],
+  });
   await page.route("**/agents/ada/invocable-skills*", route => route.fulfill({
     json: { skills: [{ slug: "team/review", description: "检查修改" }] },
   }));
@@ -335,12 +355,16 @@ test("goal shortcut and Skill picker compose without consuming the objective", a
   await expect(option).toBeVisible();
   await option.click();
   await expect(message).toHaveValue("/goal $team/review ");
+  await expect(composer.locator(".composer-goal-token")).toHaveText("/goal");
   await expect(composer.locator(".composer-skill-token")).toHaveText("$team/review");
   await message.pressSequentially("Fix CSV");
   await send.click();
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0].taskGoal).toBe("$team/review Fix CSV");
   expect(runs[0].goalMode).toEqual({ criteria: ["Fix CSV"] });
+  await expect(page.locator(".msg-user .msg-goal").first()).toHaveText("/goal");
+  await expect(page.locator(".msg-user .msg-skill").first()).toHaveText("$team/review");
+  await expect(page.locator(".msg-agent .msg-skill-agent").first()).toHaveText("$team/review");
 });
 
 test("backslash text triggers neither a Skill lookup nor a goal command", async ({ page }) => {

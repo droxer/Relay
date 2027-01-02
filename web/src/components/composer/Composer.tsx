@@ -2,7 +2,7 @@ import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
 import { lazy, Suspense, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { composerPrefix } from "../../lib/goalMode";
+import { composerPrefix, type GoalStatusBadge } from "../../lib/goalMode";
 import { discussionBot, OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
 import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
 import { ComposerImagePreviews, useComposerImages } from "./ComposerImages";
@@ -29,6 +29,7 @@ import type { RunPlanProgressProps } from "./RunPlanProgress";
 import { ComposerContextLine } from "./ComposerContext";
 import { useComposer } from "../../hooks/useComposer";
 import { StateMark } from "../StateMark";
+import { Badge } from "@/components/ui/badge";
 import type { ThreadMessageRetry } from "../../hooks/usePendingThreadMessage";
 import { ProjectTaskReferences } from "../markdown/context";
 import { taskRanges } from "../../lib/projectTaskReferences";
@@ -157,7 +158,7 @@ type ComposerProps = {
   queuePending?: boolean;
   /** Docked on the card's top edge — what the thread is waiting to hear. */
   prompt?: ReactNode;
-  goalStatus?: string;
+  goalStatus?: GoalStatusBadge;
   discussionProgress?: ReactNode;
   runPlan?: RunPlanProgressProps;
   /** Docked under `prompt` — the messages waiting for the next round. */
@@ -585,7 +586,13 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
       ) : null}
       {!workflowControls && (goalStatus ? (
         <div className="composer-working-inner" role="status">
-          <span className="composer-working-text">{goalStatus}</span>
+          <span className="composer-goal-status">
+            <Badge variant={goalStatus.variant} size="compact">
+              <StateMark tone={goalStatus.tone} shape={goalStatus.shape} />
+              {t(goalStatus.key)}
+            </Badge>
+            {goalStatus.reason ? <span className="composer-working-text">· {goalStatus.reason}</span> : null}
+          </span>
         </div>
       ) : discussionProgress)}
       {prompt || queue || hasUnconfirmedSend || runPlan ? (
@@ -645,8 +652,8 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
           <MentionPopup taskState={mentions.taskOpen ? references?.state : undefined} matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
-          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={(parsed.mentions.length > 0 || taskTokens.length > 0 || skillTokens.length > 0) && !composing ? true : undefined}>
-            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} tasks={taskTokens} skills={skillTokens} />
+          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={(parsed.mentions.length > 0 || taskTokens.length > 0 || skillTokens.length > 0 || Boolean(goal)) && !composing ? true : undefined}>
+            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} tasks={taskTokens} goal={goal} skills={skillTokens} />
             {/* The shared Textarea, with the composer's own geometry on top:
                 this field is one of two grid-stacked layers (the other is the
                 mention mirror) and the two must break text identically, so the

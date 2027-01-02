@@ -42,3 +42,24 @@ it("renders leading dollar skills as icon chips after mentions while leaving pro
   expect(skillIcons.length).toBe(2);
   expect(container.textContent).toContain("web/src/app/page.tsx");
 });
+
+it("renders a leading /goal badge before skills and after leading mentions", async () => {
+  preloadMarkdown();
+  await import("../src/components/Markdown");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const { container } = render(createElement(MarkdownContent, {
+    text: "@Ada $team/review Fix CSV export",
+    leadingMentions: ["@Ada"],
+    leadingGoal: true,
+    leadingSkills: ["$team/review"],
+  }));
+
+  expect(container.querySelector(".msg-goal")?.textContent).toBe("/goal");
+  expect(container.querySelector(".msg-goal svg")).toBeTruthy();
+  expect(container.querySelector(".msg-skill")?.textContent).toBe("$team/review");
+  const text = container.textContent ?? "";
+  expect(text.indexOf("@Ada")).toBeLessThan(text.indexOf("/goal"));
+  expect(text.indexOf("/goal")).toBeLessThan(text.indexOf("$team/review"));
+  expect(text.indexOf("$team/review")).toBeLessThan(text.indexOf("Fix CSV export"));
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { goalCommand, goalProgress } from "../src/lib/goalMode.js";
+import { goalCommand, goalMessageIds, goalProgress, goalStatusBadge, stripLeadingGoal } from "../src/lib/goalMode.js";
 import type { RelaySession } from "../src/types.js";
 
 const agents = ["Ada", "Ben"].map(displayName => ({ displayName, id: displayName, eligible: true }));
@@ -46,4 +46,44 @@ test("progress requires a decision from the active round and a completed outcome
   assert.equal(goalProgress(session, false)?.key, "thread.goal_stopped");
   session.activeRoundId = "three";
   assert.equal(goalProgress(session, true), undefined);
+});
+
+test("stripLeadingGoal removes /goal before or after recognized @mentions only", () => {
+  assert.deepEqual(stripLeadingGoal("/goal $review Fix CSV", ["Ada"]), { text: "$review Fix CSV", goal: true });
+  assert.deepEqual(stripLeadingGoal("@Ada /goal $review Fix CSV", ["Ada"]), { text: "@Ada $review Fix CSV", goal: true });
+  assert.deepEqual(stripLeadingGoal("@Ada @Ben /goal Fix CSV", ["Ada", "Ben"]), { text: "@Ada @Ben Fix CSV", goal: true });
+  assert.deepEqual(stripLeadingGoal("@Unknown /goal Fix CSV", ["Ada"]), { text: "@Unknown /goal Fix CSV", goal: false });
+  assert.deepEqual(stripLeadingGoal("\\goal Fix CSV", ["Ada"]), { text: "\\goal Fix CSV", goal: false });
+  assert.deepEqual(stripLeadingGoal("explain /goal please", ["Ada"]), { text: "explain /goal please", goal: false });
+});
+
+test("goalMessageIds links only top-level goal rounds to their triggering user messages", () => {
+  const session = {
+    id: "ses_1",
+    collaborationRounds: [
+      { roundId: "r1", goalMode: { goalId: "g1", driver: "relay", criteria: ["a"], iteration: 1, deadlineMs: 1 } },
+      { roundId: "r1_child", parentRoundId: "r1", goalMode: { goalId: "g1", driver: "relay", criteria: ["a"], iteration: 2, deadlineMs: 1 } },
+      { roundId: "r2", goalMode: { goalId: "g2", driver: "codex", criteria: ["b"], iteration: 1, deadlineMs: 1 } },
+    ],
+    events: [
+      { id: "e1", type: "collaboration.round.started", manifest: { roundId: "r1" } },
+      { id: "u2", type: "user.message", text: "Second prompt" },
+      { id: "e2", type: "collaboration.round.started", manifest: { roundId: "r1_child" } },
+      { id: "u3", type: "user.message", text: "Third prompt" },
+      { id: "e3", type: "collaboration.round.started", manifest: { roundId: "r2" } },
+    ],
+  } as unknown as RelaySession;
+  assert.deepEqual([...goalMessageIds(session)], ["ses_1:goal", "u3"]);
+});
+
+test("goalStatusBadge maps every goal progress state to a semantic badge tone", () => {
+  assert.deepEqual(goalStatusBadge({ key: "thread.goal_running" }), { key: "thread.goal_running", variant: "live", tone: "live" });
+  assert.deepEqual(goalStatusBadge({ key: "thread.goal_met" }), { key: "thread.goal_met", variant: "success", tone: "good" });
+  assert.deepEqual(goalStatusBadge({ key: "thread.goal_check", reason: "test failed" }), {
+    key: "thread.goal_check", variant: "warning", tone: "warn", reason: "test failed",
+  });
+  assert.deepEqual(goalStatusBadge({ key: "thread.goal_stopped" }), {
+    key: "thread.goal_stopped", variant: "neutral", tone: "neutral", shape: "muted",
+  });
+  assert.equal(goalStatusBadge(undefined), undefined);
 });

@@ -1515,3 +1515,27 @@ it("keeps Bot Task references in tool order, scoped to the reply around a live m
   ]), t);
   assert.deepEqual(messages.flatMap(m => m.kind === "agent" ? [m.taskIds] : []), [["a", "b"], ["a"]]);
 });
+
+it("records confirmed delivered skill slugs on the agent turn in unique order", () => {
+  const run = { sessionId: "ses_1", timestamp, runId: "run", agent: "codex" as const };
+  const messages = projectMessages(session([
+    { ...run, id: "start", type: "agent.started" },
+    {
+      ...run,
+      id: "skills_1",
+      type: "agent.skills",
+      skillsDelivered: [
+        { skillId: "s1", slug: "team/review", revisionId: "r1", assignmentMode: "required" },
+        { skillId: "s2", slug: "check", revisionId: "r2", assignmentMode: "optional" },
+        { skillId: "s1", slug: "team/review", revisionId: "r1", assignmentMode: "required" },
+      ],
+      skillsSkipped: [{ skillId: "s3", slug: "missing", reason: "not_found" }],
+    },
+    { ...run, id: "end", type: "agent.completed", status: "completed", exitCode: 0 },
+  ]), t);
+  const agent = messages.find((m) => m.kind === "agent");
+  assert.equal(agent?.kind, "agent");
+  if (agent?.kind === "agent") {
+    assert.deepEqual(agent.deliveredSkills, ["team/review", "check"]);
+  }
+});

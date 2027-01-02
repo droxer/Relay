@@ -57,6 +57,8 @@ export type DerivedMessage =
       collaborations: CodexCollaborationEvent[];
       /** Permission prompts this run raised and how each closed. */
       permissions?: PermissionAudit[];
+      /** Managed skills confirmed delivered to this run (`agent.skills`). */
+      deliveredSkills?: readonly string[];
       attachments: RelayArtifact[];
       /** Token usage reported by the run on completion; shown at the foot of
        * the agent turn. */
@@ -742,6 +744,18 @@ export class ProjectMessagesAccumulator {
         if (block.kind !== "agent") return false;
         const taskIds = [...new Set([...(block.taskIds ?? []), ...event.taskIds])];
         this.out[index] = { ...block, taskIds };
+        return true;
+      }
+      case "agent.skills": {
+        if (this.rewoundRuns.has(event.runId) || !event.skillsDelivered.length) return false;
+        const { index } = this.ensureRun(event.runId, event.agent, event.timestamp);
+        const block = this.out[index];
+        if (block.kind !== "agent") return false;
+        const deliveredSkills = [...new Set([
+          ...(block.deliveredSkills ?? []),
+          ...event.skillsDelivered.map((skill) => skill.slug),
+        ])];
+        this.out[index] = { ...block, deliveredSkills };
         return true;
       }
       case "agent.collaboration": {

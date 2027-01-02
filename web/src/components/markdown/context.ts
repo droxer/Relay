@@ -14,6 +14,8 @@ type MarkdownMode = {
   live: boolean;
   /** Leading `@Agent` tokens to emphasize inline at the start of the first paragraph. */
   leadingMentions?: readonly string[];
+  /** Leading `/goal` command badge to render at the start of the first paragraph. */
+  leadingGoal?: boolean;
   /** Leading `$skill` command tokens to render as skill chips on the first paragraph. */
   leadingSkills?: readonly string[];
   /** Known agent display names to emphasize inline wherever `@Agent` appears in prose. */

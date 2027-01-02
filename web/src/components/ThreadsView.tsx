@@ -2,7 +2,7 @@
 
 import "../styles/features/chat-panel.css";
 import "../styles/features/project-identity.css";
-import { goalProgress } from "../lib/goalMode";
+import { goalMessageIds, goalProgress, goalStatusBadge } from "../lib/goalMode";
 import { conversationFor, discussionStage } from "../lib/discussion";
 import { ConversationEnd, DiscussionProgress, DeliberationResult } from "./DeliberationResult";
 
@@ -658,6 +658,8 @@ export function ThreadsView({
   ), [displayMessages, stepFollowUpsByRunId]);
   const showFollowUpSteps = followUpWait && (nextSteps.length > 0 || hasStepInteractiveSuggestions);
   const progress = goalProgress(activeSession, running);
+  const goalStatus = goalStatusBadge(progress);
+  const goalUserMessageIds = useMemo(() => goalMessageIds(activeSession), [activeSession]);
   const activeWorkScope = activeSession?.collaborationRounds?.find(
     (round) => round.roundId === activeSession.activeRoundId,
   )?.workScope;
@@ -1093,6 +1095,7 @@ export function ThreadsView({
                       {placedDelegations.beforeByMessageId.get(msg.id)?.map(renderDelegation)}
                       <MessageBlock
                         message={msg}
+                        goalBadge={msg.kind === "user" && goalUserMessageIds.has(msg.id)}
                         author={msg.kind === "user" && ownThread ? currentUser : undefined}
                         discussion={msg.kind === "agent" ? discussionAssignments.get(runsById.get(msg.runId)?.assignmentId ?? "") : undefined}
                         showCompletionReceipt={Boolean(lifecycle.task || activeSession?.taskActivity?.origin)}
@@ -1269,7 +1272,7 @@ export function ThreadsView({
                 agentNames: logicalAgentNames,
                 executorNames: agentDisplayNames,
               } : undefined}
-              goalStatus={progress && (progress.reason ? `${t(progress.key)} · ${progress.reason}` : t(progress.key))}
+              goalStatus={goalStatus}
               discussionProgress={!progress && running && activeSession && (
                 <DiscussionProgress key={activeSession.activeRoundId} session={activeSession}
                   onStop={onCancelRun} readOnly={recordReadOnly || projectReadOnly} queueCause={activeQueuedRun?.cause} />

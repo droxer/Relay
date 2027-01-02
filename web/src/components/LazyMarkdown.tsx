@@ -4,7 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import type { MarkdownVariant } from "../lib/markdown";
 import { splitInlineMentions, splitLeadingMentionPrefix } from "../lib/mentions";
 import { splitLeadingSkillPrefix } from "../lib/skillCommands";
-import { ICON, NavSkills } from "./icons";
+import { ActionGoal, ICON, NavSkills } from "./icons";
 import { loadedMarkdown, loadMarkdown } from "./markdownLoader";
 
 const MarkdownImpl = lazy(() => loadMarkdown().then((module) => ({ default: module.Markdown })));
@@ -15,6 +15,7 @@ const MarkdownContentImpl = lazy(() => loadMarkdown().then((module) => ({ defaul
 function PlainText({
   text,
   leadingMentions,
+  leadingGoal,
   leadingSkills,
   inlineMentionNames,
   mentionableNames,
@@ -22,14 +23,21 @@ function PlainText({
 }: {
   text: string;
   leadingMentions?: readonly string[];
+  leadingGoal?: boolean;
   leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
   onMentionClick?: (displayName: string) => void;
 }) {
-  if (!leadingMentions?.length && !leadingSkills?.length && !inlineMentionNames?.length) {
+  if (!leadingMentions?.length && !leadingGoal && !leadingSkills?.length && !inlineMentionNames?.length) {
     return <p className="md-plain">{text}</p>;
   }
+  const goalChip = leadingGoal ? (
+    <span className="msg-goal" translate="no">
+      <ActionGoal size={ICON.xs} aria-hidden="true" />
+      /goal
+    </span>
+  ) : null;
   const renderSkills = (value: string, keyPrefix: string) => {
     if (!leadingSkills?.length) return value;
     return splitLeadingSkillPrefix(value, leadingSkills).map((segment, index) => (
@@ -42,7 +50,7 @@ function PlainText({
     ));
   };
   if (!leadingMentions?.length && !inlineMentionNames?.length) {
-    return <p className="md-plain">{renderSkills(text, "")}</p>;
+    return <p className="md-plain">{goalChip}{goalChip ? " " : null}{renderSkills(text, "")}</p>;
   }
   const segments = leadingMentions?.length
     ? splitLeadingMentionPrefix(text, leadingMentions)
@@ -53,31 +61,37 @@ function PlainText({
     : -1;
   return (
     <p className="md-plain">
+      {!leadingMentions?.length && goalChip ? <>{goalChip} </> : null}
       {segments.map((segment, index) => {
         if (!segment.mention) {
-          return index === trailingIndex ? renderSkills(segment.text, `t-${index}-`) : segment.text;
+          if (index === trailingIndex) {
+            return (
+              <span key={`t-${index}`}>
+                {goalChip ? <> {goalChip}{/^\s/.test(segment.text) ? "" : " "}</> : null}
+                {renderSkills(segment.text, `t-${index}-`)}
+              </span>
+            );
+          }
+          return segment.text;
         }
         const targetName = mentionableNames?.get(segment.text.slice(1).toLowerCase());
-        if (onMentionClick && targetName) {
-          return (
-            <button
-              key={index}
-              type="button"
-              className="msg-mention msg-mention-interactive"
-              aria-label={segment.text}
-              translate="no"
-              onClick={() => onMentionClick(targetName)}
-            >
-              {segment.text.startsWith("@") ? (
-                <>
-                  <span className="msg-mention-sigil">@</span>
-                  {segment.text.slice(1)}
-                </>
-              ) : segment.text}
-            </button>
-          );
-        }
-        return (
+        const node = onMentionClick && targetName ? (
+          <button
+            key={index}
+            type="button"
+            className="msg-mention msg-mention-interactive"
+            aria-label={segment.text}
+            translate="no"
+            onClick={() => onMentionClick(targetName)}
+          >
+            {segment.text.startsWith("@") ? (
+              <>
+                <span className="msg-mention-sigil">@</span>
+                {segment.text.slice(1)}
+              </>
+            ) : segment.text}
+          </button>
+        ) : (
           <span key={index} className="msg-mention" translate="no">
             {segment.text.startsWith("@") ? (
               <>
@@ -87,6 +101,10 @@ function PlainText({
             ) : segment.text}
           </span>
         );
+        if (leadingMentions?.length && index === lastMentionIndex && trailingIndex >= segments.length && goalChip) {
+          return <span key={`m-${index}`}>{node} {goalChip}</span>;
+        }
+        return node;
       })}
     </p>
   );
@@ -120,6 +138,7 @@ export function MarkdownContent({
   text,
   live = false,
   leadingMentions,
+  leadingGoal,
   leadingSkills,
   inlineMentionNames,
   mentionableNames,
@@ -128,6 +147,7 @@ export function MarkdownContent({
   text: string;
   live?: boolean;
   leadingMentions?: readonly string[];
+  leadingGoal?: boolean;
   leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
@@ -140,6 +160,7 @@ export function MarkdownContent({
         text={text}
         live={live}
         leadingMentions={leadingMentions}
+        leadingGoal={leadingGoal}
         leadingSkills={leadingSkills}
         inlineMentionNames={inlineMentionNames}
         mentionableNames={mentionableNames}
@@ -153,6 +174,7 @@ export function MarkdownContent({
         <PlainText
           text={text}
           leadingMentions={leadingMentions}
+          leadingGoal={leadingGoal}
           leadingSkills={leadingSkills}
           inlineMentionNames={inlineMentionNames}
           mentionableNames={mentionableNames}
@@ -164,6 +186,7 @@ export function MarkdownContent({
         text={text}
         live={live}
         leadingMentions={leadingMentions}
+        leadingGoal={leadingGoal}
         leadingSkills={leadingSkills}
         inlineMentionNames={inlineMentionNames}
         mentionableNames={mentionableNames}
