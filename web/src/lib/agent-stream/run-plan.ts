@@ -97,6 +97,12 @@ function applyRecord(agent: AgentName, plan: RunPlan, event: Json): RunPlan {
     case "pi": {
       if (event.type === "tool_execution_start") return toolPlan(plan, event.toolName, event.args);
       const message = asRecord(event.message);
+      if (event.type === "message_update" && (event.message === undefined || message.role === "assistant")) {
+        const update = asRecord(event.assistantMessageEvent);
+        if (update.type !== "toolcall_end") return plan;
+        const call = asRecord(update.toolCall);
+        return toolPlan(plan, call.name, call.arguments ?? call.args);
+      }
       if (event.type === "message_end" && message.role === "assistant" && Array.isArray(message.content)) {
         for (const value of message.content) {
           const call = asRecord(value);
@@ -109,7 +115,9 @@ function applyRecord(agent: AgentName, plan: RunPlan, event: Json): RunPlan {
       if (event.type === "relay.runtime.plan") return snapshot(plan, event.items);
       const part = asRecord(event.part);
       const state = asRecord(part.state);
-      return event.type === "tool_use" && state.status !== "error" ? toolPlan(plan, part.tool, state.input) : plan;
+      if (event.type !== "tool_use" || state.status === "error") return plan;
+      // The ACP translator uses "tool" when a call only supplies a title.
+      return toolPlan(plan, part.tool === "tool" ? state.title : part.tool, state.input);
     }
   }
 }

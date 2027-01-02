@@ -51,7 +51,30 @@ describe("live run plans", () => {
     for (const input of [first, last, first + last]) assert.deepEqual(appendRunPlan("pi", undefined, input).steps, steps);
   });
 
+  it("uses finished Pi tool calls without accepting partial updates or stale turn echoes", () => {
+    const call = { type: "toolCall", name: "relay_update_plan", arguments: { plan } };
+    const update = (type: string, toolCall: unknown, role?: string) => line({
+      type: "message_update", assistantMessageEvent: { type, toolCall }, message: role ? { role } : undefined,
+    });
+    const partial = update("toolcall_delta", call) + update("toolcall_end", call, "user");
+    assert.deepEqual(appendRunPlan("pi", undefined, partial).steps, []);
+    const current = appendRunPlan("pi", undefined, update("toolcall_end", call));
+    assert.deepEqual(current.steps, steps);
+    const clear = update("toolcall_end", { name: call.name, args: { plan: [] } }, "assistant");
+    const echo = line({ type: "turn_end", message: { role: "assistant", content: [call] } });
+    assert.deepEqual(appendRunPlan("pi", current, clear + echo).steps, []);
+  });
+
   for (const agent of ["opencode", "antigravity", "grok"] as const) {
+    it(`uses an exact ${agent} plan title only for unnamed ACP tools`, () => {
+      const action = (tool: string, title: string, status = "completed") => line({
+        type: "tool_use", part: { tool, state: { title, status, input: { todos } } },
+      });
+      assert.deepEqual(appendRunPlan(agent, undefined, action("tool", "TodoWrite")).steps, steps);
+      const ignored = action("shell", "TodoWrite") + action("tool", "Run TodoWrite") + action("tool", "TodoWrite", "error");
+      assert.deepEqual(appendRunPlan(agent, undefined, ignored).steps, []);
+    });
+
     it(`reads ${agent} plan frames and tool snapshots, ignoring errors and unrelated output`, () => {
       const frame = line({ type: "relay.runtime.plan", items: steps });
       const first = appendRunPlan(agent, undefined, frame.slice(0, 32));

@@ -169,6 +169,91 @@ for (const theme of ["light", "dark"] as const) for (const language of ["en", "z
   });
 }
 
+async function openPlanThread(page: Page, runtime: string, events: object[], history: object[] = []) {
+  const run = { ...thread.agentRuns[0], agent: runtime };
+  const current = {
+    ...thread, phase: runtime,
+    agentRuns: history.length ? [{ ...run, id: "r0", status: "completed", completedAt: stamp }, run] : [run],
+    events: events.map(event => ({ ...event, agent: runtime })), eventCount: history.length + events.length,
+    eventStart: history.length, eventOffset: history.length, eventsRevision: "d".repeat(64),
+  };
+  const reviewer = { ...agent, executorKind: runtime };
+  const computer = { ...node, agents: { [runtime]: "ready" } };
+  await page.route("**/api/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: "" });
+    if (path.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: {
+      id: "u", userId: "u", username: "Designer", role: "user", theme: "dark", language: "zh-CN",
+    } } });
+    if (path.endsWith(`/threads/${thread.id}`)) {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.has("before")) {
+        expect(params.get("view")).toBe("transcript");
+        expect(params.get("before")).toBe(String(history.length));
+        return route.fulfill({ json: { eventStart: 0, eventCount: history.length, events: history } });
+      }
+      return route.fulfill({ json: current });
+    }
+    return route.fulfill({ json: { sessions: [current], agents: [reviewer], nodes: [computer], teams: [], tasks: [], projects: [],
+      skills: [], sandboxes: [], files: [], entries: [], messages: [], paused: false } });
+  });
+  await page.goto(`/threads/${thread.id}`);
+}
+
+test("live subtasks recover a running Codex plan beyond the latest transcript window", async ({ page }) => {
+  const started = { ...thread.events[0], agent: "codex" };
+  const plan = { type: "item.started", item: { id: "todo", type: "todo_list", items: [
+    { text: "Inspect", completed: true, status: "completed" },
+    { text: "Verify", completed: false, status: "in_progress" },
+  ] } };
+  const history = [
+    { ...started, id: "earlier", runId: "r0" },
+    { ...started, id: "done", runId: "r0", type: "agent.completed", status: "completed" },
+    { id: "follow-up", type: "user.message", sessionId: thread.id, timestamp: stamp, text: "Check the release" },
+    started,
+    { ...thread.events[1], agent: "codex", sequence: 0, text: JSON.stringify(plan) + "\n" },
+  ];
+  const output = { type: "item.completed", item: { id: "answer", type: "agent_message", text: fillerOutput } };
+  await openPlanThread(page, "codex", [
+    { ...thread.events[1], id: "e3", sequence: 1, text: JSON.stringify(output) + "\n" },
+  ], history);
+  const summary = page.locator(".composer .run-plan summary");
+  await expect(summary).toBeInViewport();
+  await expect(summary).toContainText("1/2");
+  await expect(summary.locator(".run-plan-current")).toHaveText("Verify");
+});
+
+for (const runtime of ["pi", "opencode", "antigravity", "grok"]) {
+  test(`live subtasks show the latest ${runtime} plan after a follow-up`, async ({ page }) => {
+    function plan(completed: boolean) {
+      const items = [
+        { text: "Inspect", status: completed ? "completed" : "in_progress" },
+        { text: "Verify", status: completed ? "in_progress" : "pending" },
+      ];
+      if (runtime === "pi") return {
+        type: "tool_execution_start", toolName: "relay_update_plan",
+        args: { plan: items.map(({ text, status }) => ({ step: text, status })) },
+      };
+      return { type: "relay.runtime.plan", items };
+    }
+    const delivery = runtime === "opencode" || runtime === "grok" ? "interrupt" : "steer";
+    await openPlanThread(page, runtime, [
+      thread.events[0],
+      { ...thread.events[1], sequence: 0, text: JSON.stringify(plan(false)) + "\n" },
+      { id: "e3", sessionId: thread.id, runId: "r1", type: "user.live_message", timestamp: stamp, delivery, text: "Verify too" },
+      { ...thread.events[1], id: "e4", sequence: 1, text: JSON.stringify(plan(true)) + "\n" },
+    ]);
+    const summary = page.locator(".composer .run-plan summary");
+    await expect(summary).toBeInViewport();
+    await expect(summary).toContainText("1/2");
+    await expect(summary.locator(".run-plan-current")).toHaveText("Verify");
+    if (runtime === "antigravity") {
+      await page.reload();
+      await expect(summary.locator(".run-plan-current")).toHaveText("Verify");
+    }
+  });
+}
+
 test("live subtasks stay docked above the composer on desktop and phone", async ({ page }, info) => {
   const todos = [
     { content: "检查受影响的页头组件和测试", status: "completed" },
@@ -178,20 +263,9 @@ test("live subtasks stay docked above the composer on desktop and phone", async 
     { content: "运行测试并检查页面布局", status: "pending" },
   ];
   const output = { type: "assistant", message: { content: [{ type: "tool_use", name: "TodoWrite", input: { todos } }] } };
-  const current = { ...thread, events: [...thread.events, {
+  await openPlanThread(page, "claude", [...thread.events, {
     ...thread.events[1], id: "e3", text: JSON.stringify(output) + "\n",
-  }], eventCount: 3 };
-  await page.route("**/api/**", async route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: "" });
-    if (path.endsWith("/auth/me")) return route.fulfill({ json: { authenticated: true, user: {
-      id: "u", userId: "u", username: "Designer", role: "user", theme: "dark", language: "zh-CN",
-    } } });
-    if (path.endsWith(`/threads/${thread.id}`)) return route.fulfill({ json: current });
-    return route.fulfill({ json: { sessions: [current], agents: [agent], nodes: [node], teams: [], tasks: [], projects: [],
-      skills: [], sandboxes: [], files: [], entries: [], messages: [], paused: false } });
-  });
-  await page.goto(`/threads/${thread.id}`);
+  }]);
   const panel = page.locator(".composer .run-plan");
   const summary = panel.locator("summary");
   await expect(summary).toContainText("3/5");

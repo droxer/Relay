@@ -37,7 +37,9 @@ The browser requests a recent window of up to 320 events and 256 KiB
 held separately from the session advanced by SSE. Reconciliation bridges at
 most two missing pages before adopting a newer contiguous window. A separate
 two-page budget finds readable messages in a file-only tail or restores the
-opening prompt when the first reply fills the window. The load button stays
+opening prompt when the first reply fills the window. The same budget looks
+for a missing live plan when a running Agent started before the window.
+The load button stays
 hidden during these automatic reads. If a read fails or the budget runs out,
 the reader can request any remaining history. Earlier windows load as the
 reader scrolls near the oldest visible messages or uses the load button. They

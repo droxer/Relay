@@ -351,6 +351,18 @@ function reconcileCompletedOutput(state: RunProjectionState, agent: AgentName, t
 
 export type TranscriptPrefix = { eventStart: number; events: RelaySession["events"] };
 
+/** A compact window may start after the running Agent published its plan. */
+export function needsRunPlanHistory(session: RelaySession, messages: readonly DerivedMessage[], prefix?: TranscriptPrefix): boolean {
+  return session.agentRuns.some(run => {
+    if (run.status !== "running") return false;
+    const started = (event: RelaySession["events"][number]) => event.type === "agent.started" && event.runId === run.id;
+    if (session.events.some(started) || prefix?.events.some(started)) return false;
+    // Claude's incremental TaskCreate/TaskUpdate records can depend on earlier IDs.
+    return !messages.some(message => message.kind === "agent" && message.runId === run.id
+      && message.streaming && message.steps?.length && !message.steps.some(step => step.id));
+  });
+}
+
 function prefixLength(session: RelaySession, prefix?: TranscriptPrefix): number {
   return Math.min(prefix?.events.length ?? 0, Math.max(0, (session.eventStart ?? 0) - (prefix?.eventStart ?? 0)));
 }
@@ -678,9 +690,13 @@ export class ProjectMessagesAccumulator {
     const block = this.out[index];
     const streams = segmentStreams(state);
     if (block.kind === "agent" && state.antigravityBlocks) streams.stdout = block.stdout;
-    if (block.kind === "agent" && (block.stdout !== streams.stdout || block.stderr !== streams.stderr)) {
+    // Routing may already have copied stdout into the block before its plan changes.
+    const steps = state.plan?.steps.length ? state.plan.steps : undefined;
+    if (block.kind === "agent" && (
+      block.stdout !== streams.stdout || block.stderr !== streams.stderr || block.steps !== steps
+    )) {
       const next = { ...block, ...streams };
-      if (state.plan?.steps.length) next.steps = state.plan.steps;
+      if (steps) next.steps = steps;
       else delete next.steps;
       this.out[index] = next;
       return true;

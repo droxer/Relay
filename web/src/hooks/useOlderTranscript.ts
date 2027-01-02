@@ -57,7 +57,7 @@ export function useOlderTranscript(sessionId: string | undefined, detailStart: n
   }, [client, sessionId, canLoadAutomatically, cachedPage]);
 
   return {
-    load, eventStart, canLoadAutomatically, hasCachedPage: !!cachedPage,
+    load, eventStart, history, canLoadAutomatically, hasCachedPage: !!cachedPage,
     pending: !!sessionId && pendingIds.has(sessionId), failed: !!sessionId && failedId === sessionId,
   };
 }
