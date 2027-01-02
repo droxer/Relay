@@ -860,7 +860,8 @@ describe("team member edits", () => {
 });
 
 describe("workflow edits", () => {
-  const first = { id: "first", name: "Plan", agentId: "lead", maxRetries: 2, instructions: "Draft the plan", acceptanceCriteria: ["Verified"], requiresApproval: true };
+  const first = { id: "first", name: "Plan", agentId: "lead", maxRetries: 2, maxContinuations: 5,
+    continuationMinutes: 30, continuationTokens: 75000, instructions: "Draft the plan", acceptanceCriteria: ["Verified"], requiresApproval: true };
   const second = { ...first, id: "second", name: "Build" };
   const third = { ...second, id: "third", name: "Review", maxRetries: 0 };
   const workflow: Workflow = {

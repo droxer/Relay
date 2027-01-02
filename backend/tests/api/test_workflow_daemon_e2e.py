@@ -331,3 +331,19 @@ def test_daemon_retries_a_missing_output_without_losing_the_review_loop(workflow
     assert results[1]["autoRetry"] == 1
     assert results[2]["outputs"]["reviewVerdict"] == "revise"
     assert results[-1]["outputs"]["reviewVerdict"] == "pass"
+
+
+@pytest.mark.integration
+def test_daemon_continues_an_unfinished_step_with_the_last_note(workflow_daemon):
+    h = workflow_daemon
+    build = workflow_fields(h)["workflowSteps"][1]
+    build.update(maxContinuations=1, expectedOutputs=["continuation report"])
+    workflow = h.post("/workflows", {
+        "name": "Continue until verified", "projectId": h.project["id"], "workflowSteps": [build],
+    }, 201)["workflow"]
+    sid = h.post(f"/workflows/{workflow['id']}/runs", {
+        "requestId": str(uuid4()), "taskGoal": "Finish in two attempts",
+    }, 201)["id"]
+    first, second = wait_for(h, sid, 0, "completed")["workflowRuns"][0]["attemptResults"]
+    assert first["autoContinue"] == 1
+    assert second["status"] == "succeeded" and second["outputs"]["continuation report"]

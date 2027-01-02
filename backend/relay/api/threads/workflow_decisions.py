@@ -55,13 +55,18 @@ def assert_workflow_owner_session(
 def _validate_body(body: dict[str, Any]) -> None:
     kind = body.get("kind")
     fields = _FIELDS
-    if kind == "answer":
+    if kind == "resume":
+        fields = fields | (body.keys() & {"answer", "extraMinutes", "extraTokens"})
+        for key, maximum in (("extraMinutes", 10080), ("extraTokens", 100_000_000)):
+            if key in body and (type(body[key]) is not int or not 1 <= body[key] <= maximum):
+                raise HTTPException(400, "workflow_budget_invalid")
+    elif kind in ("answer", "guide"):
         fields = fields | {"answer"}
     elif kind == "rework":
         fields = fields | {"redoStepId"}
-    if set(body) != fields or kind not in ("approve", "reject", "retry", "cancel", "answer", "rework"):
+    if set(body) != fields or kind not in ("approve", "reject", "retry", "cancel", "answer", "rework", "pause", "resume", "guide"):
         raise HTTPException(400, "workflow_gate_decision_invalid")
-    if kind == "answer":
+    if "answer" in body:
         try:
             body["answer"] = workflow_answer_text(body["answer"])
         except ValueError as error:
@@ -129,7 +134,7 @@ def workflow_decision(
         ctx.registry.daemon_store.engine, workflow_gate_lock_key(session_id),
     ), ctx.session_store.mutation_scope(session_id):
         session = get_session_header_for_actor(ctx.session_store, session_id, {"userId": owner, "isAdmin": False})
-        if _request_body["kind"] in ("retry", "cancel", "answer", "rework"):
+        if _request_body["kind"] in ("retry", "cancel", "answer", "rework", "pause", "resume", "guide"):
             try:
                 decision = {**_request_body, "actorUserId": owner}
                 if decision["kind"] in ("retry", "rework") and (profile := _retry_profile(ctx, session, decision)):

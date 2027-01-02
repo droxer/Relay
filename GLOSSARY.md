@@ -279,6 +279,10 @@ A Task's execution remains linked to that Thread across gates and retries.
 Assigned Tasks and Automation occurrences enter the same runtime through the
 scheduler. A step may pause to ask its owner a question; answering reruns that
 step with the answer while preserving the run's frozen definition.
+A **Workflow step continuation** gives the same Agent a fresh attempt to
+finish work it explicitly reported as incomplete and safe to continue. Each
+step has a separate automatic continuation allowance per review iteration.
+A pause preserves progress and lets the owner provide instructions or budget.
 A step can allow up to three automatic retries after a confirmed failure.
 Each retry gets a fresh attempt and repeats any approval gate. Retries keep
 successful parallel results and use no review iterations. The retry limit

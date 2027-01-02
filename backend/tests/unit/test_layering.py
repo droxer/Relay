@@ -98,6 +98,7 @@ POLICY_MODULES = frozenset(
         "relay.collaboration.workflow.attempts",
         "relay.collaboration.workflow.brief",
         "relay.collaboration.workflow.compilation",
+        "relay.collaboration.workflow.continuation",
         "relay.collaboration.workflow.events",
         "relay.collaboration.workflow.parallel",
         "relay.collaboration.workflow.results",

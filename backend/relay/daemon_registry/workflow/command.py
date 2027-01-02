@@ -35,7 +35,7 @@ def populate_workflow_command(
         "optional_completion_report": True,
         "workflow_expected_outputs": step["expectedOutputs"],
     }
-    if step.get("maxRetries"):
+    if step.get("maxRetries") or step.get("maxContinuations"):
         command["reportExecutionStarted"] = True
     if is_final_workflow_step(run, step["workflowStepId"]):
         state["next_steps_file"] = NEXT_STEPS_RELATIVE_PATH

@@ -10,7 +10,7 @@ import { apiJson, fetchWithSession, RelayApiError, RelayApiShapeError, readApiRe
 import type { PermissionAnswerInput } from "../lib/permissionRequests.ts";
 import type { HandoffRecord } from "../lib/handoffRecord.ts";
 import type { ThreadKindFilter } from "../lib/threadKindFilter.ts";
-import type { AgentRole, AgentRoleLevel, ThreadPermissionMode, WorkflowAttemptBinding } from "relay-core";
+import type { AgentRole, AgentRoleLevel, ThreadPermissionMode, WorkflowAttemptBinding, WorkflowAttemptResult, WorkflowDecisionRecord } from "relay-core";
 import { sessionGuard, sessionSummariesGuard } from "./responseShape.ts";
 
 /** One page of the thread list, newest first. Without a page this is the
@@ -454,13 +454,14 @@ export function recordDecision(
  *  binding is stale — the caller refetches the thread and asks again. */
 export function decideWorkflow(
   sessionId: string,
-  kind: "approve" | "reject" | "retry" | "cancel" | "answer" | "rework",
+  kind: WorkflowDecisionRecord["kind"],
   binding: WorkflowAttemptBinding,
   answer?: string,
+  budget?: WorkflowAttemptResult["requiredBudget"],
 ): Promise<RelaySession> {
   return apiJson<RelaySession>(`/threads/${encodeURIComponent(sessionId)}/workflow-decisions`, {
     method: "POST",
-    body: { kind, ...binding, ...(kind === "answer" ? { answer } : kind === "rework" ? { redoStepId: answer } : {}) },
+    body: { kind, ...binding, ...(kind === "resume" ? { ...budget, answer } : kind === "answer" || kind === "guide" ? { answer } : kind === "rework" ? { redoStepId: answer } : {}) },
   });
 }
 

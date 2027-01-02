@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { ThreadPermissionMode, WorkflowAttemptBinding } from "relay-core";
+import type { ThreadPermissionMode, WorkflowAttemptBinding, WorkflowAttemptResult, WorkflowDecisionRecord } from "relay-core";
 import {
   answerPermissionRequest,
   cancelRun,
@@ -173,12 +173,13 @@ export function useDecideWorkflowMutation() {
     reportMutationError(context, error, t(messageKey));
   };
   return useMutation({
-    mutationFn: ({ sessionId, kind, binding, answer }: {
+    mutationFn: ({ sessionId, kind, binding, answer, budget }: {
       sessionId: string;
-      kind: "approve" | "reject" | "retry" | "cancel" | "answer" | "rework";
+      kind: WorkflowDecisionRecord["kind"];
       binding: WorkflowAttemptBinding;
+      budget?: WorkflowAttemptResult["requiredBudget"];
       answer?: string;
-    }) => decideWorkflow(sessionId, kind, binding, answer),
+    }) => budget ? decideWorkflow(sessionId, kind, binding, answer, budget) : decideWorkflow(sessionId, kind, binding, answer),
     onSuccess: (session) => {
       cacheSession(queryClient, session);
       invalidateThreadTaskState(queryClient, session);

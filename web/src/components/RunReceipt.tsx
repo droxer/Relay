@@ -8,6 +8,7 @@ import type { TokenUsage } from "../types";
 type Props = {
   receipt: Receipt;
   waitingForAnswer?: boolean;
+  workflowTurn?: boolean;
   /** The raw counts, for the tokens row's full breakdown on hover. */
   usage?: TokenUsage;
 };
@@ -20,7 +21,7 @@ type Props = {
  * meta ink: only a failure takes a colour (crimson), so a column of turns
  * reads calm until one is not.
  */
-export function RunReceipt({ receipt, usage, waitingForAnswer }: Props) {
+export function RunReceipt({ receipt, usage, waitingForAnswer, workflowTurn }: Props) {
   const { t, i18n } = useTranslation();
   const numberFormat = useMemo(() => new Intl.NumberFormat(i18n.language || undefined), [i18n.language]);
   const outcome = receipt.outcome === "failed" && receipt.exitCode
@@ -42,7 +43,7 @@ export function RunReceipt({ receipt, usage, waitingForAnswer }: Props) {
   return (
     <section className="run-receipt" data-outcome={receipt.outcome} aria-label={t("thread.receipt.label")}>
       <span className="run-receipt-outcome" title={waiting ? outcome : undefined}>
-        {waiting ? t("thread.receipt.waiting_for_answer") : outcome}
+        {waiting ? t("thread.receipt.waiting_for_answer") : workflowTurn && receipt.outcome === "completed" ? t("workflow.turn_ended") : outcome}
       </span>
       {receipt.durationMs !== null ? <span>{formatRunDuration(receipt.durationMs)}</span> : null}
       <span title={breakdown}>{tokens}</span>

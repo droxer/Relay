@@ -3,12 +3,13 @@ import "../../styles/features/composer-slip.css";
 import "../../styles/features/awaiting-input.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { WorkflowAttemptBinding, WorkflowRun } from "relay-core";
+import type { WorkflowAttemptBinding, WorkflowDecisionRecord, WorkflowRun } from "relay-core";
 import { useDecideWorkflowMutation } from "../../hooks/mutations/useThreadMutations";
 import {
-  workflowStepDetails,
+  workflowStepDetails, workflowContinuation,
   type WorkflowBlock,
 } from "../../lib/workflowRuns";
+import { ContinuationControls, type AdditionalBudget } from "./ContinuationControls";
 import { choiceLayout } from "./AnswerChoices";
 import { ActionSend, ICON, NavMore } from "../icons";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-type WorkflowDecision = "approve" | "reject" | "retry" | "cancel" | "answer" | "rework";
+type WorkflowDecision = WorkflowDecisionRecord["kind"];
 
 /** The backend's answer bound (`ANSWER_LIMIT` in `collaboration/workflow_events.py`). */
 const ANSWER_MAX_CHARS = 4000;
@@ -59,7 +60,7 @@ export function WorkflowSlip({
   focusRequestKey = 0,
 }: {
   run: WorkflowRun;
-  decide: (kind: WorkflowDecision, binding: WorkflowAttemptBinding, answer?: string) => Promise<unknown>;
+  decide: (kind: WorkflowDecision, binding: WorkflowAttemptBinding, answer?: string, budget?: AdditionalBudget) => Promise<unknown>;
   agentName?: (id: string) => string;
   focusOnMount?: boolean;
   selectedStepId?: string;
@@ -97,12 +98,12 @@ export function WorkflowSlip({
   // Focus the heading, not a verb: a stray Enter must never decide, and a
   // person mid-sentence keeps the caret.
   useEffect(() => {
-    if (!focusOnMount) return;
+    if (!focusOnMount || liveRun.status === "ready") return;
     headingRef.current?.scrollIntoView?.({ block: "nearest" });
     const focused = document.activeElement;
     const typing = focused instanceof Element && focused !== document.body && focused.closest(TYPING_TARGET);
     if (!typing) headingRef.current?.focus();
-  }, [focusOnMount]);
+  }, [focusOnMount, liveRun.status]);
 
   // Explicit jump from the workflow timeline always moves focus to the slip heading.
   useEffect(() => {
@@ -123,11 +124,11 @@ export function WorkflowSlip({
   const reworkTarget = upstream.find(step => step.workflowStepId === reworkStep)?.workflowStepId;
 
   // `pending` names the button pressed: a decision kind, or the option text answered.
-  const act = async (kind: WorkflowDecision, answer?: string) => {
+  const act = async (kind: WorkflowDecision, answer?: string, budget?: AdditionalBudget) => {
     if (pending) return false;
     setPending(answer ?? kind);
     try {
-      await (answer === undefined ? decide(kind, binding) : decide(kind, binding, answer));
+      await (budget ? decide(kind, binding, answer, budget) : answer === undefined ? decide(kind, binding) : decide(kind, binding, answer));
       return true;
     } catch {
       // Announced by the mutation; a 409 refetches the thread.
@@ -147,7 +148,9 @@ export function WorkflowSlip({
     if (accepted) await act("cancel");
   };
 
-  if (liveRun.status === "ready") {
+  const continuation = workflowContinuation(liveRun, assignment);
+  const controls = continuation?.paused || (liveRun.status === "ready" && continuation?.active);
+  if (liveRun.status === "ready" && !controls) {
     return (
       <Button type="button" className="workflow-progress-cancel" variant="ghost" size="sm" danger
         disabled={pending !== null} onClick={() => void cancelRun()}>
@@ -168,15 +171,17 @@ export function WorkflowSlip({
         { kind: "approve", label: t("workflow.approve"), effect: t("workflow.approve_effect", position) },
         { kind: "reject", label: t("workflow.reject"), effect: t("workflow.reject_effect") },
       ]
-    : rework || repeatFrom ? [] : [
+    : controls || rework || repeatFrom ? [] : [
         { kind: "retry", label: t("workflow.retry"), effect: t("workflow.retry_effect", { attempt: assignment.workflowAttempt + 1 }) },
       ];
 
   return (
-    <section className="composer-slip workflow-slip" aria-labelledby={headingId} data-state={detail.rawStatus}>
+    <section className="composer-slip workflow-slip" aria-labelledby={headingId} data-state={continuation?.paused ? "paused" : detail.rawStatus}>
       <div className="composer-slip-head inline-cluster min-w-0">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="composer-slip-title">
-          {repeatFrom ? t("workflow.changes_requested", { ...position, limit: liveRun.loop?.maxIterations })
+          {continuation?.paused ? t(`workflow.paused_${continuation.paused}`, { limit: assignment.maxContinuations })
+            : controls ? t(continuation?.continuing ? "workflow.continuing_step" : "workflow.active_step", position)
+            : repeatFrom ? t("workflow.changes_requested", { ...position, limit: liveRun.loop?.maxIterations })
             : asked ? t("workflow.question_title", position)
             : gate ? t("workflow.gate_title", position) : t("workflow.blocked_title", position)}
         </h2>
@@ -213,7 +218,9 @@ export function WorkflowSlip({
           ? <blockquote className="awaiting-input-quote">{asked.question}</blockquote>
           : <p className="awaiting-input-quote" data-empty="true">{t("workflow.question_empty")}</p>
       ) : null}
-      {repeatFrom && block?.kind === "result" ? (
+      {controls && continuation ? (
+        <ContinuationControls key={assignment.assignmentId} state={continuation} busy={pending !== null} act={act} />
+      ) : repeatFrom && block?.kind === "result" ? (
         <>
           {block.note ? <blockquote className="awaiting-input-quote">{block.note}</blockquote> : null}
           <p className="composer-slip-hint">{t("workflow.send_back_effect", { step: repeatFrom.name })}</p>
@@ -365,7 +372,7 @@ export function ThreadWorkflowSlip({
       selectedStepId={selectedStepId}
       onSelectStep={onSelectStep}
       focusRequestKey={focusRequestKey}
-      decide={(kind, binding, answer) => decideWorkflowMutation.mutateAsync({ sessionId, kind, binding, answer })}
+      decide={(kind, binding, answer, budget) => decideWorkflowMutation.mutateAsync({ sessionId, kind, binding, answer, ...(budget ? { budget } : {}) })}
     />
   );
 }

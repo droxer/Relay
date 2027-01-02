@@ -86,7 +86,7 @@
 .workflow-timeline-step[data-state="done"] { --tone: var(--ok); --tone-mark: var(--ok-mark); }
 .workflow-timeline-step[data-state="current"] { --tone: var(--live); --tone-mark: var(--live-mark); }
 .workflow-timeline-step[data-state="queued"] { --tone: var(--ink-3); --tone-mark: var(--ink-3); }
-.workflow-timeline-step[data-state="waiting"] { --tone: var(--warn); --tone-mark: var(--warn-mark); }
+.workflow-timeline-step:is([data-state="waiting"], [data-state="paused"]) { --tone: var(--warn); --tone-mark: var(--warn-mark); }
 .workflow-timeline-step[data-state="blocked"] { --tone: var(--err); --tone-mark: var(--err-mark); }
 
 .workflow-timeline-step[aria-current="step"] .workflow-step-index {
@@ -99,11 +99,11 @@
    ring with a calm static halo contained inside the active band. Waiting
    marks step to --warn-badge over the tint so the numeral clears 4.5:1 in
    light mode. */
-.workflow-timeline-step:is([data-state="waiting"], [data-state="blocked"]) .workflow-step-index {
+.workflow-timeline-step:is([data-state="waiting"], [data-state="paused"], [data-state="blocked"]) .workflow-step-index {
   background: var(--tone-tint);
 }
 
-.workflow-timeline-step[data-state="waiting"] .workflow-step-index {
+.workflow-timeline-step:is([data-state="waiting"], [data-state="paused"]) .workflow-step-index {
   --tone: var(--warn-badge);
 }
 

@@ -735,9 +735,19 @@ test("new steps expose named outputs and an editable retry limit", async ({ page
   await expect(retries).toContainText("1");
   await retries.click();
   await page.getByRole("option", { name: "2", exact: true }).click();
+  await expect(retries).toContainText("2");
+  const settings = drawer.locator(".workflow-continuation-settings");
+  await expect(settings.locator("summary")).toContainText("Automatic continuations · 5");
+  await settings.locator("summary").click();
+  await settings.getByRole("combobox", { name: "Automatic continuations" }).click();
+  await page.getByRole("listbox").filter({ hasText: "10" }).getByRole("option", { name: "3", exact: true }).click();
+  await settings.getByRole("spinbutton", { name: "Time budget (minutes)" }).fill("40");
+  await settings.getByRole("spinbutton", { name: "Token budget" }).fill("50000");
+  await settings.locator("summary").click();
+  await expect(settings.locator("summary")).toContainText("Automatic continuations · 3");
   await drawer.getByRole("button", { name: "Save workflow", exact: true }).click();
   await expect.poll(() => workflowWrites[0]).toMatchObject({ workflowSteps: [
-    { expectedOutputs: ["Report", "Evidence"], maxRetries: 2 },
+    { expectedOutputs: ["Report", "Evidence"], maxRetries: 2, maxContinuations: 3, continuationMinutes: 40, continuationTokens: 50000 },
     { executionMode: "parallel", maxRetries: 1 },
     { maxRetries: 1 },
     { executionMode: "review", maxRetries: 1 },

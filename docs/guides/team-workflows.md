@@ -105,6 +105,31 @@ give another Agent the next turn. Automatic recovery from runtime failure
 requires an eligible Agent in the same role or a compatible implementation
 role. If no suitable Agent is available, choose a recipient manually.
 
+## Continue unfinished work automatically
+
+In the step editor choose **Automatic continuations** from 0 to 10. New steps
+start at 5. Existing steps without a setting keep 0 until you enable it.
+Changes apply to future runs. For work that may publish, send a message or
+overwrite data twice, set both continuations and failure retries to 0.
+
+When the Agent reports more work, Relay keeps the same step and supplies the
+last progress note and evidence. Each new attempt repeats any approval gate.
+Sequential work keeps its workspace. Private parallel attempts receive the same
+input snapshot and must describe progress in their report. A question waits
+for your answer. Steps with a verification check require manual recovery.
+
+**Pause continuation** lets the current attempt finish. It prevents automatic
+continuation if the Agent reports more work. A successful step still advances.
+**Add instructions** saves guidance for the next attempt of this step.
+After two empty or repeated progress reports, check the work and add guidance.
+**Continue once** after exhaustion grants a single additional attempt.
+
+Optional minute and token budgets are checked before automatic continuation.
+They include earlier attempts of this step in the same review iteration.
+Token usage includes input, output and cache writes. Missing token counts
+pause a step with a token budget. Add budget to proceed. A single attempt can
+exceed the budget before it finishes.
+
 ## Set automatic retries for a step
 
 Open a step and set **Automatic retries after failure** from 0 to 3. A new

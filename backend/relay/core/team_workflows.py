@@ -7,13 +7,15 @@ from typing import Any
 from .task_verification import CHECK_FIELD, check_definition
 
 WORKFLOW_FIELDS = frozenset({"projectId", "workflowSteps"})
+MAX_WORKFLOW_RETRIES = 3
+STEP_LIMITS = {"maxRetries": (0, MAX_WORKFLOW_RETRIES), "maxContinuations": (0, 10),
+               "continuationMinutes": (0, 10080), "continuationTokens": (0, 100_000_000)}
 STEP_FIELDS = frozenset({
     "id", "name", "agentId", "instructions", "expectedOutputs",
-    "acceptanceCriteria", "kind", "requiresApproval", "maxRetries", "repeatOnChanges", "parallelWithPrevious", "executionMode",
-    CHECK_FIELD,
+    "acceptanceCriteria", "kind", "requiresApproval", "repeatOnChanges", "parallelWithPrevious", "executionMode",
+    CHECK_FIELD, *STEP_LIMITS,
 })
 MAX_WORKFLOW_ITERATIONS = 10
-MAX_WORKFLOW_RETRIES = 3
 MAX_WORKFLOW_OUTPUTS = 32
 AI_ACCEPTANCE_PREFIX = "ai-acceptance:"
 REVIEW_VERDICT = "reviewVerdict"
@@ -25,9 +27,7 @@ def is_workflow_team(team: dict[str, Any]) -> bool:
     return bool(WORKFLOW_FIELDS & team.keys())
 
 
-def workflow_fields(
-    payload: dict[str, Any], *, current: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def workflow_fields(payload: dict[str, Any], *, current: dict[str, Any] | None = None) -> dict[str, Any]:
     merged = {**(current or {}), **payload}
     if not is_workflow_team(merged):
         return {}
@@ -126,9 +126,9 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
     approval = value.get("requiresApproval", False)
     if not isinstance(approval, bool):
         raise ValueError("requiresApproval must be a boolean.")
-    retries = value.get("maxRetries", 0)
-    if type(retries) is not int or not 0 <= retries <= MAX_WORKFLOW_RETRIES:
-        raise ValueError(f"maxRetries must be an integer from 0 to {MAX_WORKFLOW_RETRIES}.")
+    for key, (low, high) in STEP_LIMITS.items():
+        if key in value and (type(value[key]) is not int or not low <= value[key] <= high):
+            raise ValueError(f"{key} must be an integer from {low} to {high}.")
     parallel = value.get("parallelWithPrevious", False)
     if not isinstance(parallel, bool):
         raise ValueError("workflow_parallel_steps_invalid")
@@ -148,7 +148,7 @@ def _step(value: Any, members: list[str]) -> dict[str, Any]:
         **({"parallelWithPrevious": True} if parallel else {}),
         **({"executionMode": value["executionMode"]} if "executionMode" in value else {}),
         "requiresApproval": approval,
-        **({"maxRetries": retries} if "maxRetries" in value else {}),
+        **{k: value[k] for k in STEP_LIMITS if k in value},
         **({CHECK_FIELD: check} if check else {}),
     }
 

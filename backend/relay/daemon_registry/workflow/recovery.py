@@ -10,7 +10,7 @@ from ...collaboration.workflow.events import current_workflow_run
 from ...persistence.events import relay_event
 from ...persistence.resource_lock import resource_transaction
 from ..state import RegistryState
-from .requests import workflow_gate_lock_key, workflow_node_ids, workflow_request_id, workflow_request_state
+from .requests import workflow_binding, workflow_gate_lock_key, workflow_node_ids, workflow_request_id, workflow_request_state
 from .tasks import assert_workflow_task_owner, sync_workflow_task
 
 
@@ -26,6 +26,12 @@ class WorkflowRecoveryMixin(RegistryState):
             request = self.daemon_store.get_run_request(workflow_request_id(run))
             if not request or request["sessionId"] != sid or request["assignments"] != run["assignments"]:
                 raise ValueError("workflow_request_mismatch")
+            if decision["kind"] in ("pause", "guide"):
+                assert_workflow_task_owner(self, request, session)
+                session = self.store.append_event(sid, relay_event("workflow.recovery_decided", sid, decision), hydrate_events=False)
+                # Preserve the active cursor, lease, execution signal and any terminal claim.
+                self.daemon_store.refresh_workflow_binding(request["id"], workflow_binding(current_workflow_run(session)))
+                return session
             if "parallelSteps" in run:
                 return self._decide_parallel_recovery(session, request, decision)
             if decision["kind"] != "cancel":

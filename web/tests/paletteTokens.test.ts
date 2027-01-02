@@ -952,7 +952,7 @@ describe("signature and tint hygiene", () => {
   it("uses --warn-badge whenever warning text sits over --tone-tint", () => {
     const workflow = stripStyleComments(readStyle("workflow.css") + readStyle("workflow-progress.css"));
     assert.match(workflow, /\.workflow-step-gate\s*\{[^}]*--tone:\s*var\(--warn-badge\);/s);
-    assert.match(workflow, /\.workflow-timeline-step\[data-state="waiting"\] \.workflow-step-index\s*\{[^}]*--tone:\s*var\(--warn-badge\);/s);
+    assert.match(workflow, /\.workflow-timeline-step:is\(\[data-state="waiting"\],\s*\[data-state="paused"\]\) \.workflow-step-index\s*\{[^}]*--tone:\s*var\(--warn-badge\);/s);
   });
 
   it("keeps code syntax tokens above 4.5:1 on code planes and tag glyphs above 3:1 everywhere", () => {

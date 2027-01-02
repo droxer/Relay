@@ -25,10 +25,17 @@ from .tasks import assert_workflow_task_owner, sync_workflow_task
 
 
 def _owner_admitted(run: dict[str, Any], attempt: dict[str, Any], owner: str) -> bool:
-    """Require the owner decision from the immediately preceding revision."""
+    """Only pause and guidance on this same attempt may follow its authorization."""
+    revision = run["revision"]
+    for item in reversed(run.get("recoveryDecisions", [])):
+        if (item["kind"] not in ("pause", "guide") or item["assignmentId"] != attempt["assignmentId"]
+                or item["expectedRevision"] != revision - 1):
+            break
+        revision -= 1
+
     def recorded(decision: dict[str, Any], kind: str, attempt_number: int) -> bool:
         return (decision.get("kind") == kind
-                and decision.get("expectedRevision") == run["revision"] - 1
+                and decision.get("expectedRevision") == revision - 1
                 and decision.get("actorUserId") == owner
                 and decision.get("workflowRunId") == attempt["workflowRunId"]
                 and decision.get("workflowStepId") == attempt["workflowStepId"]

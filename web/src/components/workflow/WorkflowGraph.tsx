@@ -42,6 +42,7 @@ const STEP_STATE_KEY: Record<WorkflowStepState, string> = {
   current: "workflow.step_running",
   queued: "workflow.parallel_queued",
   waiting: "workflow.step_waiting",
+  paused: "workflow.paused",
   blocked: "workflow.step_blocked",
   cancelled: "workflow.step_cancelled",
   pending: "workflow.step_pending",
@@ -60,6 +61,7 @@ function StepStateGlyph({ state, index }: { state?: WorkflowStepState; index: nu
       return <StatusOk size={ICON.sm} className={nodeStyles.icon} data-state="done" aria-hidden="true" />;
     case "current":
       return <span className={`${nodeStyles.dot} ${nodeStyles.dotLive}`} data-state="current" aria-hidden="true" />;
+    case "paused":
     case "waiting":
       return <StatusWarn size={ICON.sm} className={nodeStyles.icon} data-state="waiting" aria-hidden="true" />;
     case "blocked":
@@ -77,6 +79,7 @@ function aggregateGroupState(steps: readonly WorkflowGraphStepItem[]): WorkflowS
   if (!steps.some(step => step.state !== undefined)) return undefined;
   if (steps.every(step => step.state === "done")) return "done";
   if (steps.some(step => step.state === "blocked")) return "blocked";
+  if (steps.some(step => step.state === "paused")) return "paused";
   if (steps.some(step => step.state === "current")) return "current";
   if (steps.some(step => step.state === "waiting")) return "waiting";
   if (steps.some(step => step.state === "queued")) return "queued";
@@ -99,6 +102,7 @@ function stepDetailSummary(
   agentName: (agentId: string) => string,
 ): string | undefined {
   if (!detail) return undefined;
+  if (detail.state === "paused") return t("workflow.waiting_resume");
   if (detail.block) return stepBlockText(t, detail.block);
   if (detail.waitingFor?.kind === "owner") {
     return t(

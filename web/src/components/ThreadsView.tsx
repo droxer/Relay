@@ -64,7 +64,7 @@ import { HandoffStatus } from "./HandoffStatus";
 import { recordOwnerAgentId } from "../lib/handoffRecord";
 import { deriveHandoffStatus, placeHandoffStatus } from "../lib/handoffStatus";
 import { TeamHandoffCue } from "./TeamHandoffCue";
-import { workflowNeedsOwner } from "../lib/workflowRuns";
+import { workflowNeedsOwner, workflowContinuation } from "../lib/workflowRuns";
 import { activeWorkflowRun } from "../lib/workflowRuns";
 import { styleForRun, turnSlot } from "../lib/collaborationStyle";
 import { CollaborationStatus } from "./CollaborationStatus";
@@ -530,6 +530,8 @@ export function ThreadsView({
   const workflowOwnerWait = workflowNeedsOwner(workflowRun)
     && Boolean(currentUser.userId) && activeSession?.ownerUserId === currentUser.userId
     ? workflowRun : undefined;
+  const continuationActive = workflowRun?.status === "ready" && workflowContinuation(workflowRun)?.active
+    && activeSession?.ownerUserId === currentUser.userId;
   const workflowPermissionPromptOpen = openPermissionRequests(activeSession).length > 0;
   const [selectedWorkflowActionStep, setSelectedWorkflowActionStep] = useState<{ runId: string; stepId: string } | undefined>();
   const [workflowSlipFocusKey, setWorkflowSlipFocusKey] = useState(0);
@@ -1006,7 +1008,7 @@ export function ThreadsView({
             <Suspense fallback={null}>
               <WorkflowProgress
                 key={workflowRun.workflowRunId}
-                cancelAction={workflowRun.status === "ready" ? workflowAction : null}
+                cancelAction={workflowRun.status === "ready" && !continuationActive ? workflowAction : null}
                 run={workflowRun}
                 agentName={(agentId) => logicalAgentNames[agentId] ?? t("project.member_unavailable")}
                 agentImage={(agentId) => logicalAgentImages[agentId]}
@@ -1233,7 +1235,7 @@ export function ThreadsView({
             <Composer
               key={currentUser.userId ?? currentUser.username}
               workflowControls={workflowActive ? {
-                prompt: permissionPrompt ?? (workflowOwnerWait ? workflowAction : null),
+                prompt: permissionPrompt ?? (workflowOwnerWait || continuationActive ? workflowAction : null),
               } : undefined}
               draftKey={threadDraftKey(currentUser, activeSession?.id)}
               requesterId={!recordReadOnly && !waiting && threadDetailsReady ? recordOwnerAgentId(activeSession) : undefined}

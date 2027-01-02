@@ -367,6 +367,9 @@ export interface WorkflowStepDefinition {
   kind?: "work" | "deployment";
   requiresApproval: boolean;
   maxRetries?: number;
+  maxContinuations?: number;
+  continuationMinutes?: number;
+  continuationTokens?: number;
   /** On a revise verdict, repeat from this earlier step through this review. */
   repeatOnChanges?: { fromStepId: string; maxIterations: number };
   /** @deprecated The original four-step parallel Workflow format. */
@@ -383,6 +386,9 @@ export interface WorkflowAssignment {
   workflowStepId: string;
   workflowAttempt: number;
   maxRetries?: number;
+  maxContinuations?: number;
+  continuationMinutes?: number;
+  continuationTokens?: number;
   assignmentId: string;
   workItemId: string;
   agentId?: string;
@@ -412,6 +418,11 @@ export interface WorkflowAttemptResult {
   loopIteration?: number;
   observedExit?: true;
   autoRetry?: number;
+  autoContinue?: number;
+  continuationCount?: number;
+  continuationPause?: "limit" | "stalled" | "pause" | "budget";
+  requiredBudget?: { extraMinutes?: number; extraTokens?: number };
+  stalledCount?: number;
   inputAssignmentIds?: string[];
   /** `question`: the step stopped to ask its owner; it reruns with the answer. */
   status: "succeeded" | "blocked" | "question";
@@ -441,8 +452,10 @@ export interface WorkflowAttemptBinding {
 
 export interface WorkflowDecisionRecord extends WorkflowAttemptBinding {
   id?: string;
-  kind: "approve" | "reject" | "retry" | "cancel" | "answer" | "rework";
+  kind: "approve" | "reject" | "retry" | "cancel" | "answer" | "rework" | "pause" | "resume" | "guide";
   redoStepId?: string;
+  extraMinutes?: number;
+  extraTokens?: number;
   /** The owner's answer to the step's question, on an `answer` decision. */
   answer?: string;
   actorUserId?: string;
@@ -885,7 +898,7 @@ export type RelayEvent =
   | ({ id: string; type: "workflow.step_delivery"; sessionId: string; timestamp: string; delivery: "queued" | "running" } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.step_finished"; sessionId: string; timestamp: string; terminalEvent: Record<string, unknown>; reportDiagnostics?: true; optionalReport?: true; observedExit?: boolean } & WorkflowAttemptBinding)
   | ({ id: string; type: "workflow.recovery_decided"; sessionId: string; timestamp: string } & WorkflowAttemptBinding & (
-      | { kind: "retry" | "cancel" | "answer" | "rework"; answer?: string; redoStepId?: string; actorUserId: string }
+      | { kind: "retry" | "cancel" | "answer" | "rework" | "pause" | "resume" | "guide"; answer?: string; extraMinutes?: number; extraTokens?: number; redoStepId?: string; actorUserId: string }
       | { kind: "retry"; actorBotId: string }
     ))
   | ({ id: string; type: "workflow.interrupted"; sessionId: string; timestamp: string; actorUserId: string } & WorkflowAttemptBinding)

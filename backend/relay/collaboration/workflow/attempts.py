@@ -49,3 +49,14 @@ def retry_workflow_assignment(assignment: dict[str, Any]) -> dict[str, Any]:
         "workflowAttempt": attempt + 1,
         "assignmentId": workflow_assignment_id(run_id, step_id, attempt + 1),
     }
+
+
+def renew_workflow_step(run: dict[str, Any], index: int) -> None:
+    """No successor consumed this attempt. Preserve sibling and pending identities."""
+    step = run["assignments"][index]
+    run["assignments"][index] = retry_workflow_assignment(step)
+    status = "awaiting_approval" if step["awaitApproval"] else "ready"
+    if "parallelSteps" in run:
+        run["parallelSteps"][step["workflowStepId"]] = status
+    else:
+        run["status"] = status

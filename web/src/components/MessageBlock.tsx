@@ -484,7 +484,7 @@ export const MessageBlock = memo(function MessageBlock({
             <p className="msg-turn-note" role="note">{t("thread.output_truncated")}</p>
           ) : null}
           {receipt ? (
-            <RunReceipt waitingForAnswer={waitingForAnswer} receipt={receipt} usage={message.tokenUsage} />
+            <RunReceipt workflowTurn={message.workflowTurn} waitingForAnswer={waitingForAnswer} receipt={receipt} usage={message.tokenUsage} />
           ) : null}
           {/* Actions lead under the answer. A block a live
               message cut has none: the run's actions follow its last block. */}

@@ -169,7 +169,7 @@ export function latestStepResult(run: WorkflowRun, stepId: string) {
   return run.attemptResults?.filter(result => result.workflowStepId === stepId).at(-1);
 }
 
-export type WorkflowStepState = "done" | "current" | "queued" | "waiting" | "blocked" | "cancelled" | "pending";
+export type WorkflowStepState = "done" | "current" | "queued" | "waiting" | "paused" | "blocked" | "cancelled" | "pending";
 
 /** Each frozen step's state, in saved order. */
 export function workflowParallelRoleKey(index: number): string {
@@ -188,7 +188,7 @@ export function workflowStepStates(run: WorkflowRun): WorkflowStepState[] {
       if (status === "succeeded") return "done";
       if (run.status === "cancelled") return "cancelled";
       if (status === "ready") return run.parallelDelivery?.[item.assignmentId] === "running" ? "current" : "queued";
-      if (status === "blocked") return "blocked";
+      if (status === "blocked") return workflowContinuation(run, item)?.paused ? "paused" : "blocked";
       if (status === "awaiting_approval" || status === "awaiting_input") return "waiting";
       return "pending";
     });
@@ -197,7 +197,7 @@ export function workflowStepStates(run: WorkflowRun): WorkflowStepState[] {
     if (run.status === "completed" || index < run.currentIndex) return "done";
     if (index > run.currentIndex) return run.status === "cancelled" ? "cancelled" : "pending";
     if (run.status === "awaiting_approval" || run.status === "awaiting_input") return "waiting";
-    if (run.status === "blocked") return "blocked";
+    if (run.status === "blocked") return workflowContinuation(run)?.paused ? "paused" : "blocked";
     if (run.status === "cancelled") return "cancelled";
     return "current";
   });
@@ -250,11 +250,12 @@ export interface WorkflowStepDependency {
 
 export type WorkflowStepWaitingFor =
   | { kind: "steps"; dependencies: WorkflowStepDependency[] }
-  | { kind: "owner"; reason: "approval" | "input" | "blocked" };
+  | { kind: "owner"; reason: "approval" | "input" | "blocked" | "paused" };
 
 export type WorkflowStepAction =
   | { kind: "approve"; stepId: string }
   | { kind: "answer"; stepId: string }
+  | { kind: "resume"; stepId: string }
   | { kind: "retry"; stepId: string }
   | { kind: "rework"; stepId: string };
 
@@ -367,7 +368,7 @@ export function workflowStepDetails(run: WorkflowRun): WorkflowStepDetail[] {
 
     const waitingOn = state === "pending" ? dependsOn.filter(dep => !dep.completed) : [];
     const question = resolveStepQuestion(run, assignment, rawStatus);
-    const block = resolveStepBlock(run, assignment, rawStatus);
+    const block = state === "paused" ? undefined : resolveStepBlock(run, assignment, rawStatus);
 
     let waitingFor: WorkflowStepWaitingFor | null = null;
     let action: WorkflowStepAction | undefined;
@@ -377,6 +378,9 @@ export function workflowStepDetails(run: WorkflowRun): WorkflowStepDetail[] {
     } else if (rawStatus === "awaiting_input") {
       waitingFor = { kind: "owner", reason: "input" };
       action = { kind: "answer", stepId: assignment.workflowStepId };
+    } else if (state === "paused") {
+      waitingFor = { kind: "owner", reason: "paused" };
+      action = { kind: "resume", stepId: assignment.workflowStepId };
     } else if (rawStatus === "blocked") {
       waitingFor = { kind: "owner", reason: "blocked" };
       action = block?.kind === "result" && (
@@ -416,4 +420,25 @@ export function workflowQuestion(run: WorkflowRun): WorkflowQuestion | undefined
 export function workflowBlock(run: WorkflowRun): WorkflowBlock | undefined {
   if (run.status !== "blocked") return undefined;
   return workflowStepDetails(run)[run.currentIndex]?.block;
+}
+
+/** Match only this attempt or its direct continuation, never a prior review cycle. */
+export function workflowContinuation(run: WorkflowRun, step = currentWorkflowAssignment(run)) {
+  if (!step?.maxContinuations || run.status === "completed" || run.status === "cancelled"
+    || run.teamSnapshot.workflowSteps?.find(s => s.id === step.workflowStepId)?.verificationCheck) return;
+  const status = run.parallelSteps?.[step.workflowStepId] ?? run.status;
+  const previous = latestStepResult(run, step.workflowStepId);
+  const paused = status === "blocked" && previous?.assignmentId === step.assignmentId && previous.continuationPause;
+  const continuing = Boolean(previous?.autoContinue && previous.workflowAttempt + 1 === step.workflowAttempt);
+  const manual = run.recoveryDecisions?.some(d => d.kind === "resume" && d.workflowStepId === step.workflowStepId
+    && d.workflowAttempt + 1 === step.workflowAttempt);
+  const decisions = run.recoveryDecisions?.filter(d => d.assignmentId === step.assignmentId);
+  return {
+    paused, manual, continuing, active: status === "ready",
+    count: continuing ? previous?.autoContinue : paused || manual ? previous?.continuationCount : undefined,
+    note: paused || continuing || manual ? previous?.note : undefined,
+    budget: paused ? previous?.requiredBudget : undefined,
+    pauseRequested: decisions?.some(d => d.kind === "pause"),
+    guided: decisions?.some(d => d.kind === "guide"),
+  };
 }

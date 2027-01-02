@@ -191,7 +191,7 @@
     border-color: var(--live-mark);
   }
 
-  .node[data-state="waiting"] {
+  .node:is([data-state="waiting"], [data-state="paused"]) {
     border-color: var(--warn-mark);
   }
 
