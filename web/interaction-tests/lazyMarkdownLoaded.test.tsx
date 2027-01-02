@@ -63,3 +63,22 @@ it("renders a leading /goal badge before skills and after leading mentions", asy
   expect(text.indexOf("/goal")).toBeLessThan(text.indexOf("$team/review"));
   expect(text.indexOf("$team/review")).toBeLessThan(text.indexOf("Fix CSV export"));
 });
+
+it("renders a leading /delegate badge before skills and after leading mentions", async () => {
+  preloadMarkdown();
+  await import("../src/components/Markdown");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const { container } = render(createElement(MarkdownContent, {
+    text: "$team/review Check CSV export",
+    leadingDelegate: true,
+    leadingSkills: ["$team/review"],
+  }));
+
+  expect(container.querySelector(".msg-delegate")?.textContent).toBe("/delegate");
+  expect(container.querySelector(".msg-delegate svg")).toBeTruthy();
+  expect(container.querySelector(".msg-skill")?.textContent).toBe("$team/review");
+  const text = container.textContent ?? "";
+  expect(text.indexOf("/delegate")).toBeLessThan(text.indexOf("$team/review"));
+  expect(text.indexOf("$team/review")).toBeLessThan(text.indexOf("Check CSV export"));
+});

@@ -272,6 +272,8 @@ type MessageBlockProps = {
   nextStepAdoption?: NextStepAdoption;
   /** Show the `/goal` badge on a user message whose round started a Goal. */
   goalBadge?: boolean;
+  /** Show the `/delegate` badge on a user message whose round started a direct delegation. */
+  delegateBadge?: boolean;
   /** Name of the teammate this turn takes over from, when it is a handoff.
    * Until the first output lands the turn says so instead of "Working…". */
   pickupFrom?: string;
@@ -314,6 +316,7 @@ export const MessageBlock = memo(function MessageBlock({
   onSendNextStep,
   nextStepAdoption,
   goalBadge = false,
+  delegateBadge = false,
   pickupFrom,
 }: MessageBlockProps) {
   const { t } = useTranslation();
@@ -354,6 +357,7 @@ export const MessageBlock = memo(function MessageBlock({
   );
   const markdownUserText = message.kind === "user" ? parsedGoal.text : "";
   const leadingGoal = message.kind === "user" && (goalBadge || parsedGoal.goal);
+  const leadingDelegate = message.kind === "user" && !leadingGoal && delegateBadge;
   const leadingMentions = useMemo(() => {
     if (message.kind !== "user" || !mentionNames) return undefined;
     const tokens = extractLeadingMentionTokens(markdownUserText, mentionNames);
@@ -394,6 +398,7 @@ export const MessageBlock = memo(function MessageBlock({
               text={markdownUserText}
               leadingMentions={leadingMentions}
               leadingGoal={leadingGoal}
+              leadingDelegate={leadingDelegate}
               leadingSkills={leadingSkills}
               mentionableNames={mentionableNames}
               onMentionClick={mentionableNames ? onMentionAgent : undefined}

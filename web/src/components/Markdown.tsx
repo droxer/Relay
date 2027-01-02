@@ -28,7 +28,7 @@ import { MarkdownFence } from "./markdown/MarkdownFence";
 import { MarkdownTable } from "./markdown/MarkdownTable";
 import { ArtifactKindIcon, WorkspaceFileIcon } from "./artifact/ArtifactKindIcon";
 import { InlineArtifactImage } from "./artifact/InlineArtifactImage";
-import { ActionGoal, ICON, NavSkills } from "./icons";
+import { ActionGoal, ActionRoute, ICON, NavSkills } from "./icons";
 import { useTranslation } from "react-i18next";
 
 function renderMentionLabel(text: string): ReactNode {
@@ -128,6 +128,15 @@ function renderGoalChip(key: string): ReactNode {
   );
 }
 
+function renderDelegateChip(key: string): ReactNode {
+  return (
+    <span key={key} className="msg-delegate" translate="no">
+      <ActionRoute size={ICON.xs} aria-hidden="true" />
+      /delegate
+    </span>
+  );
+}
+
 function renderSkillChip(token: string, key: string): ReactNode {
   return (
     <span key={key} className="msg-skill" translate="no">
@@ -143,8 +152,13 @@ function isMentionElement(node: ReactNode): boolean {
     && node.props.className.split(/\s+/).includes("msg-mention");
 }
 
-function insertGoalChip(children: ReactNode, afterLeadingMentions: boolean): ReactNode {
-  if (!afterLeadingMentions) return [renderGoalChip("goal"), " ", children];
+function insertCommandChip(
+  children: ReactNode,
+  afterLeadingMentions: boolean,
+  kind: "goal" | "delegate",
+): ReactNode {
+  const chip = kind === "goal" ? renderGoalChip("goal") : renderDelegateChip("delegate");
+  if (!afterLeadingMentions) return [chip, " ", children];
   const flat: ReactNode[] = [];
   const collect = (node: ReactNode) => {
     if (Array.isArray(node)) node.forEach(collect);
@@ -157,13 +171,13 @@ function insertGoalChip(children: ReactNode, afterLeadingMentions: boolean): Rea
     if (isMentionElement(item)) lastMention = i;
     else if (typeof item === "string" && item.trim() !== "") break;
   }
-  if (lastMention < 0) return [renderGoalChip("goal"), " ", children];
+  if (lastMention < 0) return [chip, " ", children];
   const after = flat[lastMention + 1];
   const needsLeadingSpace = !(typeof after === "string" && /^\s/.test(after));
   return [
     ...flat.slice(0, lastMention + 1),
     " ",
-    renderGoalChip("goal"),
+    chip,
     ...(needsLeadingSpace ? [" "] : []),
     ...flat.slice(lastMention + 1),
   ];
@@ -210,7 +224,7 @@ function MarkdownParagraph({
   node,
   ...props
 }: ComponentProps<"p"> & { node?: { position?: { start?: { line?: number } } } }) {
-  const { leadingMentions, leadingGoal, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick } = useMarkdownMode();
+  const { leadingMentions, leadingGoal, leadingDelegate, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick } = useMarkdownMode();
   let content = children;
   if (leadingMentions?.length && node?.position?.start?.line === 1) {
     content = highlightParagraphMentions(content, leadingMentions, mentionableNames, onMentionClick);
@@ -221,7 +235,9 @@ function MarkdownParagraph({
     content = highlightParagraphSkills(content, leadingSkills, Boolean(leadingMentions?.length));
   }
   if (leadingGoal && node?.position?.start?.line === 1) {
-    content = insertGoalChip(content, Boolean(leadingMentions?.length));
+    content = insertCommandChip(content, Boolean(leadingMentions?.length), "goal");
+  } else if (leadingDelegate && node?.position?.start?.line === 1) {
+    content = insertCommandChip(content, Boolean(leadingMentions?.length), "delegate");
   }
   return <p {...props}><TaskReferenceText>{content}</TaskReferenceText></p>;
 }
@@ -474,6 +490,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   demoteHeadings = false,
   leadingMentions,
   leadingGoal,
+  leadingDelegate,
   leadingSkills,
   inlineMentionNames,
   mentionableNames,
@@ -484,6 +501,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   demoteHeadings?: boolean;
   leadingMentions?: readonly string[];
   leadingGoal?: boolean;
+  leadingDelegate?: boolean;
   leadingSkills?: readonly string[];
   inlineMentionNames?: readonly string[];
   mentionableNames?: ReadonlyMap<string, string>;
@@ -492,8 +510,8 @@ export const MarkdownContent = memo(function MarkdownContent({
   const normalized = normalizeMathDelimiters(text);
   const rehypePlugins = useMathPlugins(normalized);
   const mode = useMemo(
-    () => ({ live, leadingMentions, leadingGoal, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick }),
-    [live, leadingMentions, leadingGoal, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick],
+    () => ({ live, leadingMentions, leadingGoal, leadingDelegate, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick }),
+    [live, leadingMentions, leadingGoal, leadingDelegate, leadingSkills, inlineMentionNames, mentionableNames, onMentionClick],
   );
   return (
     <MarkdownModeProvider value={mode}>

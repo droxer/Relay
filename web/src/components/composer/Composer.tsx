@@ -2,7 +2,7 @@ import "../../styles/features/composer.css";
 import "../../styles/features/composer-slip.css";
 import { lazy, Suspense, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { composerPrefix, type GoalStatusBadge } from "../../lib/goalMode";
+import { composerPrefix, replaceSlashCommand, stripSlashCommand, type GoalStatusBadge } from "../../lib/goalMode";
 import { discussionBot, OPEN_LIMIT, RUNTIMES } from "../../lib/discussion";
 import type { AgentTeam, CollaborationStyle, ConnectionGrant, DaemonNodeMonitorRecord, UserAgent, ThreadMessageInput } from "../../types";
 import { ComposerImagePreviews, useComposerImages } from "./ComposerImages";
@@ -209,10 +209,11 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   currentDraft.current = { key: draftKey, text: composerText };
   // Derived every render rather than stored: the draft text is the only
   // source of truth for who this message addresses.
-  const { parsed, goal, skillStart } = useMemo(
+  const { parsed, command, goal, skillStart } = useMemo(
     () => composerPrefix(composerText, mentionCandidates),
     [composerText, mentionCandidates],
   );
+  const slashActionKind = command && command.kind !== "goal" ? command.kind : null;
   // A mention is a selection: while the draft addresses someone, the footer
   // names that agent rather than the picker's standing choice, so the composer
   // gives one answer to "who runs this?" instead of two. Staging a new team
@@ -235,7 +236,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
   const groupNames = recipientsInDraft.length > 1 ? recipientsInDraft.map(id =>
     groupChat?.participantNames?.[id] ?? logicalAgents.find(agent => agent.id === id)?.displayName
       ?? t("queue.recipient_unavailable")) : undefined;
-  const groupLabel = goal ? undefined : groupNames && t("deliberation.message", { count: groupNames.length });
+  const groupLabel = command ? undefined : groupNames && t("deliberation.message", { count: groupNames.length });
   // A mention names one member, so it narrows a project round away from the
   // roster exactly the way picking that member in the footer would.
   const roomSelected = Boolean(projectRoom?.projectLead && projectRoomSelected && !addressedLogicalAgentId);
@@ -254,12 +255,28 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     && parsed.mentions.length === 1 && !parsed.blocked && addressedLogicalAgentId !== requesterId
     ? addressedLogicalAgentId : null;
   const [action, setAction] = useState<MentionAction | null>(null);
-  if (action && (action.sessionId !== sessionId || action.targetId !== singleTarget || action.requesterId !== requesterId)) {
+  if (action && (slashActionKind || action.sessionId !== sessionId || action.targetId !== singleTarget || action.requesterId !== requesterId)) {
     setAction(null);
   }
+  const effectiveAction: MentionAction | null = slashActionKind && singleTarget && requesterId && sessionId
+    ? { kind: slashActionKind, targetId: singleTarget, requesterId, sessionId }
+    : action;
+  const requesterName = requester?.displayName ?? t("delegation.requester");
   const targetRole = singleTarget && agentRoleLabel(logicalAgents.find(agent => agent.id === singleTarget), t);
   const canDelegate = requester && singleTarget && mentionCandidates.some(c => c.id === requester.id && c.eligible)
     && (requester.delegationAgentIds == null || requester.delegationAgentIds.includes(singleTarget));
+  const slashObjective = slashActionKind && command
+    ? composerText.slice(Math.max(parsed.mentions.at(-1)?.end ?? 0, command.end)).trim()
+    : "";
+  const slashIssue = !slashActionKind ? null
+    : initializingThread || !sessionId || !requesterId || running ? t("delegation.slash_unavailable")
+    : parsed.blocked ? null
+    : parsed.mentions.length !== 1 ? t(slashActionKind === "delegate" ? "delegation.slash_target_delegate" : "delegation.slash_target_handoff", { requester: requesterName })
+    : addressedLogicalAgentId === requesterId ? t(slashActionKind === "delegate" ? "delegation.slash_self_delegate" : "delegation.slash_self_handoff", { requester: requesterName })
+    : slashActionKind === "delegate" && !canDelegate ? null
+    : slashActionKind === "delegate" && !slashObjective ? t("delegation.slash_objective_required")
+    : null;
+  const commandWarn = Boolean(slashIssue || (slashActionKind === "delegate" && singleTarget && !canDelegate));
   const highlightRef = useRef<HTMLDivElement | null>(null);
   const [composing, setComposing] = useState(false);
   const references = useContext(ProjectTaskReferences);
@@ -365,17 +382,18 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
     || (initializingThread && !projectName && !runtimeNodeId)
     || (initializingThread && defaultWorkflowId(targetTeam) === RETIRED_WORKFLOW_ID);
   const unsupported = recipientAgents.find(agent => !RUNTIMES.includes(agent.executorKind));
-  const groupIssue = goal || recipientsInDraft.length < 2 ? null
+  const groupIssue = command || recipientsInDraft.length < 2 ? null
     : unsupported ? t("deliberation.unsupported", { name: unsupported.displayName })
     : recipientsInDraft.length > OPEN_LIMIT && !(replyGroup && coordinator) ? t("deliberation.limit", { limit: OPEN_LIMIT })
     : imageInput.images.length || connections.grants.length ? t("deliberation.requirements")
     : null;
-  const cannotSend = cannotSendAsWritten || !!groupIssue || parsed.blocked || Boolean(action && (
-    imageInput.images.length || (action.kind === "delegate" && (!canDelegate || !composerText.slice(parsed.mentions[0]?.end).trim()))
+  const delegateBody = slashActionKind ? slashObjective : composerText.slice(parsed.mentions[0]?.end).trim();
+  const cannotSend = cannotSendAsWritten || !!groupIssue || parsed.blocked || !!slashIssue || Boolean(effectiveAction && (
+    imageInput.images.length || (effectiveAction.kind === "delegate" && (!canDelegate || !delegateBody))
   ));
   // A draft written mid-run waits in the queue. Text only: an image is an
   // upload bound to this box, so a draft carrying one waits here instead.
-  const canQueue = !goal && !groupIssue && !action && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
+  const canQueue = !command && !groupIssue && !effectiveAction && !hasUnconfirmedSend && running && !!onQueue && !readOnly && !!composerText.trim() && !imageInput.images.length && !imageInput.busy;
   const triggerSend = async ({ intent, literal, approve, userMessageId, immediate }: {
     intent?: ThreadMessageInput["intent"]; literal?: boolean; approve?: boolean; userMessageId?: string; immediate?: boolean;
   } = {}): Promise<boolean> => {
@@ -410,7 +428,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
       const sent = await onSend(undefined, intent ?? (botDefault && !literal ? "discuss" : undefined), {
         ...(!literal && botDefault ? { toProjectBot: true } : {}),
         ...(!literal && replyGroup ? { replyToRoundId: replyGroup.roundId } : {}),
-        ...(!literal && !userMessageId && action ? { mentionAction: action } : {}),
+        ...(!literal && !userMessageId && effectiveAction ? { mentionAction: effectiveAction } : {}),
         ...(userMessageId ? { userMessageId } : {}),
         ...(literal ? { literal: true } : {}),
         ...(approve ? { approve: true } : {}),
@@ -420,7 +438,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
       if (sent === false) return false;
       if (!mounted.current) return true;
       if (currentDraft.current.key === draftKey) {
-        if (action && !literal && !userMessageId && currentDraft.current.text === composerText) {
+        if (effectiveAction && !literal && !userMessageId && currentDraft.current.text === composerText) {
           setComposerText("");
         }
         for (const image of imageInput.images) imageInput.remove(image.id);
@@ -623,26 +641,35 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
       <div
         className="composer-input-wrap"
         data-running={running || undefined}
-        data-mention-action={action?.kind}
-        data-mention-warning={action && imageInput.images.length > 0 ? "" : undefined}
+        data-mention-action={effectiveAction?.kind}
+        data-mention-warning={slashIssue || (effectiveAction && imageInput.images.length > 0) ? "" : undefined}
       >
         <div className="composer-input">
           <ComposerImagePreviews input={imageInput} />
-          {singleTarget && requesterId && sessionId && (!running || action) ? (
+          {singleTarget && requesterId && sessionId && (!running || effectiveAction) ? (
             <Suspense fallback={null}>
               <ComposerMentionActions
-                action={action}
+                action={effectiveAction}
                 canDelegate={Boolean(canDelegate)}
                 hasImages={imageInput.images.length > 0}
                 requesterId={requesterId}
-                requesterName={requester?.displayName ?? t("delegation.requester")}
+                requesterName={requesterName}
                 sendPending={sendPending}
                 sessionId={sessionId}
                 targetId={singleTarget}
                 targetName={targetName}
                 targetRole={targetRole}
                 onSelect={(next) => {
-                  setAction(next);
+                  if (command && slashActionKind) {
+                    if (!next) {
+                      setComposerText(stripSlashCommand(composerText, command));
+                    } else if (next.kind !== slashActionKind) {
+                      setComposerText(replaceSlashCommand(composerText, command, next.kind));
+                    }
+                    setAction(null);
+                  } else {
+                    setAction(next);
+                  }
                   textareaRef.current?.focus();
                 }}
               />
@@ -652,8 +679,8 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
           <MentionPopup taskState={mentions.taskOpen ? references?.state : undefined} matches={mentions.matches} onPick={mentions.pick}>
           {/* The mirror sits under the textarea inside a positioned wrapper so
               the pills track the text through resize and scroll. */}
-          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={(parsed.mentions.length > 0 || taskTokens.length > 0 || skillTokens.length > 0 || Boolean(goal)) && !composing ? true : undefined}>
-            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} tasks={taskTokens} goal={goal} skills={skillTokens} />
+          <div className="composer-textarea-wrap relative grid min-w-0" data-mention-ink={(parsed.mentions.length > 0 || taskTokens.length > 0 || skillTokens.length > 0 || Boolean(command)) && !composing ? true : undefined}>
+            <MentionHighlight ref={highlightRef} text={composerText} mentions={parsed.mentions} tasks={taskTokens} command={command} commandWarn={commandWarn} skills={skillTokens} />
             {/* The shared Textarea, with the composer's own geometry on top:
                 this field is one of two grid-stacked layers (the other is the
                 mention mirror) and the two must break text identically, so the
@@ -747,10 +774,10 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
             />
           </div>
           </MentionPopup>
-          {parsed.blocked || groupIssue ? (
+          {parsed.blocked || groupIssue || slashIssue ? (
             <p className="composer-mention-notice" role="status">
               <span className="composer-mention-notice-dot" aria-hidden="true" />
-              <span>{parsed.blocked ? t("composer.mention_blocked") : groupIssue}</span>
+              <span>{parsed.blocked ? t("composer.mention_blocked") : groupIssue ?? slashIssue}</span>
             </p>
           ) : null}
           <ComposerConnectionChips connections={connections} compatibilityWarning={connectionCompatibilityWarning} />
@@ -787,7 +814,7 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                 }}>#</Button>}
               <AgentSelect
                 groupNames={groupNames}
-                showGroupCount={!goal}
+                showGroupCount={!command}
                 logicalAgents={logicalAgents}
                 activeLogicalAgentId={addressedLogicalAgentId ?? activeLogicalAgentId}
                 onLogicalAgentPicked={pickLogicalAgent}
@@ -807,11 +834,11 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                   onChange={onPermissionModeChange}
                 />
               ) : null}
-              {!running && !groupNames && action ? (
+              {!running && !groupNames && effectiveAction ? (
                 <Suspense fallback={null}>
                   <ComposerMentionFooterChip
-                    kind={action.kind}
-                    requesterName={requester?.displayName ?? t("delegation.requester")}
+                    kind={effectiveAction.kind}
+                    requesterName={requesterName}
                   />
                 </Suspense>
               ) : null}
@@ -820,37 +847,42 @@ export const Composer = memo(forwardRef<ComposerHandle, ComposerProps>(function 
                 Group chat labels both actions beside the recipient list. When a
                 docked prompt or immediate Send now owns the primary action, Stop
                 steps down to outline so the view keeps one primary plate. */}
-            {!workflowControls && <Button variant={running && (Boolean(prompt) || (canQueue && !groupChat)) ? "outline" : "default"}
-              type={running ? "button" : "submit"}
-              data-mention-send={!running && !groupNames && action ? action.kind : undefined}
-              className={running
-                ? "send-button send-button-cancel h-(--control-h-sm) w-auto px-3"
-                : groupNames || action ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
-                : "send-button h-(--control-h-sm) w-(--control-h-sm) px-0"}
-              disabled={!running && (sendPending || cannotSend)}
-              onClick={running ? onCancelRun : undefined}
-              aria-busy={sendPending || undefined}
-              aria-label={running ? undefined : sendPending ? t("composer.sending") : action && !groupNames ? undefined : t("composer.send")}
-              tooltip={running
-                ? t(onQueue ? "queue.stop_hint" : "composer.cancel_run")
-                : parsed.blocked
-                  ? t("composer.mention_blocked")
-                  : sendShortcutTitle}
-            >
-              {groupNames && !running ? t("composer.send") : action && !running ? (
-                <>
-                  {action.kind === "delegate"
-                    ? <ActionRoute size={ICON.sm} aria-hidden="true" />
-                    : <ActionHandoff size={ICON.sm} aria-hidden="true" />}
-                  <span>{t(`delegation.action_${action.kind}`)}</span>
-                </>
-              ) : (
-                <span className="send-button-icon" key={running ? "stop" : "send"}>
-                  {running ? <ComposerStop size={ICON.sm} /> : <ActionSend size={ICON.md} />}
-                </span>
-              )}
-              {running ? <span className="send-button-label">{t("composer.stop")}</span> : null}
-            </Button>}
+            {!workflowControls && (() => {
+              const sendActionKind = !running && !groupNames ? (effectiveAction?.kind ?? slashActionKind) : null;
+              return (
+                <Button variant={running && (Boolean(prompt) || (canQueue && !groupChat)) ? "outline" : "default"}
+                  type={running ? "button" : "submit"}
+                  data-mention-send={!running && !groupNames && effectiveAction ? effectiveAction.kind : undefined}
+                  className={running
+                    ? "send-button send-button-cancel h-(--control-h-sm) w-auto px-3"
+                    : groupNames || sendActionKind ? "send-button send-button-group h-(--control-h-sm) w-auto px-3"
+                    : "send-button h-(--control-h-sm) w-(--control-h-sm) px-0"}
+                  disabled={!running && (sendPending || cannotSend)}
+                  onClick={running ? onCancelRun : undefined}
+                  aria-busy={sendPending || undefined}
+                  aria-label={running ? undefined : sendPending ? t("composer.sending") : sendActionKind ? undefined : t("composer.send")}
+                  tooltip={running
+                    ? t(onQueue ? "queue.stop_hint" : "composer.cancel_run")
+                    : parsed.blocked
+                      ? t("composer.mention_blocked")
+                      : sendShortcutTitle}
+                >
+                  {groupNames && !running ? t("composer.send") : sendActionKind ? (
+                    <>
+                      {sendActionKind === "delegate"
+                        ? <ActionRoute size={ICON.sm} aria-hidden="true" />
+                        : <ActionHandoff size={ICON.sm} aria-hidden="true" />}
+                      <span>{t(`delegation.action_${sendActionKind}`)}</span>
+                    </>
+                  ) : (
+                    <span className="send-button-icon" key={running ? "stop" : "send"}>
+                      {running ? <ComposerStop size={ICON.sm} /> : <ActionSend size={ICON.md} />}
+                    </span>
+                  )}
+                  {running ? <span className="send-button-label">{t("composer.stop")}</span> : null}
+                </Button>
+              );
+            })()}
             {canQueue || ((workflowControls || groupChat) && running && onQueue && !readOnly) ? (
               <Button variant="outline" type="submit" size="sm" className="composer-queue-button" disabled={sendPending || !canQueue || parsed.blocked}
                 tooltip={groupChat ? undefined : t("composer.queue_shortcut", { shortcut: sendShortcutLabel() })}>
