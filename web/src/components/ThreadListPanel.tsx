@@ -1,4 +1,5 @@
 import type { ReactNode, Dispatch, SetStateAction } from "react";
+import "../styles/features/view-toggle.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -6,8 +7,8 @@ import {
   ActionRemove,
   REUI_GLYPHS,
   ActivityInbox,
+  NavBacklog,
   NavThreads,
-  StatusOk,
   DisclosureChevron,
   FolderOpen,
   WorkspaceFolder,
@@ -447,18 +448,28 @@ export function ThreadListPanel({
               </PopoverContent>
             </Popover>
             <div className="thread-list-controls flex w-full flex-wrap items-center justify-between gap-1">
-              <div className="thread-kind-filter flex gap-1.5" role="group" aria-label={t("thread.kind_filter_label")}>
+              <div className="view-toggle thread-kind-filter" role="group" aria-label={t("thread.kind_filter_label")}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="view-toggle-btn thread-kind-filter-item"
+                  data-active={kindFilter === THREAD_KIND_FILTER_ALL}
+                  aria-pressed={kindFilter === THREAD_KIND_FILTER_ALL}
+                  onClick={() => onKindFilterChange(THREAD_KIND_FILTER_ALL)}>
+                  {t("thread.kind_filter_all")}
+                </Button>
                 {THREAD_KIND_FILTERS.map((kind) => {
                   const active = kindFilter === kind;
-                  const Icon = kind === "tasks" ? StatusOk : NavThreads;
+                  const Icon = kind === "tasks" ? NavBacklog : NavThreads;
                   return (
-                    <Button key={kind} type="button" variant="outline" size="sm"
-                      className="thread-kind-filter-item secondary-label rounded-full gap-1 px-2"
+                    <Button key={kind} type="button" variant="ghost" size="sm"
+                      className="view-toggle-btn thread-kind-filter-item"
+                      data-active={active}
                       aria-pressed={active}
                       onClick={() => onKindFilterChange(active ? THREAD_KIND_FILTER_ALL : kind)}>
                       <Icon size={ICON.sm} aria-hidden="true" />
                       {t(`thread.kind_filter_${kind}`)}
-                      {active && <ActionRemove size={ICON.xs} aria-hidden="true" />}
                     </Button>
                   );
                 })}
