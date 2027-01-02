@@ -21,12 +21,13 @@ def failures(needs: dict, event: str) -> list[str]:
         "changes": True,
         "lint": True,
         "audit": True,
+        "devbox": "typescript" in selected,
         "typescript-tests": web or "typescript" in selected,
         "python-tests": "python" in selected,
         "web-build": web or concurrency,
         "web-usability": web,
         "web-performance": web,
-        "web-recovery": full,
+        "web-recovery": web,
         "concurrency-e2e": concurrency,
     }
     errors = []

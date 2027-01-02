@@ -331,8 +331,10 @@ for (const { width, height, language, labels } of [
 
     await summary.getByRole("link").click();
     const trigger = page.getByRole("button", { name: labels.view });
-    await trigger.focus();
-    await page.keyboard.press("Enter");
+    // The summary can mount before the Thread finishes switching views.
+    // Send Enter to the current button after the transcript has mounted.
+    await expect(page.getByRole("log").getByText("Ship the release", { exact: true })).toBeVisible();
+    await trigger.press("Enter");
     const dialog = page.getByRole("dialog");
     const scrollRegion = dialog.getByRole("region", { name: labels.steps });
     await expect(dialog.getByRole("heading")).toBeFocused();

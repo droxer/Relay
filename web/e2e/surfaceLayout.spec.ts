@@ -408,6 +408,12 @@ test("admin navigation keeps the current destination visible as phone labels and
     await expect(organization).toBeInViewport({ ratio: 1 });
     await expect(navigation).not.toHaveAttribute("data-more-end");
 
+    // CJK fallback metrics differ on Linux and macOS. Exercise a genuinely
+    // overflowing strip even on runners where all labels fit at 320px.
+    await page.addStyleTag({ content: ".sec-nav-label { min-inline-size: 5em; }" });
+    await expect.poll(() => navigation.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(navigation).toHaveAttribute("data-more-start");
+    await expect(organization).toBeInViewport({ ratio: 1 });
     const browseStart = await navigation.evaluate(async element => {
       element.scrollLeft = 0;
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
