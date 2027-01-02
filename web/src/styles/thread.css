@@ -51,16 +51,27 @@
   padding-inline: var(--sp-2);
 }
 
-@media (forced-colors: active), (prefers-contrast: more) {
+.view-toggle-btn.thread-kind-filter-item {
+  width: auto;
+  height: var(--control-h-2xs);
+  gap: var(--sp-1);
+  padding-inline: var(--sp-2);
+  font: var(--type-meta);
+  font-weight: 500;
+  letter-spacing: var(--type-meta-track);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
   .thread-kind-filter-item[aria-pressed="true"], .thread-filter-chips button {
     outline: var(--stroke-w) solid Highlight;
   }
 }
 
-.thread-kind-filter-item[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--signature) 40%, transparent);
-  background: color-mix(in srgb, var(--signature) 10%, transparent);
-  color: var(--signature);
+@media (prefers-contrast: more) {
+  .thread-kind-filter-item[aria-pressed="true"], .thread-filter-chips button {
+    outline: var(--stroke-w) solid var(--ink-1);
+  }
 }
 
 .conversation-folder-toggle {

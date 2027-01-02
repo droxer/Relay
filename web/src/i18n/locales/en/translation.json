@@ -641,6 +641,7 @@
     "project_filter_empty": "No activity in this project yet.",
     "project_filter_clear": "Show all activity",
     "kind_filter_label": "Activity type",
+    "kind_filter_all": "All",
     "kind_filter_tasks": "Tasks",
     "kind_filter_chats": "Chats",
     "kind_filter_empty_tasks": "No task or automation runs yet.",

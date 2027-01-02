@@ -626,6 +626,7 @@
     "project_filter_empty": "此專案尚無活動。",
     "project_filter_clear": "顯示所有活動",
     "kind_filter_label": "活動類型",
+    "kind_filter_all": "全部",
     "kind_filter_tasks": "任務",
     "kind_filter_chats": "對話",
     "kind_filter_empty_tasks": "還沒有任務或自動化執行。",

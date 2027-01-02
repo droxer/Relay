@@ -603,7 +603,7 @@ test("activity groups chats and task runs by project through filtering and searc
   await expect(rail.locator(".thread-filter-chips")).toHaveCount(0);
   await expect(kinds.locator("[aria-pressed=true]")).toHaveText("Chats");
   await kinds.getByRole("button", { name: "Chats" }).press("Space");
-  await expect(kinds.locator("[aria-pressed=true]")).toHaveCount(0);
+  await expect(kinds.locator("[aria-pressed=true]")).toHaveText("All");
   await expect(rail.locator(".conversation-row")).toHaveCount(7);
 });
 
