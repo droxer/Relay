@@ -4,7 +4,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowAgent } from "./WorkflowEditor";
 import type { WorkflowFieldError, WorkflowStepDraft, WorkflowStepField } from "../../lib/workflowTeamDraft";
-import { WORKFLOW_LIMITS } from "../../lib/workflowTeamDraft";
+import { WORKFLOW_LIMITS, workflowContinuationLimit } from "../../lib/workflowTeamDraft";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
@@ -50,6 +50,7 @@ export function WorkflowStepCard({
 }: Props) {
   const { t } = useTranslation();
   const uid = useId();
+  const continuations = workflowContinuationLimit(step);
   const id = (field: string) => `${uid}-${field}`;
   const errorText = (field: WorkflowStepField) => {
     const code = errors[field];
@@ -198,20 +199,20 @@ export function WorkflowStepCard({
             </Field>
             <details className="workflow-step-wide workflow-continuation-settings">
               <summary className="strong-caption">
-                {t("workflow.max_continuations")} · {step.verificationCheck ? 0 : step.maxContinuations ?? 0}
+                {t("workflow.max_continuations")} · {continuations}
               </summary>
               <div className="workflow-step-fields">
                 <Field label={t("workflow.max_continuations")} wrapper="div" htmlFor={id("continuations")}
                   hint={t(step.verificationCheck ? "workflow.continuation_check" : "workflow.continuation_hint")} className="workflow-step-wide">
-                  <Select value={String(step.verificationCheck ? 0 : step.maxContinuations ?? 0)} disabled={disabled || !!step.verificationCheck}
+                  <Select value={String(continuations)} disabled={disabled || !!step.verificationCheck}
                     onValueChange={value => { if (value !== null) onChange({ maxContinuations: Number(value) }); }}>
                     <SelectTrigger id={id("continuations")} aria-label={t("workflow.max_continuations")}>
-                      <SelectValue>{step.verificationCheck ? 0 : step.maxContinuations ?? 0}</SelectValue>
+                      <SelectValue>{continuations}</SelectValue>
                     </SelectTrigger>
                     <SelectContent alignItemWithTrigger={false}>{Array.from({ length: 11 }, (_, n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
-                {!!step.maxContinuations && !step.verificationCheck && (["continuationMinutes", "continuationTokens"] as const).map(key => {
+                {continuations > 0 && (["continuationMinutes", "continuationTokens"] as const).map(key => {
                   const max = key === "continuationMinutes" ? 10080 : 100000000;
                   return <Field key={key} label={t(key === "continuationMinutes" ? "workflow.minute_budget" : "workflow.token_budget")} htmlFor={id(key)}>
                     <Input id={id(key)} type="number" min={0} max={max} placeholder={t("workflow.unlimited")}

@@ -126,7 +126,7 @@ def stage_workflow_gate(
                 owner=owner, agent_store=ctx.agent_store, placement_store=ctx.agent_placement_store,
             )
             # Include the owner in the key so another user's request cannot collide.
-            assignments = compile_workflow(team, roster, run_id=session_id)
+            assignments = compile_workflow(team, roster, run_id=session_id, new_run=True)
             session = ctx.registry.stage_workflow_gate({
                 "id": session_id, "ownerUserId": owner, "teamId": team_id,
                 "projectId": project["id"], "computerId": project["computerId"],

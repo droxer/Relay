@@ -3078,9 +3078,10 @@ No client should use the legacy decision route for workflow gates.
 adapter (W2b).** Each command requires a daemon advertising both `round-result`
 and `workflow-results`. The latter guarantees the daemon forwards the verified
 `runId` with the structured report; older clients must update before dispatch.
-For a required handoff the Agent writes the run-bound result with outer
+For a successful step the Agent writes the run-bound result with outer
 `status: "done"`, matching `runId` and `work.status: "done"`. Completion
-evidence is optional. Omit the file on ordinary success without a handoff.
+evidence is optional. For a step without a required handoff, the matching
+`runId` and outer `status: "done"` suffice.
 Every frozen `expectedOutputs` name requires a nonblank value. When supplied,
 output maps contain at most 32 entries, keys at most 2,000 characters, values at most
 8,000 characters, and at most 65,536 characters combined. The normal work report
@@ -3089,7 +3090,9 @@ of artifact correctness or satisfaction of the acceptance criteria.
 
 `workflow.step_finished` records the attempt result and advances the frozen
 index on successful execution with the required outputs, decisions and checks.
-Events with `optionalReport: true` permit missing reports and evidence.
+New runs freeze `requiresStepDecision: true` on each assignment.
+For them, `optionalReport: true` makes evidence optional but still requires
+a decision. Without the assignment flag it also permits missing reports.
 Older events retain their original requirements and reasons during replay.
 Failures can retry within the step allowance or block for the owner.
 A retry carries the previous attempt's
@@ -3099,9 +3102,12 @@ every successor's assignment brief. Repeated assignees retain distinct step/atte
 identities. The final successful step completes the Thread. No legacy repair,
 consultation, delegation or report-reminder policy applies.
 
-An optional integer `maxContinuations` (0–10, omitted means 0) permits
+An optional integer `maxContinuations` (0–10) permits
 automatic continuation after a confirmed, successful exit with a run-bound
-`continue` report. The editor starts new steps at 5. Optional integer
+`continue` report. New runs default to 5 when omitted. Earlier frozen
+runs retain 0 when omitted. A bare outer `done` paired with only an inner
+`blocked` counts as empty progress on new runs under
+[ADR-044](adr/044-workflow-step-decisions.md). Optional integer
 `continuationMinutes` (0–10,080) and `continuationTokens` (0–100,000,000)
 limit further continuation within one review iteration. Zero means unlimited.
 The result retains `workflow_result_not_done` and records `autoContinue`

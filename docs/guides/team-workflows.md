@@ -107,13 +107,20 @@ role. If no suitable Agent is available, choose a recipient manually.
 
 ## Continue unfinished work automatically
 
-In the step editor choose **Automatic continuations** from 0 to 10. New steps
-start at 5. Existing steps without a setting keep 0 until you enable it.
-Changes apply to future runs. For work that may publish, send a message or
+In the step editor choose **Automatic continuations** from 0 to 10. For new runs,
+an unset limit defaults to 5, including steps saved before this setting was
+available. Set 0 to turn off automatic continuation. Runs already started
+keep their original settings. For work that may publish, send a message or
 overwrite data twice, set both continuations and failure retries to 0.
 
-When the Agent reports more work, Relay keeps the same step and supplies the
-last progress note and evidence. Each new attempt repeats any approval gate.
+Relay asks the Agent to finish everything it can safely do in the current
+attempt, including fixing recoverable errors and rerunning checks. If one check
+needs access, the Agent should complete independent work before asking for help.
+The Agent sees how many automatic continuations remain, even when that number
+is zero.
+
+When the Agent reports more work with `continue`, Relay keeps the same step
+and supplies the last progress note and evidence. Each new attempt repeats any approval gate.
 Sequential work keeps its workspace. Private parallel attempts receive the same
 input snapshot and must describe progress in their report. A question waits
 for your answer. Steps with a verification check require manual recovery.
@@ -137,7 +144,9 @@ step in the editor starts at 1. Existing steps without a setting stay at 0.
 Choose 0 for actions that could send a message, publish twice or overwrite
 work if repeated. A failed process may already have changed files.
 
-A successful step can finish without a completion report or evidence.
+Each step must report its decision for the current attempt. Evidence is
+optional. A missing decision can trigger a failure retry and cannot release
+the next step.
 Relay still checks named outputs, review decisions and configured checks.
 A failed execution, invalid result or missing required output can trigger a
 retry of that step. The Agent sees the previous failure reason.

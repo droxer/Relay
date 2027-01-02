@@ -468,6 +468,11 @@ test("Project Workflows load previews until editing requests one definition", as
     await region.getByRole("button", { name: "Edit steps", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Edit workflow" });
     await expect(editor.getByRole("textbox", { name: "Instructions", exact: true })).toHaveValue("Build it");
+    const settings = editor.locator(".workflow-continuation-settings").first();
+    await expect(settings.locator("summary")).toContainText("Automatic continuations · 5");
+    await settings.locator("summary").click();
+    await expect(settings.getByRole("combobox", { name: "Automatic continuations" })).toContainText("5");
+    await expect(settings.getByRole("spinbutton", { name: "Token budget" })).toBeVisible();
     expect(reads).toEqual([preview, "/api/v1/workflows/wf_release"]);
     await editor.getByRole("button", { name: "Cancel", exact: true }).click();
   }

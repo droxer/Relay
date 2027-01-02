@@ -280,6 +280,10 @@ const environment = {
     }
     report.work.note = report.note ?? 'E2E completed.';
     report.work.evidence = [items.length === 8 ? 'Emitted eight deterministic replies.' : 'Emitted a reasoning summary and reply.'];
+    if (profile.workflow && command.state.workflow_expected_outputs?.includes('recover decision')
+        && !command.state.assignment_brief.includes('previous attempt supplied no usable progress')) {
+      report = { status: 'done', runId: command.runId, work: { status: 'blocked' } };
+    }
     writeFileSync(resolve(options.probeWorkspace, hostResultFile), JSON.stringify(report));
     trace('runtime-ended', { commandId: command.id, aborted: false });
     return { exit_code: 0, stdout: stdout.join(''), stderr: '' };

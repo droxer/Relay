@@ -11,6 +11,7 @@ import {
   newWorkflowStepId,
   projectWorkflowTeams,
   removeWorkflowStep,
+  workflowContinuationLimit,
   workflowStepGroups,
   workflowStepStages,
   workflowDraftUpdate,
@@ -259,6 +260,9 @@ it("enables continuation on new steps and preserves explicit limits through edit
   assert.equal(emptyWorkflowStep([]).maxContinuations, 5);
   const saved = draftFromTeam({ name: draft.name, workflowSteps: workflowTeamInput(draft, project).workflowSteps });
   assert.equal(saved.steps[0].maxContinuations, undefined);
+  assert.equal(workflowContinuationLimit(saved.steps[0]), 5);
+  assert.equal(workflowContinuationLimit({ maxContinuations: 0 }), 0);
+  assert.equal(workflowContinuationLimit({ verificationCheck: { commit: "a".repeat(40), path: "check.sh" } }), 0);
   const settings = { maxContinuations: 4, continuationMinutes: 25, continuationTokens: 80000 };
   const changed = { ...saved, steps: saved.steps.map(step => ({ ...step, ...settings })) };
   assert.deepEqual(workflowDraftUpdate(changed, saved).workflowStepChanges?.byId?.design, settings);

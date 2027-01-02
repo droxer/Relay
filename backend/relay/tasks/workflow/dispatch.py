@@ -108,7 +108,7 @@ def dispatch_task_workflow(
                 "workspacePath": node.get("workspacePath") or "/workspace",
                 "workspaceLayout": layout, "workspaceSubpath": subpath,
                 "taskGoal": task_goal_text(claimed),
-            }, compile_workflow(team, roster, run_id=run_id), task=claimed, continue_thread=True)
+            }, compile_workflow(team, roster, run_id=run_id, new_run=True), task=claimed, continue_thread=True)
             sid = session["id"]
             ctx.task_store.link_session(task["id"], sid)
             if (session["workflowRuns"][-1]["status"] == "ready" or "parallelSteps" in session["workflowRuns"][-1]):

@@ -577,6 +577,10 @@ describe("prompts", () => {
           ...(names.length ? { outputs: { 'Design "review"': "<recorded content or artifact reference>" } } : {}),
         },
       });
+      assert.match(prompt, /Always record a decision for this step/);
+      assert.doesNotMatch(prompt, /Only produce a report when/);
+      assert.match(prompt, /Keep working on this step now/);
+      assert.match(prompt, /Only if another turn is necessary.*"status":"continue","runId":"run_current"/);
       assert.match(prompt, /Replace the placeholders with your actual evidence/);
       assert.match(prompt, /When blocked, put the question for the human in "note"/);
     });
